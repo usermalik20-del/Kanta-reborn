@@ -1,3 +1,5 @@
+## 2026-11-30 — KANTA 981 — BundledLyricFonts.Option.load now builds each face stepwise (weight+wght variation, then weight only, then the native face) over the proven temp-file source first and the stored asset as fallback: the CI x86_64/swiftshader image returns null from the weighted variable-font build while plain decodes succeed, which had hung the runtime gate on "Built-in font selection must complete". FontStoreChecks additionally verifies the direct decode and names the failing level in its assertion. Real devices still resolve the full weighted face first, so no visual change.
+
 ## 2026-11-29 — KANTA 980 — Instrumentation updated for the shipped UI: icon-only stage shortcut with a11y label, search pill key-mode toggle, SoundFonts import and download actions, generated codes on isolated imports, and the orphaned caption string removed.
 
 ## 2026-11-29 — KANTA 979 — sanitizer expectation fix

@@ -1,3 +1,5 @@
+## 2026-11-30 — KANTA 981 — CI fix: bundled lyric fonts now decode on every runtime. The software-rendered CI emulator image refuses the weighted build of the variable font files (the same files decode fine without a weight), so the bundled font loader now degrades the weight request stepwise: weight+variation first (the face real devices resolve), then weight only, then the font's native face. Font selection, caching and the picker flow are unchanged.
+
 ## 2026-11-29 — KANTA 980 — CI fix: the device-side checks now match the shipped UI (icon-only Controls with its accessible label, the search pill hosting the ABC/123 key-mode toggle, the SoundFonts pages import and download CTAs, and generated keypad codes on every imported track).
 
 ## 2026-11-29 — KANTA 979 — CI sanitizer table alignment

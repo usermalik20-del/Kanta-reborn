@@ -51,6 +51,12 @@ public final class FontStoreChecks {
       FontStore store = FontStore.getInstance(context);
       Uri anton = Uri.parse("kanta-font://alegreya-regular");
       Uri sora = Uri.parse("kanta-font://bebasneue-regular");
+      // Direct decode probe: the loader degrades weight+variation -> weight-only ->
+      // native face, so a null here means the runtime rejects every level and the
+      // CI log says exactly that instead of a bare timeout.
+      check(BundledLyricFonts.load(context, anton) != null,
+          "Bundled face must decode (weight+variation, weight-only and native builds all null): "
+              + anton);
       AtomicBoolean first = new AtomicBoolean();
       store.select(anton, ok -> first.set(ok));
       awaitFont(first::get, "Built-in font selection must complete");

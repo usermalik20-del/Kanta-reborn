@@ -1,3 +1,5 @@
+## 2026-11-30 — KANTA 981 — FontStoreChecks verifies a direct bundled decode before the select-based flow, and its assertion message names the failing build level (weight+variation / weight-only / native) so an emulator failure is pinpointed in the CI log instead of surfacing as a bare 30-second timeout. The rest of the font suite (selection, cache identity, rapid settling, per-face preview, default clear) is unchanged.
+
 ## 2026-11-29 — KANTA 980 — The instrumentation suite now verifies the real search-row structure (Controls, search pill with editor plus clear and ABC/123 toggle, fullscreen), the SoundFonts import and FluidR3 download CTAs, and the six-digit generated code assigned to isolated folder tracks.
 
 ## 2026-11-29 — KANTA 979 — sanitizer table expectation

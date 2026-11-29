@@ -1,3 +1,5 @@
+## 2026-11-30 — KANTA 981 — Font decoding: the bundled loader (BundledLyricFonts) degrades the weight request stepwise instead of using one builder configuration: weight+wght variation (the face real devices resolve) -> weight only -> the font's native face, returning the first non-null result. Source order is unchanged (temp-file copy first, stored asset second). FontStore cache keys, the per-URI bundled cache and synchronous bundled select/preview are untouched; the ladder sits entirely inside Option.load.
+
 ## 2026-11-29 — KANTA 980 — No runtime architecture change: imported rows still persist their keypad code with the library row; the fix aligns the device contract with the 972-978 UI (icon-only shortcuts keep their accessible name, the search pill hosts the key-mode toggle, generated codes cover every import path).
 
 ## 2026-11-29 — KANTA 979 — no architecture change

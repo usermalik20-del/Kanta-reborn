@@ -1,3 +1,5 @@
+## 2026-11-30 — KANTA 981 — Production change is confined to the bundled font decode path (BundledLyricFonts.Option.load): it now tries weight+variation, weight-only and then the native face in order, because the software-rendered CI emulator image refuses weighted variable-font builds that real devices accept. The rest of the font architecture (FontStore singleton, per-URI bundled cache, synchronous bundled select/preview, custom-font worker) is unchanged.
+
 ## 2026-11-29 — KANTA 980 — The 980 commit is test and string hygiene only: no production behavior change beyond removing the orphaned Controls caption resource, so the 972-978 recovery notes remain valid.
 
 ## 2026-11-29 — KANTA 979 — why the table changed

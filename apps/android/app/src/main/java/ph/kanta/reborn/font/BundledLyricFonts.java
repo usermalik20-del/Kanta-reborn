@@ -30,37 +30,25 @@ final class BundledLyricFonts {
     }
 
     Typeface load(Context context) {
-      // Build from a temp file first: this is the proven, portable path (the same
-      // one the custom-font loader uses) and it completes on software-rendered
-      // x86_64 emulators where the stored-asset mmap for Typeface.Builder does not.
-      // The one-time small copy is cached by FontStore, so it happens once per face.
-      Typeface fromFile = buildFromTempFile(context);
-      if (fromFile != null) return fromFile;
-      return buildFromAsset(context);
-    }
-
-    private Typeface buildFromAsset(Context context) {
-      try {
-        return build(new Typeface.Builder(context.getAssets(), "lyric-fonts/" + family + ".ttf"));
-      } catch (RuntimeException malformedOrUnsupported) {
-        return null;
-      }
-    }
-
-    private Typeface buildFromTempFile(Context context) {
-      // Typeface.Builder(File) is API 28+; below it the stored-asset path is the
-      // only supported route, so there is no file fallback to offer.
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null;
+      // A temp-file copy is the proven portable path (the same one the custom-font
+      // loader uses); the stored-asset build stays as the fallback. FontStore
+      // caches the result, so this happens once per face per process.
       File temporary = null;
       try {
-        temporary = File.createTempFile("kanta-bundled-font-", ".ttf", context.getCacheDir());
-        try (InputStream input = context.getAssets().open("lyric-fonts/" + family + ".ttf");
-             FileOutputStream output = new FileOutputStream(temporary)) {
-          byte[] buffer = new byte[8192];
-          int count;
-          while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+        // Typeface.Builder(File) is API 28+; below it the stored-asset path is the
+        // only supported route, so there is no file fallback to offer.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          temporary = File.createTempFile("kanta-bundled-font-", ".ttf", context.getCacheDir());
+          try (InputStream input = context.getAssets().open(assetPath());
+               FileOutputStream output = new FileOutputStream(temporary)) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+          }
+          Typeface face = build(temporary, null);
+          if (face != null) return face;
         }
-        return build(new Typeface.Builder(temporary));
+        return build(null, context);
       } catch (IOException | RuntimeException failed) {
         return null;
       } finally {
@@ -68,13 +56,37 @@ final class BundledLyricFonts {
       }
     }
 
-    /** Applies the curated weight/variation to a builder and builds it. */
-    private Typeface build(Typeface.Builder builder) {
-      if (weight != 0) {
-        builder.setFontVariationSettings("'wght' " + weight);
-        builder.setWeight(weight);
+    /**
+     * Builds the curated face, degrading the weight request stepwise. Some
+     * runtimes (the software-rendered x86_64 CI emulator image in particular)
+     * refuse to build a variable font with a weight design point even though the
+     * same file decodes fine without one, so the builder reports null: try the
+     * full weight+variation build first (what real devices resolve), then weight
+     * only, then the font's native face.
+     */
+    private Typeface build(File from, Context forAsset) {
+      for (int level = weight == 0 ? 0 : 2; level >= 0; level--) {
+        Typeface face = safeBuild(from, forAsset, level);
+        if (face != null) return face;
       }
-      return builder.build();
+      return null;
+    }
+
+    private Typeface safeBuild(File from, Context forAsset, int level) {
+      try {
+        Typeface.Builder builder = from != null
+            ? new Typeface.Builder(from)
+            : new Typeface.Builder(forAsset.getAssets(), assetPath());
+        if (weight != 0 && level >= 1) builder.setWeight(weight);
+        if (weight != 0 && level == 2) builder.setFontVariationSettings("'wght' " + weight);
+        return builder.build();
+      } catch (RuntimeException malformedOrUnsupported) {
+        return null;
+      }
+    }
+
+    private String assetPath() {
+      return "lyric-fonts/" + family + ".ttf";
     }
   }
 
