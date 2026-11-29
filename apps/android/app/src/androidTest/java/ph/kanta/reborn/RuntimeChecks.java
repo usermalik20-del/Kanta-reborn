@@ -1570,12 +1570,14 @@ public final class RuntimeChecks extends Instrumentation {
         return score != null && score.getVisibility() == View.VISIBLE
             && contains(score, "Score B") && contains(score, "Not enough stable voice input for a score");
       }), "Shared Mic & Voice did not show the actual last-song result for silence");
+      boolean interludeBgmWasEnabled = state(session::interludeBgmEnabled);
       runOnMainSync(
           () -> {
             session.stopMicrophone();
             session.setScoring(false);
             session.chooseIntermission(loopSong);
             if (session.loopEnabled) session.toggleIntermission();
+            session.setInterludeBgm(true);
             session.toggleIntermission();
           });
       await(() -> session.party.loopPlaying(), "Idle intermission did not start");
@@ -1589,6 +1591,7 @@ public final class RuntimeChecks extends Instrumentation {
       int applause = ph.kanta.reborn.core.PartySounds.APPLAUSE;
       runOnMainSync(() -> {
         session.stopParty();
+        session.setInterludeBgm(interludeBgmWasEnabled);
         session.setScoring(false);
         session.assignPad(applause, loopSong);
       });

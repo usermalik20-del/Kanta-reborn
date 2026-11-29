@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 988 idle audio validation
+
+Idle playback requires both the session loop switch and the persisted Interlude BGM preference. This test fixture opts in to both; production still defaults to BGM off.
+
 ## 2026-11-30 — KANTA 987 linked SoundFont access
 
 The native SoundFont loader consumes the borrowed descriptor with fstat, mmap and bounded pread. It neither takes ownership of the descriptor nor changes its position. Path callers open once and reuse the same implementation.

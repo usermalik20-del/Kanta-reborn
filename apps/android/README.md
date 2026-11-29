@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 988 idle audio validation
+
+Between-song background music is opt-in. The runtime suite temporarily enables it while checking that an imported track loops in idle, then restores the setting.
+
 ## 2026-11-30 — KANTA 987 linked SoundFont access
 
 Linked SoundFonts are validated and opened from the file descriptor provided by Android, without reopening a provider-owned path or copying the bank.

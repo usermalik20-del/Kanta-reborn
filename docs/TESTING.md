@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 988 idle audio validation
+
+Run 46315317886 passed companion MIDI playback after the descriptor fix, then failed at idle intermission. Instrumentation now explicitly enables the default-off BGM preference before asserting audible idle playback and restores it afterward.
+
 ## 2026-11-30 — KANTA 987 linked SoundFont access
 
 The native SoundFont suite validates and opens an unlinked bank through its descriptor, verifies that the offset stays unchanged, and rejects invalid descriptors. Android instrumentation exercises the same API through a bank from a separate provider.

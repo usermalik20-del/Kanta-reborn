@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 988 idle audio validation
+
+The Android 987 runtime reached the final idle audio checks. The harness had selected a custom track and armed the loop, but had never opted in to background music. The correction is test setup only.
+
 ## 2026-11-30 — KANTA 987 linked SoundFont access
 
 Run 46314113550 obtained the persistable fixture grant but rejected the bank at descriptor validation. The same bank passed the native host suite. The loader no longer requires reopening /proc/self/fd paths for linked imports or playback.
