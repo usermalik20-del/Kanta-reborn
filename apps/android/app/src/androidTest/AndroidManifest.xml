@@ -2,6 +2,7 @@
     <application>
         <provider android:name="ph.kanta.reborn.FixtureProvider"
             android:authorities="ph.kanta.reborn.test.fixtures" android:exported="true"
-            android:permission="ph.kanta.reborn.RUNTIME_FIXTURES" />
+            android:permission="ph.kanta.reborn.RUNTIME_FIXTURES"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

@@ -96,16 +96,17 @@ public final class RuntimeChecks extends Instrumentation {
     checkIconImageButton(view, label + " back control");
   }
 
-  private boolean clickText(View view, String text) {
-    if (view instanceof android.widget.Button
-        && ((android.widget.Button) view).getText().toString().equals(text))
-      return view.performClick();
+  private Button findButton(View view, String label) {
+    if (view instanceof Button && label.contentEquals(((Button) view).getText()))
+      return (Button) view;
     if (view instanceof ViewGroup) {
       ViewGroup group = (ViewGroup) view;
-      for (int i = 0; i < group.getChildCount(); i++)
-        if (clickText(group.getChildAt(i), text)) return true;
+      for (int i = 0; i < group.getChildCount(); i++) {
+        Button button = findButton(group.getChildAt(i), label);
+        if (button != null) return button;
+      }
     }
-    return false;
+    return null;
   }
 
   private void upNextTickerChecks() {
@@ -679,6 +680,13 @@ public final class RuntimeChecks extends Instrumentation {
           "Native activity did not render");
       capture("ui_rendered.png");
       legacyQueueRestoreChecks();
+      // The production APK no longer bundles a SoundFont; both companions play the KAR fixture.
+      android.net.Uri bankFixture = FixtureProvider.bank();
+      getTargetContext().getContentResolver().call(bankFixture, "grantBank", null, null);
+      runOnMainSync(() -> session.importSoundFontFile(bankFixture));
+      await(() -> !session.importing, "Companion SoundFont import did not complete");
+      check(state(() -> !session.activeSoundFontFileName().isEmpty()),
+          "Companion SoundFont fixture did not become active: " + session.message);
       companionChecks();
       browserCompanionChecks();
       Song song = session.songs.get(0);
@@ -691,11 +699,12 @@ public final class RuntimeChecks extends Instrumentation {
               android.provider.DocumentsContract.buildTreeDocumentUri(
                   FixtureProvider.AUTHORITY, "root"),
               () -> false);
-      check(files.size() == 4, "SAF nested traversal or cycle bound");
+      check(files.size() == 4 && files.contains(bankFixture),
+          "SAF nested traversal or cycle bound omitted the bank fixture");
       boolean cancelled = false;
       try {
         isolated.importBatch(
-            java.util.Arrays.asList(FixtureProvider.file("song"), FixtureProvider.file("bank")),
+            java.util.Arrays.asList(FixtureProvider.file("song"), bankFixture),
             () -> isolated.songs().size() > 0);
       } catch (java.io.InterruptedIOException expected) {
         cancelled = true;
@@ -774,30 +783,23 @@ public final class RuntimeChecks extends Instrumentation {
       runOnMainSync(() -> openMenuGroup("my-songs"));
       await(
           () -> contains(activity.getWindow().getDecorView(), "ACTIVE")
-              && contains(activity.getWindow().getDecorView(), "Use"),
-          "SoundFonts did not show the active bank and its use action");
+              && session.soundFontName.equals(isolated.soundFontName()),
+          "SoundFonts did not show the imported bank as active");
       runOnMainSync(() -> {
         View decor = activity.getWindow().getDecorView();
         View back = decor.findViewWithTag("kanta.legacy.presets.back");
         checkIconBack(back, "SoundFonts");
         check(!contains(decor, activity.getString(R.string.library_notices)),
             "Library notices belong in Menu, not SoundFonts");
-        android.widget.Button add = decor.findViewWithTag("kanta.soundfonts.import");
+        Button add = findButton(decor, "+ Import SoundFont");
         check(add != null && add.isEnabled() && add.getCompoundDrawablesRelative()[0] != null,
             "SoundFonts import CTA is missing or disabled");
-        android.widget.Button download = decor.findViewWithTag("kanta.soundfonts.download.fluidr3");
+        Button download = findButton(decor, "Download FluidR3 GM (~148 MB)");
         check(download != null && download.isEnabled(),
             "FluidR3 download CTA is missing or disabled");
+        check(findButton(decor, "Use") == null, "The only bank is already active");
       });
       capture("my-set-imported-library.png");
-      String activeBankLabel = isolated.soundFontName();
-      runOnMainSync(
-          () -> check(
-              clickText(activity.getWindow().getDecorView(), "Use"),
-              "SoundFont Use action was not visible/clickable"));
-      await(
-          () -> session.soundFontName.equals(activeBankLabel),
-          "SoundFont selector did not activate the imported bank");
       capture("my-set-active-soundfont.png");
       runOnMainSync(() -> activity.getOnBackPressedDispatcher().onBackPressed());
       await(() -> activity.getWindow().getDecorView().findViewWithTag("kanta.group.settings") != null,

@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 986 Android playback validation
+
+The Android test APK supplies its own SoundFont. Instrumentation links it before the native and browser companion MIDI playback checks; the production APK still contains no bank.
+
 ## 2026-11-30 — KANTA 985 Android layout validation
 
 The live Home layout check now verifies Controls, the search pill and Fullscreen as ordered row children. The compact-layout check exercises the in-pill Clear action and tests letters and numbers separately.

@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 986 Android playback validation
+
+The signature-protected instrumentation provider grants durable read access to the fixture bank only. The companion and folder-import checks share the same tree-document URI, preserving linked-bank deduplication.
+
 ## 2026-11-30 — KANTA 985 Android layout validation
 
 The Home search editor is nested inside the pill, which is a direct child of the search row. The Stage lookup dock moves the results panel, not the editor. No app-side layout was changed by this repair.

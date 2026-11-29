@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 986 Android playback validation
+
+Run 46312131565 passed the repaired layout checks and reached companion playback. The imported KAR had no active bank after removal of bundled SoundFonts. The suite now verifies its linked test bank before testing remote playback and checks the active-bank UI and the shipped import and download labels.
+
 ## 2026-11-30 — KANTA 985 Android layout validation
 
 Validation run 46310007361 failed at `RuntimeChecks.homeLayoutChecks`: the live row assertion compared the editor’s parent (the pill) with the enclosing row. The corrected assertion checks the row’s three children in order. Compact checks now cover the shipped exclusive keypad modes, Clear action and reachability, rather than requiring inactive rows to be laid out or keys to grow with spare viewport height.

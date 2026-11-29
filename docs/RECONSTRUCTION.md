@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 986 Android playback validation
+
+The 985 emulator failure, `Remote local playback did not start`, came after the Home and landscape checks. The instrumentation now imports and verifies its SoundFont before the first MIDI playback, without changing production playback or the CI acceptance gate.
+
 ## 2026-11-30 — KANTA 985 Android layout validation
 
 KANTA 984 passed the earlier sample layout checks and then failed the live search-row assertion. The correction applies to Android instrumentation only; the runtime acceptance gate and capture policy are unchanged.

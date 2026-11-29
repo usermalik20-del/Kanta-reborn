@@ -21,6 +21,26 @@ public final class FixtureProvider extends ContentProvider {
     return DocumentsContract.getDocumentId(uri);
   }
 
+  static Uri bank() {
+    return DocumentsContract.buildDocumentUriUsingTree(
+        DocumentsContract.buildTreeDocumentUri(AUTHORITY, "root"), "bank");
+  }
+
+  @Override
+  public android.os.Bundle call(String method, String arg, android.os.Bundle extras) {
+    if (!"grantBank".equals(method)) return super.call(method, arg, extras);
+    Context context = getContext();
+    context.enforceCallingOrSelfPermission("ph.kanta.reborn.RUNTIME_FIXTURES", "Fixture grant");
+    long identity = android.os.Binder.clearCallingIdentity();
+    try {
+      context.grantUriPermission("ph.kanta.reborn", bank(),
+          Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+    } finally {
+      android.os.Binder.restoreCallingIdentity(identity);
+    }
+    return android.os.Bundle.EMPTY;
+  }
+
   @Override
   public boolean onCreate() {
     return true;
