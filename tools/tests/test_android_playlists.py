@@ -43,9 +43,10 @@ class AndroidPlaylistsTest(unittest.TestCase):
         self.assertIn('new SavedSet(current.id, current.name, ids)', append)
         self.assertIn('sets.set(i, current)', append)
 
-    def test_presets_and_stage_picker_offer_creation(self):
+    def test_imports_and_stage_picker_offer_creation(self):
         activity = (JAVA / 'MainActivity.java').read_text()
-        presets = block(activity, 'private void mySet()', 'private String playlistLabel(')
+        # Playlist creation moved from Presets (now SoundFonts) to the Imports page.
+        presets = block(activity, 'private void importsPage()', 'private String playlistLabel(')
         self.assertIn('namePlaylist(null)', presets)
         self.assertIn('showPlaylist(set)', presets)
         self.assertIn('nameSet(false)', presets)

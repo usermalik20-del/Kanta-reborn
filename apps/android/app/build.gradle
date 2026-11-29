@@ -109,7 +109,9 @@ tasks.register('coreRegression', JavaExec) {
     dependsOn 'compileCoreRegression'
     classpath = files(coreClasses)
     mainClass = 'ph.kanta.reborn.core.CoreRegressionTests'
-    args file('src/main/assets/starter').absolutePath,
+    // starter/ was removed (bundled SoundFonts dropped); the party pads resolve via
+    // args[0]/../party, so point at an assets subdirectory that still exists.
+    args file('src/main/assets/party').absolutePath,
          layout.buildDirectory.file('synthetic-songbook.json').get().asFile.absolutePath,
          file('src/androidTest/assets/song-fixtures').absolutePath
 }

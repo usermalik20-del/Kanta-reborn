@@ -23,14 +23,32 @@ class InterludeTimerG4(unittest.TestCase):
         session = (JAVA / 'SessionController.java').read_text()
         self.assertIn('int timerSeconds = settings.getInterludeTimerSeconds();', session)
         self.assertIn('if (timerSeconds > 0) {', session)
-        # The legacy 3 s auto-advance stays as the Off path.
-        self.assertIn('main.postDelayed(autoAdvance, tier == null ? 3000L : reveal + 5000L);',
+        # The legacy 3 s auto-advance stays as the Off path, held behind the score song.
+        self.assertIn('main.postDelayed(autoAdvance, Math.max(tier == null ? 3000L : reveal + 5000L, celebrationHold));',
                       session)
         # Cancellation (auto-advance clear) also clears the countdown clock.
         self.assertGreaterEqual(session.count('interludeTimerEndsAt = -1;'), 2)
         # Manual override guards playback state before calling the manual path.
         self.assertIn('if (!foreground || loading || current != null || queue.peek() == null) return;\n    next();',
                       session)
+
+    def test_score_song_finishes_before_auto_advance(self):
+        session = (JAVA / 'SessionController.java').read_text()
+        # The score-celebration track's audible length defines the boundary hold.
+        self.assertIn('static final long CELEBRATION_HOLD_MS = 12_000L;', session)
+        # The hold is armed only when the celebration actually starts.
+        self.assertIn('&& party.playCelebration())', session)
+        self.assertIn('celebrationEndsAt = SystemClock.elapsedRealtime() + CELEBRATION_HOLD_MS;', session)
+        # nextIfReserved captures the hold before cancelAutoAdvance() clears the field.
+        self.assertIn('long celebrationEnds = celebrationEndsAt;', session)
+        self.assertIn(
+            'celebrationEnds > 0 ? celebrationEnds - SystemClock.elapsedRealtime() + 250L : 0L',
+            session)
+        # Both the interlude countdown and the fixed-delay path respect the hold.
+        self.assertIn('long delay = Math.max(reveal + 500L + timerSeconds * 1000L, celebrationHold);', session)
+        # Cancelling auto-advance drops the hold with it.
+        cancel = session.split('private void cancelAutoAdvance()', 1)[1].split('\n  }', 1)[0]
+        self.assertIn('celebrationEndsAt = -1;', cancel)
 
     def test_stage_hud_bar_and_start_now(self):
         main = (JAVA / 'MainActivity.java').read_text()

@@ -27,7 +27,7 @@ Android content
 1. You bring the songs
 KANTA lets you play compatible karaoke files you choose through your iPhone or iPad. We do not include, sell, or license a third-party song catalog, lyrics collection, or SoundFont library. You keep whatever rights you already have in your own music, files, pictures, and videos.
 Included KANTA originals:
-KANTA includes three short, original karaoke demonstrations—Morning Light, Sing Together, and Starlight Echo—and a small generated instrument tone for these demos. They are first-party samples, not licensed commercial recordings or a third-party song catalog. Other songs and SoundFonts come from users, who remain responsible for applicable rights.
+KANTA installs without bundled songs, lyrics, or music. Every song, lyric file, background, and SoundFont in the app comes from what you import or download, and you remain responsible for the rights to that content.
 Use content you have the right to use.
 Buying or downloading a song does not always give permission to copy it, share it, broadcast it, or perform it in public.
 2. Playing privately is different from performing publicly
@@ -57,10 +57,10 @@ For physical microphone routing see the
 illustrated setup guide
 . Source integration remains subject to iOS build and real-device safety tests before release.
 KANTA Android: music, files and permissions
-The same bring-your-own-library copyright and public-performance rules apply to the Android counterpart. KANTA Android can import user-selected MIDI/KAR, MP3/WAV and SF2 files, and may display photos or videos you select. Compatibility does not supply a license to reproduce, distribute, stream or perform third-party content.
-Android stores imported files as app-private copies while leaving the chosen originals unchanged. Android can export either an unencrypted CSV song list or a protected
+The same bring-your-own-library copyright and public-performance rules apply to the Android counterpart. KANTA Android can import user-selected MIDI/KAR, MP3/WAV and SF2 files, TTF/OTF lyric fonts, photos or videos, and a community Shub+Idx karaoke library. Compatibility does not supply a license to reproduce, distribute, stream or perform third-party content.
+Android reads many imports (Shub+Idx libraries, SoundFonts, stage media) directly from where they live, and stores individual song imports as app-private copies; either way it never modifies your originals. Android can generate PDF songbooks from any album and export either an unencrypted CSV song list or a protected
 .kanta-book
-file. A protected file requires its access code to open. No song audio is included, and distributing either format requires permission for the information and contents you share. The Android build uses Android platform and AndroidX software for audio, camera and interface features; commercial Auto-Tune software or third-party commercial song catalogs are not bundled. The original KANTA demonstrations are first-party samples.
+file. A protected file requires its access code to open. No song audio is included, and distributing either format requires permission for the information and contents you share. The Android build uses Android platform and AndroidX software for audio, camera and interface features; commercial Auto-Tune software or third-party commercial song catalogs are not bundled, and no music is included.
 The Android app remains a pre-release project. An APK is not currently downloadable from our
 Android page
 ; no final build, signed distribution or Google Play listing is promised. Android-specific privacy details are in our

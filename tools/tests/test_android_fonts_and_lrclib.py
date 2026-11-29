@@ -45,28 +45,29 @@ class FontContractTests(unittest.TestCase):
         self.assertIn('activePaint.setTypeface(face)', source)
         self.assertIn('upcomingPaint.setTypeface(face)', source)
 
-    def test_picker_renders_actual_faces_and_restores_bundled_options(self):
+    def test_font_import_is_plain_file_picker(self):
         import json
         import re
-        picker = (JAVA / 'ui/components/KantaFontPicker.java').read_text()
-        # Every built-in row requests its real face and applies it to the sample.
-        self.assertIn('fonts.preview(entry.uri, face -> row.sample(face))', picker)
-        self.assertIn('sampleView.setTypeface(face)', picker)
-        self.assertIn('kanta.font.picker.row.', picker)
-        # Rows are real touch targets with accessible names.
-        self.assertIn('setMinimumHeight(dp(56))', picker)
-        self.assertIn('setContentDescription(name', picker)
         activity = (JAVA / 'MainActivity.java').read_text()
-        # Both editors open the same picker: lyrics chip row + interlude button.
-        self.assertIn('new ph.kanta.reborn.ui.components.KantaFontPicker', activity)
-        self.assertIn('selectBundledFont(fonts, uri, pickerView)', activity)
-        self.assertIn('previewLyricFont(entry.uri, entry.name, pickerView)', activity)
-        self.assertIn('fonts.bundledFonts(), true', activity)
-        # The interlude font control and the lyrics chip row both reach the picker.
+        # The bundled grid already lists every built-in face, so the import
+        # path is a plain file picker: no in-app font list on it.
+        chooser = activity.split('private void chooseLyricFont()', 1)[1].split('\n  }', 1)[0]
+        self.assertIn('Intent.ACTION_OPEN_DOCUMENT', chooser)
+        self.assertIn('FLAG_GRANT_PERSISTABLE_URI_PERMISSION', chooser)
+        self.assertIn('startActivityForResult(picker, IMPORT_LYRIC_FONT)', chooser)
+        self.assertNotIn('KantaFontPicker', activity)
+        self.assertNotIn('showLyricFontOptions', activity)
+        self.assertNotIn('chooseCustomLyricFont', activity)
+        # The picked file keeps its grant (the saved font must survive a
+        # restart) and is applied through the shared FontStore on the spot.
+        result = activity.split('else if (request == IMPORT_LYRIC_FONT', 1)[1].split('else if (request == VOICE)', 1)[0]
+        self.assertIn('takePersistableUriPermission(font', result)
+        self.assertIn('fonts.select(font, success ->', result)
+        self.assertIn('noteLyricsFontChanged()', result)
+        self.assertNotIn('FLAG_GRANT_WRITE_URI_PERMISSION', result)
+        # The grid's import chip and the interlude font button reach the same import.
         self.assertIn('() -> chooseLyricFont()', activity)
         self.assertIn('kanta.visuals.interlude.font', activity)
-        # The selection flow still runs the legacy two-step confirm for custom fonts.
-        self.assertIn('setPositiveButton("Use font"', activity)
         # Selecting a font refreshes the shared stage preview immediately.
         note = activity.split('private void noteLyricsFontChanged()', 1)[1].split('\n  }', 1)[0]
         self.assertIn('refreshVisualsPreview()', note)
@@ -82,8 +83,12 @@ class FontContractTests(unittest.TestCase):
         bundled = (JAVA / 'font/BundledLyricFonts.java').read_text()
         families = re.findall(r'new Option\("[a-z0-9-]+", "[^"]+", "([a-z0-9]+)"', bundled)
         self.assertTrue(families, "Bundled options must list font families")
-        self.assertGreaterEqual(len(families), 30,
-            "Every previously bundled option must remain selectable")
+        # The four redundant quick-pick faces (Anton, Sora, VT323, Lora) were
+        # removed at the owner's request; the rest of the set stays selectable.
+        for gone in ('anton', 'sora', 'vt323', 'lora'):
+            self.assertNotIn(gone, families, gone + ' must stay removed')
+        self.assertGreaterEqual(len(families), 25,
+            "Every remaining bundled option must stay selectable")
         for family in set(families):
             assets = provenance['families'].get(family, {})
             self.assertIn(family + '.ttf', assets, family + ' missing from provenance')
@@ -98,13 +103,15 @@ class FontContractTests(unittest.TestCase):
         self.assertIn('DocumentsContract.getDocumentId(parentUri)', scanner)
         self.assertIn('DocumentsContract.getDocumentId(dirUri)', scanner)
         activity = (JAVA / 'MainActivity.java').read_text()
-        permission = activity.split('else if (request == LYRIC_FONT_FOLDER', 1)[1].split('else if (request == VOICE)', 1)[0]
-        self.assertIn('data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION', permission)
-        self.assertIn('if (grants == 0) throw new SecurityException()', permission)
-        self.assertIn('takePersistableUriPermission(root, Intent.FLAG_GRANT_READ_URI_PERMISSION)', permission)
-        self.assertLess(permission.index('if (grants == 0)'), permission.index('takePersistableUriPermission'))
+        # The import keeps the read grant so the persisted font uri survives a
+        # restart; it never asks for write access to the user's font file.
+        permission = activity.split('else if (request == IMPORT_LYRIC_FONT', 1)[1].split('else if (request == VOICE)', 1)[0]
+        self.assertIn('takePersistableUriPermission(font, Intent.FLAG_GRANT_READ_URI_PERMISSION)', permission)
         self.assertNotIn('FLAG_GRANT_WRITE_URI_PERMISSION', permission)
-        self.assertIn('fonts.discover(root, entries ->', activity)
+        # FontStore still decodes provider fonts through the bounded temp-file path.
+        font_store = (JAVA / 'font/FontStore.java').read_text()
+        self.assertIn('public void discover(Uri root,', font_store)
+        self.assertIn('new Typeface.Builder(temporary).build()', font_store)
         my_set = activity.split('private void mySet()', 1)[1].split('\n  }', 1)[0]
         visuals = activity.split('private void addStageVisualControls(', 1)[1].split('\n  }', 1)[0]
         settings = activity.split('private void control()', 1)[1].split('\n  }', 1)[0]

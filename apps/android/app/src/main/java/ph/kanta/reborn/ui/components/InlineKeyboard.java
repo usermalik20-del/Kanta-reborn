@@ -74,6 +74,11 @@ public final class InlineKeyboard extends LinearLayout {
 
   private final float density;
   private final ArrayList<LinearLayout> rows = new ArrayList<>();
+  private final ArrayList<LinearLayout> digitRows = new ArrayList<>();
+  private final ArrayList<LinearLayout> letterRows = new ArrayList<>();
+  private Button spaceKey;
+  private boolean numbersMode;
+  private boolean compact;
   private Consumer<String> keyFeedback = key -> {};
 
   public InlineKeyboard(Context context, Listener listener) {
@@ -84,17 +89,17 @@ public final class InlineKeyboard extends LinearLayout {
     setPadding(dp(5), dp(6), dp(5), dp(6));
 
     // The reference repeats 4; use five equal columns and one button per digit.
-    digits(row(), "12345", listener, Tone.RED, Tone.ORANGE, Tone.YELLOW, Tone.GREEN, Tone.CYAN);
-    digits(row(), "67890", listener, Tone.VIOLET, Tone.RED_ORANGE, Tone.AMBER, Tone.LIME, Tone.TEAL);
+    digits(digitRow(), "12345", listener, Tone.RED, Tone.ORANGE, Tone.YELLOW, Tone.GREEN, Tone.CYAN);
+    digits(digitRow(), "67890", listener, Tone.VIOLET, Tone.RED_ORANGE, Tone.AMBER, Tone.LIME, Tone.TEAL);
 
-    letters(row(), "qwertyuiop", 3, 3, listener);
+    letters(letterRow(), "qwertyuiop", 3, 3, listener);
 
-    LinearLayout middle = row();
+    LinearLayout middle = letterRow();
     space(middle, .5f);
     letters(middle, "asdfghjkl", 3, 2, listener);
     space(middle, .5f);
 
-    LinearLayout lower = row();
+    LinearLayout lower = letterRow();
     space(lower, 1);
     letters(lower, "zxcvbnm", 2, 3, listener);
     addKey(lower, context.getString(R.string.keyboard_delete_short),
@@ -108,8 +113,16 @@ public final class InlineKeyboard extends LinearLayout {
     addAdjustments(actions, R.string.stage_key_short, "key", true, R.string.stage_key_lower,
         R.string.stage_key_raise, listener::onKeyStep);
     String spaceLabel = context.getString(R.string.keyboard_space);
-    addKey(actions, spaceLabel, spaceLabel, "space", 4.3f, Tone.SPACE, 14, 0,
-        () -> listener.onText(" "));
+    // Space doubles as backspace in number mode, where a space would be noise.
+    addKey(actions, spaceLabel, spaceLabel, "space", 4.3f, Tone.SPACE, 14, 0, () -> {
+      if (numbersMode) {
+        keyFeedback.accept("delete");
+        listener.onBackspace();
+      } else {
+        listener.onText(" ");
+      }
+    });
+    spaceKey = (Button) actions.findViewWithTag("kanta.keyboard.space");
     addAdjustments(actions, R.string.stage_tempo_short, "tempo", false, R.string.stage_tempo_slower,
         R.string.stage_tempo_faster, listener::onTempoStep);
   }
@@ -121,20 +134,33 @@ public final class InlineKeyboard extends LinearLayout {
   /** Fills spare height by growing the rows instead of leaving a band below the keys. */
   @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
     super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-    if (stretched || MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.EXACTLY) return;
-    int given = MeasureSpec.getSize(heightMeasureSpec);
-    int spare = given - getMeasuredHeight();
-    int rowCount = getChildCount();
+    if (stretched) return;
+    int mode = MeasureSpec.getMode(heightMeasureSpec);
+    if (mode == MeasureSpec.UNSPECIFIED) return;
+    int natural = getMeasuredHeight();
+    // The keyboard keeps the full key set's footprint (capped by the parent).
+    // In a mode where rows are hidden, the visible rows stretch to fill it,
+    // so toggling 123/ABC never collapses the keypad or leaves dead space.
+    int full = rows.size() * dp(compact ? COMPACT_ROW_HEIGHT_DP : ROW_HEIGHT_DP)
+        + getPaddingTop() + getPaddingBottom();
+    int target = mode == MeasureSpec.EXACTLY
+        ? MeasureSpec.getSize(heightMeasureSpec)
+        : Math.min(MeasureSpec.getSize(heightMeasureSpec), Math.max(full, natural));
+    int spare = target - natural;
+    int rowCount = 0;
+    for (int i = 0; i < getChildCount(); i++)
+      if (getChildAt(i).getVisibility() == VISIBLE) rowCount++;
     if (spare < dp(12) || rowCount == 0) return;
     int grow = spare / rowCount;
-    for (int i = 0; i < rowCount; i++) {
+    for (int i = 0; i < getChildCount(); i++) {
       LinearLayout row = (LinearLayout) getChildAt(i);
+      if (row.getVisibility() != VISIBLE) continue;
       LayoutParams params = (LayoutParams) row.getLayoutParams();
       params.height += grow;
       row.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY),
           MeasureSpec.makeMeasureSpec(params.height, MeasureSpec.EXACTLY));
     }
-    setMeasuredDimension(getMeasuredWidth(), given);
+    setMeasuredDimension(getMeasuredWidth(), target);
     stretched = true;
   }
 
@@ -145,6 +171,7 @@ public final class InlineKeyboard extends LinearLayout {
   }
 
   public void setCompact(boolean compact) {
+    this.compact = compact;
     for (LinearLayout row : rows) {
       row.getLayoutParams().height = dp(compact ? COMPACT_ROW_HEIGHT_DP : ROW_HEIGHT_DP);
     }
@@ -173,6 +200,40 @@ public final class InlineKeyboard extends LinearLayout {
     addView(row, new LayoutParams(-1, dp(ROW_HEIGHT_DP), 1));
     rows.add(row);
     return row;
+  }
+
+  private LinearLayout digitRow() {
+    LinearLayout row = row();
+    digitRows.add(row);
+    return row;
+  }
+
+  private LinearLayout letterRow() {
+    LinearLayout row = row();
+    letterRows.add(row);
+    return row;
+  }
+
+  /**
+   * Numbers mode keeps only the number pad (plus the Space/KEY/TEMPO row, where
+   * Space becomes backspace); letters mode keeps the full QWERTY without the pad.
+   * Hiding half the rows is what gives each key its size back.
+   */
+  public void setKeyMode(boolean numbers) {
+    numbersMode = numbers;
+    for (LinearLayout digit : digitRows) digit.setVisibility(numbers ? VISIBLE : GONE);
+    for (LinearLayout letters : letterRows) letters.setVisibility(numbers ? GONE : VISIBLE);
+    if (spaceKey != null) {
+      spaceKey.setText(getContext().getString(numbers
+          ? R.string.keyboard_delete_short : R.string.keyboard_space));
+      spaceKey.setContentDescription(getContext().getString(numbers
+          ? R.string.keyboard_delete : R.string.keyboard_space));
+    }
+    // Back to natural first, then onMeasure stretches the visible set.
+    for (LinearLayout row : rows)
+      row.getLayoutParams().height = dp(compact ? COMPACT_ROW_HEIGHT_DP : ROW_HEIGHT_DP);
+    stretched = false;
+    requestLayout();
   }
 
   private void addAdjustments(LinearLayout row, int title, String tag, boolean labelLast, int lower,

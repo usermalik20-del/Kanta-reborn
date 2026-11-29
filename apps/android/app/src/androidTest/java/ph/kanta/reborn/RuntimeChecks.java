@@ -694,29 +694,25 @@ public final class RuntimeChecks extends Instrumentation {
               && importResult.failed == 1
               && isolated.songs().size() == 2,
           "SAF partial import or SoundFont selection");
+      // No bundled SoundFonts ship in the APK: the imported bank is the only
+      // inventory entry, and importing it made it the active bank.
       check(
-          !isolated.soundFontName().equals("KANTA original tone"),
-          "SoundFont override not retained");
-      check(
-          isolated.soundFonts().size() == 4
-              && isolated.soundFonts().stream().anyMatch(value -> value.fileName.equals("kanta-tone.sf2"))
-              && isolated.soundFonts().stream().anyMatch(value -> value.fileName.equals(isolated.soundFont().getName()))
-              && isolated.soundFonts().stream().anyMatch(value -> value.fileName.equals("kanta_reborn_karaokelive_gm_v3.sf2"))
-              && isolated.soundFonts().stream().anyMatch(value -> value.fileName.equals("kanta_reborn_livestage_gm_v2.sf2")),
-          "Imported and bundled SoundFonts are not discoverable");
+          !isolated.soundFontName().isEmpty()
+              && isolated.soundFont() != null,
+          "Imported SoundFont did not become active");
       String importedBank = isolated.soundFont().getName();
-      isolated.selectSoundFont("kanta-tone.sf2");
       check(
-          isolated.soundFont().getName().equals("kanta-tone.sf2")
-              && isolated.soundFontName().equals("KANTA original tone"),
-          "Bundled SoundFont could not be selected");
+          isolated.soundFonts().size() == 1
+              && isolated.soundFonts().stream().anyMatch(value -> value.fileName.equals(importedBank)),
+          "Imported SoundFont is not discoverable or a phantom bank remained");
       isolated.selectSoundFont(importedBank);
       LibraryRepository reloadedBanks =
           new LibraryRepository(getTargetContext().createDeviceProtectedStorageContext());
       reloadedBanks.load();
       check(
-          reloadedBanks.soundFont().getName().equals(importedBank)
-              && reloadedBanks.soundFonts().size() == 4,
+          reloadedBanks.soundFont() != null
+              && reloadedBanks.soundFont().getName().equals(importedBank)
+              && reloadedBanks.soundFonts().size() == 1,
           "Active SoundFont selection or inventory did not survive reload");
       check(
           isolated.songs().stream().anyMatch(value -> !value.starter && value.fileName.endsWith(".mid")),
@@ -736,7 +732,7 @@ public final class RuntimeChecks extends Instrumentation {
       }
       runOnMainSync(() -> session.importSongs(files));
       await(
-          () -> !session.importing && session.songs.size() == 2 && session.soundFonts.size() == 4,
+          () -> !session.importing && session.songs.size() == 2 && session.soundFonts.size() == 1,
           "SessionController did not publish imported songs and SoundFonts");
       runOnMainSync(() -> openMenuGroup("intermission"));
       await(() -> activity.getWindow().getDecorView().findViewWithTag("kanta.legacy.intermission.back") != null,
@@ -771,20 +767,14 @@ public final class RuntimeChecks extends Instrumentation {
             "Presets folder CTA is missing or disabled");
       });
       capture("my-set-imported-library.png");
+      String activeBankLabel = isolated.soundFontName();
       runOnMainSync(
           () -> check(
               clickText(activity.getWindow().getDecorView(), "Use"),
               "SoundFont Use action was not visible/clickable"));
       await(
-          () -> session.soundFontName.equals("KANTA original tone"),
-          "SoundFont selector did not activate the bundled bank");
-      runOnMainSync(
-          () -> check(
-              clickText(activity.getWindow().getDecorView(), "Use"),
-              "Imported SoundFont Use action was not visible/clickable"));
-      await(
-          () -> !session.soundFontName.equals("KANTA original tone"),
-          "SoundFont selector did not reactivate the imported bank");
+          () -> session.soundFontName.equals(activeBankLabel),
+          "SoundFont selector did not activate the imported bank");
       capture("my-set-active-soundfont.png");
       runOnMainSync(() -> activity.getOnBackPressedDispatcher().onBackPressed());
       await(() -> activity.getWindow().getDecorView().findViewWithTag("kanta.group.settings") != null,
@@ -860,6 +850,7 @@ public final class RuntimeChecks extends Instrumentation {
               .findFirst()
               .orElseThrow(() -> new AssertionError("Missing fixture song"));
       StageMediaLibraryChecks.run(getTargetContext());
+      MusicSourceChecks.run(getTargetContext());
       StageMediaStore visualStore =
           new StageMediaStore(getTargetContext().createDeviceProtectedStorageContext());
       visualStore.load();
@@ -877,14 +868,9 @@ public final class RuntimeChecks extends Instrumentation {
       StageMediaStore reloadedVisuals =
           new StageMediaStore(getTargetContext().createDeviceProtectedStorageContext());
       check(reloadedVisuals.load().kind.equals("photo"), "Visual selection did not persist");
-      try (InputStream original =
-          getTargetContext().getContentResolver().openInputStream(FixtureProvider.file("photo"))) {
-        check(
-            java.util.Arrays.equals(
-                readFixture(original), java.nio.file.Files.readAllBytes(photo.photo.toPath())),
-            "Photo source bytes changed");
-      }
-      android.graphics.Bitmap decoded = StageMediaStore.displayPhoto(photo.photo);
+      check(FixtureProvider.file("photo").equals(photo.photo.uri) && photo.photo.ownedFile == null,
+          "Photo source was copied instead of linked");
+      android.graphics.Bitmap decoded = StageMediaStore.displayPhoto(getTargetContext(), photo.photo);
       check(decoded.getWidth() == 80 && decoded.getHeight() == 60, "Photo display decode failed");
       decoded.recycle();
       boolean rejectedPhoto = false;
@@ -898,13 +884,8 @@ public final class RuntimeChecks extends Instrumentation {
           "Invalid photo replaced the saved image");
       StageMediaStore.Selection savedVideo =
           visualStore.importMedia(FixtureProvider.file("video"), true, () -> false);
-      try (InputStream original =
-          getTargetContext().getContentResolver().openInputStream(FixtureProvider.file("video"))) {
-        check(
-            java.util.Arrays.equals(
-                readFixture(original), java.nio.file.Files.readAllBytes(savedVideo.video.toPath())),
-            "Video source bytes changed");
-      }
+      check(FixtureProvider.file("video").equals(savedVideo.video.uri)
+          && savedVideo.video.ownedFile == null, "Video source was copied instead of linked");
       check(
           new StageMediaStore(getTargetContext().createDeviceProtectedStorageContext())
               .load()
@@ -956,7 +937,7 @@ public final class RuntimeChecks extends Instrumentation {
       check(
           state(
               () -> {
-                for (String name : new String[] {"Home", "More"}) {
+                for (String name : new String[] {"Home", "Imports", "More"}) {
                   View tab =
                       activity.getWindow().getDecorView().findViewWithTag("kanta.nav." + name);
                   android.graphics.Rect visible = new android.graphics.Rect();

@@ -19,13 +19,19 @@ class MenuFinishTest(unittest.TestCase):
         activity = (JAVA / 'MainActivity.java').read_text()
         home = (JAVA / 'ui/HomeScreen.java').read_text()
         self.assertIn('addStageRowAction(searchRow, R.string.stage_fullscreen', home)
-        self.assertIn('button.setText(controls ? context.getString(R.string.stage_controls) : "")', home)
+        # The controls action is icon-only: the word cost width the search pill
+        # needs for the ABC/123 key-mode toggle.
+        self.assertIn('button.setText("");', home)
+        self.assertIn('keyModeToggle.setTag("kanta.home.search.mode")', home)
+        self.assertIn('keyboard.setKeyMode(numbers)', home)
+        self.assertIn('R.string.keyboard_keypad_letters_label', home)
+        self.assertIn('R.string.keyboard_keypad_digits_label', home)
         self.assertIn('listener.onFullscreen()', home)
         # Camera and fullscreen are icon-only; the camera keeps its status dot.
         self.assertIn('refreshCameraIndicator()', activity)
         self.assertIn('R.string.stage_state_on : R.string.stage_state_off', activity)
         # Fullscreen follows the real search editor in the shared row, not on the video.
-        self.assertLess(home.index('searchRow.addView(searchInput, searchParams)'),
+        self.assertLess(home.index('searchRow.addView(searchPill, searchParams)'),
                         home.index('addStageRowAction(searchRow, R.string.stage_fullscreen'))
         chrome = activity.split('private void addStageChrome(', 1)[1].split('private void refreshStage', 1)[0]
         self.assertNotIn('"kanta.stage.fullscreen"', chrome)

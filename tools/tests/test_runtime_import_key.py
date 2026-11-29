@@ -83,7 +83,7 @@ class RuntimeImportKeyContractTests(unittest.TestCase):
                             "applicationIdSuffix '.privatelegacy'", 'Private legacy builds must not run in CI'):
             self.assertIn(requirement, gradle)
         activity = (JAVA / 'MainActivity.java').read_text()
-        self.assertIn('session.importKaraokeFolder(tree);', activity)
+        self.assertIn('session.importShubIdxSource(data.getData());', activity)
         self.assertNotIn('legacy-import-key.bin', activity)
         self.assertNotIn('fromPrivateAsset', activity)
 
@@ -125,17 +125,21 @@ class RuntimeImportKeyContractTests(unittest.TestCase):
         self.assertIn('session.drainLegacyManualKeyOffer()', activity)
         self.assertIn('offerManualLegacyKey()', activity)
 
-    def test_large_import_reports_progress_and_validates_file_roles(self):
+    def test_large_import_reads_containers_in_place_without_copies(self):
         importer = (JAVA / 'core/legacy/LegacyFileContainerImporter.java').read_text()
         for requirement in ('BiConsumer<Integer, Integer>', 'progress.accept(i, titles.size())',
-                            'progress.accept(titles.size(), titles.size())'):
+                            'progress.accept(titles.size(), titles.size())', 'interface Source'):
             self.assertIn(requirement, importer)
         controller = (JAVA / 'SessionController.java').read_text()
-        for requirement in ('copyLegacyUri(indexUri, index, 16L * 1024 * 1024, "IDX", "16 MiB", "first")',
-                            'copyLegacyUri(blobUri, blob, 1024L * 1024 * 1024L, "BLOB", "1 GiB", "second")',
-                            'That looks like the BLOB file. Select the IDX file first.',
-                            'if ("IDX".equals(role) && in.read()'):
-            self.assertIn(requirement, controller)
+        # The raw IDX/BLOB containers are streamed in place through provider descriptors;
+        # only decoded song output is written, so no copyLegacyUri remains.
+        self.assertIn('new LegacyUriSource(context, indexUri)', controller)
+        self.assertIn('new LegacyUriSource(context, blobUri)', controller)
+        self.assertIn('importPair(\n                    index, blob, new File(repository.media, "legacy-import")', controller)
+        self.assertNotIn('copyLegacyUri', controller)
+        source = (JAVA / 'LegacyUriSource.java').read_text()
+        for requirement in ('Os.pread', 'SEEK_END', 'implements LegacyFileContainerImporter.Source'):
+            self.assertIn(requirement, source)
         activity = (JAVA / 'MainActivity.java').read_text()
         self.assertIn('offerManualLegacyKey()', activity)
         self.assertIn('requestLegacyKey(', activity)

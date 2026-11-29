@@ -65,11 +65,19 @@ public class HomeScreen extends LinearLayout {
   private long songLookupDeadline, songLookupGeneration;
   private String previousSearchText = "";
   private InlineKeyboard keyboard;
+  // While the Stage Controls / Party Pads tray is open the keypad is redundant
+  // (no search is being typed), so the tray takes that space instead.
+  private boolean controlsOpen;
   private java.util.function.Consumer<String> keyFeedback = ignored -> {};
   private boolean compact;
+  /** Pane viewport height; when set, Home never scrolls (the queue absorbs the slack). */
+  private int paneClamp = 0;
   private TextView queueHeading;
   private Button viewQueue;
   private EditText searchInput;
+  private TextView clearSearch;
+  private TextView keyModeToggle;
+  private boolean keyModeNumbers;
   private java.util.List<String> visibleReservations = java.util.Collections.emptyList();
   private int reservationCount = -1;
 
@@ -136,7 +144,46 @@ public class HomeScreen extends LinearLayout {
     LayoutParams searchParams = new LayoutParams(0, dp(40), 1f);
     searchParams.setMarginStart(dp(12));
     searchParams.setMarginEnd(dp(12));
-    searchRow.addView(searchInput, searchParams);
+    LinearLayout searchPill = new LinearLayout(context);
+    searchPill.setGravity(Gravity.CENTER_VERTICAL);
+    searchPill.setBackground(searchInput.getBackground());
+    searchInput.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+    searchPill.addView(searchInput, new LayoutParams(0, -1, 1));
+    clearSearch = new TextView(context);
+    clearSearch.setText("×");
+    clearSearch.setTextSize(22);
+    clearSearch.setTextColor(KantaTheme.TEXT_PRIMARY);
+    clearSearch.setGravity(Gravity.CENTER);
+    clearSearch.setMinWidth(0);
+    clearSearch.setMinimumWidth(0);
+    clearSearch.setMinHeight(0);
+    clearSearch.setMinimumHeight(0);
+    clearSearch.setFocusable(true);
+    clearSearch.setContentDescription(context.getString(R.string.stage_search_description).replace("Search", "Clear"));
+    clearSearch.setTag("kanta.stage.song-action.clear-search");
+    clearSearch.setOnClickListener(v -> {
+      clearSearchText();
+      searchInput.requestFocus();
+    });
+    clearSearch.setVisibility(searchInput.getText().length() == 0 ? GONE : VISIBLE);
+    searchPill.addView(clearSearch, new LayoutParams(dp(40), -1));
+    keyModeToggle = new TextView(context);
+    keyModeToggle.setText(context.getString(R.string.keyboard_keypad_digits_label));
+    keyModeToggle.setTextSize(13);
+    keyModeToggle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+    keyModeToggle.setTextColor(KantaTheme.TEXT_PRIMARY);
+    keyModeToggle.setGravity(Gravity.CENTER);
+    keyModeToggle.setMinWidth(0);
+    keyModeToggle.setMinimumWidth(0);
+    keyModeToggle.setMinHeight(0);
+    keyModeToggle.setMinimumHeight(0);
+    keyModeToggle.setFocusable(true);
+    keyModeToggle.setContentDescription(
+        context.getString(R.string.keyboard_keypad_digits_description));
+    keyModeToggle.setTag("kanta.home.search.mode");
+    keyModeToggle.setOnClickListener(v -> setKeyModeNumbers(!keyModeNumbers));
+    searchPill.addView(keyModeToggle, new LayoutParams(dp(40), -1));
+    searchRow.addView(searchPill, searchParams);
     // Reopen expired results on an explicit tap/focus, never by replacing editor text.
     searchInput.setOnClickListener(v -> reopenSearchFromEditor());
     searchInput.setOnFocusChangeListener((v, focused) -> {
@@ -248,6 +295,7 @@ public class HomeScreen extends LinearLayout {
     });
     keyboard.setTag("kanta.home.keyboard");
     addView(keyboard, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    setKeyModeNumbers(false);
 
     searchInput.addTextChangedListener(new android.text.TextWatcher() {
       public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -256,6 +304,7 @@ public class HomeScreen extends LinearLayout {
         String typed = e.toString();
         boolean changed = !typed.equals(previousSearchText);
         previousSearchText = typed;
+        clearSearch.setVisibility(typed.isEmpty() ? GONE : VISIBLE);
         if (changed && !restoringSearchText) {
           beginSongLookup();
           if (listener != null) listener.onSearchQueryChanged(typed);
@@ -269,7 +318,41 @@ public class HomeScreen extends LinearLayout {
     searchInput.requestFocus();
   }
 
+  /** Switches the keypad between the number pad and the letter rows. */
+  public void setKeyModeNumbers(boolean numbers) {
+    if (keyboard == null) return;
+    keyModeNumbers = numbers;
+    keyboard.setKeyMode(numbers);
+    keyModeToggle.setText(context.getString(numbers
+        ? R.string.keyboard_keypad_letters_label : R.string.keyboard_keypad_digits_label));
+    keyModeToggle.setContentDescription(context.getString(numbers
+        ? R.string.keyboard_keypad_letters_description
+        : R.string.keyboard_keypad_digits_description));
+  }
+
+  /** Pin the search, transport and keypad in the pane so the keypad never scrolls off. */
+  public void setPaneClamp(int heightPx) {
+    if (heightPx != paneClamp) { paneClamp = Math.max(0, heightPx); requestLayout(); }
+  }
+
+  /**
+   * Hides the keypad while the Stage Controls / Party Pads tray is open so the
+   * tray and its contents own the pane; the search and transport rows stay.
+   */
+  public void setControlsOpen(boolean open) {
+    if (controlsOpen == open) return;
+    controlsOpen = open;
+    applyKeyboardVisibility();
+  }
+
+  private void applyKeyboardVisibility() {
+    boolean landscape = getResources().getConfiguration().orientation
+        == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    keyboard.setVisibility(controlsOpen || (fullscreenLandscape && landscape) ? GONE : VISIBLE);
+  }
+
   @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+    if (paneClamp > 0) heightMeasureSpec = MeasureSpec.makeMeasureSpec(paneClamp, MeasureSpec.AT_MOST);
     boolean landscape = getResources().getConfiguration().orientation
         == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
     // Landscape already presents the Stage's Up next ticker; omit the duplicate queue card.
@@ -281,7 +364,7 @@ public class HomeScreen extends LinearLayout {
     int paneWidth = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
     int widthCap = dp(LANDSCAPE_KEYBOARD_MAX_WIDTH_DP);
     keyboardParams.width = landscape && paneWidth > widthCap ? widthCap : LayoutParams.MATCH_PARENT;
-    keyboard.setVisibility(fullscreenLandscape && landscape ? GONE : VISIBLE);
+    applyKeyboardVisibility();
     // queuePanel already has weight 1 in layout params
 
     boolean shortLandscape = CompactLandscape.applies(this, heightMeasureSpec);
@@ -328,7 +411,8 @@ public class HomeScreen extends LinearLayout {
       View.OnClickListener action) {
     Button button = new Button(context);
     boolean controls = "kanta.stage.controls".equals(tag);
-    button.setText(controls ? context.getString(R.string.stage_controls) : "");
+    // Icon-only: the word cost width the search pill needs for the mode toggle.
+    button.setText("");
     button.setAllCaps(false);
     button.setTextSize(14);
     button.setTextColor(KantaTheme.TEXT_PRIMARY);
@@ -346,7 +430,7 @@ public class HomeScreen extends LinearLayout {
     int size = dp(22);
     iconDrawable.setBounds(0, 0, size, size);
     button.setCompoundDrawablesRelative(iconDrawable, null, null, null);
-    button.setCompoundDrawablePadding(controls ? dp(4) : 0);
+    button.setCompoundDrawablePadding(0);
     if (!controls) button.setPaddingRelative(dp(9), 0, dp(9), 0);
     button.setContentDescription(context.getString(description));
     button.setTag(tag);
@@ -518,9 +602,8 @@ public class HomeScreen extends LinearLayout {
       LinearLayout result = new LinearLayout(context);
       result.setBackgroundColor(0);
       result.setGravity(Gravity.CENTER_VERTICAL);
-      String matchLabel = song.artist == null || song.artist.isEmpty()
-          ? song.code + " · " + song.title
-          : song.code + " · " + song.title + " · " + song.artist;
+      String matchLabel = (song.code.isEmpty() ? "" : song.code + " · ") + song.title
+          + (song.artist == null || song.artist.isEmpty() ? "" : " · " + song.artist);
       TextView title = reservationText(matchLabel);
       title.setMaxLines(2);
       title.setTextColor(KantaTheme.TEXT_PRIMARY);

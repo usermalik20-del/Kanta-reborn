@@ -114,7 +114,7 @@ jobs:
       - name: Native SoundFont sanitizer regression
         run: |
           cc -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer apps/android/tests/soundfont-test.c -lm -o /tmp/kanta-soundfont-test
-          /tmp/kanta-soundfont-test apps/android/app/src/main/assets/starter/kanta-tone.sf2
+          /tmp/kanta-soundfont-test apps/android/tests/fixtures/kanta-tone.sf2
       - name: Build debug and unsigned release, lint and domain regression tests
         id: build_debug
         working-directory: apps/android

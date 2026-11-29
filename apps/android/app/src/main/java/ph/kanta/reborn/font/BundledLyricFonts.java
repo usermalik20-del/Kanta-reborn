@@ -81,7 +81,6 @@ final class BundledLyricFonts {
   static final List<Option> OPTIONS = Collections.unmodifiableList(Arrays.asList(
       new Option("alegreya-regular", "Alegreya", "alegreya", 400),
       new Option("alegreya-bold", "Alegreya Bold", "alegreya", 700),
-      new Option("anton-regular", "Anton", "anton", 0),
       new Option("bebasneue-regular", "Bebas Neue", "bebasneue", 0),
       new Option("bitter-regular", "Bitter", "bitter", 400),
       new Option("bitter-bold", "Bitter Bold", "bitter", 700),
@@ -95,8 +94,6 @@ final class BundledLyricFonts {
       new Option("fraunces-bold", "Fraunces Bold", "fraunces", 700),
       new Option("lexend-regular", "Lexend", "lexend", 400),
       new Option("lexend-semibold", "Lexend Semibold", "lexend", 600),
-      new Option("lora-regular", "Lora", "lora", 400),
-      new Option("lora-bold", "Lora Bold", "lora", 700),
       new Option("manrope-regular", "Manrope", "manrope", 400),
       new Option("manrope-extrabold", "Manrope Extra Bold", "manrope", 800),
       new Option("nunito-regular", "Nunito", "nunito", 400),
@@ -107,9 +104,7 @@ final class BundledLyricFonts {
       new Option("outfit-bold", "Outfit Bold", "outfit", 700),
       new Option("playfairdisplay-regular", "Playfair Display", "playfairdisplay", 400),
       new Option("robotocondensed-regular", "Roboto Condensed", "robotocondensed", 400),
-      new Option("sora-regular", "Sora", "sora", 400),
-      new Option("spacegrotesk-regular", "Space Grotesk", "spacegrotesk", 400),
-      new Option("vt323-regular", "VT323", "vt323", 0)));
+      new Option("spacegrotesk-regular", "Space Grotesk", "spacegrotesk", 400)));
 
   static Typeface load(Context context, Uri uri) {
     for (Option option : OPTIONS) {

@@ -20,6 +20,7 @@ int main(int argc, char** argv) {
     assert(data != MAP_FAILED);
     close(fd);
     size_t frames = sf_validate(data, size);
+    assert(kanta_sf_validate_file(argv[1]));
     printf("file_bytes=%zu validated_frames=%zu\n", size, frames);
     assert(frames > 1); /* This bounded probe is PCM-only, not an SF3 decode test. */
     assert(!sf_validate(data, size - 1));

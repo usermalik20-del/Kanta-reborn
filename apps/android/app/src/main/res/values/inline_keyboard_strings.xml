@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="keyboard_delete_short">DEL</string>
+    <string name="keyboard_keypad_digits_label">123</string>
+    <string name="keyboard_keypad_letters_label">ABC</string>
+    <string name="keyboard_keypad_digits_description">Show number pad</string>
+    <string name="keyboard_keypad_letters_description">Show letters</string>
     <string name="keyboard_delete">Delete one character</string>
     <string name="keyboard_space">Space</string>
 </resources>

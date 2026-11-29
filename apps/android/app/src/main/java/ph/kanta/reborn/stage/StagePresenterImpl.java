@@ -691,7 +691,7 @@ public final class StagePresenterImpl extends FrameLayout
     // never clobber a live preview during the 100ms refresh tick.
     backgroundStage.setDimAlpha(session.stageDimAlpha() / 100f);
     backgroundStage.setBlurDp(session.stageBlurDp());
-    java.util.List<java.io.File> slides =
+    java.util.List<ph.kanta.reborn.StageMediaSource> slides =
         session.stageSlideshow() ? session.slideshowPhotoFiles() : null;
     boolean slideshow = slides != null && slides.size() >= 2
         && !"camera".equals(session.stageKind()) && !session.cameraPreviewEnabled();
@@ -729,13 +729,14 @@ public final class StagePresenterImpl extends FrameLayout
     lyricStage.setStyle(new StageStyle(
         session.lyricActiveColor(), session.lyricUpcomingOpacity(), session.lyricAllCaps(),
         session.lyricBold(), session.lyricOutline(), session.lyricAlignment(),
-        session.lyricShowUpcoming() && !"multi".equals(session.lyricLines()),
+        true,
         session.lyricShowTitle(), songTitleHeader(styleSong),
         session.interludeTextColor(), session.interludeAnimation(),
         session.interludeTextSizeSp(), session.interludeImageScale(),
         session.interludeImagePlacement(), session.lyricOffsetForCurrentSong(),
         session.interludeGlow(), session.interludeShadowDp(),
-        session.interludeMarqueeSpeed(), session.interludeMarqueeDir()));
+        session.interludeMarqueeSpeed(), session.interludeMarqueeDir(),
+        session.lyricSizeScale()));
     interludeVideoHost.sync();
     lyricStage.setSafeZonePercent(session.safeZonePercent());
     setOledArmed(session.oledShift());

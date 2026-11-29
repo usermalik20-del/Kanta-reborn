@@ -38,11 +38,12 @@ public final class LyricStage extends View {
   private final Paint scrimPaint;
   private StageStyle style = new StageStyle(0xFFFFFFFF, 0.8f, false, true, 1, "center", true,
       false, "", 0xFFFFFFFF, "static", 0, 1f, "above", 0,
-      false, 0, 1, "rtl");
+      false, 0, 1, "rtl", 1f);
   private static final long LINE_FADE_MS = 450;
   private StageLyricLayout ghostLyrics;
   private float ghostX, ghostY, lastX, lastY;
   private long fadeStartMs = -1;
+  private long fadeMs = LINE_FADE_MS;
   private long countdownFadeStartMs = -1;
   private long countdownFadeDurationMs = 0;
 
@@ -261,16 +262,27 @@ public final class LyricStage extends View {
         ghostLyrics = visibleLyrics;
         ghostX = lastX;
         ghostY = lastY;
+        // The dissolve finishes inside this line's own life: on fast-paced
+        // songs the previous pair would still be visible when the next pair
+        // starts fading in, so the text ghosts. 60% of the remaining time,
+        // clamped to the normal fade, keeps every line fully opaque at some
+        // point without ever overlapping the previous one.
+        long nextMs = index + 1 < cues.length ? cues[index + 1].milliseconds : Long.MAX_VALUE;
+        long remaining = nextMs - position;
+        fadeMs = remaining <= 0 ? 80L : Math.min(LINE_FADE_MS, Math.max(80L, remaining * 3 / 5));
         fadeStartMs = now;
       }
       interludeDirty = false;
       currentLineIndex = index;
-      MidiLyrics.Cue next = style.showUpcoming
-          && Math.max(0, index) + 1 < cues.length
+      // Two rows are always present: the sung line and the next line, in fixed rows.
+      // While the standby interlude owns the stage it is the only display: no lyric
+      // line (current or upcoming) shares the screen with it. The lyrics take over
+      // from the first cue.
+      MidiLyrics.Cue next = interlude ? null : Math.max(0, index) + 1 < cues.length
           ? cues[Math.max(0, index) + 1] : null;
       float size = interlude && style.interludeSizeSp > 0
           ? style.interludeSizeSp * getResources().getDisplayMetrics().scaledDensity
-          : StageLyricLayout.preferredSize(getResources(), getWidth(), false);
+          : StageLyricLayout.preferredSize(getResources(), getWidth(), false) * style.lyricSizeScale;
       activePaint.setTextSize(size);
       TextPaint preview = next != null && next.echo ? echoPaint : upcomingPaint;
       // The next line renders at the same size as the sung line so the two-line
@@ -297,7 +309,7 @@ public final class LyricStage extends View {
     lastY = y;
     final float drawX = x, drawY = y;
     long fadeAge = fadeStartMs >= 0 ? now - fadeStartMs : Long.MAX_VALUE;
-    float fadeIn = fadeAge < LINE_FADE_MS ? fadeAge / (float) LINE_FADE_MS : 1f;
+    float fadeIn = fadeAge < fadeMs ? fadeAge / (float) fadeMs : 1f;
     if (interlude && interludeImage != null && !interludeImage.isRecycled()) {
       withAlpha(canvas, interludeAlpha, () -> {
         if ("background".equals(style.imagePlacement)) {
@@ -333,7 +345,7 @@ public final class LyricStage extends View {
       });
     }
     if (ghostLyrics != null) {
-      if (fadeAge >= LINE_FADE_MS) {
+      if (fadeAge >= fadeMs) {
         ghostLyrics = null;
         fadeStartMs = -1;
       } else {

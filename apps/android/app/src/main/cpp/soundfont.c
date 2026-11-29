@@ -111,9 +111,25 @@ static void* bounded_realloc(void* value, size_t bytes) {
 
 struct kanta_soundfont { tsf* synth; };
 
+int kanta_sf_validate_file(const char* path) {
+    struct stat info;
+    if (!path || stat(path, &info) || !S_ISREG(info.st_mode) || info.st_size < 12
+        || (uintmax_t)info.st_size > SIZE_MAX) return 0;
+    size_t size = (size_t)info.st_size;
+    int descriptor = open(path, O_RDONLY | O_CLOEXEC);
+    if (descriptor < 0) return 0;
+    void* mapped = mmap(NULL, size, PROT_READ, MAP_PRIVATE, descriptor, 0);
+    close(descriptor);
+    if (mapped == MAP_FAILED) return 0;
+    size_t valid = sf_validate((const unsigned char*)mapped, size);
+    munmap(mapped, size);
+    return valid != 0;
+}
+
 kanta_soundfont* kanta_sf_open(const char* path) {
     struct stat info;
-    if (!path || stat(path, &info) || !S_ISREG(info.st_mode) || info.st_size < 12) {
+    if (!path || stat(path, &info) || !S_ISREG(info.st_mode) || info.st_size < 12
+        || (uintmax_t)info.st_size > SIZE_MAX) {
         s_last_open_reason = KANTA_SF_OPEN_UNREADABLE;
         return NULL;
     }

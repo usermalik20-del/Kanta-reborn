@@ -230,6 +230,42 @@ public final class ShubIndexProbe {
     return Collections.unmodifiableList(records);
   }
 
+  /**
+   * The per-song artist index carried in the low 16 bits of a title record's first
+   * opaque word; verified against real community Shub indexes where every value lands
+   * inside the kind-5 singer table (e.g. 'Changes' -&gt; '2pac'). Returns -1 when the
+   * low half is empty.
+   */
+  public static int artistIndex(long opaqueA) {
+    long low = opaqueA & 0xffffL;
+    return low < 0 || low > 0xffff ? -1 : (int) low;
+  }
+
+  /**
+   * The complete kind-5 singer table in metadata-record order; {@link #artistIndex}
+   * reads titles into this list. Walks the whole table (no sample cap) so a large
+   * community index maps every song to its singer.
+   */
+  public static List<String> decodeArtistTable(byte[] data) {
+    if (data == null) return Collections.emptyList();
+    long[] header = readHeaderWords(data, HEADER_WORD_COUNT);
+    long candidate = header.length > CANDIDATE_WORD_INDEX ? header[CANDIDATE_WORD_INDEX] : -1L;
+    if (candidate < 0 || candidate >= data.length) return Collections.emptyList();
+    ArrayList<String> artists = new ArrayList<>();
+    int offset = (int) candidate;
+    while (offset + 2 <= data.length) {
+      int kind = data[offset] & 0xFF;
+      if (kind == 1) break;
+      int prefixLength = metadataPrefixLength(kind);
+      if (prefixLength < 0) break;
+      int totalLength = data[offset + 1] & 0xFF;
+      if (totalLength < prefixLength || totalLength <= 0 || offset + totalLength > data.length) break;
+      if (kind == 5) artists.add(decodeText(data, offset + prefixLength, offset + totalLength));
+      offset += totalLength;
+    }
+    return Collections.unmodifiableList(artists);
+  }
+
   /** Decodes one kind-9 keypad number per title in the verified tagged layout. */
   public static int[] keypadNumbers(long[] titleBlocks, long[] trailingWords) {
     if (titleBlocks.length == 0 || titleBlocks.length != trailingWords.length) return new int[0];

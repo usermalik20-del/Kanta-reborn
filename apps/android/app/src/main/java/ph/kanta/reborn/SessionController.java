@@ -56,7 +56,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   final ExecutorService folderWorker = Executors.newSingleThreadExecutor();
   final java.util.concurrent.atomic.AtomicBoolean importCancelled =
       new java.util.concurrent.atomic.AtomicBoolean();
-  private File selectedSoundFont;
+  private SoundFontSource selectedSoundFont;
   final Handler main = new Handler(Looper.getMainLooper());
   final Context context;
   android.graphics.Bitmap scenic;
@@ -86,7 +86,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   boolean stageReady, startupAudioPrepared, startupLibraryFailed;
   boolean cameraPreviewEnabled;
   String stageKind = "scenic";
-  File stageVideo;
+  StageMediaSource stageVideo;
   long visualGeneration;
   private long stageRequest;
   private boolean choosingStage;
@@ -96,16 +96,150 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   private android.graphics.Bitmap manualStagePhoto;
 
   private static final class PreparedStageVisual {
-    final File file;
+    final StageMediaSource file;
     final android.graphics.Bitmap photo;
 
-    PreparedStageVisual(File file, android.graphics.Bitmap photo) {
+    PreparedStageVisual(StageMediaSource file, android.graphics.Bitmap photo) {
       this.file = file;
       this.photo = photo;
     }
   }
   long visualEpoch = android.os.SystemClock.elapsedRealtime();
   public List<Song> songs = Collections.emptyList();
+  private boolean switchingSource;
+
+  List<ph.kanta.reborn.core.MusicSource> musicSources() {
+    return repository == null ? Collections.emptyList() : repository.musicSources();
+  }
+
+  String songFormat(Song song) { return repository.songFormat(song); }
+
+  boolean defaultSourceActive() {
+    for (ph.kanta.reborn.core.MusicSource source : musicSources())
+      if (source.isActive) return ph.kanta.reborn.core.MusicSource.DEFAULT.equals(source.id);
+    return true;
+  }
+
+  void activateMusicSource(String id) { changeMusicSource(id, false); }
+  void deleteMusicSource(String id) { changeMusicSource(id, true); }
+
+  private void changeMusicSource(String id, boolean remove) {
+    if (!canRemoveLibraryContent() || assigningPad) return;
+    ph.kanta.reborn.core.MusicSource target = null;
+    for (ph.kanta.reborn.core.MusicSource source : musicSources())
+      if (source.id.equals(id)) target = source;
+    if (target == null || (!remove && target.isActive)
+        || (remove && ph.kanta.reborn.core.MusicSource.DEFAULT.equals(id))) return;
+    boolean reset = !remove || target.isActive;
+    if (remove) {
+      for (Song track : target.tracks) {
+        if (track.id.equals(loopSongId) || java.util.Arrays.asList(customPads).contains(track.id)) {
+          message = "Clear this folder's songs from Intermission and the party pads before removing it.";
+          publish(); return;
+        }
+      }
+    }
+    switchingSource = true;
+    if (reset) {
+      queue.clear();
+      played.clear();
+      stop(); // Invalidates pending decode/countdown as well as current playback.
+    }
+    publish();
+    io.execute(() -> {
+      String result;
+      try {
+        if (remove) repository.deleteSource(id); else repository.activateSource(id);
+        result = remove ? "Folder removed." : "Library loaded. Reserve queue cleared.";
+      } catch (Exception failure) {
+        result = "Could not change the library. Try again.";
+        // The in-memory queue was intentionally cleared; do not resurrect it on restart.
+        if (reset) try { repository.saveQueue(Collections.emptyList()); }
+        catch (Exception ignored) { diagnostics.record("Could not save cleared queue", ignored); }
+      }
+      List<Song> loaded = repository.songs();
+      List<LibraryRepository.SavedSet> sets = repository.sets();
+      String status = result;
+      main.post(() -> {
+        songs = loaded; savedSets = sets; switchingSource = false;
+        message = status; publish();
+      });
+    });
+  }
+
+  void importMusicSource(List<Uri> files, Uri tree) {
+    if (!canRemoveLibraryContent()) return;
+    importing = true; libraryImporting = true; importCancelled.set(false);
+    message = tree == null ? "Importing selected music…" : "Finding music in your folder…";
+    publish();
+    io.execute(() -> {
+      String status;
+      boolean success = false;
+      try {
+        List<Uri> selected = tree == null ? files
+            : DocumentTreeScanner.scan(context.getContentResolver(), tree, importCancelled::get);
+        String name = "Individual Imports";
+        if (tree != null) {
+          Uri document = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,
+              android.provider.DocumentsContract.getTreeDocumentId(tree));
+          name = repository.sourceDisplayName(document);
+        }
+        List<Uri> music = new ArrayList<>();
+        for (Uri uri : selected) {
+          if (repository.sourceDisplayName(uri).toLowerCase(java.util.Locale.ROOT)
+              .matches(".*\\.(mid|midi|kar|mp3)$")) music.add(uri);
+        }
+        if (music.isEmpty()) throw new java.io.IOException("No MIDI, KAR or MP3 files found.");
+        LibraryRepository.ImportBatchResult result = repository.importSource(music, name,
+            tree != null, importCancelled::get);
+        status = "Imported " + result.imported + " track(s), " + result.duplicates
+            + " already in this album, " + result.failed + " skipped. Select Loaded to use the album.";
+        success = result.failed == 0;
+      } catch (Exception failure) {
+        status = importCancelled.get() ? "Import cancelled." : "Import failed: " + failure.getMessage();
+      }
+      List<Song> loaded = repository.songs();
+      String resultMessage = status;
+      boolean completed = success;
+      main.post(() -> {
+        songs = loaded; importing = false; libraryImporting = false; message = resultMessage;
+        completeImportProgress(completed, resultMessage); publish();
+      });
+    });
+  }
+
+  void importSoundFontFile(Uri uri) {
+    if (!canRemoveLibraryContent()) return;
+    importing = true; importCancelled.set(false);
+    message = "Linking SoundFont…";
+    publish();
+    io.execute(() -> {
+      String status;
+      boolean success;
+      try {
+        LibraryRepository.ImportOutcome outcome = repository.importSoundFontFile(uri);
+        status = outcome.duplicate
+            ? "SoundFont already linked. It is now active."
+            : "SoundFont linked without copying. Playback depends on available memory.";
+        success = true;
+      } catch (Exception failure) {
+        status = importCancelled.get() ? "Import cancelled."
+            : "Could not link SoundFont: " + failure.getMessage();
+        success = false;
+      }
+      SoundFontSource bank = repository.soundFont();
+      String label = repository.soundFontName();
+      List<LibraryRepository.SoundFontEntry> banks = repository.soundFonts();
+      String resultMessage = status;
+      boolean completed = success;
+      main.post(() -> {
+        selectedSoundFont = bank; soundFontName = label; soundFonts = banks;
+        importing = false; message = resultMessage;
+        completeImportProgress(completed, resultMessage); publish();
+      });
+    });
+  }
+
   List<LibraryRepository.SavedSet> savedSets = Collections.emptyList();
   List<LibraryRepository.SoundFontEntry> soundFonts = Collections.emptyList();
   public List<MidiLyrics.Cue> lyrics = Collections.emptyList();
@@ -266,8 +400,8 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   /** Imported photo files eligible for the slideshow, in import order. */
-  public synchronized java.util.List<java.io.File> slideshowPhotoFiles() {
-    java.util.List<java.io.File> files = new java.util.ArrayList<>();
+  public synchronized java.util.List<StageMediaSource> slideshowPhotoFiles() {
+    java.util.List<StageMediaSource> files = new java.util.ArrayList<>();
     if (stageSelection != null)
       for (StageMediaStore.Entry entry : stageSelection.imports)
         if (!entry.video && entry.file != null && entry.file.exists()) files.add(entry.file);
@@ -275,11 +409,11 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
   public synchronized boolean cameraPreviewEnabled() { return cameraPreviewEnabled; }
   public synchronized android.graphics.Bitmap scenicBitmap() { return scenic; }
-  public synchronized File stageVideo() {
+  public synchronized StageMediaSource stageVideo() {
     return "video".equals(stageKind) && shuffledVisual != null ? shuffledVisual.file : stageVideo;
   }
 
-  File stagePhotoFile() {
+  StageMediaSource stagePhotoFile() {
     return "photo".equals(stageKind)
         ? (shuffledVisual != null ? shuffledVisual.file : stageSelection.photo) : null;
   }
@@ -634,15 +768,23 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   private UUID autoAdvanceEntryId;
   /** elapsedRealtime millis at which the running interlude timer countdown ends; -1 when none. */
   private long interludeTimerEndsAt = -1;
+  /** Audible length of the score-celebration track; auto-advance waits until it has played. */
+  static final long CELEBRATION_HOLD_MS = 12_000L;
+  /** The score song plays its full length before auto-advance may continue; -1 when none. */
+  private long celebrationEndsAt = -1;
   private Runnable scheduledMelodyCountdown;
   String loopSongId = "";
   /** Cached copy of the bundled standby interlude; null until prepared on startup. */
   private File bundledInterludeFile;
   /** URIs of the legacy pair found by the last "Add Karaoke Folder" scan. */
   private Uri pendingLegacyIndexUri, pendingLegacyBlobUri;
+  /** Album created for the in-progress Shub+Idx import; null for the Default Library path. */
+  private String pendingLegacySourceId;
+  /** Display name used when the Shub+Idx import creates its album (and on key re-entry). */
+  private String pendingLegacySourceName;
   final String[] customPads = new String[8];
   private final long[] padGeneration = new long[8];
-  String soundFontName = "KANTA original tone";
+  String soundFontName = "";
   private long generation = 0;
   interface CountdownHost {
     Runnable show(int seconds, Runnable complete);
@@ -677,6 +819,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     autoAdvance = null;
     autoAdvanceEntryId = null;
     interludeTimerEndsAt = -1;
+    celebrationEndsAt = -1;
   }
 
   private void discardPendingStart() {
@@ -704,6 +847,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   private void startLocal(ReservationQueue.Entry entry, boolean queued) {
+    if (switchingSource || !songs.contains(entry.song)) return;
     cancelAutoAdvance();
     // The score celebration runs to natural completion across the song boundary;
     // only Stop, focus loss or leaving the app silences it.
@@ -828,7 +972,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
           try {
             repository = new LibraryRepository(context);
             repository.load();
-            File bank = repository.soundFont();
+            SoundFontSource bank = repository.soundFont();
             String bankLabel = repository.soundFontName();
             List<Song> loaded = repository.songs();
             List<LibraryRepository.SavedSet> sets = repository.sets();
@@ -936,28 +1080,28 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
         || stageStore == null || !visualShuffle.needsPreparation()) return;
     boolean video = "video".equals(stageKind);
     if ((!video && !"photo".equals(stageKind)) || !stageShuffleEnabled(video)) return;
-    List<File> pool = new ArrayList<>();
-    Map<File, BundledBgvCatalog.Clip> bundled = new HashMap<>();
+    List<StageMediaSource> pool = new ArrayList<>();
+    Map<StageMediaSource, BundledBgvCatalog.Clip> bundled = new HashMap<>();
     for (StageMediaStore.Entry entry : stageSelection.imports) {
       if (entry.video == video) pool.add(entry.file);
     }
     if (video) {
       for (BundledBgvCatalog.Clip clip : BundledBgvCatalog.BUILT_IN) {
-        File file = new File(stageStore.getRoot(), clip.id + ".video");
+        StageMediaSource file = new StageMediaSource(new File(stageStore.getRoot(), clip.id + ".video"));
         bundled.put(file, clip);
         pool.add(file);
       }
     }
     long request = visualShuffle.beginPreparation();
-    List<File> alternatives = StageVisualShuffle.alternatives(
+    List<StageMediaSource> alternatives = StageVisualShuffle.alternatives(
         pool, video ? stageVideo() : stagePhotoFile(), visualRandom);
     if (alternatives.isEmpty()) return;
     io.execute(() -> {
-      for (File candidate : alternatives) {
+      for (StageMediaSource candidate : alternatives) {
         try {
           BundledBgvCatalog.Clip clip = bundled.get(candidate);
-          if (clip != null ? !prepareBundledStageVideo(candidate, clip) : !candidate.isFile()) continue;
-          android.graphics.Bitmap photo = video ? null : StageMediaStore.displayPhoto(candidate);
+          if (clip != null ? !prepareBundledStageVideo(candidate.ownedFile, clip) : !candidate.isFile()) continue;
+          android.graphics.Bitmap photo = video ? null : StageMediaStore.displayPhoto(context, candidate);
           PreparedStageVisual prepared = new PreparedStageVisual(candidate, photo);
           main.post(() -> {
             if (visualShuffle.isCurrent(request)) visualShuffle.prepared(request, prepared);
@@ -1049,7 +1193,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     choosingStage = false;
     visualShuffle.invalidate();
     long token = ++stageRequest;
-    message = video ? "Copying your background video…" : "Copying your background photo…";
+    message = video ? "Opening your background video…" : "Opening your background photo…";
     publish();
     io.execute(
         () -> {
@@ -1121,7 +1265,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     return stageReady && !importing && !removingVisual;
   }
 
-  void removeStageImport(File file, boolean video, java.util.function.Consumer<String> completed) {
+  void removeStageImport(StageMediaSource file, boolean video, java.util.function.Consumer<String> completed) {
     if (!canChangeStageMedia() || stageStore == null) {
       completed.accept("Wait for Stage Visuals to finish, then try again.");
       return;
@@ -1160,7 +1304,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     chooseStageMedia(() -> stageStore.select(kind));
   }
 
-  void chooseStageImport(File file, boolean video) {
+  void chooseStageImport(StageMediaSource file, boolean video) {
     chooseStageMedia(() -> stageStore.selectImport(file.getName(), video));
   }
 
@@ -1207,7 +1351,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       io.execute(
           () -> {
             try {
-              android.graphics.Bitmap photo = StageMediaStore.displayPhoto(selection.photo);
+              android.graphics.Bitmap photo = StageMediaStore.displayPhoto(context, selection.photo);
               main.post(
                   () -> {
                     if (token == visualGeneration && stageKind.equals("photo")) {
@@ -1516,9 +1660,11 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       scoreSink.onScoreCompleted(sinkScore);
     }
     // The user's celebration track layers over the party cues until Stop or focus loss.
+    // When it starts, the score song owns the boundary: nothing may auto-continue until it ends.
     if (foreground && !auxiliaryInterrupted
-        && audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
-      party.playCelebration();
+        && audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        && party.playCelebration())
+      celebrationEndsAt = SystemClock.elapsedRealtime() + CELEBRATION_HOLD_MS;
     return ScoreResultTier.fromScore(ScoreResultTier.present(estimate.overall));
   }
 
@@ -1770,7 +1916,10 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     if (!Float.isFinite(scale)) return;
     lyricScale = Math.max(.75f, Math.min(1.5f, scale));
     options.edit().putFloat("lyricScale", lyricScale).apply();
+    publish();
   }
+
+  public synchronized float lyricSizeScale() { return lyricScale; }
 
   void assignPad(int slot, Song song) {
     if (assigningPad || !isAudio(song) || slot < 0 || slot >= 8
@@ -1860,7 +2009,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   void reserve(Song song, String singer) {
-    if (!ready || song.id.equals(removingSong) || !songs.contains(song)) return;
+    if (!ready || switchingSource || song.id.equals(removingSong) || !songs.contains(song)) return;
     try {
       queue.reserve(UUID.randomUUID(), song, singer);
       message = "Reserved " + song.title;
@@ -1928,7 +2077,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     long token = ++generation;
     message = "Opening " + entry.song.title;
     publish();
-    File selectedBank = selectedSoundFont;
+    SoundFontSource selectedBank = selectedSoundFont;
     preparation.execute(
         () -> {
           try {
@@ -1941,7 +2090,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
             boolean keyPresent = midi != null && midi.keyPresent;
             int keySharpsFlats = keyPresent ? midi.keySharpsFlats : 0;
             boolean keyMinor = keyPresent && midi.keyMinor;
-            File bank = selectedBank;
+            SoundFontSource bank = selectedBank;
             List<MidiLyrics.Cue> cues = midi == null ? Collections.emptyList() : midi.cues;
             long melodyStart = cues.isEmpty() ? 0 : cues.get(0).milliseconds;
             main.post(
@@ -2121,6 +2270,15 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                           publish();
                         }
                       };
+                  if (midi != null && bank == null) {
+                    // No bank bundled anymore: MIDI playback needs a downloaded bank.
+                    clearCountdown();
+                    loading = false;
+                    message = "No SoundFont selected. Download one from Presets \u2192 "
+                        + "SoundFonts, then play again. Your reservation remains in Up Next.";
+                    publish();
+                    return;
+                  }
                   try {
                     PlaybackBackend created =
                         midi == null
@@ -2224,19 +2382,23 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   private void nextIfReserved(ScoreResultTier tier) {
     ReservationQueue.Entry entry = queue.peek();
     if (entry == null) {
-      message = "Set finished. Save your played songs as Favorites in Menu → Presets.";
+      message = "Set finished. Save your played songs as Favorites in the Imports tab.";
       if (!microphone.enabled()) audio.abandonAudioFocusRequest(focus);
       publish();
       return;
     }
+    long celebrationEnds = celebrationEndsAt; // captured before cancelAutoAdvance() clears it
     cancelAutoAdvance();
     autoAdvanceEntryId = entry.id;
     long reveal = tier == null ? 0L : ScoreRevealPlan.totalMillis(tier);
     int timerSeconds = settings.getInterludeTimerSeconds();
+    // The score song owns the boundary: hold auto-advance until its full length has played.
+    long celebrationHold =
+        celebrationEnds > 0 ? celebrationEnds - SystemClock.elapsedRealtime() + 250L : 0L;
     if (timerSeconds > 0) {
       // Interlude timer: the reserved song starts after a visible stage countdown
       // (the stage HUD bar); the brief grace keeps the count clear of the score reveal.
-      long delay = reveal + 500L + timerSeconds * 1000L;
+      long delay = Math.max(reveal + 500L + timerSeconds * 1000L, celebrationHold);
       interludeTimerEndsAt = SystemClock.elapsedRealtime() + delay;
       autoAdvance =
           () -> {
@@ -2256,7 +2418,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
             if (!foreground || loading || current != null || queue.peek() != entry) return;
             next(); // The manual path, including prepare(), countdown, lyrics and scoring.
           };
-      main.postDelayed(autoAdvance, tier == null ? 3000L : reveal + 5000L);
+      main.postDelayed(autoAdvance, Math.max(tier == null ? 3000L : reveal + 5000L, celebrationHold));
     }
   }
 
@@ -2753,7 +2915,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
             diagnostics.record("Music import: " + failed + " file(s) skipped", null);
           }
           List<Song> loaded = repository.songs();
-          File bank = repository.soundFont();
+          SoundFontSource bank = repository.soundFont();
           String bankLabel = repository.soundFontName();
           List<LibraryRepository.SoundFontEntry> banks = repository.soundFonts();
           StringBuilder result = new StringBuilder("Imported ").append(imported).append(" file(s)");
@@ -2792,7 +2954,8 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       ph.kanta.reborn.core.legacy.LegacyImportKey credentials) {
     return importLegacyPair(indexUri, blobUri, credentials == null
         ? java.util.Collections.<ph.kanta.reborn.core.legacy.LegacyImportKey>emptyList()
-        : java.util.Collections.singletonList(credentials));
+        : java.util.Collections.singletonList(credentials),
+        null, pendingLegacySourceName);
   }
 
   // Takes ownership of every credential, including rejected/busy requests. The candidate that
@@ -2800,21 +2963,36 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   // are cleared here.
   boolean importLegacyPair(android.net.Uri indexUri, android.net.Uri blobUri,
       java.util.List<ph.kanta.reborn.core.legacy.LegacyImportKey> candidates) {
+    return importLegacyPair(indexUri, blobUri, candidates, null, null);
+  }
+
+  /**
+   * Imports a legacy Shub+Idx pair. When sourceName is non-null the rows join a new
+   * Imports album of that name (created on the import thread); otherwise the legacy
+   * Default Library path is used. An album that ends up empty is removed again so a
+   * failed import never leaves a dead card behind.
+   */
+  boolean importLegacyPair(android.net.Uri indexUri, android.net.Uri blobUri,
+      java.util.List<ph.kanta.reborn.core.legacy.LegacyImportKey> candidates,
+      String sourceId, String sourceName) {
     if (candidates == null || candidates.isEmpty()) return false;
     if (!ready || importing || indexUri == null || blobUri == null) {
       for (ph.kanta.reborn.core.legacy.LegacyImportKey credential : candidates) credential.close();
       return false;
     }
+    pendingLegacyIndexUri = indexUri;
+    pendingLegacyBlobUri = blobUri;
     importCancelled.set(false); importing = true; libraryImporting = true; message = "Importing legacy song library…"; publish();
     try {
       io.execute(() -> {
-        File index = null, blob = null; int good = 0; String resultMessage;
+        final String target = sourceId != null ? sourceId
+            : sourceName == null ? ph.kanta.reborn.core.MusicSource.DEFAULT
+            : createLegacyAlbum(sourceName);
+        pendingLegacySourceId = target;
+        int good = 0; String resultMessage;
         ph.kanta.reborn.core.legacy.LegacyImportKey chosen = null;
-        try {
-          index = File.createTempFile("legacy-index-", ".idx", context.getCacheDir());
-          blob = File.createTempFile("legacy-blob-", ".blob", context.getCacheDir());
-          copyLegacyUri(indexUri, index, 16L * 1024 * 1024, "IDX", "16 MiB", "first");
-          copyLegacyUri(blobUri, blob, 1024L * 1024 * 1024L, "BLOB", "1 GiB", "second");
+        try (LegacyUriSource index = new LegacyUriSource(context, indexUri);
+             LegacyUriSource blob = new LegacyUriSource(context, blobUri)) {
           importProgressDispatcher.onProgress(0, 0, "Checking the song library files…");
           for (ph.kanta.reborn.core.legacy.LegacyImportKey candidate : candidates) {
             if (ph.kanta.reborn.core.legacy.LegacyFileContainerImporter.probeKey(index, blob, candidate)) {
@@ -2833,9 +3011,15 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                         "Reading legacy songs: " + done + "/" + total + "…"));
             if (!result.songs.isEmpty()) {
               importProgressDispatcher.onProgress(0, 0, "Adding songs to your library…");
-              good = repository.importLegacyResult(result);
+              good = repository.importLegacyResult(result, target);
+            }
+            if (good == 0 && !ph.kanta.reborn.core.MusicSource.DEFAULT.equals(target)) {
+              try { repository.deleteSource(target); } catch (Exception ignored) { }
+              pendingLegacySourceId = null;
             }
             resultMessage = "Imported " + good + " legacy song(s); " + result.skippedCount + " record(s) skipped.";
+            if (good > 0 && !ph.kanta.reborn.core.MusicSource.DEFAULT.equals(target))
+              resultMessage += " It is now an album in Imports - switch it on with its Loaded control.";
           }
         } catch (Exception failure) {
           if (importCancelled.get() || failure instanceof java.io.InterruptedIOException) {
@@ -2847,7 +3031,6 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
           for (ph.kanta.reborn.core.legacy.LegacyImportKey credential : candidates) {
             if (credential != chosen) credential.close();
           }
-          if (index != null) index.delete(); if (blob != null) blob.delete();
         }
         final int imported = good; final String messageValue = resultMessage;
         main.post(() -> { songs = repository.songs(); importing = false; libraryImporting = false; message = messageValue; completeImportProgress(imported > 0, messageValue); publish(); });
@@ -2861,6 +3044,66 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       publish();
       return false;
     }
+  }
+
+  private String displayNameOfTree(android.net.Uri document) {
+    try {
+      return repository.sourceDisplayName(document);
+    } catch (Exception naming) {
+      return "Community library";
+    }
+  }
+
+  private String createLegacyAlbum(String name) {
+    try {
+      return repository.createSource(name, ph.kanta.reborn.core.MusicSource.SourceType.FOLDER);
+    } catch (Exception createFailure) {
+      return ph.kanta.reborn.core.MusicSource.DEFAULT;
+    }
+  }
+
+  /**
+   * Imports a community Shub+Idx folder as its own Imports album. The pair is read in
+   * place from the granted tree (no container copy); rows join the new album and play
+   * when its Loaded switch is on.
+   */
+  void importShubIdxSource(Uri tree) {
+    if (tree == null || !canRemoveLibraryContent()) return;
+    if (!ready || importing) { message = "Another import is still running."; publish(); return; }
+    importing = true; libraryImporting = true; importCancelled.set(false);
+    message = "Finding your Shub+Idx library…"; publish();
+    io.execute(() -> {
+      try {
+        DocumentTreeScanner.Classification found = DocumentTreeScanner.scanClassified(
+            context.getContentResolver(), tree, importCancelled::get);
+        if (found == null || found.legacyIndex == null || found.legacyBlob == null) {
+          String reason = importCancelled.get() ? "Import cancelled."
+              : "No Shub+Idx (index + blob) pair was found in that folder.";
+          main.post(() -> {
+            importing = false; libraryImporting = false; message = reason;
+            completeImportProgress(false, reason); publish();
+          });
+          return;
+        }
+        android.net.Uri document = android.provider.DocumentsContract.buildDocumentUriUsingTree(
+            tree, android.provider.DocumentsContract.getTreeDocumentId(tree));
+        final String name = displayNameOfTree(document);
+        main.post(() -> {
+          pendingLegacySourceName = name;
+          // Hand the import flags to the pair import; it sets them again immediately.
+          importing = false; libraryImporting = false;
+          importLegacyPair(found.legacyIndex, found.legacyBlob,
+              legacyTableCandidates(), null, name);
+        });
+      } catch (Exception failure) {
+        String detail = importCancelled.get() ? "Import cancelled."
+            : (failure.getMessage() == null ? "The folder could not be read." : failure.getMessage());
+        main.post(() -> {
+          importing = false; libraryImporting = false; message = detail;
+          completeImportProgress(false, detail); publish();
+        });
+      }
+    });
   }
 
   void downloadFluidR3GM() {
@@ -2908,12 +3151,18 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
             validateDownloadedSoundFont(destination);
           }
           repository.registerDownloadedSoundFont(bank);
+          SoundFontSource bankSource = repository.soundFont();
+          String bankLabel = repository.soundFontName();
           List<LibraryRepository.SoundFontEntry> banks = repository.soundFonts();
+          boolean nowActive = bankSource != null
+              && bank.fileName.equals(bankSource.getName());
           main.post(() -> {
+            selectedSoundFont = bankSource;
+            soundFontName = bankLabel;
             soundFonts = banks;
             finishSoundFontDownload(listener, true, bank.label + (installed
-                ? " downloaded successfully. Select it from SoundFonts."
-                : " is already available. Select it from SoundFonts."));
+                ? " downloaded successfully." : " is already available.")
+                + (nowActive ? " It is now active." : " Select it from SoundFonts."));
           });
         } catch (Exception failure) {
           String detail = failure.getMessage();
@@ -2940,42 +3189,9 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     if (listener != null) listener.onComplete(success, status);
   }
 
-  private void copyLegacyUri(android.net.Uri uri, File target, long maxBytes,
-      String role, String limit, String step) throws IOException {
-    importProgressDispatcher.onProgress(0, 0, "Copying " + role + " file…");
-    try (InputStream source = context.getContentResolver().openInputStream(uri);
-         FileOutputStream out = new FileOutputStream(target)) {
-      if (source == null) throw new IOException("Cannot open the " + role + " file.");
-      BufferedInputStream in = new BufferedInputStream(source, 65536);
-      in.mark(4);
-      if ("IDX".equals(role) && in.read() == 'M' && in.read() == 'K'
-          && in.read() == 'M' && in.read() == 'D') {
-        throw new IOException("That looks like the BLOB file. Select the IDX file first.");
-      }
-      in.reset();
-      byte[] buffer = new byte[65536];
-      long copied = 0;
-      while (true) {
-        if (importCancelled.get()) throw new InterruptedIOException();
-        int count = in.read(buffer);
-        if (count == -1) break;
-        long previous = copied;
-        copied += count;
-        if (copied > maxBytes) throw new IOException(role + " file exceeds " + limit
-            + ". Select the " + role + " file " + step + ".");
-        out.write(buffer, 0, count);
-        if ((previous >> 23) != (copied >> 23)) {
-          importProgressDispatcher.onProgress(0, copied,
-              "Copying " + role + " file: " + (copied >> 20) + " MiB…");
-        }
-      }
-      if (copied == 0) throw new IOException("The " + role + " file is empty.");
-      out.getFD().sync();
-    }
-  }
 
   String activeSoundFontFileName() {
-    return selectedSoundFont == null ? "kanta-tone.sf2" : selectedSoundFont.getName();
+    return selectedSoundFont == null ? "" : selectedSoundFont.getName();
   }
 
 
@@ -2984,7 +3200,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   private boolean advanceAfterRemoval;
 
   boolean canRemoveLibraryContent() {
-    return ready && !importing && removingSong == null && !removingBank;
+    return ready && !importing && !switchingSource && removingSong == null && !removingBank;
   }
 
   void deleteSong(String id, java.util.function.Consumer<String> completed) {
@@ -3044,7 +3260,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     io.execute(() -> {
       try {
         boolean deleted = repository.deleteSoundFont(fileName);
-        File bank = repository.soundFont();
+        SoundFontSource bank = repository.soundFont();
         String label = repository.soundFontName();
         List<LibraryRepository.SoundFontEntry> banks = repository.soundFonts();
         main.post(() -> {
@@ -3071,7 +3287,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
         () -> {
           try {
             repository.selectSoundFont(fileName);
-            File bank = repository.soundFont();
+            SoundFontSource bank = repository.soundFont();
             String label = repository.soundFontName();
             List<LibraryRepository.SoundFontEntry> banks = repository.soundFonts();
             main.post(() -> {
@@ -3183,6 +3399,8 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
         if (found.legacyIndex != null && found.legacyBlob != null) {
           pendingLegacyIndexUri = found.legacyIndex;
           pendingLegacyBlobUri = found.legacyBlob;
+          pendingLegacySourceId = null;
+          pendingLegacySourceName = null;
           started = importLegacyPair(found.legacyIndex, found.legacyBlob, legacyTableCandidates());
         }
         break;
@@ -3439,6 +3657,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   void loadSet(LibraryRepository.SavedSet set) {
+    if (switchingSource) return;
     Map<String, Song> catalog = new HashMap<>();
     for (Song s : songs) catalog.put(s.id, s);
     int added = 0;

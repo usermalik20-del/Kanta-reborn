@@ -34,13 +34,13 @@ final class SoundFontPlayback implements PlaybackBackend {
   private float requestedRate = 1;
   private int requestedPitch;
 
-  SoundFontPlayback(File file, MidiLyrics.Document document, Callback callback) {
+  SoundFontPlayback(SoundFontSource file, MidiLyrics.Document document, Callback callback) {
     this.document = document;
     this.callback = callback;
     worker.execute(
         () -> {
           try {
-            bank = NativeSoundFont.open(file.getAbsolutePath());
+            bank = file.open();
             if (bank == 0) throw new IllegalArgumentException("Unsupported SoundFont");
             if (disposed) return; // release is already queued on the owner thread.
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);

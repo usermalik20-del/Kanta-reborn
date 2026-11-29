@@ -1,0 +1,74 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+JAVA = ROOT / 'apps/android/app/src/main/java/ph/kanta/reborn'
+
+
+def test_sources_persist_as_exclusive_partition():
+    source = (JAVA / 'LibraryRepository.java').read_text()
+    assert 'root.put("activeSourceId", activeSourceId)' in source
+    assert '.put("sourceId", sourceOf(s))' in source
+    assert 'root.optString("activeSourceId", MusicSource.DEFAULT)' in source
+    assert 'if (sourceOf(song).equals(activeSourceId)) active.add(song)' in source
+    assert 'sourceOf(s).equals(activeSourceId)' in source
+    assert 'if (sourceOf(song).equals(activeSourceId)) available.add(song.id)' in source
+    assert 'if (id.equals(activeSourceId)) { activeSourceId = MusicSource.DEFAULT; queue.clear(); }' in source
+
+
+def test_imports_keep_filename_index_and_source_local_duplicates():
+    source = (JAVA / 'LibraryRepository.java').read_text()
+    assert 'String id = isolated ? hash + "-" + importingSourceId : hash;' in source
+    # Every imported song carries a keypad number: a numbered song keeps its
+    # own code, everything else claims the next generated one (persisted).
+    assert 'SongCodes.claimGenerated(codes, SongCodes.FIRST_GENERATED)' in source
+    assert 'int generated = SongCodes.claimGenerated(codeBits, nextCode)' in source
+    assert 'if (isolated) { title = baseName; artist = ""; }' in source
+    assert '!MusicSource.DEFAULT.equals(sourceOf(song))) continue' in source
+    assert 'folder ? UUID.randomUUID().toString() : "INDIVIDUAL"' in source
+    assert 'return importBatch(files, cancellation)' in source
+    assert 'oldSources = new HashMap<>(songSources)' in source
+    assert 'songSources.putAll(oldSources)' in source
+
+
+def test_switch_invalidates_playback_and_blocks_stale_reservations():
+    source = (JAVA / 'SessionController.java').read_text()
+    switch = source.split('private void changeMusicSource(', 1)[1].split('void importMusicSource(', 1)[0]
+    assert switch.index('switchingSource = true') < switch.index('queue.clear()') < switch.index('stop();')
+    assert 'played.clear()' in switch
+    assert 'repository.activateSource(id)' in switch
+    assert 'songs = loaded; savedSets = sets; switchingSource = false' in switch
+    assert 'if (switchingSource || !songs.contains(entry.song)) return;' in source
+    assert 'switchingSource || song.id.equals(removingSong)' in source
+
+
+def test_imports_dock_and_picker_contract():
+    source = (JAVA / 'MainActivity.java').read_text()
+    assert 'new String[] {"Home", "Imports", "More"}' in source
+    assert 'case "Imports":\n        importsPage();' in source
+    assert 'R.string.nav_imports' in source
+    for tag in ['kanta.imports.page', 'kanta.imports.folder', 'kanta.imports.files',
+                'kanta.imports.card.', 'kanta.imports.loaded.', 'kanta.imports.tracks.',
+                'kanta.imports.remove.', 'kanta.imports.remove-track.']:
+        assert tag in source
+    page = source.split('private void importsPage()', 1)[1].split('private void selectMainMenu', 1)[0]
+    assert 'Intent.ACTION_OPEN_DOCUMENT_TREE' in page
+    assert 'Intent.ACTION_OPEN_DOCUMENT' in page
+    assert 'Intent.EXTRA_ALLOW_MULTIPLE, true' in page
+    assert 'else view.setChecked(true)' in page
+    # Imported albums carry generated keypad numbers, so code search works on
+    # every source; the pool is already the active album.
+    assert 'boolean numeric = SongCodes.isDigits(requested);' in source
+    home = (JAVA / 'ui/HomeScreen.java').read_text()
+    assert 'song.code.isEmpty() ? "" : song.code + " · "' in home
+
+
+def test_runtime_gate_covers_source_lifecycle():
+    tests = ROOT / 'apps/android/app/src/androidTest/java/ph/kanta/reborn'
+    runtime = (tests / 'RuntimeChecks.java').read_text()
+    assert 'MusicSourceChecks.run(getTargetContext())' in runtime
+    assert 'new String[] {"Home", "Imports", "More"}' in runtime
+    checks = (tests / 'MusicSourceChecks.java').read_text()
+    for operation in ['repository.load()', 'repository.activateSource(folder.id)',
+                      'repository.deleteSource(folder.id)', 'repository.deleteSong(',
+                      '"Cancelled", true, () -> true']:
+        assert operation in checks

@@ -1,3 +1,6 @@
+## 2026-11-29 — CI sanitizer fixture moved (973-978 push)
+The `android-validation` workflow's "Native SoundFont sanitizer regression" step now runs `/tmp/kanta-soundfont-test apps/android/tests/fixtures/kanta-tone.sf2` instead of `apps/android/app/src/main/assets/starter/kanta-tone.sf2`, because the bundled starter assets (three demo banks plus licenses) were removed from the app in 973; `kanta-tone.sf2` survives only as a test fixture (the same file also seeds `androidTest/assets/soundfont/` for the device checks). No other gate changed: doc-sync, build+lint+coreRegression, Chrome companion, owner-signing and the emulator runtime checks are unchanged, and the 973-978 feature set is documented in the six owner docs committed alongside it.
+
 ## Daily CI health sweep (2026-11-18)
 
 `.github/workflows/daily-ci.yml` runs `KANTA Daily CI` on `schedule` (03:17 UTC /

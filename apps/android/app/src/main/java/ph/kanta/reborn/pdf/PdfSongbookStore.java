@@ -64,6 +64,13 @@ final class PdfSongbookStore {
     }
   }
 
+  /** Stores an app-generated songbook through the same naming and validation path. */
+  File addGenerated(String displayName, byte[] bytes) throws IOException {
+    if (bytes == null || bytes.length == 0) throw new IOException("Songbook is empty");
+    if (bytes.length > MAX_BYTES) throw new TooLarge();
+    return save(displayName, new java.io.ByteArrayInputStream(bytes));
+  }
+
   synchronized File save(String displayName, InputStream input) throws IOException {
     if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
       throw new IOException("Cannot create songbook folder");

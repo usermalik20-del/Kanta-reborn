@@ -14,7 +14,7 @@ import java.util.Collections;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
 
-/** Isolated v1 upgrade, multi-copy, cancel, thumbnail and removal checks for RuntimeChecks. */
+/** Isolated v1 upgrade, URI linking, cancel, thumbnail and removal checks for RuntimeChecks. */
 final class StageMediaLibraryChecks {
   private StageMediaLibraryChecks() {}
 
@@ -71,8 +71,11 @@ final class StageMediaLibraryChecks {
           "All imported rows and the prior v1 background did not survive reopen");
       StageMediaStore.Entry first = named(after, sourceA.getName());
       StageMediaStore.Entry second = named(after, sourceB.getName());
-      check(Arrays.equals(original, Files.readAllBytes(first.file.toPath())), "Copy changed photo bytes");
-      Bitmap thumbnail = StageMediaStore.thumbnail(first);
+      check(a.equals(first.file.uri) && first.file.ownedFile == null,
+          "Selected photo was not retained as an external URI");
+      check(!new File(root, first.file.getName()).exists()
+          && !new File(root, second.file.getName()).exists(), "Raw photos were copied into stage storage");
+      Bitmap thumbnail = StageMediaStore.thumbnail(context, first);
       try {
         check(thumbnail != null && Math.max(thumbnail.getWidth(), thumbnail.getHeight()) <= 160,
             "Photo thumbnail exceeded its bound");
@@ -94,8 +97,9 @@ final class StageMediaLibraryChecks {
         protectedActive = true;
       }
       check(protectedActive && first.file.isFile(), "Removing the exact active visual was allowed");
-      check(store.removeImport(second.file.getName(), false) && !second.file.isFile(),
-          "Inactive same-kind copy could not be removed independently");
+      check(store.removeImport(second.file.getName(), false) && sourceB.isFile()
+          && store.selection().imports.stream().noneMatch(entry -> entry.file.equals(second.file)),
+          "Removing an inactive link deleted its original or retained the row");
       after = new StageMediaStore(context).load();
       check("photo".equals(after.kind) && first.file.equals(after.photo) && sourceB.isFile()
           && Arrays.equals(original, Files.readAllBytes(sourceA.toPath())),

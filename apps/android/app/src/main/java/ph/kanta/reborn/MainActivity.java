@@ -52,15 +52,19 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private static final String MENU_HELP = "Help";
   private PdfSongbooks pdfSongbooks;
   private static final int MUSIC = 10;
-  private static final int LYRIC_FONT_FOLDER = 20;
+  private static final int IMPORT_SOURCE_FOLDER = 24;
+  private static final int IMPORT_SOURCE_FILES = 25;
+  private static final int IMPORT_SOURCE_SHUBIDX = 26;
+  private static final int IMPORT_SOURCE_SOUNDFONT = 27;
+  private static final int SONGBOOK_PDF = 28;
+  private final Set<String> expandedSources = new HashSet<>();
+  private static final int IMPORT_LYRIC_FONT = 29;
   private static final int VOICE = 11;
   private static final int EXPORT = 12;
-  private static final int FOLDER = 13;
   private static final int PHOTO = 14;
   private static final int VIDEO = 15;
   private static final int CAMERA = 16;
   private static final int MICROPHONE = 17;
-  private static final int LEGACY_FOLDER = 21;
   private static final int INTERLUDE_IMAGE = 22;
   private static final int INTERLUDE_VIDEO = 23;
   private static final int NAVY = KantaTheme.BG_MAIN;
@@ -76,10 +80,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private NestedScrollView pageScroll;
   private View appHeader;
     private boolean intermissionMessageFocused;
-    private boolean draggingLyricSync;
     private boolean draggingVisualsControl;
-    private LinearLayout stageSyncPill;
-    private TextView stageSyncValue;
     private LinearLayout stageTimerPill;
     private TextView stageTimerValue;
     private ProgressBar stageTimerBar;
@@ -91,7 +92,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private Button playButton, nextButton;
   private final Map<String, Button> navigationButtons = new HashMap<>();
   private Dialog fullscreen, companionDialog, browserRemoteDialog;
-  private TextView fullscreenTitle, fullscreenArtist, fullscreenTime;
+  private TextView fullscreenTime;
   private TextView stagePlaybackTime, stageAdjustments, fullscreenAdjustments;
   private Button fullscreenPlayButton, fullscreenNextButton, fullscreenRestartButton;
   private CameraStage camera;
@@ -151,17 +152,20 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private int eqAttachedBandCount = -1;
   private Button onlineLyricsButton;
   private int lyricDialogGeneration;
-  private int fontPickerGeneration;
   private int visualsSelectedTab;
   private int intermissionSelectedTab = KantaVisualsScreen.LYRICS;
   private boolean pipSurfaceActive;
   private MiniStagePreview visualsPreview;
+  private Bitmap previewFallbackArtwork;
+  private boolean previewFallbackLandscape;
   private TextView visualsFontLabel;
   private LinearLayout lyricsFontChipRow;
+  private final java.util.ArrayList<java.util.AbstractMap.SimpleEntry<String, Button>> fontGridChips =
+      new java.util.ArrayList<>();
   private final Map<String, Integer> mediaListPositions = new HashMap<>();
-  private final android.util.LruCache<File, android.graphics.Bitmap> visualThumbnails =
+  private final android.util.LruCache<StageMediaSource, android.graphics.Bitmap> visualThumbnails =
       new android.util.LruCache<>(32);
-  private final android.util.LruCache<File, Boolean> failedVisualThumbnails =
+  private final android.util.LruCache<StageMediaSource, Boolean> failedVisualThumbnails =
       new android.util.LruCache<>(32);
   private final ExecutorService thumbnailWorker = new ThreadPoolExecutor(1, 1, 0,
       TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(24));
@@ -462,12 +466,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       stagePane = null;
       navigationTabs = null;
       appHeader = null;
-      stageSyncPill = null;
-      stageSyncValue = null;
       stageTimerPill = null;
       stageTimerValue = null;
       stageTimerBar = null;
-      draggingLyricSync = false;
       intermissionMessageFocused = false;
       buildWindow(newOrient);
       render();
@@ -669,7 +670,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (navigationTabs != null) navigationTabs.setVisibility(View.VISIBLE);
     for (Map.Entry<String, Button> entry : navigationButtons.entrySet()) {
       Button nav = entry.getValue();
-      boolean active = "Home".equals(entry.getKey()) == showsPrimaryStage();
+      boolean active = "Imports".equals(entry.getKey()) ? "Imports".equals(tab)
+          : "Home".equals(entry.getKey()) ? showsPrimaryStage()
+          : !showsPrimaryStage() && !"Imports".equals(tab);
       nav.setSelected(active);
       nav.setTextColor(active ? ACCENT : KantaTheme.TEXT_MUTED);
       final float navDensity = getResources().getDisplayMetrics().density;
@@ -718,7 +721,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         || (MENU_STAGE_VISUAL.equals(tab)
             && body.findViewWithTag("kanta.screen.visuals") != null);
     if (editorPageLive && lowerUtilityAccessory == null
-        && (intermissionMessageFocused || draggingLyricSync || draggingVisualsControl)) {
+        && (intermissionMessageFocused || draggingVisualsControl)) {
       refreshVisualsPreview();
       if (stagePresenter != null) stagePresenter.refresh();
       return;
@@ -906,6 +909,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout utilities = column();
     utilities.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
     scroll.addView(utilities);
+    // The Home tab pins its search row, transport and keypad: the pane viewport clamps the
+    // screen so the keypad is always fully visible and only the queue scrolls.
+    scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
+      if (homeScreen != null) {
+        homeScreen.setPaneClamp(Math.max(0, v.getHeight() - v.getPaddingTop() - v.getPaddingBottom()));
+      }
+    });
     LinearLayout.LayoutParams contentParams = landscape
         ? new LinearLayout.LayoutParams(0, -1, .40f)
         : new LinearLayout.LayoutParams(-1, 0, .40f);
@@ -930,10 +940,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     dockParams.setMargins(0, 0, 0, dp(2));
     tabs.setLayoutParams(dockParams);
     navigationButtons.clear();
-    for (String name : new String[] {"Home", "More"}) {
+    for (String name : new String[] {"Home", "Imports", "More"}) {
       boolean stageTab = "Home".equals(name);
-      int iconId = stageTab ? R.drawable.kanta_home_color : R.drawable.kanta_more_color;
-      Button b = button(getString(stageTab ? R.string.nav_stage : R.string.nav_menu),
+      int labelId = stageTab ? R.string.nav_stage
+          : "Imports".equals(name) ? R.string.nav_imports : R.string.nav_menu;
+      int iconId = stageTab ? R.drawable.kanta_home_color
+          : "Imports".equals(name) ? R.drawable.kanta_menu_music_list : R.drawable.kanta_more_color;
+      Button b = button(getString(labelId),
           () -> selectMainMenu(name));
       b.setMinWidth(0);
       b.setMinimumWidth(0);
@@ -951,7 +964,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       dockLabel.setSpan(new android.text.style.ImageSpan(icon, android.text.style.ImageSpan.ALIGN_BOTTOM),
           0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
       b.setText(dockLabel);
-      b.setContentDescription(getString(stageTab ? R.string.nav_stage : R.string.nav_menu));
+      b.setContentDescription(getString(labelId));
       b.setTextColor(name.equals(tab) ? ACCENT : KantaTheme.TEXT_MUTED);
       b.setBackground(name.equals(tab)
           ? KantaTheme.backgroundDrawable(KantaTheme.PRIMARY_BLUE, 16, ACCENT, 1,
@@ -989,32 +1002,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     stageLayers.addView(stageHeader, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
     // Controls/search/fullscreen are mounted together above Home's transport row.
     // Keep this surface for video/lyrics and noninteractive playback readouts.
-
-    // Compact lyric-sync pill on the stage HUD: +-50ms mid-song without opening
-    // the Menu. It adjusts the per-song override; tapping the value clears it
-    // back to the global default.
-    stageSyncPill = new LinearLayout(this);
-    stageSyncPill.setOrientation(LinearLayout.HORIZONTAL);
-    stageSyncPill.setGravity(Gravity.CENTER_VERTICAL);
-    stageSyncPill.setTag("kanta.stage.sync");
-    stageSyncPill.setBackground(KantaTheme.backgroundDrawable(0x66000000, 14,
-        0x3341DF91, 1, getResources().getDisplayMetrics().density));
-    stageSyncPill.setPaddingRelative(dp(4), dp(2), dp(4), dp(2));
-    stageSyncPill.setVisibility(View.GONE);
-    stageSyncPill.addView(stageSyncPillButton("\u2212", "kanta.stage.sync.minus", () ->
-        session.setSongLyricOffsetMs(session.lyricOffsetForCurrentSong() - 50)));
-    stageSyncValue = text("", 12, KantaTheme.TEXT_PRIMARY);
-    stageSyncValue.setTag("kanta.stage.sync.value");
-    stageSyncValue.setPaddingRelative(dp(8), 0, dp(8), 0);
-    stageSyncValue.setOnClickListener(v -> session.setSongLyricOffsetMs(0));
-    stageSyncPill.addView(stageSyncValue, new LinearLayout.LayoutParams(-2, -2));
-    stageSyncPill.addView(stageSyncPillButton("+", "kanta.stage.sync.plus", () ->
-        session.setSongLyricOffsetMs(session.lyricOffsetForCurrentSong() + 50)));
-    FrameLayout.LayoutParams syncPillParams =
-        new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-    syncPillParams.setMarginEnd(dp(2));
-    syncPillParams.topMargin = dp(46);
-    stageLayers.addView(stageSyncPill, syncPillParams);
 
     // Interlude timer bar on the stage HUD: counts down to the automatic start of
     // the next reserved song; Start now skips the wait.
@@ -1069,10 +1056,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     stagePlaybackTime = text("", 14, KantaTheme.TEXT_PRIMARY);
     stagePlaybackTime.setTag("kanta.stage.time");
     stagePlaybackTime.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
-    // Playback time stays on the video, never over the search editor.
+    // Flush with the right corner, the way the fullscreen dock sits; it never
+    // overlaps the search editor because that row is outside the stage layer.
     FrameLayout.LayoutParams timerParams = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
-    timerParams.setMarginEnd(dp(48));
-    timerParams.bottomMargin = dp(28);
+    timerParams.setMarginEnd(dp(12));
+    timerParams.bottomMargin = dp(12);
     stageLayers.addView(stagePlaybackTime, timerParams);
     refreshStagePlaybackTime();
   }
@@ -1101,43 +1089,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     refreshStageControls(embeddedControls);
     refreshStageControls(fullscreenControls);
-    refreshStageSyncPill();
-  }
-
-  /** The sync pill shows only while a song with timed lyrics is on the stage. */
-  private void refreshStageSyncPill() {
-    if (stageSyncPill == null || stageSyncValue == null) return;
-    boolean show = session.current != null && session.lyrics != null
-        && !session.lyrics.isEmpty();
-    stageSyncPill.setVisibility(show ? View.VISIBLE : View.GONE);
-    if (show) stageSyncValue.setText(syncOffsetLabel(session.lyricOffsetForCurrentSong()));
-  }
-
-  /** Applies a +-50ms step to the global lyric sync offset from the editor stepper. */
-  private void adjustLyricSync(int delta, TextView label, SeekBar seek) {
-    int next = Math.max(-2000, Math.min(2000, session.lyricSyncOffsetMs() + delta));
-    session.setLyricSyncOffsetMs(next);
-    label.setText(syncOffsetLabel(next));
-    seek.setProgress(next + 2000);
-    refreshVisualsPreview();
-  }
-
-  /** Compact pill button used by the stage sync HUD. */
-  private Button stageSyncPillButton(String label, String tag, Runnable action) {
-    Button button = KantaTheme.secondaryButton(this, label, v -> action.run());
-    button.setTag(tag);
-    button.setAllCaps(false);
-    button.setTextSize(13);
-    button.setMinWidth(0);
-    button.setMinimumWidth(0);
-    button.setMinHeight(dp(32));
-    button.setPaddingRelative(dp(8), 0, dp(8), 0);
-    return button;
-  }
-
-  private String syncOffsetLabel(int ms) {
-    return ms == 0 ? getString(R.string.lyrics_sync_zero)
-        : getString(R.string.lyrics_sync_value, ms);
   }
 
   /** Icon-only camera action: the status dot stays, the caption text does not. */
@@ -1308,6 +1259,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // The portrait tray is a sibling of the stage: pin the stage to its current size so the
     // expanded tray pushes the lower utility buttons, never the stage itself.
     if (panel == embeddedControls && !isLandscape()) pinStageForControls(expanded);
+    // The open tray owns the pane: drop the keypad so only the search,
+    // transport and the tray contents remain.
+    if (panel == embeddedControls && homeScreen != null) homeScreen.setControlsOpen(expanded);
     if (panel == embeddedControls && workspaceBackCallback != null
         && (workspace == null || workspace.activeAccessory() == null))
       workspaceBackCallback.setEnabled(expanded || !navigationParents.isEmpty()
@@ -1729,6 +1683,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private boolean usesMenuSurface() {
     if (lowerUtilityAccessory != null) return false;
     switch (tab) {
+      case "Imports":
       case "More":
       case "Presets":
       case "Control":
@@ -1817,6 +1772,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       case "Experience":
         experienceGroup();
         break;
+      case "Imports":
+        importsPage();
+        break;
       case "More":
         moreGroup();
         break;
@@ -1880,7 +1838,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private boolean isReferenceDestination(String destination) {
-    return "Sing".equals(destination)
+    return "Imports".equals(destination)
+        || "Sing".equals(destination)
         || "Performance".equals(destination)
         || "Experience".equals(destination)
         || "More".equals(destination)
@@ -1897,9 +1856,144 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         || MENU_HELP.equals(destination);
   }
 
+  private void importsPage() {
+    LinearLayout actions = MenuSurface.section(body, getString(R.string.nav_imports));
+    actions.setTag("kanta.imports.page");
+    Button folder = menuAction("+ Import Folder", R.drawable.kanta_submenu_folder_plus,
+        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
+            IMPORT_SOURCE_FOLDER));
+    folder.setTag("kanta.imports.folder");
+    folder.setEnabled(session.canRemoveLibraryContent());
+    actions.addView(folder);
+    Button files = menuAction("+ Import Files", R.drawable.kanta_submenu_add_list,
+        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
+            IMPORT_SOURCE_FILES));
+    files.setTag("kanta.imports.files");
+    files.setEnabled(session.canRemoveLibraryContent());
+    actions.addView(files);
+    Button shubidx = menuAction("+ Import Shub+Idx", R.drawable.kanta_submenu_add_list,
+        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
+            IMPORT_SOURCE_SHUBIDX));
+    shubidx.setTag("kanta.imports.shubidx");
+    shubidx.setEnabled(session.canRemoveLibraryContent());
+    actions.addView(shubidx);
+    actions.addView(MenuSurface.detail(this, "MIDI, KAR and MP3 · Shub+Idx community packages read in place · one loaded album at a time."));
+    actions.addView(MenuSurface.detail(this, session.message));
+    // Playlists moved here from the old Presets page: the Imports tab now owns
+    // both album sources and saved song sets.
+    LinearLayout playlists = MenuSurface.section(body, getString(R.string.playlists_title));
+    Button createPlaylist = menuAction(getString(R.string.playlist_create),
+        R.drawable.kanta_submenu_add_list, () -> namePlaylist(null));
+    createPlaylist.setEnabled(session.ready);
+    playlists.addView(createPlaylist);
+    for (LibraryRepository.SavedSet set : session.savedSets) {
+      playlists.addView(menuAction(playlistLabel(set), R.drawable.kanta_submenu_document,
+          () -> showPlaylist(set)));
+    }
+    playlists.addView(menuAction("Save Up Next as a playlist", R.drawable.kanta_submenu_add_list, () -> nameSet(false)));
+    playlists.addView(menuAction("Save played songs as Favorites", R.drawable.kanta_submenu_check, () -> nameSet(true)));
+    for (MusicSource source : session.musicSources()) {
+      LinearLayout card = MenuSurface.section(body, source.name);
+      card.setTag("kanta.imports.card." + source.id);
+      String type = source.sourceType == MusicSource.SourceType.DEFAULT ? "Default"
+          : source.sourceType == MusicSource.SourceType.FOLDER ? "Folder" : "Individual";
+      TextView badge = MenuSurface.detail(this, type + " · " + source.tracks.size() + " tracks");
+      badge.setTextColor(CYAN);
+      card.addView(badge);
+      Switch loaded = styleToggle("kanta.imports.loaded." + source.id, "Loaded", source.isActive,
+          (view, checked) -> {
+            if (checked) session.activateMusicSource(source.id);
+            else view.setChecked(true); // There must always be one loaded catalog.
+          });
+      loaded.setEnabled(session.canRemoveLibraryContent());
+      loaded.setTextColor(source.isActive ? CYAN : KantaTheme.TEXT_PRIMARY);
+      card.addView(loaded);
+      Button tracks = menuAction(expandedSources.contains(source.id) ? "Hide tracks" : "Show tracks",
+          R.drawable.kanta_menu_music_list, () -> {
+            if (!expandedSources.remove(source.id)) expandedSources.add(source.id);
+            render();
+          });
+      tracks.setTag("kanta.imports.tracks." + source.id);
+      card.addView(tracks);
+      Button songbook = menuAction("Generate Songbook", R.drawable.kanta_submenu_document,
+          () -> offerGenerateSongbook(source));
+      songbook.setTag("kanta.imports.songbook." + source.id);
+      songbook.setEnabled(session.ready && !source.tracks.isEmpty());
+      card.addView(songbook);
+      card.setOnClickListener(view -> tracks.performClick());
+      if (expandedSources.contains(source.id)) {
+        if (source.tracks.isEmpty()) card.addView(MenuSurface.detail(this, "No tracks in this album."));
+        // A bounded list keeps large folder imports from inflating thousands of Views.
+        for (Song track : source.tracks.subList(0, Math.min(source.tracks.size(), 100))) {
+          LinearLayout line = row();
+          line.addView(MenuSurface.detail(this,
+              track.code + "  " + track.title + "  [" + session.songFormat(track) + "]"),
+              new LinearLayout.LayoutParams(0, -2, 1));
+          Button reserve = button(getString(R.string.stage_reserve),
+              () -> session.reserve(track, session.singer));
+          reserve.setTag("kanta.imports.reserve-track." + track.id);
+          reserve.setEnabled(session.ready);
+          line.addView(reserve);
+          Button toSet = button("Playlist", () -> offerAddToPlaylist(track));
+          toSet.setTag("kanta.imports.playlist-track." + track.id);
+          toSet.setEnabled(session.ready);
+          line.addView(toSet);
+          {
+            // Tracks are removable from every album, including the Default Library.
+            Button remove = button("Remove", () -> new AlertDialog.Builder(this)
+                .setTitle("Remove " + track.title + "?")
+                .setMessage("This removes the song from KANTA. Your original file is never touched.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, which) -> session.deleteSong(track.id,
+                    status -> Toast.makeText(this, status, Toast.LENGTH_LONG).show())).show());
+            remove.setTag("kanta.imports.remove-track." + track.id);
+            remove.setEnabled(session.canRemoveLibraryContent());
+            line.addView(remove);
+          }
+          card.addView(line);
+        }
+        if (source.tracks.size() > 100) card.addView(menuAction("View all tracks",
+            R.drawable.kanta_menu_music_list, () -> showSourceTracks(source)));
+      }
+      if (source.sourceType != MusicSource.SourceType.DEFAULT) {
+        Button remove = menuAction("Remove album", R.drawable.kanta_submenu_folder_plus,
+            () -> new AlertDialog.Builder(this).setTitle("Remove " + source.name + "?")
+                .setMessage("This removes all app copies in this album. Original files are kept. If loaded, Default Library will be loaded instead.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, which) -> session.deleteMusicSource(source.id)).show());
+        remove.setTag("kanta.imports.remove." + source.id);
+        remove.setEnabled(session.canRemoveLibraryContent());
+        card.addView(remove);
+      }
+    }
+  }
+
+  private void showSourceTracks(MusicSource source) {
+    String[] labels = new String[source.tracks.size()];
+    for (int i = 0; i < labels.length; i++) {
+      Song song = source.tracks.get(i);
+      labels[i] = song.title + "  [" + session.songFormat(song) + "]";
+    }
+    new AlertDialog.Builder(this).setTitle(source.name)
+        .setItems(labels, (dialog, which) -> {
+          if (source.sourceType == MusicSource.SourceType.DEFAULT) return;
+          Song song = source.tracks.get(which);
+          new AlertDialog.Builder(this).setTitle("Remove " + song.title + "?")
+              .setMessage("Original files are kept.").setNegativeButton("Cancel", null)
+              .setPositiveButton("Remove", (confirmation, action) -> session.deleteSong(song.id,
+                  status -> Toast.makeText(this, status, Toast.LENGTH_LONG).show())).show();
+        }).setNegativeButton("Close", null).show();
+  }
+
   private void selectMainMenu(String destination) {
     boolean inMenu = "More".equals(tab) || navigationParents.contains("More");
-    if ("Home".equals(destination)) {
+    if ("Home".equals(destination) || "Imports".equals(destination)) {
       if (inMenu) rememberMenuRoute();
       navigationParents.clear();
     } else if ("More".equals(destination)) {
@@ -2143,7 +2237,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   /** Shared by Stage & Visual and the Stage shortcut. */
   private void visualsScreen() {
     boolean savedMediaActive = !camera.enabled();
-    File activeVideo = savedMediaActive && "video".equals(session.stageKind()) ? session.stageVideo() : null;
+    StageMediaSource activeVideo = savedMediaActive && "video".equals(session.stageKind()) ? session.stageVideo() : null;
     String activeScene = savedMediaActive && "scenic".equals(session.stageKind()) ? session.scenicName : null;
     KantaVisualsScreen screen = new KantaVisualsScreen(this, new KantaVisualsScreen.Listener() {
       @Override public void onBack() { navigateBack(); }
@@ -2345,8 +2439,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       target.addView(text(getString(video ? R.string.media_library_videos_empty
           : R.string.media_library_photos_empty), 14, KantaTheme.TEXT_SECONDARY));
     } else {
-      File selectedFile = video ? session.stageVideo() : session.stagePhotoFile();
-      File fallback = (video ? "video" : "photo").equals(session.stageKind())
+      StageMediaSource selectedFile = video ? session.stageVideo() : session.stagePhotoFile();
+      StageMediaSource fallback = (video ? "video" : "photo").equals(session.stageKind())
           ? (video ? selected.video : selected.photo) : null;
       String key = video ? "kanta.visuals.imported.videos" : "kanta.visuals.imported.photos";
       addCompactMediaList(target, key, entries.size(), position -> {
@@ -2439,6 +2533,33 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private void addLyricsVisualControls(LinearLayout target) {
     target.addView(sectionHeader(getString(R.string.visuals_tab_lyrics)));
     target.addView(text(getString(R.string.visuals_lyrics_intro), 14, KantaTheme.TEXT_SECONDARY));
+    target.addView(sectionHeader(getString(R.string.lyrics_active_color)));
+    addColorSwatches(target, "kanta.lyrics.color", session.lyricActiveColor(), color -> {
+      session.setLyricActiveColor(color);
+      refreshVisualsPreview();
+    });
+    target.addView(text(getString(R.string.lyrics_upcoming_dim), 15, KantaTheme.TEXT_PRIMARY));
+    SeekBar dim = new SeekBar(this);
+    dim.setTag("kanta.lyrics.upcoming.dim");
+    dim.setMax(80);
+    dim.setProgress(Math.round((session.lyricUpcomingOpacity() - 0.2f) * 100));
+    dim.setOnSeekBarChangeListener(seekListener(value -> {
+      session.setLyricUpcomingOpacity(0.2f + value / 100f);
+      refreshVisualsPreview();
+    }));
+    target.addView(dim);
+    target.addView(text(getString(R.string.lyrics_size), 15, KantaTheme.TEXT_PRIMARY));
+    SeekBar size = new SeekBar(this);
+    size.setTag("kanta.lyrics.size");
+    size.setMax(100);
+    size.setProgress(Math.round((session.lyricScale - 0.75f) / 0.75f * 100));
+    size.setOnSeekBarChangeListener(seekListener(value -> {
+      session.lyricSize(0.75f + value / 100f * 0.75f);
+      refreshVisualsPreview();
+    }));
+    target.addView(size);
+
+
     // Auto-lyrics moved here from the old Settings page.
     SettingsStore lyricStore = new SettingsStore(this);
     Button[] autoLyrics = new Button[1];
@@ -2481,22 +2602,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           refreshVisualsPreview();
         }));
 
-    target.addView(sectionHeader(getString(R.string.lyrics_active_color)));
-    addColorSwatches(target, "kanta.lyrics.color", session.lyricActiveColor(), color -> {
-      session.setLyricActiveColor(color);
-      refreshVisualsPreview();
-    });
-    target.addView(text(getString(R.string.lyrics_upcoming_dim), 15, KantaTheme.TEXT_PRIMARY));
-    SeekBar dim = new SeekBar(this);
-    dim.setTag("kanta.lyrics.upcoming.dim");
-    dim.setMax(80);
-    dim.setProgress(Math.round((session.lyricUpcomingOpacity() - 0.2f) * 100));
-    dim.setOnSeekBarChangeListener(seekListener(value -> {
-      session.setLyricUpcomingOpacity(0.2f + value / 100f);
-      refreshVisualsPreview();
-    }));
-    target.addView(dim);
-
     target.addView(sectionHeader(getString(R.string.lyrics_layout_heading)));
     target.addView(text(getString(R.string.lyrics_alignment), 15, KantaTheme.TEXT_PRIMARY));
     String alignment = session.lyricAlignment();
@@ -2507,14 +2612,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           session.setLyricAlignment(index == 0 ? "center" : index == 1 ? "bottom" : "left");
           refreshVisualsPreview();
         }));
-    target.addView(text(getString(R.string.lyrics_lines), 15, KantaTheme.TEXT_PRIMARY));
-    target.addView(pillGroup("kanta.lyrics.lines",
-        new String[] {getString(R.string.lyrics_lines_two), getString(R.string.lyrics_lines_multi)},
-        "multi".equals(session.lyricLines()) ? 1 : 0, index -> {
-          session.setLyricLines(index == 1 ? "multi" : "two");
-          refreshVisualsPreview();
-        }));
-
     target.addView(sectionHeader(getString(R.string.lyrics_overlays_heading)));
     target.addView(styleToggle("kanta.lyrics.title", getString(R.string.lyrics_show_title),
         session.lyricShowTitle(), (button, checked) -> {
@@ -2532,62 +2629,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           refreshVisualsPreview();
         }));
 
-    target.addView(sectionHeader(getString(R.string.lyrics_sync_heading)));
-    target.addView(text(getString(R.string.lyrics_sync_intro), 14, KantaTheme.TEXT_SECONDARY));
-    SeekBar syncSeek = new SeekBar(this);
-    syncSeek.setTag("kanta.lyrics.sync.slider");
-    syncSeek.setMax(4000);
-    syncSeek.setProgress(session.lyricSyncOffsetMs() + 2000);
-    TextView syncLabel = text(syncOffsetLabel(session.lyricSyncOffsetMs()), 15, KantaTheme.TEXT_PRIMARY);
-    syncLabel.setTag("kanta.lyrics.sync");
-    syncLabel.setOnClickListener(v -> {
-      session.setLyricSyncOffsetMs(0);
-      syncLabel.setText(syncOffsetLabel(0));
-      syncSeek.setProgress(2000);
-      refreshVisualsPreview();
-    });
-    target.addView(syncLabel);
-    syncSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-      @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-        if (!fromUser) return;
-        int offset = value - 2000;
-        session.setLyricSyncOffsetMs(offset);
-        syncLabel.setText(syncOffsetLabel(offset));
-        refreshVisualsPreview();
-      }
-      @Override public void onStartTrackingTouch(SeekBar bar) { draggingLyricSync = true; }
-      @Override public void onStopTrackingTouch(SeekBar bar) {
-        draggingLyricSync = false;
-        render();
-      }
-    });
-    LinearLayout syncStepper = row();
-    syncStepper.setPadding(dp(6), dp(2), dp(6), dp(10));
-    Button syncMinus = KantaTheme.secondaryButton(this, "\u2212 50ms",
-        v -> adjustLyricSync(-50, syncLabel, syncSeek));
-    syncMinus.setTag("kanta.lyrics.sync.minus");
-    syncMinus.setAllCaps(false);
-    syncMinus.setTextSize(12);
-    syncMinus.setMinWidth(0);
-    syncMinus.setMinimumWidth(0);
-    Button syncPlus = KantaTheme.secondaryButton(this, "+50ms",
-        v -> adjustLyricSync(50, syncLabel, syncSeek));
-    syncPlus.setTag("kanta.lyrics.sync.plus");
-    syncPlus.setAllCaps(false);
-    syncPlus.setTextSize(12);
-    syncPlus.setMinWidth(0);
-    syncPlus.setMinimumWidth(0);
-    syncStepper.addView(syncMinus, new LinearLayout.LayoutParams(0, -2, 1f));
-    syncStepper.addView(syncPlus, new LinearLayout.LayoutParams(0, -2, 1f));
-    target.addView(syncStepper);
-    target.addView(syncSeek);
     Button reset = actionButton(getString(R.string.lyrics_reset), R.drawable.kanta_submenu_reset,
         () -> { session.resetLyricStyle(); render(); });
     reset.setTag("kanta.lyrics.reset");
     target.addView(reset);
   }
 
-  /** Named quick-pick fonts, each rendered in its own face, plus custom import. */
+  /**
+   * Default + custom import on top, then every bundled face in a two-column grid.
+   * Each grid cell renders its own label in its own design, so the faces are
+   * visually distinguishable when selecting.
+   */
   private void addLyricsFontChips(LinearLayout target) {
     ph.kanta.reborn.font.FontStore fonts = ph.kanta.reborn.font.FontStore.getInstance(this);
     String saved = new SettingsStore(this).getLyricFont();
@@ -2598,14 +2650,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     lyricsFontChipRow = row;
     fontChip(row, "kanta.lyrics.font.default", getString(R.string.lyrics_font_default),
         null, saved, fonts);
-    fontChip(row, "kanta.lyrics.font.bold_videoke", getString(R.string.lyrics_font_bold_videoke),
-        FONT_CHIP_IDS[1], saved, fonts);
-    fontChip(row, "kanta.lyrics.font.clean_sans", getString(R.string.lyrics_font_clean_sans),
-        FONT_CHIP_IDS[2], saved, fonts);
-    fontChip(row, "kanta.lyrics.font.retro_led", getString(R.string.lyrics_font_retro_led),
-        FONT_CHIP_IDS[3], saved, fonts);
-    fontChip(row, "kanta.lyrics.font.classic_serif", getString(R.string.lyrics_font_classic_serif),
-        FONT_CHIP_IDS[4], saved, fonts);
     Button importChip = KantaTheme.secondaryButton(this, getString(R.string.lyrics_font_import),
         v -> chooseLyricFont());
     importChip.setTag("kanta.lyrics.font.import");
@@ -2619,10 +2663,43 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     row.addView(importChip, importParams);
     scroller.addView(row, new HorizontalScrollView.LayoutParams(-2, -2));
     target.addView(scroller, new LinearLayout.LayoutParams(-1, -2));
+    fontGridChips.clear();
+    LinearLayout grid = column();
+    LinearLayout gridRow = null;
+    for (ph.kanta.reborn.font.FontStore.FontEntry entry : fonts.bundledFonts()) {
+      if (gridRow == null || gridRow.getChildCount() >= 2) {
+        gridRow = row();
+        grid.addView(gridRow);
+      }
+      Button chip = KantaTheme.secondaryButton(this, entry.name, v -> {
+        fonts.select(entry.uri, ok -> {
+          if (isFinishing() || isDestroyed()) return;
+          if (!ok) Toast.makeText(this, "This font could not be loaded. Using the default font.",
+              Toast.LENGTH_LONG).show();
+          noteLyricsFontChanged();
+        });
+      });
+      chip.setTag("kanta.lyrics.font.grid." + entry.uri.getLastPathSegment());
+      chip.setAllCaps(false);
+      chip.setTextSize(13);
+      chip.setMinWidth(0);
+      chip.setMinHeight(dp(48));
+      chip.setGravity(Gravity.CENTER);
+      if (entry.uri.toString().equals(saved)) {
+        chip.setSelected(true);
+        chip.setTextColor(KantaTheme.PRIMARY_CYAN);
+      }
+      // The cell's text is set in the face itself: each design demonstrates itself.
+      fonts.preview(entry.uri, face -> {
+        if (face != null) chip.setTypeface(face);
+      });
+      LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(0, -2, 1);
+      cellParams.setMargins(dp(4), 0, dp(4), 0);
+      gridRow.addView(chip, cellParams);
+      fontGridChips.add(new java.util.AbstractMap.SimpleEntry<>(entry.uri.toString(), chip));
+    }
+    target.addView(grid, new LinearLayout.LayoutParams(-1, -2));
   }
-
-  private static final String[] FONT_CHIP_IDS = {null, "kanta-font://anton-regular",
-      "kanta-font://sora-regular", "kanta-font://vt323-regular", "kanta-font://lora-regular"};
 
   private void fontChip(LinearLayout row, String tag, String label, String fontId,
       String saved, ph.kanta.reborn.font.FontStore fonts) {
@@ -2661,11 +2738,16 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private void restyleFontChips(LinearLayout row, String saved) {
-    for (int i = 0; i < row.getChildCount() && i < FONT_CHIP_IDS.length; i++) {
-      Button chip = (Button) row.getChildAt(i);
-      boolean selected = FONT_CHIP_IDS[i] != null && FONT_CHIP_IDS[i].equals(saved);
-      chip.setSelected(selected);
-      chip.setTextColor(selected ? KantaTheme.PRIMARY_CYAN : KantaTheme.TEXT_PRIMARY);
+    if (row.getChildCount() > 0) {
+      Button defaultChip = (Button) row.getChildAt(0);
+      boolean selected = saved.isEmpty();
+      defaultChip.setSelected(selected);
+      defaultChip.setTextColor(selected ? KantaTheme.PRIMARY_CYAN : KantaTheme.TEXT_PRIMARY);
+    }
+    for (java.util.Map.Entry<String, Button> cell : fontGridChips) {
+      boolean selected = cell.getKey().equals(saved);
+      cell.getValue().setSelected(selected);
+      cell.getValue().setTextColor(selected ? KantaTheme.PRIMARY_CYAN : KantaTheme.TEXT_PRIMARY);
     }
   }
 
@@ -2792,14 +2874,16 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   /** Horizontal quick-message chips: 3 built-ins + custom (editable) + Add. */
   private void addQuickMessageChips(LinearLayout target, final EditText message) {
-    LinearLayout row = new LinearLayout(this);
-    row.setOrientation(LinearLayout.HORIZONTAL);
+    // Two equal columns per row: a single horizontal row squeezes the last
+    // chip into a sliver, its label wraps into many lines and the whole row
+    // inflates into a dead gap above the next section.
     String[] builtIns = {getString(R.string.interlude_preset_ready),
         getString(R.string.interlude_preset_birthday), getString(R.string.interlude_preset_singer)};
     java.util.List<String> customs = parseQuickMessages(session.interludeQuickMessagesRaw());
+    java.util.List<Button> chips = new java.util.ArrayList<>();
     for (int i = 0; i < builtIns.length; i++) {
       final String preset = builtIns[i];
-      row.addView(quickMessageChip(preset, v -> {
+      chips.add(quickMessageChip(preset, v -> {
         message.setText(preset);
         session.setInterludeText(preset);
         refreshVisualsPreview();
@@ -2826,20 +2910,30 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             .show();
         return true;
       });
-      row.addView(chip);
+      chips.add(chip);
     }
-    Button add = KantaTheme.secondaryButton(this, getString(R.string.interlude_message_add),
+    Button add = quickMessageChip(getString(R.string.interlude_message_add),
         v -> promptQuickMessageAdd(customs, message));
     add.setTag("kanta.interlude.preset.add");
-    add.setAllCaps(false);
-    add.setTextSize(11);
-    add.setMinWidth(0);
-    add.setMinHeight(dp(44));
-    add.setPadding(dp(6), dp(8), dp(6), dp(8));
-    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
-    params.setMargins(dp(3), 0, dp(3), 0);
-    row.addView(add, params);
-    target.addView(row);
+    chips.add(add);
+    LinearLayout grid = column();
+    for (int i = 0; i < chips.size(); i += 2) {
+      LinearLayout line = row();
+      line.setWeightSum(2);
+      grid.addView(line, new LinearLayout.LayoutParams(-1, -2));
+      for (int j = i; j < i + 2; j++) {
+        if (j >= chips.size()) {
+          View spacer = new View(this);
+          line.addView(spacer, new LinearLayout.LayoutParams(0, -2, 1));
+          continue;
+        }
+        Button chip = chips.get(j);
+        LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1);
+        cell.setMargins(dp(3), dp(3), dp(3), dp(3));
+        line.addView(chip, cell);
+      }
+    }
+    target.addView(grid);
   }
 
   private Button quickMessageChip(String label, android.view.View.OnClickListener click) {
@@ -2850,8 +2944,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     chip.setMinWidth(0);
     chip.setMinHeight(dp(44));
     chip.setPadding(dp(6), dp(8), dp(6), dp(8));
-    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
-    params.setMargins(dp(3), 0, dp(3), 0);
     return chip;
   }
 
@@ -3178,7 +3270,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     MiniStagePreview preview = visualsPreview;
     if (preview == null) return;
     Song song = session.currentSong();
-    preview.setChip(song == null ? "" : song.title);
+    preview.setChip(song == null ? "" : ph.kanta.reborn.stage.StagePresenterImpl.songTitleHeader(song));
     // The Intermission page keeps its own editor tab selection.
     int tab = MENU_INTERMISSION.equals(this.tab) ? intermissionSelectedTab : visualsSelectedTab;
     ph.kanta.reborn.font.FontStore fonts = ph.kanta.reborn.font.FontStore.getInstance(this);
@@ -3202,8 +3294,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       preview.setPlaceholder(getString(R.string.visuals_preview_photo));
     }
     preview.setBackground(previewBackgroundBitmap(tab));
-    boolean upcomingVisible = session.lyricShowUpcoming()
-        && !"multi".equals(session.lyricLines());
+    // The stage always renders two rows (sung + next), so the preview mirrors that.
+    boolean upcomingVisible = true;
     MiniStagePreview.LyricStyle style = new MiniStagePreview.LyricStyle();
     style.activeColor = session.lyricActiveColor();
     style.upcomingAlpha = session.lyricUpcomingOpacity();
@@ -3221,7 +3313,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     String nextLine = upcomingVisible ? nextSampleLine() : "";
     if (session.lyricAllCaps() && !nextLine.isEmpty())
       nextLine = nextLine.toUpperCase(java.util.Locale.ROOT);
-    preview.setLyricLines(currentLine, nextLine, fonts.typeface(), 1f);
+    preview.setLyricLines(currentLine, nextLine, fonts.typeface(), session.lyricScale);
   }
 
   private String sampleLyricLine() {
@@ -3247,7 +3339,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       String kind = session.stageKind();
       if (tab == KantaVisualsScreen.VIDEOS) {
         if ("scenic".equals(kind) || "video".equals(kind)) {
-          File file = session.stageVideo();
+          StageMediaSource file = session.stageVideo();
           if (file != null && file.exists()) {
             Bitmap frame = decodeVideoFrame(file);
             if (frame != null) return frame;
@@ -3264,30 +3356,39 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         return null;
       }
       if (tab == KantaVisualsScreen.BACKGROUND && "photo".equals(kind)) {
-        File file = session.stagePhotoFile();
+        StageMediaSource file = session.stagePhotoFile();
         if (file != null && file.exists()) return decodeStill(file, 720);
       }
-      return null;
+      // Lyrics and Interlude previews mirror the main stage's live background so the
+      // mini stage shows what the audience sees instead of an empty black box.
+      Bitmap scenic = session.scenic;
+      if (scenic != null && !scenic.isRecycled()) return scenic;
+      boolean landscape = getResources().getConfiguration().orientation
+          == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+      if (previewFallbackArtwork == null || previewFallbackLandscape != landscape) {
+        previewFallbackLandscape = landscape;
+        android.graphics.BitmapFactory.Options options =
+            new android.graphics.BitmapFactory.Options();
+        options.inSampleSize = 4;
+        options.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
+        previewFallbackArtwork = android.graphics.BitmapFactory.decodeResource(
+            getResources(),
+            landscape ? R.drawable.kanta_stage_tv : R.drawable.kanta_stage_phone, options);
+      }
+      return previewFallbackArtwork;
     } catch (Exception unavailable) {
       return null;
     }
   }
 
-  private Bitmap decodeStill(File file, int maxSide) {
-    android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
-    bounds.inJustDecodeBounds = true;
-    android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
-    int sample = 1;
-    while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2;
-    android.graphics.BitmapFactory.Options decode = new android.graphics.BitmapFactory.Options();
-    decode.inSampleSize = sample;
-    return android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath(), decode);
+  private Bitmap decodeStill(StageMediaSource file, int maxSide) throws IOException {
+    return StageMediaStore.displayPhoto(this, file, maxSide);
   }
 
-  private Bitmap decodeVideoFrame(File file) {
+  private Bitmap decodeVideoFrame(StageMediaSource file) {
     android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
     try {
-      retriever.setDataSource(file.getAbsolutePath());
+      retriever.setDataSource(this, file.uri);
       return retriever.getFrameAtTime(1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
     } catch (Exception unavailable) {
       return null;
@@ -3302,7 +3403,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
         .addCategory(Intent.CATEGORY_OPENABLE)
         .setType(video ? "video/*" : "image/*")
-        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        .addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
     startActivityForResult(picker, video ? VIDEO : PHOTO);
   }
 
@@ -3405,7 +3507,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private void loadVisualThumbnail(StageMediaStore.Entry entry, ImageView target) {
     // Only bound rows request previews. Keep a bounded cache across ordinary screen refreshes.
-    File key = entry.file;
+    StageMediaSource key = entry.file;
     android.graphics.Bitmap known = visualThumbnails.get(key);
     if (known != null) {
       target.setImageBitmap(known);
@@ -3419,7 +3521,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       thumbnailWorker.execute(() -> {
         android.graphics.Bitmap bitmap = visualThumbnails.get(key);
         if (bitmap == null && row.get() != null && failedVisualThumbnails.get(key) == null) {
-          try { bitmap = StageMediaStore.thumbnail(entry); }
+          try { bitmap = StageMediaStore.thumbnail(this, entry); }
           catch (IOException | RuntimeException | OutOfMemoryError unavailable) { /* Show type icon. */ }
           if (bitmap != null) visualThumbnails.put(key, bitmap);
           else failedVisualThumbnails.put(key, true);
@@ -3823,9 +3925,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 float tempo = session.effectiveTempo() + amount * 0.05f;
                 session.controls(session.volume, Math.max(.5f, Math.min(2f, tempo)), session.effectivePitch());
               }
-              @Override public void onMySet() { openPage("Presets"); }
-              @Override public void onFavorites() { openPage("Presets"); }
-              @Override public void onRecent() { openPage("Presets"); }
+              @Override public void onMySet() { openPage("Imports"); }
+              @Override public void onFavorites() { openPage("Imports"); }
+              @Override public void onRecent() { openPage("Imports"); }
               @Override public void onMore() { openPage("More"); }
               @Override public void onScenic() { openPage("Scenic"); }
               @Override public void onRealm() { openPage("Realm"); }
@@ -3873,6 +3975,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     final int token = ++referenceSearchGeneration;
     homeLookup = searchWorker.submit(() -> {
       ArrayList<Song> matches = new ArrayList<>();
+      // Imported albums carry generated keypad numbers, so code search is not
+      // limited to the Default Library; the pool is already the active source.
       boolean numeric = SongCodes.isDigits(requested);
       String[] terms = numeric ? null : Song.searchTerms(requested);
       for (Song song : library) {
@@ -4040,7 +4144,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private void singGroup() {
     body.addView(groupScreen("Sing", "What do you want to sing?", new ph.kanta.reborn.ui.GroupScreen.Item[] {
-      new ph.kanta.reborn.ui.GroupScreen.Item("my-songs", "Presets", getString(R.string.menu_presets_summary), ph.kanta.reborn.R.drawable.kanta_my_songs_color),
+      new ph.kanta.reborn.ui.GroupScreen.Item("my-songs", "SoundFonts", getString(R.string.menu_presets_summary), ph.kanta.reborn.R.drawable.kanta_my_songs_color),
       new ph.kanta.reborn.ui.GroupScreen.Item("favorites", "Favorites", "Saved songs", ph.kanta.reborn.R.drawable.kanta_favorites_color),
       new ph.kanta.reborn.ui.GroupScreen.Item("recent", "Recent", "Recently played", ph.kanta.reborn.R.drawable.kanta_recent_color)
     }));
@@ -4168,7 +4272,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout support = MenuSurface.section(body, getString(R.string.menu_support));
     addMenuRow(support, "backup", getString(R.string.settings_backup_title),
         getString(R.string.menu_backup_summary), R.drawable.kanta_menu_cloud_upload);
-    addMenuRow(support, "app-update", "App update", "Check for a newer verified Android build",
+    addMenuRow(support, "app-update", "App update", "Check for a newer KANTA version",
         R.drawable.kanta_menu_update);
     addMenuRow(support, "legal", getString(R.string.menu_legal), getString(R.string.menu_legal_summary),
         R.drawable.kanta_menu_shield_check);
@@ -4205,75 +4309,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private void mySet() {
-    LinearLayout hero = MenuSurface.section(body, getString(R.string.menu_library_hero));
-    hero.addView(MenuSurface.detail(this, getString(R.string.menu_library_intro)));
-    LinearLayout folderIntro = row();
-    folderIntro.setPadding(0, dp(8), 0, dp(6));
-    ImageView folderIcon = MenuSurface.icon(this, R.drawable.kanta_submenu_folder, 11);
-    LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(52), dp(52));
-    iconParams.setMarginEnd(dp(12));
-    folderIntro.addView(folderIcon, iconParams);
-    LinearLayout folderLabels = column();
-    folderLabels.addView(MenuSurface.label(this, getString(R.string.menu_add_folder_heading),
-        16, Color.WHITE, true));
-    folderLabels.addView(MenuSurface.detail(this, getString(R.string.legacy_folder_help)));
-    folderIntro.addView(folderLabels, new LinearLayout.LayoutParams(0, -2, 1));
-    hero.addView(folderIntro);
-    Button legacyFolder = actionButton(getString(R.string.menu_add_karaoke_folder), R.drawable.kanta_submenu_folder,
-        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), LEGACY_FOLDER));
-    MenuSurface.actionStyle(legacyFolder, true);
-    legacyFolder.setTag("kanta.library.add-folder");
-    legacyFolder.setEnabled(session.canRemoveLibraryContent());
-    hero.addView(legacyFolder);
-
-    LinearLayout library = MenuSurface.section(body, session.ready && session.songs.isEmpty()
-        ? getString(R.string.menu_library_empty) : getString(R.string.menu_library_songs));
-    if (session.ready && session.songs.isEmpty()) {
-      library.addView(MenuSurface.detail(this, getString(R.string.menu_library_empty_details)));
-    }
-    if (session.importing) {
-      library.addView(MenuSurface.detail(this, session.message));
-      library.addView(menuAction("Cancel import", R.drawable.kanta_submenu_cancel, session::cancelImports));
-    }
-    library.addView(text(getResources().getQuantityString(R.plurals.imported_song_count,
-        session.songs.size(), session.songs.size()), 14, KantaTheme.TEXT_SECONDARY));
-    Button removeSong = menuAction("Remove an imported song", R.drawable.kanta_submenu_remove,
-        this::chooseSongToRemove);
-    removeSong.setEnabled(session.canRemoveLibraryContent() && !session.songs.isEmpty());
-    library.addView(removeSong);
-
-    LinearLayout imports = MenuSurface.section(body, getString(R.string.menu_library_import));
-    Button importButton =
-        menuAction(
-            session.importing ? "Importing…" : "Add music or SoundFont",
-            R.drawable.kanta_submenu_add_list,
-            () -> chooseMusic(false));
-    importButton.setEnabled(session.ready && !session.importing);
-    imports.addView(importButton);
-    imports.addView(text(getString(R.string.media_library_presets_multi), 14, KantaTheme.TEXT_SECONDARY));
-    Button folder =
-        menuAction(
-            "Import a music folder",
-            R.drawable.kanta_submenu_folder_plus,
-            () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER));
-    folder.setEnabled(session.ready && !session.importing);
-    imports.addView(folder);
-
-    LinearLayout playlists = MenuSurface.section(body, getString(R.string.playlists_title));
-    Button createPlaylist = menuAction(getString(R.string.playlist_create),
-        R.drawable.kanta_submenu_add_list, () -> namePlaylist(null));
-    createPlaylist.setEnabled(session.ready);
-    playlists.addView(createPlaylist);
-    for (LibraryRepository.SavedSet set : session.savedSets) {
-      playlists.addView(menuAction(playlistLabel(set), R.drawable.kanta_submenu_document,
-          () -> showPlaylist(set)));
-    }
-    playlists.addView(menuAction("Save Up Next as a playlist", R.drawable.kanta_submenu_add_list, () -> nameSet(false)));
-    playlists.addView(menuAction("Save played songs as Favorites", R.drawable.kanta_submenu_check, () -> nameSet(true)));
-
-
+    // The page is SoundFonts only: music imports and playlists live in the
+    // Imports tab, and the song library itself is managed there per album.
     LinearLayout soundFonts = MenuSurface.section(body, "SoundFonts");
-    soundFonts.addView(text("Active SoundFont · " + session.soundFontName, 14, CYAN));
+    soundFonts.addView(text(session.soundFontName.isEmpty()
+        ? "Active SoundFont: None - download one below"
+        : "Active SoundFont · " + session.soundFontName, 14, CYAN));
     for (LibraryRepository.SoundFontEntry bank : session.soundFonts) {
       LinearLayout item = row();
       item.addView(
@@ -4285,7 +4326,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       if (LibraryRepository.removableSoundFont(bank.fileName)) {
         Button remove = menuAction("Remove", R.drawable.kanta_submenu_remove, () ->
             confirmImportedRemoval("Remove " + bank.name + "?", "Your original file stays unchanged."
-                + (active ? " Future songs will use the KANTA original tone." : ""),
+                + (active ? " The next available SoundFont becomes active." : ""),
                 () -> session.deleteSoundFont(bank.fileName, this::showRemovalResult)));
         remove.setContentDescription("Remove SoundFont " + bank.name);
         remove.setEnabled(session.canRemoveLibraryContent());
@@ -4293,11 +4334,24 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       }
       soundFonts.addView(item);
     }
+    Button sfImport = menuAction("+ Import SoundFont", R.drawable.kanta_submenu_add_list,
+        () -> chooseSoundFontFile());
+    sfImport.setEnabled(session.ready && !session.importing);
+    soundFonts.addView(sfImport);
     soundFonts.addView(menuAction("Download FluidR3 GM (~148 MB)", R.drawable.kanta_submenu_download, () -> downloadFluidR3GM()));
     soundFonts.addView(menuAction("Download MuseScore General (~216 MB)", R.drawable.kanta_submenu_download, () -> downloadMuseScoreGeneral()));
     soundFonts.addView(menuAction("Download SGM-v2.01 Yamaha Grand (~528 MB)", R.drawable.kanta_submenu_download, () -> downloadSGMv201()));
     soundFonts.addView(MenuSurface.detail(this, getString(R.string.menu_soundfont_details)));
 
+  }
+
+  private void chooseSoundFontFile() {
+    if (!session.canRemoveLibraryContent()) return;
+    Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+        .addCategory(Intent.CATEGORY_OPENABLE)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        .setType("*/*");
+    startActivityForResult(picker, IMPORT_SOURCE_SOUNDFONT);
   }
 
   private void songbookExports(LinearLayout parent) {
@@ -4326,6 +4380,116 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       picker.setItems(labels, (dialog, which) -> addPlaylistSong(sets.get(which).id, song));
     }
     constrainDialog(picker.show());
+  }
+
+  /** Adds a track to the Default playlist, a custom playlist, or a new named one. */
+  private void offerAddToPlaylist(Song song) {
+    if (!session.ready) return;
+    List<LibraryRepository.SavedSet> sets = session.savedSets;
+    LibraryRepository.SavedSet defaultSet = null;
+    for (LibraryRepository.SavedSet set : sets)
+      if ("default".equalsIgnoreCase(set.name)) { defaultSet = set; break; }
+    final LibraryRepository.SavedSet defaultRef = defaultSet;
+    ArrayList<String> labels = new ArrayList<>();
+    ArrayList<Runnable> actions = new ArrayList<>();
+    labels.add("Default playlist");
+    actions.add(() -> {
+      if (defaultRef == null) session.createPlaylist("Default", song, this::showPlaylistResult);
+      else session.addToPlaylist(defaultRef.id, song, this::showPlaylistResult);
+    });
+    for (LibraryRepository.SavedSet set : sets) {
+      if (defaultSet != null && set.id.equals(defaultSet.id)) continue;
+      final String setId = set.id;
+      labels.add(set.name);
+      actions.add(() -> session.addToPlaylist(setId, song, this::showPlaylistResult));
+    }
+    labels.add("New playlist…");
+    actions.add(() -> namePlaylist(song));
+    String[] shown = labels.toArray(new String[0]);
+    constrainDialog(new AlertDialog.Builder(this)
+        .setTitle("Add " + song.title + " to")
+        .setItems(shown, (dialog, which) -> actions.get(which).run())
+        .setNegativeButton(android.R.string.cancel, null)
+        .show());
+  }
+
+  private byte[] pendingSongbookBytes;
+
+  /** Number, title and singer for every track, as a PDF the songbook screen can host. */
+  private void offerGenerateSongbook(MusicSource source) {
+    if (!session.ready || source.tracks.isEmpty()) return;
+    AlertDialog dialog = constrainDialog(new AlertDialog.Builder(this)
+        .setTitle("Generate songbook · " + source.name)
+        .setMessage(source.tracks.size() + (source.tracks.size() == 1 ? " song" : " songs")
+            + " — number, title and singer on each line.")
+        .setNeutralButton("Download PDF", null)
+        .setPositiveButton("Add to KANTA Songbook", null)
+        .setNegativeButton(android.R.string.cancel, null)
+        .show());
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+      dialog.dismiss();
+      generateSongbook(source, false);
+    });
+    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+      dialog.dismiss();
+      generateSongbook(source, true);
+    });
+  }
+
+  private void generateSongbook(MusicSource source, boolean download) {
+    if (!session.ready || source.tracks.isEmpty()) return;
+    session.io.execute(() -> {
+      try {
+        byte[] bytes = ph.kanta.reborn.core.SongbookPdf.build(source.name, source.tracks);
+        final byte[] captured = bytes;
+        handler.post(() -> {
+          if (isDestroyed()) return;
+          if (download) {
+            pendingSongbookBytes = captured;
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/pdf")
+                .putExtra(Intent.EXTRA_TITLE,
+                    songbookFileName(source.name) + ".pdf");
+            startActivityForResult(intent, SONGBOOK_PDF);
+          } else {
+            pdfSongbooks.addGenerated(source.name, captured,
+                status -> Toast.makeText(this, status, Toast.LENGTH_LONG).show());
+          }
+        });
+      } catch (Exception failure) {
+        handler.post(() -> {
+          if (!isDestroyed())
+            Toast.makeText(this, "Could not generate the songbook.", Toast.LENGTH_LONG).show();
+        });
+      }
+    });
+  }
+
+  private static String songbookFileName(String name) {
+    String clean = name.replaceAll("[^A-Za-z0-9 _-]", "").trim();
+    return clean.isEmpty() ? "KANTA-Songbook" : clean.replace(' ', '-');
+  }
+
+  private void writeSongbookPdf(Uri uri) {
+    byte[] bytes = pendingSongbookBytes;
+    pendingSongbookBytes = null;
+    if (bytes == null || uri == null) return;
+    session.io.execute(() -> {
+      try (java.io.OutputStream output = getContentResolver().openOutputStream(uri)) {
+        if (output == null) throw new java.io.IOException("No stream");
+        output.write(bytes);
+        handler.post(() -> {
+          if (!isDestroyed())
+            Toast.makeText(this, "Songbook PDF saved.", Toast.LENGTH_LONG).show();
+        });
+      } catch (Exception failure) {
+        handler.post(() -> {
+          if (!isDestroyed())
+            Toast.makeText(this, "Could not save the songbook PDF.", Toast.LENGTH_LONG).show();
+        });
+      }
+    });
   }
 
   private void namePlaylist(Song firstSong) {
@@ -4365,7 +4529,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private String playlistSongLabel(Song song) {
-    return getString(R.string.library_controls_song_picker_row, song.code, song.title);
+    return song.code.isEmpty() ? song.title
+        : getString(R.string.library_controls_song_picker_row, song.code, song.title);
   }
 
   private void showPlaylist(LibraryRepository.SavedSet set) {
@@ -4479,27 +4644,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private void showPlaylistResult(String status) {
     if (session.foreground && !isFinishing() && !isDestroyed())
       Toast.makeText(this, status, Toast.LENGTH_SHORT).show();
-  }
-
-  private void chooseSongToRemove() {
-    List<Song> songs = session.songs;
-    ArrayAdapter<Song> adapter = new ArrayAdapter<Song>(this,
-        android.R.layout.simple_list_item_1, songs) {
-      @Override public View getView(int position, View recycled, ViewGroup parent) {
-        TextView label = (TextView) super.getView(position, recycled, parent);
-        Song song = getItem(position);
-        if (song != null) label.setText(getString(R.string.library_controls_song_picker_row,
-            song.code, song.title));
-        return label;
-      }
-    };
-    constrainDialog(new AlertDialog.Builder(this).setTitle(R.string.library_controls_song_remove)
-        .setAdapter(adapter, (dialog, position) -> {
-          Song song = songs.get(position);
-          confirmImportedRemoval(getString(R.string.library_controls_song_remove_confirm, song.title),
-              getString(R.string.library_controls_song_remove_details),
-              () -> session.deleteSong(song.id, this::showRemovalResult));
-        }).setNegativeButton(android.R.string.cancel, null).show());
   }
 
   private void confirmImportedRemoval(String title, String detail, Runnable confirmed) {
@@ -4898,6 +5042,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         session.party.sfxVolume, value -> session.partyVolumes(value, session.party.loopVolume));
     content.addView(menuAction(getString(R.string.intermission_stop_all),
         R.drawable.kanta_submenu_stop, session::stopParty));
+    Button importClip = menuAction(getString(R.string.intermission_add_music),
+        R.drawable.kanta_submenu_add_list, () -> chooseMusic(true));
+    importClip.setTag("kanta.party-pads.import");
+    importClip.setEnabled(session.ready && session.canRemoveLibraryContent());
+    content.addView(importClip);
     LinearLayout clips = column();
     content.addView(clips);
     for (int i = 0; i < PartySounds.TITLES.size(); i++) {
@@ -5011,107 +5160,16 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   }
 
-  private void chooseFontFolder() {
-    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), LYRIC_FONT_FOLDER);
-  }
-
   private void chooseLyricFont() {
-    ++fontPickerGeneration;
-    ph.kanta.reborn.font.FontStore fonts = ph.kanta.reborn.font.FontStore.getInstance(this);
-    showLyricFontOptions(fonts.bundledFonts(), true);
+    // The bundled grid already shows every built-in face, so import is a plain
+    // file picker: pick a TTF/OTF, it is linked in place and applied on the spot.
+    Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+        .addCategory(Intent.CATEGORY_OPENABLE)
+        .setType("*/*")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+    startActivityForResult(picker, IMPORT_LYRIC_FONT);
   }
-
-  private void chooseCustomLyricFont() {
-    int pickerRequest = ++fontPickerGeneration;
-    Uri root = new ContentRoot(this).getContentRootUri();
-    if (root == null) { chooseFontFolder(); return; }
-    Toast.makeText(this, "Looking for fonts…", Toast.LENGTH_SHORT).show();
-    ph.kanta.reborn.font.FontStore fonts = ph.kanta.reborn.font.FontStore.getInstance(this);
-    fonts.discover(root, entries -> {
-      if (pickerRequest != fontPickerGeneration || isFinishing() || isDestroyed()
-          || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
-      showLyricFontOptions(entries, false);
-    });
-  }
-
-  private void showLyricFontOptions(
-      java.util.List<ph.kanta.reborn.font.FontStore.FontEntry> entries, boolean bundled) {
-    String saved = new SettingsStore(this).getLyricFont();
-    ph.kanta.reborn.font.FontStore fonts = ph.kanta.reborn.font.FontStore.getInstance(this);
-    ph.kanta.reborn.ui.components.KantaFontPicker picker =
-        new ph.kanta.reborn.ui.components.KantaFontPicker(this, fonts, entries, bundled, saved,
-            (pickerView, uri, entry) -> {
-              if (bundled) {
-                selectBundledFont(fonts, uri, pickerView);
-              } else {
-                previewLyricFont(entry.uri, entry.name, pickerView);
-              }
-            });
-    AlertDialog dialog = new AlertDialog.Builder(this)
-        .setTitle(bundled ? "Lyric font" : "Custom lyric fonts")
-        .setView(picker)
-        .setNeutralButton(bundled ? "Custom fonts" : "Choose folder",
-            (d, w) -> { if (bundled) chooseCustomLyricFont(); else chooseFontFolder(); })
-        .setNegativeButton("Cancel", null).show();
-    constrainDialog(dialog);
-  }
-
-  /** One-tap select for rows already shown in their own face; live preview refreshes. */
-  private void selectBundledFont(ph.kanta.reborn.font.FontStore fonts, Uri uri,
-      ph.kanta.reborn.ui.components.KantaFontPicker picker) {
-    fonts.select(uri, success -> {
-      if (isFinishing() || isDestroyed()) return;
-      Toast.makeText(this, success ? "Lyric font updated."
-          : "This font could not be loaded. Using the default font.", Toast.LENGTH_LONG).show();
-      noteLyricsFontChanged();
-      if (picker.isAttachedToWindow()) {
-        picker.setSelected(success ? (uri == null ? "" : uri.toString())
-            : new SettingsStore(this).getLyricFont());
-      }
-    });
-  }
-
-  private void previewLyricFont(Uri uri, String name,
-      ph.kanta.reborn.ui.components.KantaFontPicker picker) {
-    var fonts = ph.kanta.reborn.font.FontStore.getInstance(this);
-    TextView sample = text("Sing more, together.", 32, KantaTheme.TEXT_PRIMARY);
-    sample.setGravity(Gravity.CENTER);
-    sample.setPadding(dp(20), dp(24), dp(20), dp(24));
-    sample.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-    AlertDialog preview = new AlertDialog.Builder(this).setTitle(name).setView(sample)
-        .setNegativeButton("Cancel", null)
-        .setPositiveButton("Use font", (d, w) -> fonts.select(uri, success -> {
-          if (isFinishing() || isDestroyed()) return;
-          Toast.makeText(this, success ? "Lyric font updated."
-              : "This font could not be loaded. Using the default font.", Toast.LENGTH_LONG).show();
-          noteLyricsFontChanged();
-          if (picker != null && picker.isAttachedToWindow()) {
-            picker.setSelected(success ? uri.toString() : new SettingsStore(this).getLyricFont());
-          }
-        })).show();
-    constrainDialog(preview);
-    if (uri != null) {
-      preview.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-      fonts.preview(uri, face -> {
-        if (!preview.isShowing()) return;
-        if (face == null) sample.setText(R.string.lyric_font_load_failed);
-        else sample.setTypeface(face);
-        preview.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(face != null);
-      });
-    }
-  }
-
-  private void importLegacyFolder(Uri tree) {
-    if (!session.canRemoveLibraryContent()) return;
-    showImportProgress();
-    attachImportProgressListener();
-    session.importKaraokeFolder(tree);
-  }
-
-
-
 
   private EditText legacyKeyInput(String hint, int digits) {
     EditText input = new EditText(this);
@@ -5199,6 +5257,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (!session.canRemoveLibraryContent()) return;
     Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
         .addCategory(Intent.CATEGORY_OPENABLE)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         .setType(audioOnly ? "audio/*" : "*/*")
         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
     startActivityForResult(picker, MUSIC);
@@ -5304,16 +5363,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private void refreshFullscreenControls() {
     if (fullscreen == null || !fullscreen.isShowing()) return;
-    if (fullscreenTitle != null)
-      fullscreenTitle.setText(session.current == null ? "Ready for your next song" : session.current.title);
-    if (fullscreenArtist != null) {
-      String artist = session.current == null ? "KANTA" : session.current.artist;
-      String singerName = session.current == null ? "" : session.singer;
-      String credit = artist == null || artist.isEmpty() ? singerName
-          : singerName.isEmpty() ? artist : artist + " · " + singerName;
-      fullscreenArtist.setText(credit);
-      fullscreenArtist.setVisibility(credit.isEmpty() ? View.GONE : View.VISIBLE);
-    }
     if (fullscreenTime != null) fullscreenTime.setText(playbackTimeLabel());
     refreshStageAdjustments(fullscreenAdjustments);
     if (fullscreenPlayButton != null) {
@@ -5375,29 +5424,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     details.setTag("kanta.fullscreen.dock");
     details.setPadding(dp(8), 0, dp(8), 0);
 
-    LinearLayout summary = column();
-    LinearLayout identity = column();
+    // The stage-top title header is the only song-identity surface, so the dock
+    // carries the transport and the time only.
     LinearLayout timeline = row();
-    fullscreenTitle = text("Ready for your next song", 22, KantaTheme.TEXT_PRIMARY);
-    fullscreenTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-    fullscreenTitle.setTag("kanta.fullscreen.title");
-    fullscreenTitle.setSingleLine(true);
-    fullscreenTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    fullscreenArtist = text("KANTA", 14, KantaTheme.TEXT_SECONDARY);
-    fullscreenArtist.setTag("kanta.fullscreen.artist");
-    fullscreenArtist.setSingleLine(true);
-    fullscreenArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    fullscreenTitle.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
-    fullscreenArtist.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
-    identity.addView(fullscreenTitle);
-    summary.addView(identity);
-
     timeline.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
     fullscreenTime = text("0:00 / --:--", 12, KantaTheme.TEXT_SECONDARY);
     fullscreenTime.setTag("kanta.fullscreen.time");
     fullscreenTime.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
     timeline.addView(fullscreenTime);
-    summary.addView(timeline);
 
     LinearLayout transport = row();
     // The Up Next ticker below already shows the queue, so the dock carries no
@@ -5412,31 +5446,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     addWeighted(transport, fullscreenRestartButton);
     addWeighted(transport, fullscreenPlayButton);
     addWeighted(transport, fullscreenNextButton);
-    // Branding sits at the bottom-right corner of the fullscreen dock.
-    LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(-2, -2);
-    brandParams.setMarginStart(dp(12));
-    transport.addView(fullscreenArtist, brandParams);
 
-    details.addView(summary);
+    details.addView(timeline);
     details.addView(transport);
     details.addView(fullscreenUpNext, new LinearLayout.LayoutParams(-1, -2));
-    stageFrame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-      boolean wide = r - l > b - t && r - l >= dp(520)
-          * Math.max(1f, getResources().getConfiguration().fontScale);
-      if ((summary.getOrientation() == LinearLayout.HORIZONTAL) != wide) {
-        summary.removeAllViews();
-        summary.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        if (wide) {
-          addWeighted(summary, identity);
-          LinearLayout.LayoutParams timelineParams = new LinearLayout.LayoutParams(0, -2, 1);
-          timelineParams.setMarginStart(dp(12));
-          summary.addView(timeline, timelineParams);
-        } else {
-          summary.addView(identity);
-          summary.addView(timeline);
-        }
-      }
-    });
     StageSurface dialogStage = fullscreenStage;
     FrameLayout overlayFrame = new FrameLayout(this);
     overlayFrame.setBackgroundColor(Color.TRANSPARENT);
@@ -5458,9 +5471,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           fullscreen = null;
           fullscreenStage = null;
           if (homeScreen != null) homeScreen.setFullscreenLandscape(false);
-          fullscreenTitle = null;
           fullscreenAdjustments = null;
-          fullscreenArtist = null;
           fullscreenTime = null;
           fullscreenPlayButton = fullscreenNextButton = fullscreenRestartButton = null;
           session.cancelCountdown();
@@ -5598,11 +5609,52 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       pdfSongbooks.acceptResult(result, data);
       return;
     }
+    if (request == SONGBOOK_PDF) {
+      if (result == RESULT_OK && data != null && data.getData() != null)
+        writeSongbookPdf(data.getData());
+      else
+        pendingSongbookBytes = null;
+      return;
+    }
     if (result != RESULT_OK || data == null) {
       if (request == EXPORT) {
         exportBytes = null;
         exportCode = null;
       }
+      return;
+    }
+    if (request == PHOTO || request == VIDEO
+        || request == IMPORT_SOURCE_FOLDER || request == IMPORT_SOURCE_FILES
+        || request == IMPORT_SOURCE_SHUBIDX || request == IMPORT_SOURCE_SOUNDFONT) {
+      try {
+        for (Uri uri : pickedDocuments(data, 1000))
+          getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      } catch (SecurityException | IllegalArgumentException unavailable) {
+        Toast.makeText(this, "This location cannot be kept. Choose a folder or document with lasting read access.", Toast.LENGTH_LONG).show();
+        return;
+      }
+    }
+    if (request == IMPORT_SOURCE_FOLDER || request == IMPORT_SOURCE_FILES) {
+      if (!session.canRemoveLibraryContent()) return;
+      List<Uri> files = pickedDocuments(data, 1000);
+      if (files.isEmpty()) return;
+      showImportProgress();
+      attachImportProgressListener();
+      session.importMusicSource(files, request == IMPORT_SOURCE_FOLDER ? data.getData() : null);
+      return;
+    }
+    if (request == IMPORT_SOURCE_SHUBIDX && data.getData() != null) {
+      if (!session.canRemoveLibraryContent()) return;
+      showImportProgress();
+      attachImportProgressListener();
+      session.importShubIdxSource(data.getData());
+      return;
+    }
+    if (request == IMPORT_SOURCE_SOUNDFONT && data.getData() != null) {
+      if (!session.canRemoveLibraryContent()) return;
+      showImportProgress();
+      attachImportProgressListener();
+      session.importSoundFontFile(data.getData());
       return;
     }
     if (request == PHOTO || request == VIDEO) {
@@ -5625,10 +5677,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       render();
       return;
     }
-    if (request == LEGACY_FOLDER && data.getData() != null) {
-      importLegacyFolder(data.getData());
-      return;
-    }
     if (request == MUSIC) {
       List<Uri> uris = pickedDocuments(data, 1000);
       if (uris.isEmpty() || !session.canRemoveLibraryContent()) return;
@@ -5636,23 +5684,23 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       attachImportProgressListener();
       session.importSongs(uris);
     }
-    else if (request == FOLDER && data.getData() != null) {
-      showImportProgress();
-      attachImportProgressListener();
-      session.importFolder(data.getData());
-    }
-    else if (request == LYRIC_FONT_FOLDER && data.getData() != null) {
-      Uri root = data.getData();
+    else if (request == IMPORT_LYRIC_FONT && data.getData() != null) {
+      Uri font = data.getData();
       try {
-        int grants = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
-        if (grants == 0) throw new SecurityException();
-        getContentResolver().takePersistableUriPermission(root, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        new ContentRoot(this).setContentRootUri(root);
-        chooseCustomLyricFont();
+        // The saved lyric font must survive an app restart, so keep the grant.
+        getContentResolver().takePersistableUriPermission(font, Intent.FLAG_GRANT_READ_URI_PERMISSION);
       } catch (SecurityException | IllegalArgumentException unavailable) {
-        Toast.makeText(this, "This folder could not be kept. Choose a folder with read access.",
+        Toast.makeText(this, "This file could not be kept. Choose a font file with read access.",
             Toast.LENGTH_LONG).show();
+        return;
       }
+      ph.kanta.reborn.font.FontStore fonts = ph.kanta.reborn.font.FontStore.getInstance(this);
+      fonts.select(font, success -> {
+        if (isFinishing() || isDestroyed()) return;
+        Toast.makeText(this, success ? "Custom font applied."
+            : "This font could not be loaded. Using the default font.", Toast.LENGTH_LONG).show();
+        noteLyricsFontChanged();
+      });
     }
     else if (request == VOICE) {
       ArrayList<String> values = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
@@ -5858,6 +5906,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     content.addView(updateStatus);
     updateProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
     updateProgress.setMax(1);
+    // The default horizontal bar renders grey; match the app's accent instead.
+    updateProgress.getProgressDrawable().setTintList(
+        android.content.res.ColorStateList.valueOf(KantaTheme.PRIMARY_CYAN));
     updateProgress.setVisibility(updateBusy ? View.VISIBLE : View.GONE);
     content.addView(updateProgress);
     Button check = button("Check for updates", () -> checkForUpdate());
@@ -5956,6 +6007,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                   int max = (int) Math.min(Math.max(total, 1), 1_000_000);
                   updateProgress.setMax(max);
                   updateProgress.setProgress((int) Math.min(bytes, max));
+                  // Show a live count, not just a moving bar: percentage when
+                  // the feed carries a size, bytes-so-far otherwise.
+                  String count = total > 0
+                      ? String.format(java.util.Locale.ROOT, "%d%% · %.1f of %.1f MB",
+                          (int) (bytes * 100 / total), bytes / 1048576f, total / 1048576f)
+                      : String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576f);
+                  updateStatusText = "Downloading update… " + count;
+                  if (updateStatus != null) updateStatus.setText(updateStatusText);
                 });
           }
 

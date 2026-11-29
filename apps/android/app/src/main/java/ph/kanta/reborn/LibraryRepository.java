@@ -45,13 +45,9 @@ final class LibraryRepository {
     }
   }
 
-  private static final String[][] BUNDLED_SOUNDFONTS = {
-    {"kanta_reborn_karaokelive_gm_v3.sf2", "KANTA KaraokeLive GM v3"},
-    {"kanta_reborn_livestage_gm_v2.sf2", "KANTA LiveStage GM v2"}
-  };
-
   static boolean removableSoundFont(String fileName) {
     if (fileName == null) return false;
+    if (fileName.matches("linked-[a-f0-9-]{36}")) return true;
     if (fileName.matches("[a-f0-9]{64}\\.sf2")) return true;
     for (SoundFontDownload.Bank bank : SoundFontDownload.Bank.values())
       if (bank.fileName.equals(fileName)) return true;
@@ -59,15 +55,18 @@ final class LibraryRepository {
   }
 
   private static boolean knownSoundFont(String fileName) {
-    if ("kanta-tone.sf2".equals(fileName) || removableSoundFont(fileName)) return true;
-    for (String[] bundled : BUNDLED_SOUNDFONTS)
-      if (bundled[0].equals(fileName)) return true;
-    return false;
+    // kanta-tone is accepted only as a legacy file left in media/ by older builds;
+    // the app no longer bundles any SoundFont.
+    return "kanta-tone.sf2".equals(fileName) || removableSoundFont(fileName);
   }
 
   static final class SoundFontEntry {
     final String fileName, name;
-    SoundFontEntry(String fileName, String name) { this.fileName = fileName; this.name = name; }
+    final Uri uri;
+    SoundFontEntry(String fileName, String name) { this(fileName, name, null); }
+    SoundFontEntry(String fileName, String name, Uri uri) {
+      this.fileName = fileName; this.name = name; this.uri = uri;
+    }
   }
 
   static final class SavedSet {
@@ -85,13 +84,21 @@ final class LibraryRepository {
   private final Context context;
   private final AtomicFile state;
   private final ArrayList<Song> songs = new ArrayList<>();
+  private final LinkedHashMap<String, MusicSource> sources = new LinkedHashMap<>();
+  private final Map<String, String> songSources = new HashMap<>();
+  private final Map<String, String> songFormats = new HashMap<>();
+  private String activeSourceId = MusicSource.DEFAULT;
+  private String importingSourceId = MusicSource.DEFAULT;
+  private volatile List<MusicSource> sourceSnapshot = Collections.emptyList();
+
   private final ArrayList<SavedSet> sets = new ArrayList<>();
   private final ArrayList<SoundFontEntry> soundFonts = new ArrayList<>();
   private List<ReservationQueue.Entry> queue = new ArrayList<>();
-  private String selectedBank = "kanta-tone.sf2", bankName = "KANTA original tone";
+  private String selectedBank = "", bankName = "";
   private boolean batching;
   private java.util.function.BooleanSupplier cancelled = () -> false;
   private final ArrayList<File> batchFiles = new ArrayList<>();
+  private final ArrayList<Uri> batchGrants = new ArrayList<>();
   private volatile ImportProgressListener progressListener;
 
   LibraryRepository(Context context) throws IOException {
@@ -110,7 +117,7 @@ final class LibraryRepository {
       JSONObject root =
           new JSONObject(new String(state.readFully(), java.nio.charset.StandardCharsets.UTF_8));
       if (root.getInt("version") != 1) throw new IOException("Unsupported library version");
-      String bank = root.optString("soundfont", "kanta-tone.sf2");
+      String bank = root.optString("soundfont", "");
       if (knownSoundFont(bank) && new File(media, bank).isFile()) {
         selectedBank = bank;
         bankName = root.optString("soundfontName", "Imported SoundFont");
@@ -122,6 +129,14 @@ final class LibraryRepository {
           JSONObject item = banks.getJSONObject(i);
           String file = item.optString("file", "");
           String name = item.optString("name", "Imported SoundFont");
+          String sourceUri = item.optString("uri", "");
+          if (file.matches("linked-[a-f0-9-]{36}") && !sourceUri.isEmpty()
+              && "content".equals(Uri.parse(sourceUri).getScheme())) {
+            if (soundFonts.stream().noneMatch(value -> value.fileName.equals(file)))
+              soundFonts.add(new SoundFontEntry(file, name, Uri.parse(sourceUri)));
+            if (bank.equals(file)) { selectedBank = file; bankName = name; }
+            continue;
+          }
           if (knownSoundFont(file)
               && new File(media, file).isFile()
               && soundFonts.stream().noneMatch(value -> value.fileName.equals(file)))
@@ -132,6 +147,20 @@ final class LibraryRepository {
       if (new File(media, selectedBank).isFile()
           && soundFonts.stream().noneMatch(value -> value.fileName.equals(selectedBank)))
         soundFonts.add(new SoundFontEntry(selectedBank, bankName));
+      JSONArray albums = root.optJSONArray("musicSources");
+      if (albums != null) {
+        if (albums.length() > 1000) throw new IOException("Too many music folders");
+        for (int i = 0; i < albums.length(); i++) {
+          JSONObject album = albums.getJSONObject(i);
+          String id = album.getString("id");
+          MusicSource.SourceType type = MusicSource.SourceType.valueOf(album.getString("type"));
+          if (!MusicSource.DEFAULT.equals(id) && type != MusicSource.SourceType.DEFAULT)
+            sources.put(id, new MusicSource(id, album.getString("name"), type,
+                Collections.emptyList(), false));
+        }
+      }
+      activeSourceId = root.optString("activeSourceId", MusicSource.DEFAULT);
+      if (!sources.containsKey(activeSourceId)) activeSourceId = MusicSource.DEFAULT;
       JSONArray rows = root.getJSONArray("songs");
       if (rows.length() > 150000) throw new IOException("Too many library rows");
       Set<String> ids = new HashSet<>();
@@ -150,6 +179,45 @@ final class LibraryRepository {
         // identical import recreates the pair instead of returning a permanently broken row.
         if (s.starter || s.id.startsWith("starter:") || !new File(media, s.fileName).isFile()) continue;
         songs.add(s);
+        String sourceId = o.optString("sourceId", MusicSource.DEFAULT);
+        songSources.put(s.id, sources.containsKey(sourceId) ? sourceId : MusicSource.DEFAULT);
+        songFormats.put(s.id, o.optString("format", s.fileName.endsWith(".mp3") ? "MP3" : "MIDI"));
+      }
+      // Rows imported before artist parsing carry an empty artist; recover it from the
+      // private media copy (header-only reads) so "Title · Singer" can render.
+      for (int i = 0; i < songs.size(); i++) {
+        Song song = songs.get(i);
+        if (!song.artist.isEmpty() || !MusicSource.DEFAULT.equals(sourceOf(song))) continue;
+        File copy = new File(media, song.fileName);
+        String lower = song.fileName.toLowerCase(Locale.ROOT);
+        String recovered = "";
+        if (lower.endsWith(".mp3")) recovered = ph.kanta.reborn.core.SongMetadata.mp3(copy).artist;
+        else if (lower.endsWith(".wav"))
+          recovered = ph.kanta.reborn.core.SongMetadata.wav(copy).artist;
+        if (recovered.isEmpty()) {
+          String[] split = ph.kanta.reborn.core.SongMetadata
+              .artistTitleFromFileName(song.fileName.replaceFirst("\\.[^.]+$", ""));
+          if (split != null) recovered = split[0];
+        }
+        if (!recovered.isEmpty())
+          songs.set(i, new Song(song.id, song.title, recovered, song.code, song.fileName,
+              song.starter, song.legacySourceNumber));
+      }
+      // Rows imported before per-track keypad numbering keep no number. Claim a
+      // generated code for each so every imported song can be dialed from the
+      // keypad and appears in generated songbooks; the codes persist forever.
+      {
+        var codeBits = new BitSet();
+        for (Song song : songs) SongCodes.markUsed(codeBits, song.code);
+        int nextCode = SongCodes.FIRST_GENERATED;
+        for (int i = 0; i < songs.size(); i++) {
+          Song song = songs.get(i);
+          if (!song.code.isEmpty()) continue;
+          int generated = SongCodes.claimGenerated(codeBits, nextCode);
+          nextCode = generated + 1;
+          songs.set(i, new Song(song.id, song.title, song.artist,
+              SongCodes.format(generated), song.fileName, song.starter, song.legacySourceNumber));
+        }
       }
       JSONArray collections = root.optJSONArray("sets");
       if (collections != null) {
@@ -175,58 +243,30 @@ final class LibraryRepository {
           // Only restore reservations for songs present in the local catalog.
           if (!"local".equals(o.optString("source", "local")) || !o.isNull("youtube")) continue;
           Song s = find(o.optString("song", ""));
-          if (s != null)
+          if (s != null && sourceOf(s).equals(activeSourceId))
             queue.add(
                 new ReservationQueue.Entry(
                     UUID.fromString(o.getString("id")), s, o.optString("singer")));
         }
       }
     }
-    File defaultBank = new File(media, "kanta-tone.sf2");
-    if (!defaultBank.exists()) {
-      File temp = File.createTempFile("tone-", ".tmp", media);
-      try (InputStream in = context.getAssets().open("starter/kanta-tone.sf2");
-          FileOutputStream out = new FileOutputStream(temp)) {
-        byte[] bytes = new byte[8192];
-        int count;
-        while ((count = in.read(bytes)) != -1) out.write(bytes, 0, count);
-        out.getFD().sync();
-      }
-      if (!temp.renameTo(defaultBank)) {
-        temp.delete();
-        throw new IOException("Cannot install original tone");
-      }
-    }
-    if (soundFonts.stream().noneMatch(value -> value.fileName.equals("kanta-tone.sf2")))
-      soundFonts.add(0, new SoundFontEntry("kanta-tone.sf2", "KANTA original tone"));
-    for (String[] bundled : BUNDLED_SOUNDFONTS) {
-      installBundledSoundFont(bundled[0]);
-      if (soundFonts.stream().noneMatch(value -> value.fileName.equals(bundled[0])))
-        soundFonts.add(new SoundFontEntry(bundled[0], bundled[1]));
-    }
+    // Upgrades: an older build may have copied the 806-byte kanta-tone placeholder
+    // into media/. Keep it selectable but never reinstall it or preselect it.
+    if (new File(media, "kanta-tone.sf2").isFile()
+        && soundFonts.stream().noneMatch(value -> value.fileName.equals("kanta-tone.sf2")))
+      soundFonts.add(new SoundFontEntry("kanta-tone.sf2", "KANTA original tone"));
     if (soundFonts.stream().noneMatch(value -> value.fileName.equals(selectedBank))) {
-      selectedBank = "kanta-tone.sf2";
-      bankName = "KANTA original tone";
+      // No bundled fallback anymore: keep the first available bank active, or run
+      // bank-less until the user imports or downloads one.
+      if (!soundFonts.isEmpty()) {
+        selectedBank = soundFonts.get(0).fileName;
+        bankName = soundFonts.get(0).name;
+      } else {
+        selectedBank = "";
+        bankName = "";
+      }
     }
     persist();
-  }
-
-  private void installBundledSoundFont(String fileName) throws IOException {
-    File destination = new File(media, fileName);
-    if (destination.isFile()) return;
-    File temp = File.createTempFile("bundled-bank-", ".tmp", media);
-    try {
-      try (InputStream in = context.getAssets().open("starter/" + fileName);
-          FileOutputStream out = new FileOutputStream(temp)) {
-        byte[] bytes = new byte[8192];
-        int count;
-        while ((count = in.read(bytes)) != -1) out.write(bytes, 0, count);
-        out.getFD().sync();
-      }
-      if (!temp.renameTo(destination)) throw new IOException("Cannot install bundled SoundFont");
-    } finally {
-      if (temp.exists()) temp.delete();
-    }
   }
 
   private Song find(String id) {
@@ -235,11 +275,117 @@ final class LibraryRepository {
   }
 
   List<Song> songs() {
-    return Collections.unmodifiableList(new ArrayList<>(songs));
+    ArrayList<Song> active = new ArrayList<>();
+    for (Song song : songs) if (sourceOf(song).equals(activeSourceId)) active.add(song);
+    return Collections.unmodifiableList(active);
   }
 
-  int importLegacyResult(ph.kanta.reborn.core.legacy.LegacyFileContainerImporter.ImportResult result) throws IOException {
+  private String sourceOf(Song song) {
+    return songSources.getOrDefault(song.id, MusicSource.DEFAULT);
+  }
+
+  List<MusicSource> musicSources() { return sourceSnapshot; }
+
+  String songFormat(Song song) {
+    return songFormats.getOrDefault(song.id,
+        song.fileName.endsWith(".mp3") ? "MP3" : song.fileName.endsWith(".wav") ? "WAV" : "MIDI");
+  }
+
+  private void refreshSources() {
+    ArrayList<MusicSource> snapshot = new ArrayList<>();
+    ArrayList<MusicSource> definitions = new ArrayList<>();
+    definitions.add(new MusicSource(MusicSource.DEFAULT, "Default Library",
+        MusicSource.SourceType.DEFAULT, Collections.emptyList(), false));
+    definitions.addAll(sources.values());
+    Map<String, ArrayList<Song>> partitions = new HashMap<>();
+    for (Song song : songs)
+      partitions.computeIfAbsent(sourceOf(song), key -> new ArrayList<>()).add(song);
+    for (MusicSource source : definitions) {
+      List<Song> tracks = partitions.getOrDefault(source.id, new ArrayList<>());
+      snapshot.add(new MusicSource(source.id, source.name, source.sourceType, tracks,
+          source.id.equals(activeSourceId)));
+    }
+    sourceSnapshot = Collections.unmodifiableList(snapshot);
+  }
+
+  void activateSource(String id) throws Exception {
+    if (!MusicSource.DEFAULT.equals(id) && !sources.containsKey(id))
+      throw new IOException("That folder is no longer available.");
+    if (activeSourceId.equals(id)) return;
+    String previous = activeSourceId;
+    List<ReservationQueue.Entry> before = queue;
+    activeSourceId = id;
+    queue = new ArrayList<>();
+    try { persist(); }
+    catch (Exception failure) { activeSourceId = previous; queue = before; throw failure; }
+  }
+
+  /**
+   * Creates an empty FOLDER album and returns its id. The Shub+Idx importer pre-creates
+   * the card this way so a failed decode leaves no half-imported rows behind, then hands
+   * the id to {@link #importLegacyResult} which fills it in place.
+   */
+  String createSource(String name, MusicSource.SourceType type) throws Exception {
+    String id = type == MusicSource.SourceType.INDIVIDUAL ? "INDIVIDUAL" : UUID.randomUUID().toString();
+    if (sources.containsKey(id)) throw new IOException("Album id collision");
+    if (sources.size() >= 1000) throw new IOException("Too many music folders");
+    sources.put(id, new MusicSource(id,
+        name == null || name.isEmpty() ? "Imported album" : name,
+        type, Collections.emptyList(), false));
+    persist();
+    return id;
+  }
+
+  ImportBatchResult importSource(List<Uri> files, String name, boolean folder,
+      java.util.function.BooleanSupplier cancellation) throws Exception {
+    String id = folder ? UUID.randomUUID().toString() : "INDIVIDUAL";
+    boolean created = !sources.containsKey(id);
+    if (created && sources.size() >= 1000) throw new IOException("Too many music folders");
+    if (created) sources.put(id, new MusicSource(id, name,
+        folder ? MusicSource.SourceType.FOLDER : MusicSource.SourceType.INDIVIDUAL,
+        Collections.emptyList(), false));
+    importingSourceId = id;
+    try { return importBatch(files, cancellation); }
+    catch (Exception failure) { if (created) sources.remove(id); throw failure; }
+    finally { importingSourceId = MusicSource.DEFAULT; }
+  }
+
+  void deleteSource(String id) throws Exception {
+    if (MusicSource.DEFAULT.equals(id) || !sources.containsKey(id))
+      throw new IOException("Default Library cannot be removed.");
+    ArrayList<Song> before = new ArrayList<>(songs);
+    ArrayList<SavedSet> setsBefore = new ArrayList<>(sets);
+    List<ReservationQueue.Entry> queueBefore = new ArrayList<>(queue);
+    LinkedHashMap<String, MusicSource> sourcesBefore = new LinkedHashMap<>(sources);
+    String previous = activeSourceId;
+    Set<String> removed = new HashSet<>();
+    for (Song song : songs) if (sourceOf(song).equals(id)) removed.add(song.id);
+    songs.removeIf(song -> removed.contains(song.id));
+    queue.removeIf(entry -> removed.contains(entry.song.id));
+    for (int i = 0; i < sets.size(); i++) {
+      SavedSet set = sets.get(i);
+      ArrayList<String> remaining = new ArrayList<>(set.songs);
+      remaining.removeIf(removed::contains);
+      sets.set(i, new SavedSet(set.id, set.name, remaining));
+    }
+    sources.remove(id);
+    if (id.equals(activeSourceId)) { activeSourceId = MusicSource.DEFAULT; queue.clear(); }
+    try { persist(); }
+    catch (Exception failure) {
+      songs.clear(); songs.addAll(before); sets.clear(); sets.addAll(setsBefore);
+      queue = queueBefore; sources.clear(); sources.putAll(sourcesBefore);
+      activeSourceId = previous; throw failure;
+    }
+    for (Song song : before) if (removed.contains(song.id)) {
+      songSources.remove(song.id); songFormats.remove(song.id);
+      deletePrivateCopy(song.fileName);
+    }
+  }
+
+  int importLegacyResult(ph.kanta.reborn.core.legacy.LegacyFileContainerImporter.ImportResult result,
+      String sourceId) throws IOException {
     if (result == null || result.songs.isEmpty()) return 0;
+    if (sourceId == null || sourceId.isEmpty()) sourceId = MusicSource.DEFAULT;
     var previous = new ArrayList<>(songs);
     var installed = new ArrayList<File>();
     var codes = new BitSet();
@@ -299,10 +445,12 @@ final class LibraryRepository {
         if (!source.isFile() || !source.renameTo(destination)) throw new IOException("Cannot install decoded legacy song");
         installed.add(destination);
         if (identity != null) existing.computeIfAbsent(identity, key -> new ArrayList<>()).add(songs.size());
-        songs.add(new Song("legacy:" + decoded.id, decoded.title, "", number, destination.getName(), false, numbered));
+        songs.add(new Song("legacy:" + decoded.id, decoded.title, decoded.artist, number,
+            destination.getName(), false, numbered));
+        songSources.put("legacy:" + decoded.id, sourceId);
         changed++;
       }
-      if (changed > 0) persist();
+      if (changed > 0) { refreshSources(); persist(); }
       return changed;
     } catch (Exception failure) {
       songs.clear();
@@ -340,7 +488,7 @@ final class LibraryRepository {
   void saveQueue(List<ReservationQueue.Entry> next) throws Exception {
     List<ReservationQueue.Entry> old = queue;
     Set<String> available = new HashSet<>();
-    for (Song song : songs) available.add(song.id);
+    for (Song song : songs) if (sourceOf(song).equals(activeSourceId)) available.add(song.id);
     queue = new ArrayList<>(next);
     queue.removeIf(entry -> !available.contains(entry.song.id));
     try {
@@ -352,8 +500,14 @@ final class LibraryRepository {
     }
   }
 
-  File soundFont() {
-    return new File(media, selectedBank);
+  SoundFontSource soundFont() {
+    for (SoundFontEntry entry : soundFonts) {
+      if (entry.fileName.equals(selectedBank))
+        return new SoundFontSource(entry.fileName,
+            entry.uri == null ? new File(media, entry.fileName) : null,
+            entry.uri, context.getContentResolver());
+    }
+    return null;
   }
 
   String soundFontName() {
@@ -369,6 +523,10 @@ final class LibraryRepository {
     if (!new File(media, bank.fileName).isFile()) throw new IOException("Downloaded SoundFont is missing");
     SoundFontEntry entry = new SoundFontEntry(bank.fileName, bank.label);
     soundFonts.add(entry);
+    if (selectedBank.isEmpty()) {
+      selectedBank = bank.fileName;
+      bankName = bank.label;
+    }
     try {
       persist();
     } catch (Exception failure) {
@@ -381,7 +539,7 @@ final class LibraryRepository {
     SoundFontEntry selected = null;
     for (SoundFontEntry entry : soundFonts)
       if (entry.fileName.equals(fileName)) { selected = entry; break; }
-    if (selected == null || !new File(media, selected.fileName).isFile())
+    if (selected == null || (selected.uri == null && !new File(media, selected.fileName).isFile()))
       throw new IOException("That SoundFont is no longer available. Import it again.");
     String oldFile = selectedBank, oldName = bankName;
     selectedBank = selected.fileName;
@@ -397,6 +555,9 @@ final class LibraryRepository {
     String name = displayName(uri);
     if (songs.size() >= 99999) throw new IOException("Library capacity reached");
     String lower = name.toLowerCase(Locale.ROOT);
+    boolean isolated = !MusicSource.DEFAULT.equals(importingSourceId);
+    if (isolated && !lower.matches(".*\\.(mid|midi|kar|mp3)$"))
+      throw new IOException("Choose MIDI, KAR or MP3 music.");
     if (lower.endsWith(".zip") || lower.endsWith(".rar") || lower.endsWith(".7z")
         || lower.endsWith(".tar") || lower.endsWith(".gz") || lower.endsWith(".tgz")
         || lower.endsWith(".bz2") || lower.endsWith(".xz") || lower.endsWith(".cab"))
@@ -407,7 +568,7 @@ final class LibraryRepository {
             : lower.endsWith(".mp3") ? "mp3" : lower.endsWith(".wav") ? "wav" : null;
     if (lower.endsWith(".shubblob") || lower.endsWith(".kantablob")
         || lower.endsWith(".shubidx") || lower.endsWith(".kantidx"))
-      throw new IOException("Open Menu → Presets and choose “Import legacy idx + blob” to select the paired files.");
+      throw new IOException("Open the Imports tab and choose “+ Import Shub+Idx” to select the paired files.");
     if (ext == null) throw new IOException("Choose MIDI, KAR, MP3 or WAV music, or a valid SF2 SoundFont.");
     File temp = File.createTempFile("import-", ".tmp", media);
     boolean installed = false;
@@ -438,7 +599,8 @@ final class LibraryRepository {
       try (FileInputStream in = new FileInputStream(temp)) {
         if (readPrefix(in, signature) < 4) throw new IOException("Music file is incomplete");
       }
-      String title = name.replaceFirst("\\.[^.]+$", "");
+      String baseName = name.replaceFirst("\\.[^.]+$", "");
+      String title = baseName;
       String artist = "";
       if (ext.equals("mid")) {
         // File-mapped decode validates and returns KAR metadata and lyrics in one pass.
@@ -455,17 +617,40 @@ final class LibraryRepository {
           && !(signature[0] == 'I' && signature[1] == 'D' && signature[2] == '3')
           && !((signature[0] & 255) == 255 && (signature[1] & 224) == 224))
         throw new IOException("Not a supported MP3 file");
+      if (!ext.equals("mid")) {
+        // Header-only metadata (best effort): the stage title header shows
+        // "Title · Singer" when the file carries an artist tag.
+        ph.kanta.reborn.core.SongMetadata.Parsed meta =
+            ext.equals("mp3") ? ph.kanta.reborn.core.SongMetadata.mp3(temp)
+                : ph.kanta.reborn.core.SongMetadata.wav(temp);
+        if (artist.isEmpty() && !meta.artist.isEmpty()) artist = meta.artist;
+        if (title.equals(baseName) && !meta.title.isEmpty()) title = meta.title;
+      }
+      if (artist.isEmpty()) {
+        // Karaoke naming convention "Artist - Title" fills the gap when no tag exists.
+        String[] split = ph.kanta.reborn.core.SongMetadata.artistTitleFromFileName(baseName);
+        if (split != null) {
+          artist = split[0];
+          if (title.equals(baseName)) title = split[1];
+        }
+      }
       StringBuilder hex = new StringBuilder();
       for (byte b : digest.digest()) hex.append(String.format(Locale.ROOT, "%02x", b & 255));
-      String id = hex.toString();
+      String hash = hex.toString();
+      String id = isolated ? hash + "-" + importingSourceId : hash;
       Song existing = find(id);
       if (existing != null && new File(media, existing.fileName).isFile())
         return new ImportOutcome(existing, true, false);
+      // Every imported song gets a stable keypad number: a song that arrived
+      // numbered keeps its own, everything else claims the next generated one.
+      // The code persists with the library row, so re-imports keep the number.
       var codes = new BitSet();
-      for (Song existingSong : songs) if (existingSong != existing) SongCodes.markUsed(codes, existingSong.code);
+      for (Song existingSong : songs)
+        if (existingSong != existing) SongCodes.markUsed(codes, existingSong.code);
       int previousNumber = existing == null ? -1 : SongCodes.number(existing.code);
       String reference = previousNumber >= 0 && !codes.get(previousNumber) ? existing.code
           : SongCodes.format(SongCodes.claimGenerated(codes, SongCodes.FIRST_GENERATED));
+      if (isolated) { title = baseName; artist = ""; }
       File destination = new File(media, id + "." + ext);
       boolean created = !destination.exists();
       if (created) {
@@ -473,13 +658,15 @@ final class LibraryRepository {
         installed = true;
         if (batching) batchFiles.add(destination);
       } else {
-        verifyCopy(destination, id);
+        verifyCopy(destination, hash);
       }
       // Replace a row with missing private media in place, without changing its identity.
       Song song = new Song(id, title, artist, reference, destination.getName(), false);
       int existingIndex = existing == null ? -1 : songs.indexOf(existing);
       if (existingIndex < 0) songs.add(song);
       else songs.set(existingIndex, song);
+      songSources.put(song.id, importingSourceId);
+      songFormats.put(song.id, lower.endsWith(".kar") ? "KAR" : ext.equals("mid") ? "MIDI" : ext.toUpperCase(Locale.ROOT));
       if (!batching) {
         try {
           persist();
@@ -514,6 +701,55 @@ final class LibraryRepository {
   }
 
   private ImportOutcome importSoundFont(Uri uri) throws Exception {
+    if (!"content".equals(uri.getScheme())) throw new IOException("Choose a SoundFont using Files.");
+    boolean hadGrant = false;
+    for (android.content.UriPermission grant : context.getContentResolver().getPersistedUriPermissions())
+      if (grant.isReadPermission() && grant.getUri().equals(uri)) hadGrant = true;
+    boolean acquired = false;
+    String oldBank = selectedBank, oldName = bankName;
+    ArrayList<SoundFontEntry> before = new ArrayList<>(soundFonts);
+    try {
+      try {
+        context.getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        acquired = !hadGrant;
+      } catch (SecurityException failure) {
+        throw new IOException("Cannot retain access to this SoundFont. Select it directly using Files.", failure);
+      }
+      notifyProgress(-1, 0, "Checking linked SoundFont (no copy)…");
+      try (android.os.ParcelFileDescriptor descriptor = context.getContentResolver().openFileDescriptor(uri, "r")) {
+        if (descriptor == null || !NativeSoundFont.validateDescriptor(descriptor))
+          throw new IOException("Unsupported SoundFont or provider. Choose a directly readable on-device SF2.");
+      }
+      if (Thread.currentThread().isInterrupted() || cancelled.getAsBoolean()) throw new InterruptedIOException();
+      SoundFontEntry existing = null;
+      for (SoundFontEntry entry : soundFonts) if (uri.equals(entry.uri)) { existing = entry; break; }
+      boolean duplicate = existing != null;
+      if (existing == null) {
+        if (soundFonts.size() >= 256) throw new IOException("Too many saved SoundFonts");
+        existing = new SoundFontEntry("linked-" + UUID.randomUUID(), displayName(uri), uri);
+        soundFonts.add(existing);
+      }
+      selectedBank = existing.fileName;
+      bankName = existing.name;
+      if (!batching) persist();
+      if (acquired && batching) batchGrants.add(uri);
+      notifyComplete(true, "SoundFont linked without copying. Playback depends on available memory.");
+      return new ImportOutcome(null, duplicate, true);
+    } catch (Exception | LinkageError failure) {
+      selectedBank = oldBank; bankName = oldName;
+      soundFonts.clear(); soundFonts.addAll(before);
+      if (acquired && before.stream().noneMatch(entry -> uri.equals(entry.uri))) releaseBankGrant(uri);
+      throw failure;
+    }
+  }
+
+  private void releaseBankGrant(Uri uri) {
+    try { context.getContentResolver().releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+    catch (SecurityException ignored) { }
+  }
+
+  // Legacy copying implementation retained temporarily for compatibility review; never used by importMedia.
+  private ImportOutcome copySoundFont(Uri uri) throws Exception {
     long fileSize = getFileSize(uri);
     notifyProgress(fileSize, 0, "Opening SoundFont...");
 
@@ -558,15 +794,8 @@ final class LibraryRepository {
         out.getFD().sync();
       }
       notifyProgress(fileSize, fileSize, "Validating structure...");
-      long test = NativeSoundFont.open(temp.getAbsolutePath());
-      if (test == 0) {
-        if (NativeSoundFont.openReason() == NativeSoundFont.OPEN_NO_MEMORY)
-          throw new IOException(
-              "There is not enough free device memory to keep this SoundFont loaded. "
-                  + "Close other apps and try again.");
+      if (!NativeSoundFont.validateFile(temp.getAbsolutePath()))
         throw new IOException("Unsupported SoundFont structure");
-      }
-      NativeSoundFont.close(test);
       notifyProgress(fileSize, fileSize, "Finalizing...");
       StringBuilder key = new StringBuilder();
       for (byte b : hash.digest()) key.append(String.format(Locale.ROOT, "%02x", b & 255));
@@ -668,9 +897,16 @@ final class LibraryRepository {
     return bank ? importSoundFont(uri) : importSong(uri);
   }
 
+  /** Links one SF2 picked on the SoundFonts page, in place without a copy. */
+  ImportOutcome importSoundFontFile(Uri uri) throws Exception {
+    return importSoundFont(uri);
+  }
+
   ImportBatchResult importBatch(List<Uri> uris, java.util.function.BooleanSupplier cancellation)
       throws Exception {
     ArrayList<Song> before = new ArrayList<>(songs);
+    Map<String, String> oldSources = new HashMap<>(songSources);
+    Map<String, String> oldFormats = new HashMap<>(songFormats);
     String oldBank = selectedBank, oldName = bankName;
     ArrayList<SoundFontEntry> oldSoundFonts = new ArrayList<>(soundFonts);
     int imported = 0, duplicates = 0, failed = 0;
@@ -678,12 +914,14 @@ final class LibraryRepository {
     batching = true;
     cancelled = cancellation;
     batchFiles.clear();
+    batchGrants.clear();
     try {
       for (Uri uri : uris) {
         if ((Thread.currentThread().isInterrupted() || cancelled.getAsBoolean()))
           throw new InterruptedIOException();
         try {
-          ImportOutcome outcome = importMedia(uri);
+          ImportOutcome outcome = MusicSource.DEFAULT.equals(importingSourceId)
+              ? importMedia(uri) : importSong(uri);
           if (outcome.duplicate) duplicates++;
           else imported++;
         } catch (Exception | LinkageError e) {
@@ -706,16 +944,20 @@ final class LibraryRepository {
       notifyComplete(false, String.valueOf(e.getMessage()));
       songs.clear();
       songs.addAll(before);
+      songSources.clear(); songSources.putAll(oldSources);
+      songFormats.clear(); songFormats.putAll(oldFormats);
       selectedBank = oldBank;
       bankName = oldName;
       soundFonts.clear();
       soundFonts.addAll(oldSoundFonts);
       for (File file : batchFiles) file.delete();
+      for (Uri uri : batchGrants) releaseBankGrant(uri);
       throw e;
     } finally {
       batching = false;
       cancelled = () -> false;
       batchFiles.clear();
+    batchGrants.clear();
     }
   }
 
@@ -763,8 +1005,14 @@ final class LibraryRepository {
     String oldBank = selectedBank, oldName = bankName;
     SoundFontEntry target = soundFonts.remove(index);
     if (selectedBank.equals(fileName)) {
-      selectedBank = "kanta-tone.sf2";
-      bankName = "KANTA original tone";
+      // No bundled fallback: activate the first remaining bank, or run bank-less.
+      if (!soundFonts.isEmpty()) {
+        selectedBank = soundFonts.get(0).fileName;
+        bankName = soundFonts.get(0).name;
+      } else {
+        selectedBank = "";
+        bankName = "";
+      }
     }
     try {
       persist();
@@ -773,6 +1021,10 @@ final class LibraryRepository {
       bankName = oldName;
       soundFonts.add(index, target);
       throw failure;
+    }
+    if (target.uri != null) {
+      // Keep persisted grants: another app feature may reference the same document.
+      return true;
     }
     return deletePrivateCopy(fileName);
   }
@@ -798,6 +1050,8 @@ final class LibraryRepository {
     }
     return name.length() > 120 ? name.substring(0, 120) : name;
   }
+
+  String sourceDisplayName(Uri uri) { return displayName(uri); }
 
   private String failureReason(Uri uri, Throwable throwable) {
     String reason = throwable.getMessage();
@@ -934,6 +1188,8 @@ final class LibraryRepository {
       rows.put(
           new JSONObject()
               .put("id", s.id)
+              .put("sourceId", sourceOf(s))
+              .put("format", songFormat(s))
               .put("title", s.title)
               .put("artist", s.artist)
               .put("code", s.code)
@@ -941,9 +1197,16 @@ final class LibraryRepository {
               .put("starter", s.starter)
               .put("legacySourceNumber", s.legacySourceNumber));
     root.put("songs", rows);
+    root.put("activeSourceId", activeSourceId);
+    JSONArray albums = new JSONArray();
+    for (MusicSource source : sources.values())
+      albums.put(new JSONObject().put("id", source.id).put("name", source.name)
+          .put("type", source.sourceType.name()));
+    root.put("musicSources", albums);
     JSONArray banks = new JSONArray();
     for (SoundFontEntry entry : soundFonts)
-      banks.put(new JSONObject().put("file", entry.fileName).put("name", entry.name));
+      banks.put(new JSONObject().put("file", entry.fileName).put("name", entry.name)
+          .put("uri", entry.uri == null ? JSONObject.NULL : entry.uri.toString()));
     root.put("soundfonts", banks);
     JSONArray q = new JSONArray();
     for (ReservationQueue.Entry e : queue)
@@ -969,6 +1232,7 @@ final class LibraryRepository {
         throw new IOException("Library metadata capacity reached");
       out.write(encoded);
       state.finishWrite(out);
+      refreshSources();
     } catch (Exception e) {
       notifyComplete(false, e.getMessage());
       if (out != null) state.failWrite(out);

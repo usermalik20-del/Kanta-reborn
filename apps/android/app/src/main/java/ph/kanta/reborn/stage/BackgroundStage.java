@@ -19,7 +19,7 @@ import android.widget.ImageView;
 
 import androidx.camera.view.PreviewView;
 
-import java.io.File;
+import ph.kanta.reborn.StageMediaSource;
 import java.util.List;
 
 /**
@@ -50,8 +50,8 @@ public final class BackgroundStage extends FrameLayout {
   private float transitionProgress = 0f;
   private MediaPlayer videoPlayer;
   private Surface videoSurface;
-  private File videoFile;
-  private File failedVideoFile;
+  private StageMediaSource videoFile;
+  private StageMediaSource failedVideoFile;
   private int videoGeneration;
   private boolean visualActive;
   private Runnable videoFrameListener;
@@ -60,7 +60,7 @@ public final class BackgroundStage extends FrameLayout {
   // Readability dim: a top-level scrim child so it sits above photo/video/camera.
   private View dimScrim;
   // Photo slideshow state.
-  private List<File> slideshowFiles;
+  private List<StageMediaSource> slideshowFiles;
   private long slideshowIntervalMs;
   private String slideshowSignature;
   private int slideshowIndex;
@@ -202,11 +202,11 @@ public final class BackgroundStage extends FrameLayout {
   }
 
   /** Sets the photo background from a file. */
-  public void setPhoto(File file) {
+  public void setPhoto(StageMediaSource file) {
     clearSlideshow();
     setSource(Source.PHOTO);
     if (photoView != null && file != null && file.exists())
-      photoView.setImageURI(android.net.Uri.fromFile(file));
+      photoView.setImageURI(file.uri);
   }
 
   /** Projects the controller's decoded scenic bitmap without owning session state. */
@@ -220,7 +220,7 @@ public final class BackgroundStage extends FrameLayout {
   }
 
   /** Starts the selected BGV on the renderer's own TextureView. */
-  public void setVideo(File file) {
+  public void setVideo(StageMediaSource file) {
     clearSlideshow();
     setSource(Source.BGV);
     if (file == null || !file.exists()) {
@@ -239,11 +239,11 @@ public final class BackgroundStage extends FrameLayout {
     if (!visualActive || currentSource != Source.BGV || videoFile == null
         || videoView == null || !videoView.isAvailable() || videoPlayer != null) return;
     final int generation = ++videoGeneration;
-    final File file = videoFile;
+    final StageMediaSource file = videoFile;
     MediaPlayer player = new MediaPlayer();
     videoPlayer = player;
     try {
-      player.setDataSource(file.getAbsolutePath());
+      player.setDataSource(getContext(), file.uri);
       videoSurface = new Surface(videoView.getSurfaceTexture());
       player.setSurface(videoSurface);
       player.setLooping(true);
@@ -294,13 +294,13 @@ public final class BackgroundStage extends FrameLayout {
    * Cycles the given photos with a 400ms crossfade every {@code intervalSec} seconds.
    * Re-invocation with the same signature only reschedules, keeping the current slide.
    */
-  public void setSlideshow(List<File> files, int intervalSec) {
+  public void setSlideshow(List<StageMediaSource> files, int intervalSec) {
     if (files == null || files.size() < 2 || intervalSec <= 0) {
       clearSlideshow();
       return;
     }
     String signature = intervalSec + ":";
-    for (File file : files) signature = signature + file.getName() + ";";
+    for (StageMediaSource file : files) signature = signature + file.getName() + ";";
     boolean same = signature.equals(slideshowSignature);
     slideshowFiles = files;
     slideshowIntervalMs = intervalSec * 1000L;
@@ -322,12 +322,12 @@ public final class BackgroundStage extends FrameLayout {
       photoViewBack.setAlpha(0f);
       photoViewBack.setVisibility(View.INVISIBLE);
       if (!slideshowFiles.get(0).equals(currentSlideFile()))
-        photoView.setImageURI(android.net.Uri.fromFile(slideshowFiles.get(0)));
+        photoView.setImageURI(slideshowFiles.get(0).uri);
     }
     scheduleNext();
   }
 
-  private File currentSlideFile() {
+  private StageMediaSource currentSlideFile() {
     return slideshowFiles == null || slideshowFiles.isEmpty()
         || slideshowIndex < 0 || slideshowIndex >= slideshowFiles.size()
         ? null : slideshowFiles.get(slideshowIndex);
@@ -353,10 +353,10 @@ public final class BackgroundStage extends FrameLayout {
   private void advanceSlide() {
     if (!visualActive || slideshowFiles == null || slideshowFiles.size() < 2) return;
     slideshowIndex = (slideshowIndex + 1) % slideshowFiles.size();
-    File next = slideshowFiles.get(slideshowIndex);
+    StageMediaSource next = slideshowFiles.get(slideshowIndex);
     ImageView incoming = slideshowFront ? photoViewBack : photoView;
     ImageView outgoing = slideshowFront ? photoView : photoViewBack;
-    incoming.setImageURI(android.net.Uri.fromFile(next));
+    incoming.setImageURI(next.uri);
     incoming.animate().cancel();
     outgoing.animate().cancel();
     incoming.setVisibility(View.VISIBLE);

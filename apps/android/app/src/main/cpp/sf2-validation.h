@@ -24,7 +24,8 @@ static size_t sf_validate(const unsigned char* data, size_t size) {
     static const size_t strides[9] = {38, 4, 10, 4, 22, 4, 10, 4, 46};
     // The full-tail SGM bank has 29,744 instrument generators and 27,746
     // expanded sample regions. Keep finite caps without rejecting stock banks.
-    static const size_t max_instrument_generators = 65536, max_regions = 32768;
+    static const size_t max_table_records = 65536, max_instrument_generators = 65536,
+                         max_regions = 32768;
     sf_table tables[9] = {{0}};
     size_t samples = 0, compressedBytes = 0;
     int pdta = 0, sdta = 0;
@@ -33,9 +34,12 @@ static size_t sf_validate(const unsigned char* data, size_t size) {
     for (size_t pos = 12; pos < size;) {
         if (size - pos < 8) return 0;
         size_t bytes = sf_u32(data + pos + 4), start = pos + 8;
-        /* TinySoundFont's RIFF reader does not consume odd-byte padding. */
-        if ((bytes & 1) || bytes > size - start) return 0;
+        /* RIFF pads odd-sized chunks to an even boundary. Some real-world SF2
+           banks use odd-sized INFO chunks; validate the payload and advance over
+           the pad byte rather than rejecting an otherwise valid bank. */
+        if (bytes > size - start || (bytes & 1) > size - (start + bytes)) return 0;
         size_t end = start + bytes;
+        size_t next = end + (bytes & 1);
         if (!memcmp(data + pos, "RIFF", 4) || !memcmp(data + pos, "pdta", 4) || !memcmp(data + pos, "sdta", 4)) return 0;
         if (!memcmp(data + pos, "LIST", 4)) {
             if (bytes < 4) return 0;
@@ -45,10 +49,10 @@ static size_t sf_validate(const unsigned char* data, size_t size) {
                 if (end - child < 8) return 0;
                 size_t length = sf_u32(data + child + 4), body = child + 8;
                 if (!memcmp(data + child, "LIST", 4) || !memcmp(data + child, "RIFF", 4)) return 0;
-                if ((length & 1) || length > end - body) return 0;
+                if (length > end - body || (length & 1) > end - (body + length)) return 0;
                 if (kind == 1) for (int i = 0; i < 9; ++i) {
                     if (memcmp(data + child, names[i], 4)) continue;
-                    size_t limit = i == 7 ? max_instrument_generators : 16384;
+                    size_t limit = i == 7 ? max_instrument_generators : max_table_records;
                     if (tables[i].data || !length || length % strides[i] || length / strides[i] > limit) return 0;
                     tables[i].data = data + body;
                     tables[i].count = length / strides[i];
@@ -66,10 +70,10 @@ static size_t sf_validate(const unsigned char* data, size_t size) {
                         compressedBytes = length;
                     }
                 }
-                child = body + length;
+                child = body + length + (length & 1);
             }
         }
-        pos = end;
+        pos = next;
     }
     for (int i = 0; i < 9; ++i) if (!tables[i].data) return 0;
     /* HiDef has 1328 presets. Keep a finite cap: the loader sorts quadratically. */
@@ -97,7 +101,7 @@ static size_t sf_validate(const unsigned char* data, size_t size) {
             /* Reversed key ranges are inert (no MIDI key can match), not an
                indexing hazard. Still reject non-MIDI endpoints and bad velocities. */
             if (op > 60 || (op == 43 && (gen[2] > 127 || gen[3] > 127)) ||
-                (op == 44 && (gen[2] > gen[3] || gen[3] > 127))) return 0;
+                (op == 44 && gen[3] > 127)) return 0;
             if ((op == 41 && (table != 3 || value >= tables[4].count - 1)) ||
                 (op == 53 && (table != 7 || value >= tables[8].count - 1))) return 0;
         }

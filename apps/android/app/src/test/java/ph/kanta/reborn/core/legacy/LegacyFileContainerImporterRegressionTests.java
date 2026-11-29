@@ -120,6 +120,18 @@ public final class LegacyFileContainerImporterRegressionTests {
     check(inflater.ended, "Legacy MKMD inflater native state was released on failure");
   }
 
+  private static LegacyFileContainerImporter.Source memorySource(byte[] bytes,
+      java.util.concurrent.atomic.AtomicLong readBytes) {
+    return new LegacyFileContainerImporter.Source() {
+      public long length() { return bytes.length; }
+      public void readFully(long offset, byte[] target) throws IOException {
+        if (offset < 0 || offset > bytes.length - target.length) throw new IOException("Out of range");
+        System.arraycopy(bytes, (int) offset, target, 0, target.length);
+        readBytes.addAndGet(target.length);
+      }
+    };
+  }
+
   private static void namedImport() throws Exception {
     java.nio.file.Path dir = Files.createTempDirectory("legacy-named-import-");
     try {
@@ -146,6 +158,24 @@ public final class LegacyFileContainerImporterRegressionTests {
         }
         u32(out, 17); u32(out, 513); // Correct count, not record byte addresses.
       }
+      byte[] rawIndex = Files.readAllBytes(index.toPath());
+      byte[] rawBlob = Files.readAllBytes(blob.toPath());
+      java.util.concurrent.atomic.AtomicLong rangeBytes = new java.util.concurrent.atomic.AtomicLong();
+      LegacyFileContainerImporter.Source memoryIndex = memorySource(rawIndex, rangeBytes);
+      LegacyFileContainerImporter.Source memoryBlob = memorySource(rawBlob, rangeBytes);
+      try (LegacyImportKey probe = new LegacyImportKey(TEST_KEY, TEST_IV)) {
+        check(LegacyFileContainerImporter.probeKey(memoryIndex, memoryBlob, probe),
+            "Key probe works on caller-owned range sources without container files");
+      }
+      LegacyFileContainerImporter.ImportResult ranged = LegacyFileContainerImporter.importPair(
+          memoryIndex, memoryBlob, dir.resolve("ranged").toFile(),
+          new LegacyImportKey(TEST_KEY, TEST_IV), () -> false, (done, total) -> {});
+      check(ranged.decodedCount == 2 && Arrays.equals(
+          Files.readAllBytes(ranged.songs.get(0).file.toPath()), second),
+          "Range source preserves index-directed title/payload association");
+      check(rangeBytes.get() < rawBlob.length, "Range source must not read or stage the entire blob");
+      check(Arrays.equals(rawIndex, Files.readAllBytes(index.toPath()))
+          && Arrays.equals(rawBlob, Files.readAllBytes(blob.toPath())), "Source containers remain unchanged");
       LegacyImportKey credentials = new LegacyImportKey(TEST_KEY, TEST_IV);
       byte[] ownedKey = credentials.key(), ownedIv = credentials.iv();
       LegacyFileContainerImporter.ImportResult result = LegacyFileContainerImporter.importPair(
@@ -451,8 +481,90 @@ public final class LegacyFileContainerImporterRegressionTests {
     rejectsStalledLegacyInflater();
     cancellationStopsInflaterAndEndsNativeState();
     namedImport();
+    artistImport();
     cancelledImportRemovesPartialOutputs();
     probeKeySelection();
     return checks;
+  }
+
+  /**
+   * Real community Shub indexes store the singer in a kind-5 metadata table; the low
+   * 16 bits of a title record's first opaque word index into it. This fixture pins the
+   * mapping (verified on a 48k-song community index) and the empty-artist fallback for
+   * indexes without the table.
+   */
+  private static void artistImport() throws Exception {
+    java.nio.file.Path dir = Files.createTempDirectory("legacy-artist-import-");
+    File index = dir.resolve("artist.idx").toFile();
+    File blob = dir.resolve("artist.blob").toFile();
+    byte[] first = new byte[] {'M', 'T', 'h', 'd', 11};
+    byte[] second = new byte[] {'M', 'T', 'h', 'd', 22};
+    try (RandomAccessFile out = new RandomAccessFile(blob, "rw")) {
+      out.setLength(8192);
+      encryptedRecord(out, 0, first);
+      encryptedRecord(out, 2048, second);
+    }
+    try (RandomAccessFile out = new RandomAccessFile(index, "rw")) {
+      out.setLength(28);
+      out.seek(20); u32(out, 28); // Header word 5: the metadata table starts at 28.
+      out.seek(28);
+      writeMetadataArtist(out, "Test Artist A");
+      writeMetadataArtist(out, "Test Artist B");
+      for (int i = 0; i < 2; i++) {
+        byte[] title = (i == 0 ? "Artist Song One" : "Artist Song Two")
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        out.write(1); out.write(12 + title.length); out.writeShort(0);
+        u32(out, i); u32(out, i == 0 ? 1 : 0); out.write(title);
+      }
+      u32(out, 17); u32(out, 513);
+    }
+    LegacyImportKey credentials = new LegacyImportKey(TEST_KEY, TEST_IV);
+    byte[] ownedKey = credentials.key(), ownedIv = credentials.iv();
+    LegacyFileContainerImporter.ImportResult result = LegacyFileContainerImporter.importPair(
+        index, blob, dir.resolve("output").toFile(), credentials);
+    check(result.decodedCount == 2 && result.skippedCount == 0, "Artist fixture imports both songs");
+    check("Test Artist A".equals(result.songs.get(0).artist)
+            && "Artist Song One".equals(result.songs.get(0).title),
+        "First song carries the first singer-table entry");
+    check("Test Artist B".equals(result.songs.get(1).artist)
+            && "Artist Song Two".equals(result.songs.get(1).title),
+        "Second song carries the second singer-table entry");
+    checkCleared(credentials, ownedKey, ownedIv);
+    // Indexes without the singer table (older containers) import with empty artists.
+    File plain = dir.resolve("plain.idx").toFile();
+    try (RandomAccessFile out = new RandomAccessFile(plain, "rw")) {
+      out.setLength(28);
+      out.seek(20); u32(out, 28);
+      out.seek(28);
+      for (int i = 0; i < 2; i++) {
+        byte[] title = (i == 0 ? "Plain B" : "Plain A")
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        out.write(1); out.write(12 + title.length); out.writeShort(0);
+        u32(out, 0); u32(out, i == 0 ? 1 : 0); out.write(title);
+      }
+      u32(out, 17); u32(out, 513);
+    }
+    LegacyImportKey plainKey = new LegacyImportKey(TEST_KEY, TEST_IV);
+    byte[] plainOwnedKey = plainKey.key(), plainOwnedIv = plainKey.iv();
+    LegacyFileContainerImporter.ImportResult plainResult = LegacyFileContainerImporter.importPair(
+        plain, blob, dir.resolve("plain").toFile(), plainKey);
+    check(plainResult.decodedCount == 2
+            && "".equals(plainResult.songs.get(0).artist)
+            && "".equals(plainResult.songs.get(1).artist),
+        "Index without a singer table keeps the artist empty");
+    checkCleared(plainKey, plainOwnedKey, plainOwnedIv);
+    try (java.util.stream.Stream<java.nio.file.Path> paths = Files.walk(dir)) {
+      for (java.nio.file.Path path : paths.sorted(java.util.Comparator.reverseOrder())
+          .toArray(java.nio.file.Path[]::new)) Files.delete(path);
+    }
+  }
+
+  /** One kind-5 singer-table record: 5-byte prefix (kind, length, 3 padding) + UTF-8 text. */
+  private static void writeMetadataArtist(RandomAccessFile out, String artist) throws Exception {
+    byte[] text = artist.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    out.write(5);
+    out.write(5 + text.length);
+    out.write(new byte[] {0, 0, 0});
+    out.write(text);
   }
 }

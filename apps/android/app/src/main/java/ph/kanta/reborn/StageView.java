@@ -39,6 +39,7 @@ final class StageView extends View {
   private StageLyricLayout ghostLyrics;
   private float ghostX, ghostTop, lastX, lastTop;
   private long fadeStartMs = -1;
+  private long fadeMs = LINE_FADE_MS;
   private int contentTop, contentBottom;
   private final Bitmap portraitArtwork;
   private final Bitmap landscapeArtwork;
@@ -183,8 +184,8 @@ final class StageView extends View {
           ? fadeColor(session.interludeTextColor(), interludeAlpha)
           : session.lyricActiveColor();
       String align = session.lyricAlignment();
-      boolean showUpcoming = session.lyricShowUpcoming()
-          && !"multi".equals(session.lyricLines());
+      // Two rows are always present: the sung line and the next line, in fixed rows.
+      boolean showUpcoming = true;
       if (session.lyricAllCaps()) {
         current = oneToOneUpper(current);
         next = oneToOneUpper(next);
@@ -208,6 +209,15 @@ final class StageView extends View {
             ghostLyrics = visibleLyrics;
             ghostX = lastX;
             ghostTop = lastTop;
+            // The dissolve finishes inside this line's own life: on fast-paced
+            // songs the previous pair would still be visible when the next pair
+            // starts fading in, so the text ghosts. 60% of the remaining time,
+            // clamped to the normal fade, keeps every line fully opaque at some
+            // point without ever overlapping the previous one.
+            long nextMs = index + 1 < session.lyrics.size()
+                ? session.lyrics.get(index + 1).milliseconds : Long.MAX_VALUE;
+            long remaining = nextMs - position;
+            fadeMs = remaining <= 0 ? 80L : Math.min(LINE_FADE_MS, Math.max(80L, remaining * 3 / 5));
             fadeStartMs = SystemClock.elapsedRealtime();
           }
           cachedCurrent = current;
@@ -251,7 +261,7 @@ final class StageView extends View {
         lastTop = blockTop;
         long fadeAge = fadeStartMs >= 0 ? SystemClock.elapsedRealtime() - fadeStartMs
             : Long.MAX_VALUE;
-        float fadeIn = fadeAge < LINE_FADE_MS ? fadeAge / (float) LINE_FADE_MS : 1f;
+        float fadeIn = fadeAge < fadeMs ? fadeAge / (float) fadeMs : 1f;
         final float drawX = x, drawTop = blockTop;
         canvas.save();
         canvas.clipRect(safeInset, contentTop + safeInset,
@@ -273,7 +283,7 @@ final class StageView extends View {
         long now = SystemClock.elapsedRealtime();
         float t = now / 1000f;
         if (ghostLyrics != null) {
-          if (fadeAge >= LINE_FADE_MS) {
+          if (fadeAge >= fadeMs) {
             ghostLyrics = null;
             fadeStartMs = -1;
           } else {

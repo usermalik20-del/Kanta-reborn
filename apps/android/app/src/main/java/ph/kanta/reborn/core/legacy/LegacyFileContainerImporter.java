@@ -12,18 +12,19 @@ public final class LegacyFileContainerImporter {
   private static final long MAX_BLOB_BYTES = 1024L * 1024L * 1024L;
   private static final int MAX_PAYLOAD_BYTES = 64 * 1024 * 1024;
   public static final class DecodedSong {
-    public final String id, title, fileName, sourceCode;
+    public final String id, title, fileName, sourceCode, artist;
     public final File file;
     public final MkmdDecoder.Signature signature;
     public final long decodedBytes;
     public final int titleOrdinal;
 
-    DecodedSong(String id, String title, String fileName, String sourceCode, File file,
-        MkmdDecoder.Signature signature, long decodedBytes, int titleOrdinal) {
+    DecodedSong(String id, String title, String fileName, String sourceCode, String artist,
+        File file, MkmdDecoder.Signature signature, long decodedBytes, int titleOrdinal) {
       this.id = id;
       this.title = title;
       this.fileName = fileName;
       this.sourceCode = sourceCode;
+      this.artist = artist == null ? "" : artist;
       this.file = file;
       this.signature = signature;
       this.decodedBytes = decodedBytes;
@@ -32,6 +33,25 @@ public final class LegacyFileContainerImporter {
   }
   public static final class ImportError { public final int recordIndex; public final String message; ImportError(int recordIndex,String message){this.recordIndex=recordIndex;this.message=message;} }
   public static final class ImportResult { public final int totalSpans,decodedCount,skippedCount; public final List<DecodedSong> songs; public final List<ImportError> errors; ImportResult(int totalSpans,int decodedCount,int skippedCount,List<DecodedSong> songs,List<ImportError> errors){this.totalSpans=totalSpans;this.decodedCount=decodedCount;this.skippedCount=skippedCount;this.songs=songs;this.errors=errors;} }
+  /** Caller-owned seekable source. No raw container bytes are staged on disk. */
+  public interface Source {
+    long length() throws IOException;
+    void readFully(long offset, byte[] target) throws IOException;
+  }
+
+  public static Source channelSource(java.nio.channels.FileChannel channel) {
+    return new Source() {
+      public long length() throws IOException { return channel.size(); }
+      public void readFully(long offset, byte[] target) throws IOException {
+        java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(target);
+        while (buffer.hasRemaining()) {
+          int count = channel.read(buffer, offset + buffer.position());
+          if (count <= 0) throw new EOFException("Short container read");
+        }
+      }
+    };
+  }
+
   private LegacyFileContainerImporter() {}
 
   public static ImportResult importPair(
@@ -51,6 +71,18 @@ public final class LegacyFileContainerImporter {
       File index, File blob, File outputDir, LegacyImportKey credentials,
       java.util.function.BooleanSupplier cancelled,
       java.util.function.BiConsumer<Integer, Integer> progress) throws IOException {
+    try (FileInputStream idx = new FileInputStream(index);
+         FileInputStream data = new FileInputStream(blob)) {
+      return importPair(channelSource(idx.getChannel()), channelSource(data.getChannel()),
+          outputDir, credentials, cancelled, progress);
+    } finally {
+      if (credentials != null) credentials.close();
+    }
+  }
+
+  public static ImportResult importPair(Source index, Source blob, File outputDir,
+      LegacyImportKey credentials, java.util.function.BooleanSupplier cancelled,
+      java.util.function.BiConsumer<Integer, Integer> progress) throws IOException {
     if (credentials == null) throw new IllegalArgumentException("An import key is required.");
     if (cancelled == null) throw new IllegalArgumentException("A cancellation signal is required.");
     if (progress == null) progress = (done, total) -> { };
@@ -66,9 +98,16 @@ public final class LegacyFileContainerImporter {
    * unreadable pair, unsupported layout, or key that does not decode; it never throws.
    */
   public static boolean probeKey(File index, File blob, LegacyImportKey credentials) {
-    if (credentials == null || !index.isFile() || !blob.isFile()) return false;
-    if (blob.length() <= 0 || blob.length() > MAX_BLOB_BYTES) return false;
+    try (FileInputStream idx = new FileInputStream(index);
+         FileInputStream data = new FileInputStream(blob)) {
+      return probeKey(channelSource(idx.getChannel()), channelSource(data.getChannel()), credentials);
+    } catch (IOException unavailable) { return false; }
+  }
+
+  public static boolean probeKey(Source index, Source blob, LegacyImportKey credentials) {
+    if (credentials == null) return false;
     try {
+      if (blob.length() <= 0 || blob.length() > MAX_BLOB_BYTES) return false;
       byte[] indexBytes = readBounded(index, 16 * 1024 * 1024);
       List<ShubIndexProbe.TitleRecord> titles = ShubIndexProbe.decodeTitleRecords(indexBytes);
       if (titles.isEmpty()) return false;
@@ -87,15 +126,16 @@ public final class LegacyFileContainerImporter {
   }
 
   private static ImportResult importWithKey(
-      File index, File blob, File outputDir, byte[] key, byte[] iv,
+      Source index, Source blob, File outputDir, byte[] key, byte[] iv,
       java.util.function.BooleanSupplier cancelled,
       java.util.function.BiConsumer<Integer, Integer> progress) throws IOException {
     checkCancelled(cancelled);
-    if (!index.isFile() || !blob.isFile()) throw new IOException("Both index and blob files are required");
     if (blob.length() <= 0 || blob.length() > MAX_BLOB_BYTES) throw new IOException("ShubBlob exceeds 1 GiB limit");
     byte[] indexBytes = readBounded(index, 16 * 1024 * 1024);
     List<ShubIndexProbe.TitleRecord> titles = ShubIndexProbe.decodeTitleRecords(indexBytes);
     if (titles.isEmpty()) throw new IOException("The Shub index has no title records");
+    // The kind-5 metadata table is the singer table; titles index into it.
+    List<String> artistTable = ShubIndexProbe.decodeArtistTable(indexBytes);
     long[] trailing = ShubIndexProbe.trailingUInt32Values(indexBytes);
     long[] titleBlocks = new long[titles.size()];
     for (int i = 0; i < titles.size(); i++) titleBlocks[i] = titles.get(i).opaqueB;
@@ -121,8 +161,11 @@ public final class LegacyFileContainerImporter {
           File out = write(outputDir, fileName, payload);
           createdFiles.add(out);
           String sourceCode = numbered ? SongCodes.format(keypadNumbers[i]) : "";
+          int artistIndex = ShubIndexProbe.artistIndex(titles.get(i).opaqueA);
+          String artist = artistIndex >= 0 && artistIndex < artistTable.size()
+              ? artistTable.get(artistIndex) : "";
           songs.add(new DecodedSong(UUID.randomUUID().toString(), title.isEmpty() ? "Legacy song " + i : title,
-              fileName, sourceCode, out, signature(payload), payload.length, i + 1));
+              fileName, sourceCode, artist, out, signature(payload), payload.length, i + 1));
         } catch (InterruptedIOException cancelledImport) {
           throw cancelledImport;
         } catch (Exception failure) {
@@ -141,11 +184,13 @@ public final class LegacyFileContainerImporter {
 
   static ArrayList<Long> locateRecordStarts(File blob, long[] titleBlocks, long[] offsets)
       throws IOException {
-    return locateRecordStarts(blob, titleBlocks, offsets, () -> false);
+    try (FileInputStream input = new FileInputStream(blob)) {
+      return locateRecordStarts(channelSource(input.getChannel()), titleBlocks, offsets, () -> false);
+    }
   }
 
   static ArrayList<Long> locateRecordStarts(
-      File blob, long[] titleBlocks, long[] offsets,
+      Source blob, long[] titleBlocks, long[] offsets,
       java.util.function.BooleanSupplier cancelled) throws IOException {
     checkCancelled(cancelled);
     // This index variant stores a 2 KiB block address at title-record byte 8.
@@ -172,17 +217,16 @@ public final class LegacyFileContainerImporter {
   }
 
   private static boolean indexedOffsetsPointToRecords(
-      File blob, long[] offsets, java.util.function.BooleanSupplier cancelled)
+      Source blob, long[] offsets, java.util.function.BooleanSupplier cancelled)
       throws IOException {
     long length = blob.length();
     HashSet<Long> seen = new HashSet<>();
-    try (RandomAccessFile in = new RandomAccessFile(blob, "r")) {
+    {
       for (long offset : offsets) {
         checkCancelled(cancelled);
         if (offset < 0 || offset > length - 13 || !seen.add(offset)) return false;
-        in.seek(offset);
         byte[] header = new byte[13];
-        in.readFully(header);
+        blob.readFully(offset, header);
         if (header[0] != 'M' || header[1] != 'K' || header[2] != 'M'
             || header[3] != 'D' || header[4] != 1) return false;
         long decoded = u32(header, 5);
@@ -197,14 +241,13 @@ public final class LegacyFileContainerImporter {
   }
 
   private static byte[] decodeRecord(
-      File blob, long start, byte[] key, byte[] iv,
+      Source blob, long start, byte[] key, byte[] iv,
       java.util.function.BooleanSupplier cancelled)
       throws IOException, GeneralSecurityException {
     checkCancelled(cancelled);
-    try (RandomAccessFile in = new RandomAccessFile(blob, "r")) {
-      in.seek(start);
+    {
       byte[] header = new byte[13];
-      in.readFully(header);
+      blob.readFully(start, header);
       if (header[0] != 'M' || header[1] != 'K' || header[2] != 'M'
           || header[3] != 'D' || header[4] != 1) {
         throw new IOException("Invalid MKMD header");
@@ -216,7 +259,7 @@ public final class LegacyFileContainerImporter {
       }
       int encrypted = (int) (((compressed + 15) / 16) * 16);
       byte[] cipher = new byte[encrypted];
-      in.readFully(cipher);
+      blob.readFully(start + 13, cipher);
       checkCancelled(cancelled);
       javax.crypto.Cipher aes = javax.crypto.Cipher.getInstance("AES/CBC/NoPadding");
       aes.init(javax.crypto.Cipher.DECRYPT_MODE,
@@ -290,7 +333,13 @@ public final class LegacyFileContainerImporter {
   }
 
   private static long u32(byte[] b,int o){return (b[o]&255L)|((b[o+1]&255L)<<8)|((b[o+2]&255L)<<16)|((b[o+3]&255L)<<24);}
-  private static byte[] readBounded(File f,int max)throws IOException{if(f.length()>max)throw new IOException("Index exceeds limit");try(FileInputStream in=new FileInputStream(f)){byte[] b=new byte[(int)f.length()];int o=0,n;while(o<b.length&&(n=in.read(b,o,b.length-o))>0)o+=n;if(o!=b.length)throw new IOException("Short index read");return b;}}
+  private static byte[] readBounded(Source source, int max) throws IOException {
+    long length = source.length();
+    if (length <= 0 || length > max) throw new IOException("Index exceeds limit or is empty");
+    byte[] bytes = new byte[(int) length];
+    source.readFully(0, bytes);
+    return bytes;
+  }
   private static File write(File dir,String name,byte[] data)throws IOException{File f=new File(dir,name),t=File.createTempFile("legacy-",".tmp",dir);try(FileOutputStream o=new FileOutputStream(t)){o.write(data);o.getFD().sync();}if(!t.renameTo(f))throw new IOException("Cannot save decoded song");return f;}
   private static String safe(String s){StringBuilder b=new StringBuilder();for(char c:s.toCharArray())b.append(Character.isLetterOrDigit(c)||c==' '||c=='-'||c=='_'?c:'_');String x=b.toString().trim();return x.isEmpty()?"legacy-song":x;}
   private static String extension(byte[] p){if(p.length>=4&&p[0]=='M'&&p[1]=='T'&&p[2]=='h'&&p[3]=='d')return ".mid";if(p.length>=12&&p[0]=='R'&&p[1]=='I'&&p[2]=='F'&&p[3]=='F'&&p[8]=='W'&&p[9]=='A'&&p[10]=='V'&&p[11]=='E')return ".wav";if(p.length>=3&&p[0]=='I'&&p[1]=='D'&&p[2]=='3')return ".mp3";return null;}

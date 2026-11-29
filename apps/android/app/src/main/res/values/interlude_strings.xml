@@ -7,11 +7,11 @@
     <string name="interlude_message_hint">Type the standby message</string>
     <string name="interlude_size">Text size</string>
     <string name="interlude_image">Image (PNG or GIF)</string>
-    <string name="interlude_image_summary">Shown above the message on the Stage</string>
+    <string name="interlude_image_summary">Shown on the Stage during the interlude; its placement is set below.</string>
     <string name="interlude_remove_image">Remove image</string>
     <string name="interlude_image_failed">That image could not be used. Use a PNG, JPEG, WebP, or GIF up to 16 MB.</string>
     <string name="interlude_font">Font</string>
-    <string name="interlude_font_button">Change font</string>
+    <string name="interlude_font_button">Import font</string>
     <string name="interlude_glow">Glow outline</string>
     <string name="interlude_shadow">Drop shadow</string>
     <string name="interlude_marquee_speed">Marquee speed</string>

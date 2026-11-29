@@ -58,7 +58,11 @@ class StageResultActionsTest(unittest.TestCase):
         self.assertIn('searchInput.setShowSoftInputOnFocus(false)', home)
         self.assertIn('searchInput.setOnClickListener(v -> reopenSearchFromEditor())', home)
         self.assertIn('searchInput.getText().delete(start - 1, start)', home)
-        self.assertNotIn('clearSearch', home.split('private void build()', 1)[1].split('@Override protected void onMeasure', 1)[0])
+        # The in-pill clear button restores an erased query without losing focus ownership.
+        build = home.split('private void build()', 1)[1].split('@Override protected void onMeasure', 1)[0]
+        self.assertIn('searchPill.addView(clearSearch', build)
+        self.assertIn('"kanta.stage.song-action.clear-search"', build)
+        self.assertIn('clearSearch.setVisibility(typed.isEmpty() ? GONE : VISIBLE)', home)
         labels = ElementTree.parse(MAIN / 'res/values/stage_transport_strings.xml').getroot()
         self.assertEqual('Pause playback', labels.find("string[@name='stage_pause_playback']").text)
         self.assertEqual('Resume playback', labels.find("string[@name='stage_resume_playback']").text)

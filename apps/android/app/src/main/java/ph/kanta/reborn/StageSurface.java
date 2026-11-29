@@ -6,7 +6,7 @@ import android.media.MediaPlayer;
 import android.os.SystemClock;
 import android.view.*;
 import android.widget.FrameLayout;
-import java.io.File;
+import ph.kanta.reborn.StageMediaSource;
 import ph.kanta.reborn.ui.components.UpNextTicker;
 
 /** Lifecycle-bound visual output. Karaoke state and its clock stay in SessionController. */
@@ -18,7 +18,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
   private final StageView lyrics;
   private MediaPlayer player;
   private Surface surface;
-  private File attempted;
+  private StageMediaSource attempted;
   private long generation = -1;
   private boolean active = true, prepared, mediaLive, cameraLive;
   private final ph.kanta.reborn.stage.StagePresenceOverlay presence;
@@ -94,7 +94,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
       if (standby) presence.bind(null);
     }
     lyrics.setStandbyMode(standby);
-    File wanted =
+    StageMediaSource wanted =
         active && session.foreground && !session.cameraPreviewEnabled ? session.stageVideo() : null;
     if (generation != session.visualGeneration
         || (attempted != null && !attempted.equals(wanted))
@@ -166,7 +166,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     return cameraLive;
   }
 
-  private void prepare(File file) {
+  private void prepare(StageMediaSource file) {
     attempted = file;
     long token = generation;
     MediaPlayer candidate = new MediaPlayer();
@@ -174,7 +174,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     try {
       surface = new Surface(video.getSurfaceTexture());
       candidate.setSurface(surface);
-      candidate.setDataSource(file.getAbsolutePath());
+      candidate.setDataSource(getContext(), file.uri);
       candidate.setVolume(0, 0);
       candidate.setLooping(true);
       candidate.setOnVideoSizeChangedListener(

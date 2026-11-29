@@ -15,29 +15,35 @@ import java.util.function.BooleanSupplier;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** App-private visual copies, with selection and inventory committed in the same atomic file. */
+/** URI-backed visuals (legacy local copies remain readable), with selection and inventory committed in the same atomic file. */
 final class StageMediaStore {
   static final int MAX_IMPORTS = 512;
   private static final int MAX_METADATA_BYTES = 1024 * 1024;
 
   static final class Entry {
-    final File file;
+    final StageMediaSource file;
     final String displayName;
     final boolean video;
 
     Entry(File file, String displayName) {
-      this.file = file;
+      this.file = new StageMediaSource(file);
       this.displayName = displayName;
       this.video = isImported(file, true);
     }
+    Entry(StageMediaSource source, String displayName, boolean video) {
+      this.file = source;
+      this.displayName = displayName;
+      this.video = video;
+    }
+
   }
 
   static final class Selection {
-    final File photo, video, importedVideo;
+    final StageMediaSource photo, video, importedVideo;
     final String kind;
     final List<Entry> imports;
 
-    Selection(File photo, File video, File importedVideo, String kind, List<Entry> imports) {
+    Selection(StageMediaSource photo, StageMediaSource video, StageMediaSource importedVideo, String kind, List<Entry> imports) {
       this.photo = photo;
       this.video = video;
       this.importedVideo = importedVideo;
@@ -94,18 +100,27 @@ final class StageMediaStore {
       throw new IOException("Stage settings too large");
     JSONObject value = new JSONObject(new String(options.readFully(), StandardCharsets.UTF_8));
     int version = value.getInt("version");
-    if (version != 1 && version != 2) throw new IOException("Unsupported stage settings");
+    if (version != 1 && version != 2 && version != 3) throw new IOException("Unsupported stage settings");
     String savedPhoto = safe(value.optString("photo"), ".photo");
     String savedVideo = safe(value.optString("video"), ".video");
     String savedRetained = safe(value.optString("importedVideo"), ".video");
     if (!isImported(new File(root, savedRetained), true)) savedRetained = "";
     Map<String, Entry> restored = new LinkedHashMap<>();
-    if (version == 2) {
+    if (version >= 2) {
       JSONArray entries = value.getJSONArray("imports");
       if (entries.length() > MAX_IMPORTS) throw new IOException("Stage library too large");
       for (int i = 0; i < entries.length(); i++) {
         JSONObject item = entries.getJSONObject(i);
         String name = item.getString("file");
+        if (version == 3 && item.has("uri")) {
+          Uri uri = Uri.parse(item.getString("uri"));
+          boolean isVideo = item.getBoolean("video");
+          if (("content".equals(uri.getScheme()) || "file".equals(uri.getScheme()))
+              && importName(name, isVideo))
+            restored.putIfAbsent(name, new Entry(new StageMediaSource(uri, name),
+                cleanDisplayName(item.optString("name")), isVideo));
+          continue;
+        }
         File file = new File(root, name);
         if ((importName(name, true) || importName(name, false)) && file.isFile()) {
           restored.putIfAbsent(name, new Entry(file, cleanDisplayName(item.optString("name"))));
@@ -119,6 +134,11 @@ final class StageMediaStore {
     }
     imports.clear();
     imports.putAll(restored);
+    if (version == 3) {
+      savedPhoto = restored.containsKey(value.optString("photo")) ? value.optString("photo") : "";
+      savedVideo = restored.containsKey(value.optString("video")) ? value.optString("video") : savedVideo;
+      savedRetained = restored.containsKey(value.optString("importedVideo")) ? value.optString("importedVideo") : "";
+    }
     photo = imports.containsKey(savedPhoto) ? savedPhoto : "";
     video = isImported(new File(root, savedVideo), true) && !imports.containsKey(savedVideo)
         ? "" : savedVideo;
@@ -147,19 +167,19 @@ final class StageMediaStore {
   }
 
   synchronized Selection selection() {
-    File currentVideo = fileOrNull(video);
+    StageMediaSource currentVideo = fileOrNull(video);
     return new Selection(fileOrNull(photo), currentVideo,
         isImported(currentVideo, true) ? currentVideo : fileOrNull(retainedVideo), kind,
         new ArrayList<>(imports.values()));
   }
 
-  private File fileOrNull(String name) {
-    return name.isEmpty() ? null : new File(root, name);
+  private StageMediaSource fileOrNull(String name) {
+    return name.isEmpty() ? null : imports.containsKey(name) ? imports.get(name).file : new StageMediaSource(new File(root, name));
   }
 
   synchronized Selection select(String value) throws Exception {
     if ("video".equals(value)) {
-      File imported = selection().importedVideo;
+      StageMediaSource imported = selection().importedVideo;
       if (imported == null) throw new IOException("No saved video");
       return selectImport(imported.getName(), true);
     }
@@ -203,6 +223,10 @@ final class StageMediaStore {
     return file != null && importName(file.getName(), video);
   }
 
+  static boolean isImported(StageMediaSource source, boolean video) {
+    return source != null && importName(source.getName(), video);
+  }
+
   /** Remove only the exact saved copy the user confirmed, and never the active background. */
   synchronized boolean removeImport(String expected, boolean isVideo) throws Exception {
     Entry saved = imports.get(expected);
@@ -222,7 +246,7 @@ final class StageMediaStore {
     }
     // Never delete bytes before their row and inactive selection references are committed.
     try {
-      java.nio.file.Files.deleteIfExists(saved.file.toPath());
+      if (saved.file.ownedFile != null) java.nio.file.Files.deleteIfExists(saved.file.ownedFile.toPath());
       return true;
     } catch (IOException | SecurityException failed) {
       return false;
@@ -258,85 +282,31 @@ final class StageMediaStore {
       boolean selectNow) throws Exception {
     requireLoaded();
     if (cancelled.getAsBoolean()) throw new InterruptedIOException();
-    File temp = File.createTempFile("stage-", ".tmp", root), destination = null;
-    boolean created = false;
-    Entry previous = null;
-    boolean changed = false;
-    try {
-      MessageDigest hash = MessageDigest.getInstance("SHA-256");
-      long limit = (isVideo ? 512L : 32L) * 1024 * 1024, total = 0;
-      try (InputStream input = context.getContentResolver().openInputStream(uri);
-          FileOutputStream output = new FileOutputStream(temp)) {
-        if (input == null) throw new IOException("Cannot read selected media");
-        byte[] block = new byte[65536];
-        int count;
-        while ((count = input.read(block)) != -1) {
-          if (cancelled.getAsBoolean()) throw new InterruptedIOException();
-          total += count;
-          if (total > limit) throw new IOException("Selected media exceeds its size limit");
-          output.write(block, 0, count);
-          hash.update(block, 0, count);
-        }
-        output.getFD().sync();
-      }
-      if (isVideo) validateVideo(temp);
-      else {
-        try {
-          Bitmap checked = displayPhoto(temp);
-          checked.recycle();
-        } catch (OutOfMemoryError failure) {
-          throw new IOException("Cannot decode selected photo within memory limits", failure);
-        }
-      }
-      if (cancelled.getAsBoolean()) throw new InterruptedIOException();
-      StringBuilder id = new StringBuilder();
-      for (byte value : hash.digest()) id.append(String.format(Locale.ROOT, "%02x", value & 255));
-      String key = id + (isVideo ? ".video" : ".photo");
-      previous = imports.get(key);
-      if (previous == null && imports.size() >= MAX_IMPORTS)
-        throw new IOException("Too many saved stage backgrounds");
-      destination = new File(root, key);
-      if (!destination.exists()) {
-        if (!temp.renameTo(destination)) throw new IOException("Cannot save selected media");
-        created = true;
-      } else {
-        if (destination.length() != temp.length())
-          throw new IOException("Stage media size check failed");
-        MessageDigest existing = MessageDigest.getInstance("SHA-256");
-        try (InputStream input = new FileInputStream(destination)) {
-          byte[] block = new byte[65536];
-          int count;
-          while ((count = input.read(block)) != -1) {
-            if (cancelled.getAsBoolean()) throw new InterruptedIOException();
-            existing.update(block, 0, count);
-          }
-        }
-        StringBuilder verified = new StringBuilder();
-        for (byte value : existing.digest())
-          verified.append(String.format(Locale.ROOT, "%02x", value & 255));
-        if (!id.toString().equals(verified.toString()))
-          throw new IOException("Stage media integrity check failed");
-      }
-      String displayName = previous == null || previous.displayName.isEmpty() ? displayName(uri) : "";
-      if (cancelled.getAsBoolean()) throw new InterruptedIOException();
-      if (previous == null || !displayName.isEmpty()) {
-        imports.put(key, new Entry(destination, displayName));
-        changed = true;
-      }
+    if (!"content".equals(uri.getScheme()) && !"file".equals(uri.getScheme()))
+      throw new IOException("Choose a readable document");
+    StringBuilder id = new StringBuilder();
+    for (byte value : MessageDigest.getInstance("SHA-256").digest(uri.toString().getBytes(StandardCharsets.UTF_8)))
+      id.append(String.format(Locale.ROOT, "%02x", value & 255));
+    String key = id + (isVideo ? ".video" : ".photo");
+    Entry previous = imports.get(key);
+    if (previous != null) {
       if (selectNow) selectImport(key, isVideo);
-      else if (changed) persist();
-      return previous == null;
-    } catch (Exception failure) {
-      if (changed) {
-        String key = destination.getName();
-        if (previous == null) imports.remove(key);
-        else imports.put(key, previous);
-      }
-      if (created && previous == null && destination != null) destination.delete();
-      throw failure;
-    } finally {
-      temp.delete();
+      return false;
     }
+    if (imports.size() >= MAX_IMPORTS) throw new IOException("Too many saved stage backgrounds");
+    StageMediaSource source = new StageMediaSource(uri, key);
+    if (isVideo) validateVideo(context, source);
+    else {
+      try { displayPhoto(context, source).recycle(); }
+      catch (OutOfMemoryError failure) { throw new IOException("Photo exceeds memory limits", failure); }
+    }
+    if (cancelled.getAsBoolean()) throw new InterruptedIOException();
+    imports.put(key, new Entry(source, displayName(uri), isVideo));
+    try {
+      if (selectNow) selectImport(key, isVideo);
+      else persist();
+    } catch (Exception failure) { imports.remove(key); throw failure; }
+    return true;
   }
 
   private String displayName(Uri uri) {
@@ -366,9 +336,11 @@ final class StageMediaStore {
     requireLoaded();
     JSONArray items = new JSONArray();
     for (Entry entry : imports.values()) {
-      items.put(new JSONObject().put("file", entry.file.getName()).put("name", entry.displayName));
+      JSONObject item = new JSONObject().put("file", entry.file.getName()).put("name", entry.displayName);
+      if (entry.file.ownedFile == null) item.put("uri", entry.file.uri.toString()).put("video", entry.video);
+      items.put(item);
     }
-    JSONObject value = new JSONObject().put("version", 2).put("kind", kind)
+    JSONObject value = new JSONObject().put("version", 3).put("kind", kind)
         .put("photo", photo).put("video", video).put("importedVideo", retainedVideo)
         .put("imports", items);
     byte[] bytes = value.toString().getBytes(StandardCharsets.UTF_8);
@@ -387,27 +359,27 @@ final class StageMediaStore {
   synchronized Selection selectBundledVideo(String name) throws Exception {
     if (safe(name, ".video").isEmpty() || importName(name, true))
       throw new IOException("No bundled video");
-    File imported = selection().importedVideo;
+    StageMediaSource imported = selection().importedVideo;
     return changeSelection(photo, name, imported == null ? "" : imported.getName(), "video");
   }
 
-  static Bitmap thumbnail(Entry entry) throws IOException {
-    if (!entry.video) return displayPhoto(entry.file, 160);
+  static Bitmap thumbnail(Context context, Entry entry) throws IOException {
+    if (!entry.video) return displayPhoto(context, entry.file, 160);
     // Retain the caller's video icon on API 26 rather than decoding an unbounded frame.
     if (android.os.Build.VERSION.SDK_INT < 27) return null;
     MediaMetadataRetriever metadata = new MediaMetadataRetriever();
     try {
-      metadata.setDataSource(entry.file.getAbsolutePath());
+      metadata.setDataSource(context, entry.file.uri);
       return metadata.getScaledFrameAtTime(-1, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 160, 160);
     } finally {
       metadata.release();
     }
   }
 
-  private static BitmapFactory.Options imageBounds(File file) throws IOException {
+  private static BitmapFactory.Options imageBounds(Context context, StageMediaSource file) throws IOException {
     BitmapFactory.Options bounds = new BitmapFactory.Options();
     bounds.inJustDecodeBounds = true;
-    BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+    try (InputStream input = context.getContentResolver().openInputStream(file.uri)) { BitmapFactory.decodeStream(input, null, bounds); }
     if (bounds.outWidth <= 0
         || bounds.outHeight <= 0
         || bounds.outWidth > 16384
@@ -417,22 +389,23 @@ final class StageMediaStore {
     return bounds;
   }
 
-  static Bitmap displayPhoto(File file) throws IOException {
-    return displayPhoto(file, 2048);
+  static Bitmap displayPhoto(Context context, StageMediaSource file) throws IOException {
+    return displayPhoto(context, file, 2048);
   }
 
-  private static Bitmap displayPhoto(File file, int maxEdge) throws IOException {
-    BitmapFactory.Options options = imageBounds(file);
+  static Bitmap displayPhoto(Context context, StageMediaSource file, int maxEdge) throws IOException {
+    BitmapFactory.Options options = imageBounds(context, file);
     options.inJustDecodeBounds = false;
     options.inSampleSize = 1;
     while (Math.max(
             options.outWidth / options.inSampleSize, options.outHeight / options.inSampleSize)
         > maxEdge) options.inSampleSize *= 2;
-    Bitmap image = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+    Bitmap image;
+    try (InputStream input = context.getContentResolver().openInputStream(file.uri)) { image = BitmapFactory.decodeStream(input, null, options); }
     if (image == null) throw new IOException("Unsupported image");
-    try {
+    try (InputStream input = context.getContentResolver().openInputStream(file.uri)) {
       androidx.exifinterface.media.ExifInterface metadata =
-          new androidx.exifinterface.media.ExifInterface(file.getAbsolutePath());
+          new androidx.exifinterface.media.ExifInterface(input);
       int orientation = metadata.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, 1);
       android.graphics.Matrix transform = new android.graphics.Matrix();
       switch (orientation) {
@@ -471,10 +444,10 @@ final class StageMediaStore {
     return image;
   }
 
-  private static void validateVideo(File file) throws IOException {
+  private static void validateVideo(Context context, StageMediaSource file) throws IOException {
     MediaMetadataRetriever metadata = new MediaMetadataRetriever();
     try {
-      metadata.setDataSource(file.getAbsolutePath());
+      metadata.setDataSource(context, file.uri);
       int width =
           Integer.parseInt(
               metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));

@@ -46,7 +46,7 @@
     <string name="label_reserve">Reserve</string>
     <string name="label_queued">Queued</string>
     <string name="label_enter_a_song_code_to_sing">Enter a song code to sing</string>
-    <string name="label_or_find_a_song_in_sing">or find a song in Kanta Songbook</string>
+    <string name="label_or_find_a_song_in_sing">or look up the code in your KANTA Songbook</string>
     <string name="label_kanta_connect">Kanta-Connect</string>
     <string name="label_reserve_a_song_to_begin">Reserve a song to begin</string>
     <string name="reserved_song_count">Reserved songs · %1$d</string>
@@ -55,7 +55,6 @@
     <string name="error_detail">Error: %1$s</string>
     <string name="score_timing_offset">Score timing offset: %1$d ms</string>
     <string name="playback_times">%1$s / %2$s</string>
-    <string name="lyric_font_load_failed">This font could not be loaded.</string>
     <string name="game_score">Score: %1$d</string>
     <string name="game_streak">Streak: %1$d</string>
     <string name="achievement_unlocked">🏆 %1$s unlocked!</string>
@@ -63,11 +62,7 @@
     <string name="companion_host_port">%1$s:%2$d</string>
     <string name="stage_search_preview_title">Search results</string>
     <string name="stage_search_hint">Search song…</string>
-    <string name="stage_search_description">Search songs by title or code</string>
-    <string name="lyrics_sync_heading">Lyric sync</string>
-    <string name="lyrics_sync_intro">Nudge lyric timing without re-importing. Range is +-2000ms; tapping the value resets it to 0.</string>
-    <string name="lyrics_sync_value">%1$dms</string>
-    <string name="lyrics_sync_zero">0ms</string>
+    <string name="stage_search_description">Search songs by title, artist, or song code</string>
     <string name="stage_readability_heading">Stage readability</string>
     <string name="stage_dim_value">Dim: %1$d%%</string>
     <string name="stage_blur_value">Blur: %1$d dp</string>
@@ -91,6 +86,7 @@
     <string name="stage_search_preview_loading">Finding songs…</string>
     <string name="stage_search_preview_empty">No matching songs</string>
     <string name="nav_stage">Stage</string>
+    <string name="nav_imports">Imports</string>
     <string name="nav_menu">Menu</string>
     <string name="stage_controls">Controls</string>
     <string name="startup_library">Opening song library and saved sets…</string>

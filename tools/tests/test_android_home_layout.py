@@ -21,6 +21,19 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn('kanta.home.queue.empty', source)
         self.assertIn('listener.onQueue()', source)
 
+    def test_keypad_pinned_to_pane_viewport(self):
+        source = (JAVA / 'ui/HomeScreen.java').read_text()
+        activity = (JAVA / 'MainActivity.java').read_text()
+        # HomeScreen clamps itself to the pane viewport so the keypad never scrolls off.
+        self.assertIn('private int paneClamp = 0;', source)
+        self.assertIn('public void setPaneClamp(int heightPx)', source)
+        self.assertIn(
+            'if (paneClamp > 0) heightMeasureSpec = MeasureSpec.makeMeasureSpec(paneClamp, MeasureSpec.AT_MOST);',
+            source)
+        # The scroll pane reports its viewport to the Home tab.
+        self.assertIn('homeScreen.setPaneClamp(', activity)
+        self.assertIn('v.getHeight() - v.getPaddingTop() - v.getPaddingBottom()', activity)
+
     def test_home_lookup_does_not_require_reserve(self):
         source = (JAVA / 'MainActivity.java').read_text()
         lookup = source.split('private void refreshStageEntry()', 1)[1].split('private void reserveFromSearch(', 1)[0]
@@ -49,19 +62,28 @@ class HomeLayoutTests(unittest.TestCase):
         strings = (ROOT / 'apps/android/app/src/main/res/values/strings.xml').read_text()
         self.assertIn('<string name="stage_search_hint">Search song…</string>', strings)
 
-    def test_home_keyboard_has_number_row_and_qwerty_without_toggle(self):
+    def test_home_keyboard_rows_and_pill_mode_toggle(self):
         source = (JAVA / 'ui/HomeScreen.java').read_text()
-        self.assertNotIn('kanta.home.keyboard-toggle', source)
         keyboard = (JAVA / 'ui/components/InlineKeyboard.java').read_text()
         for row in ('12345', '67890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'):
             self.assertIn(f'"{row}"', keyboard)
+        # The ABC/123 toggle in the search pill swaps the key sets: 123 keeps
+        # the number pad only, ABC shows the letters without the pad, so each
+        # key gets back the width the mixed layout took from it.
+        self.assertIn('keyModeToggle.setTag("kanta.home.search.mode")', source)
+        self.assertIn('searchPill.addView(keyModeToggle', source)
+        self.assertIn('setKeyModeNumbers(!keyModeNumbers)', source)
+        self.assertIn('digit.setVisibility(numbers ? VISIBLE : GONE)', keyboard)
+        self.assertIn('letters.setVisibility(numbers ? GONE : VISIBLE)', keyboard)
         strings = ROOT / 'apps/android/app/src/main/res/values/inline_keyboard_strings.xml'
         self.assertIn('<string name="keyboard_space">Space</string>', strings.read_text())
         for action in ('PLAY', 'RES', 'CLR'):
             self.assertNotIn(f'"{action}"', keyboard)
         for label in ('stage_play', 'stage_reserve', 'stage_next', 'stage_stop'):
             self.assertIn(f'addSongAction(actions, R.string.{label}', source)
-        self.assertIn('searchRow.addView(searchInput, searchParams)', source)
+        self.assertIn('searchRow.addView(searchPill, searchParams)', source)
+        self.assertIn('searchPill.addView(clearSearch', source)
+        self.assertIn('"kanta.stage.song-action.clear-search"', source)
         self.assertNotIn('searchRow.setVisibility(GONE)', source)
         self.assertEqual(1, source.count('new EditText(context)'))
         self.assertLess(source.index('addView(searchRow,'), source.index('addView(actionScroll,'))
@@ -73,7 +95,7 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn('addAdjustments(actions, R.string.stage_key_short', keyboard)
         self.assertIn('R.string.stage_tempo_short', keyboard)
         self.assertIn('context.getString(R.string.keyboard_space)', keyboard)
-        self.assertIn('() -> listener.onText(" ")', keyboard)
+        self.assertIn('listener.onText(" ")', keyboard)
         self.assertIn('addKey(row, "−"', keyboard)
         self.assertIn('addKey(row, "+"', keyboard)
         self.assertIn('listener.onBackspace()', keyboard)
@@ -189,8 +211,13 @@ class HomeLayoutTests(unittest.TestCase):
     def test_landscape_hides_duplicate_queue_and_fullscreen_keyboard(self):
         screen = (JAVA / 'ui/HomeScreen.java').read_text()
         self.assertIn('if (!lookupDocked) queuePanel.setVisibility(landscape ? GONE : VISIBLE)', screen)
-        self.assertIn('keyboard.setVisibility(fullscreenLandscape && landscape ? GONE : VISIBLE)', screen)
         self.assertIn('public void setFullscreenLandscape(boolean enabled)', screen)
+        # The keypad is hidden in landscape fullscreen and while the controls tray is open.
+        self.assertIn('void applyKeyboardVisibility()', screen)
+        self.assertIn(
+            'keyboard.setVisibility(controlsOpen || (fullscreenLandscape && landscape) ? GONE : VISIBLE)',
+            screen)
+        self.assertIn('homeScreen.setControlsOpen(' , (JAVA / 'MainActivity.java').read_text())
         activity = (JAVA / 'MainActivity.java').read_text()
         fullscreen = activity.split('void fullscreen()', 1)[1].split('private Button transportButton', 1)[0]
         self.assertIn('homeScreen.setFullscreenLandscape(isLandscape())', fullscreen)

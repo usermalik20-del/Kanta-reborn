@@ -174,6 +174,38 @@ public final class PdfSongbooks {
     });
   }
 
+  /**
+   * Adds an app-generated songbook to the library. Called on the main thread; the store
+   * validates the bytes through the same PdfRenderer pass as imported PDFs.
+   */
+  public void addGenerated(String name, byte[] bytes, java.util.function.Consumer<String> completed) {
+    if (closed) return;
+    if (importing || removing) {
+      completed.accept(activity.getString(R.string.pdf_songbooks_importing));
+      return;
+    }
+    importing = true;
+    importMessage = 0;
+    refresh();
+    worker.execute(() -> {
+      int error = 0;
+      try {
+        store.addGenerated(name, bytes);
+      } catch (IOException | RuntimeException failed) {
+        diagnostics.accept("Add generated songbook", failed);
+        error = R.string.pdf_songbooks_import_failed;
+      }
+      int message = error;
+      main.post(() -> {
+        if (closed) return;
+        importing = false;
+        importMessage = message;
+        refresh();
+        if (message == 0) completed.accept(activity.getString(R.string.pdf_songbooks_added));
+      });
+    });
+  }
+
   private void refresh() {
     cancelRead();
     if (content == null) return;

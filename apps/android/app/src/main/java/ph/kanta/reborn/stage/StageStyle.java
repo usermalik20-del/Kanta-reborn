@@ -30,12 +30,14 @@ public final class StageStyle {
   public final int marqueeSpeed;
   /** Marquee scroll direction: rtl (classic) or ltr. */
   public final String marqueeDir;
+  /** Manual lyric size multiplier (0.75-1.5), user-controlled from the lyrics editor. */
+  public final float lyricSizeScale;
 
   public StageStyle(int activeColor, float upcomingAlpha, boolean allCaps, boolean bold,
       int outline, String alignment, boolean showUpcoming, boolean showTitle, String title,
       int interludeColor, String animation, int interludeSizeSp, float imageScale,
       String imagePlacement, int syncOffsetMs, boolean interludeGlow,
-      int interludeShadowDp, int marqueeSpeed, String marqueeDir) {
+      int interludeShadowDp, int marqueeSpeed, String marqueeDir, float lyricSizeScale) {
     this.activeColor = activeColor;
     this.upcomingAlpha = upcomingAlpha;
     this.allCaps = allCaps;
@@ -55,6 +57,7 @@ public final class StageStyle {
     this.interludeShadowDp = interludeShadowDp;
     this.marqueeSpeed = marqueeSpeed;
     this.marqueeDir = marqueeDir;
+    this.lyricSizeScale = lyricSizeScale;
   }
 
   /** Value equality so renderers can skip repaints when nothing changed. */
@@ -78,6 +81,7 @@ public final class StageStyle {
         && interludeGlow == other.interludeGlow
         && interludeShadowDp == other.interludeShadowDp
         && marqueeSpeed == other.marqueeSpeed
-        && marqueeDir.equals(other.marqueeDir);
+        && marqueeDir.equals(other.marqueeDir)
+        && lyricSizeScale == other.lyricSizeScale;
   }
 }

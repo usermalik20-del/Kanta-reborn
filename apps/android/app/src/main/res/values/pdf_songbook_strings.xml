@@ -2,8 +2,9 @@
 <resources>
     <string name="pdf_songbooks_title">PDF Songbooks</string>
     <string name="pdf_songbooks_add">Add a PDF</string>
-    <string name="pdf_songbooks_intro">Keep PDF songbooks on this device for reference. They won’t add playable songs to your library.</string>
+    <string name="pdf_songbooks_intro">Keep PDF songbooks on this device for reference, or generate one from any album in the Imports tab. They won’t add playable songs to your library.</string>
     <string name="pdf_songbooks_empty">No PDF songbooks yet.</string>
+    <string name="pdf_songbooks_added">Added to the KANTA Songbook. Open Menu → KANTA Songbook to read it.</string>
     <string name="pdf_songbooks_loading">Loading saved PDFs…</string>
     <string name="pdf_songbooks_importing">Saving a copy…</string>
     <string name="pdf_songbooks_opening">Opening page…</string>

@@ -6,7 +6,7 @@
     <string name="media_library_remove_confirm">Remove %1$s?</string>
     <string name="media_library_original_safe">Your original file stays unchanged.</string>
     <string name="media_library_active_type">Active · %1$s</string>
-    <string name="media_library_copying">Copying your backgrounds…</string>
+    <string name="media_library_copying">Adding links to your backgrounds…</string>
     <string name="media_library_import_failed">Could not add backgrounds. Your current background is unchanged.</string>
     <plurals name="media_library_import_added">
         <item quantity="one">%1$d background added.</item>
@@ -38,12 +38,11 @@
     <string name="media_library_shuffle_videos_help">While using a video background, KANTA can switch to a different built-in or imported video when a song starts.</string>
     <string name="media_library_shuffle_photos_help">Tap Use on an imported photo first. KANTA can switch to a different imported photo when a song starts.</string>
     <string name="media_library_visual_remove_blocked">Use a different background before removing this copy.</string>
-    <string name="media_library_presets_multi">You can select several files at once. KANTA keeps copies and leaves your originals unchanged.</string>
 
     <string name="intermission_music_heading">Between-song music</string>
     <string name="intermission_tracks_heading">Imported tracks</string>
     <string name="intermission_pads_heading">Party Pads</string>
-    <string name="intermission_pad_add_first">Add an MP3 or WAV in Menu → Intermission or Menu → Presets first. Your original file stays unchanged.</string>
+    <string name="intermission_pad_add_first">Add an MP3 or WAV on the Party Pads page (or in Intermission) first. Your original file stays unchanged.</string>
     <string name="intermission_removal_heading">Removing a track</string>
     <string name="intermission_guide_button">How Intermission works</string>
     <string name="intermission_add_music">Add MP3 or WAV</string>
@@ -66,9 +65,9 @@
     <string name="intermission_reset_pad">Reset</string>
     <string name="intermission_reset_pad_named">Reset %1$s</string>
     <string name="intermission_pad_custom">%1$s · custom</string>
-    <string name="intermission_tracks_intro">Choose one track to loop between songs. Imports also appear in Presets and can be used in Menu → Party Pads.</string>
+    <string name="intermission_tracks_intro">Choose one track to loop between songs. Imports also appear in the Imports tab and can be used in Menu → Party Pads.</string>
     <string name="intermission_music_guide">1. Tap Add MP3 or WAV and select one or more files.\n2. Find a track in Imported tracks and tap Use. Only one track is selected at a time.\n3. Turn on between-song music and set Between-song volume. Your track loops when no karaoke song is loaded. It stops while a song is starting or loaded, or when you leave the app.\n\nKANTA welcome plays once when the stage is idle. Switching back to it does not replay it if it already played.</string>
-    <string name="intermission_pads_guide">Tap a pad to play its sound. To use your own sound, add an MP3 or WAV in Intermission or Presets, then tap Assign clip beside a pad. Clips must be mono or stereo, up to 30 seconds and 8 MB. Tap Reset to restore that pad’s original sound. Party sound volume is separate from the music volume.</string>
-    <string name="intermission_remove_guide">Before removing a track, select a different track or KANTA welcome, and reset any pads that use it in Menu → Party Pads. Removing the copy also removes it from Presets, Up Next, and saved playlists. Your original stays unchanged.</string>
+    <string name="intermission_pads_guide">Tap a pad to play its sound. To use your own sound, tap Add MP3 or WAV on this page (or in Intermission), then tap Assign clip beside a pad. Clips must be mono or stereo, up to 30 seconds and 8 MB. Tap Reset to restore that pad’s original sound. Party sound volume is separate from the music volume.</string>
+    <string name="intermission_remove_guide">Before removing a track, select a different track or KANTA welcome, and reset any pads that use it in Menu → Party Pads. Removing the copy also removes it from the Imports tab, Up Next, and saved playlists. Your original stays unchanged.</string>
     <string name="intermission_remove_blocked">Use another track or KANTA welcome, or reset any pads using this track, before removing the copy.</string>
 </resources>

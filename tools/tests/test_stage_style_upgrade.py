@@ -18,39 +18,59 @@ def src(*parts):
 
 
 class LyricsStyleContractTests(unittest.TestCase):
-    def test_named_font_chips_and_custom_import(self):
+    def test_font_grid_and_custom_import(self):
         activity = src('MainActivity.java')
         chips = activity.split('private void addLyricsFontChips(', 1)[1].split('\n  }', 1)[0]
         for marker in (
             'kanta.lyrics.font.default',
-            'kanta.lyrics.font.bold_videoke',
-            'kanta.lyrics.font.clean_sans',
-            'kanta.lyrics.font.retro_led',
-            'kanta.lyrics.font.classic_serif',
+            'kanta.lyrics.font.grid.',
             'kanta.lyrics.font.import',
             'chooseLyricFont',
             'HorizontalScrollView',
+            'fonts.bundledFonts()',
         ):
             self.assertIn(marker, chips)
-        # The named presets resolve through the shared id table to real bundled faces.
-        ids = activity.split('private static final String[] FONT_CHIP_IDS =', 1)[1].split(';', 1)[0]
-        for font_id in ('anton-regular', 'sora-regular', 'vt323-regular', 'lora-regular'):
-            self.assertIn('kanta-font://' + font_id, ids)
+        # The cell label renders in the face itself, so each design is
+        # distinguishable in the two-column grid.
+        self.assertIn('chip.setTypeface(face)', chips)
+        self.assertNotIn('FONT_CHIP_IDS', activity)
         self.assertNotIn('kanta.visuals.lyrics.font.change', activity)
 
-    def test_retro_led_font_is_bundled_with_provenance(self):
+    def test_lyric_size_slider_drives_stage_and_preview(self):
+        activity = src('MainActivity.java')
+        size_block = activity.split('size.setTag("kanta.lyrics.size")', 1)[1].split('target.addView(size);', 1)[0]
+        self.assertIn('session.lyricSize(', size_block)
+        self.assertIn('refreshVisualsPreview()', size_block)
+        # The mini stage preview and both renderers read the same user scale.
+        self.assertIn('preview.setLyricLines(currentLine, nextLine, fonts.typeface(), session.lyricScale);', activity)
+        style = src('stage/StageStyle.java')
+        self.assertIn('lyricSizeScale', style)
+        lyric = src('stage/LyricStage.java')
+        self.assertIn('* style.lyricSizeScale', lyric)
+        self.assertIn('session.lyricSizeScale()', src('stage/StagePresenterImpl.java'))
+
+    def test_bundled_font_set_and_provenance(self):
         bundled = src('font/BundledLyricFonts.java')
-        self.assertIn('"vt323-regular", "VT323", "vt323"', bundled)
-        face = ROOT / 'apps/android/app/src/main/assets/lyric-fonts/vt323.ttf'
-        license = ROOT / 'apps/android/app/src/main/assets/lyric-fonts/vt323.OFL.txt'
-        self.assertTrue(face.exists() and face.stat().st_size > 100_000)
-        self.assertIn('SIL OPEN FONT', license.read_text(encoding='utf-8'))
-        provenance = json.loads((ROOT / 'apps/android/app/src/main/assets/lyric-fonts/PROVENANCE.json')
-                                .read_text(encoding='utf-8'))
-        vt = provenance['families']['vt323']
-        self.assertEqual(vt['vt323.ttf']['sha256'],
-                         hashlib.sha256(face.read_bytes()).hexdigest())
-        self.assertEqual(len(vt['vt323.ttf']['git_blob']), 40)
+        fonts_dir = ROOT / 'apps/android/app/src/main/assets/lyric-fonts'
+        # The four redundant quick-pick faces are gone from registry, assets and provenance.
+        for removed in ('anton', 'sora', 'vt323', 'lora'):
+            self.assertNotIn(f'"{removed}-', bundled)
+            self.assertFalse((fonts_dir / (removed + '.ttf')).exists())
+            self.assertFalse((fonts_dir / (removed + '.OFL.txt')).exists())
+        # Every remaining registry option has its face, license and provenance entry.
+        import re
+        options = re.findall(r'new Option\("([a-z0-9]+)-([a-z]+)", "([^"]+)", "([a-z0-9]+)", \d+\)',
+                             bundled)
+        self.assertGreater(len(options), 10)
+        provenance = json.loads((fonts_dir / 'PROVENANCE.json').read_text(encoding='utf-8'))
+        for option_id, _style, _label, family in options:
+            face = fonts_dir / (family + '.ttf')
+            license = fonts_dir / (family + '.OFL.txt')
+            self.assertTrue(face.exists() and face.stat().st_size > 10_000, face.name)
+            self.assertIn('SIL OPEN FONT', license.read_text(encoding='utf-8'), face.name)
+            fam = provenance['families'][family]
+            self.assertEqual(fam[face.name]['sha256'],
+                             hashlib.sha256(face.read_bytes()).hexdigest(), face.name)
 
     def test_lyric_style_controls_and_persistence(self):
         activity = src('MainActivity.java')
@@ -63,7 +83,6 @@ class LyricsStyleContractTests(unittest.TestCase):
             'kanta.lyrics.color',
             'kanta.lyrics.upcoming.dim',
             'kanta.lyrics.alignment',
-            'kanta.lyrics.lines',
             'kanta.lyrics.title',
             'kanta.lyrics.watermark',
             'kanta.lyrics.countdown',
@@ -254,8 +273,10 @@ class SoundFontBudgetContractTests(unittest.TestCase):
         self.assertIn('static native int openReason();', java)
         self.assertIn('OPEN_NO_MEMORY = 4', java)
         repo = src('LibraryRepository.java')
-        self.assertIn('NativeSoundFont.openReason() == NativeSoundFont.OPEN_NO_MEMORY', repo)
-        self.assertIn('not enough free device memory to keep this SoundFont loaded', repo)
+        self.assertIn('NativeSoundFont.validateFile(temp.getAbsolutePath())', repo)
+        self.assertNotIn('NativeSoundFont.open(temp.getAbsolutePath())', repo)
+        native = src('NativeSoundFont.java')
+        self.assertIn('static native boolean validateFile(String path);', native)
 
     def test_embedded_stage_receives_the_style(self):
         # The embedded renderer must not hardcode the old white/gold look.

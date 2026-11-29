@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Library controls -->
-    <string name="legacy_folder_help">Pick your karaoke folder once. KANTA finds the songs, the background videos and photos, and the paired library files inside it, then files each one in the right place automatically.</string>
-    <string name="library_controls_song_remove">Remove an imported song</string>
-    <string name="library_controls_song_remove_confirm">Remove %1$s?</string>
-    <string name="library_controls_song_remove_details">This also removes the song from Up Next and saved sets. Your original file stays unchanged.</string>
+    <string name="library_controls_song_remove_details">This also removes the song from Up Next and saved playlists. Your original file stays unchanged.</string>
     <string name="library_controls_song_picker_row">%1$s · %2$s</string>
 
     <!-- Library notices -->
@@ -15,10 +12,6 @@
     <string name="library_music_rights">Music rights</string>
 
     <!-- Plurals -->
-    <plurals name="imported_song_count">
-        <item quantity="one">%d imported song</item>
-        <item quantity="other">%d imported songs</item>
-    </plurals>
 
     <!-- Stage controls -->
     <string name="stage_controls_close">Close</string>

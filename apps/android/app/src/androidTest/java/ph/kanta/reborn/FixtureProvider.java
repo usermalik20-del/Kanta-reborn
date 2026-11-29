@@ -110,11 +110,12 @@ public final class FixtureProvider extends ContentProvider {
           while ((count = input.read(block)) != -1) stream.write(block, 0, count);
         }
       } else if (document.equals("song") || document.equals("bank")) {
-        Context app = getContext().createPackageContext("ph.kanta.reborn", 0);
+        // The bank fixture ships with the test APK (soundfont/), not the app: the
+        // production build carries no bundled SoundFont anymore.
         try (InputStream input =
             document.equals("song")
                 ? getContext().getAssets().open("song-fixtures/morning-light.kar")
-                : app.getAssets().open("starter/kanta-tone.sf2")) {
+                : getContext().getAssets().open("soundfont/kanta-tone.sf2")) {
           byte[] bytes = new byte[4096];
           int count;
           while ((count = input.read(bytes)) != -1) stream.write(bytes, 0, count);

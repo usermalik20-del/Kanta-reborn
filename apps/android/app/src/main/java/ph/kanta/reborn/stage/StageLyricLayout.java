@@ -28,8 +28,11 @@ public final class StageLyricLayout {
 
   public static float preferredSize(Resources resources, int viewportWidth, boolean largeStage) {
     float widthDp = viewportWidth / resources.getDisplayMetrics().density;
-    float sp = largeStage ? Math.max(62f, Math.min(96f, widthDp / 11f))
-        : Math.max(42f, Math.min(68f, widthDp / 9f));
+    // Screen-proportional base: the size grows smoothly with the viewport instead of
+    // sitting on a flat floor, so a phone, tablet and TV stage all read naturally.
+    // A typical ~411dp phone lands near 49sp, roughly 20% below the old fixed 62sp.
+    float sp = largeStage ? widthDp / 8.3f : widthDp / 10f;
+    sp = Math.max(largeStage ? 24f : 16f, Math.min(largeStage ? 88f : 52f, sp));
     return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.getDisplayMetrics());
   }
 
@@ -43,7 +46,15 @@ public final class StageLyricLayout {
       TextPaint previewStyle, int width, int height, int gap, float minimumPreviewSize,
       Layout.Alignment alignment) {
     StaticLayout full = fitLine(text, style, style.getTextSize(), width, height, alignment);
-    if (preview.isEmpty()) return new StageLyricLayout(full, null, 0);
+    if (preview.isEmpty()) {
+      // Two rows are always present: reserve the second row at the same size so the
+      // block keeps a constant height and the row anchor never drifts when the song
+      // runs out of upcoming lines.
+      StaticLayout blank = create("", previewStyle, width, previewStyle.getTextSize(), alignment);
+      if (full.getHeight() + gap + blank.getHeight() <= height)
+        return new StageLyricLayout(full, blank, gap);
+      return new StageLyricLayout(full, null, 0);
+    }
 
     // Try the second line without reducing the active cue first. The second line
     // renders at the same size as the sung line (stable two-line block), so reserve
