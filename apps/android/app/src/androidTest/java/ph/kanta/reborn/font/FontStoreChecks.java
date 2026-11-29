@@ -48,9 +48,12 @@ public final class FontStoreChecks {
       check(new SettingsStore(context).getLyricFont().isEmpty(), "Built-in font selection persists");
 
       // Bundled selection resolves, caches, and rapid re-selection settles on the last pick.
+      // URIs come from the registry itself: Option.uri is opaque (Uri.fromParts), and a
+      // hand-parsed kanta-font://... form never equals() it — that mismatch, not the
+      // font decoder, is what the 968-982 "selection must complete" timeout was.
       FontStore store = FontStore.getInstance(context);
-      Uri anton = Uri.parse("kanta-font://alegreya-regular");
-      Uri sora = Uri.parse("kanta-font://bebasneue-regular");
+      Uri anton = BundledLyricFonts.optionFor("alegreya-regular").uri;
+      Uri sora = BundledLyricFonts.optionFor("bebasneue-regular").uri;
       // Direct decode probe across every bundled option: each static instance must
       // resolve on this runtime. The message lists every failing URI, so a
       // regression names itself in the CI log instead of surfacing as a bare timeout.

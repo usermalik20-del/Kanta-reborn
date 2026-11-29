@@ -17,18 +17,19 @@ final class BundledLyricFonts {
   static final String SCHEME = "kanta-font";
 
   static final class Option {
+    final String id;
     final String label;
     final Uri uri;
     private final String family;
     // Static single-weight instance file (assets/lyric-fonts/<asset>.ttf). Static
-    // on purpose: the CI x86_64 emulator's from-data font builder rejects variable
-    // (fvar) files at every weight level, while the static instances of the same
-    // design points (wght 400/600/700/800) decode on every runtime and render
-    // identically to the variable instances real devices resolve.
+    // instances of the same design points (wght 400/600/700/800) render identically
+    // to the variable instances and decode on every runtime, including the CI
+    // x86_64 emulator (proven by the full-map probe in FontStoreChecks).
     private final String asset;
     private final int weight;
 
     Option(String id, String label, String family, String asset, int weight) {
+      this.id = id;
       this.label = label;
       this.uri = Uri.fromParts(SCHEME, id, null);
       this.family = family;
@@ -64,12 +65,11 @@ final class BundledLyricFonts {
     }
 
     /**
-     * Builds the curated face, degrading the weight request stepwise. Some
-     * runtimes (the software-rendered x86_64 CI emulator image in particular)
-     * refuse to build a variable font with a weight design point even though the
-     * same file decodes fine without one, so the builder reports null: try the
-     * full weight+variation build first (what real devices resolve), then weight
-     * only, then the font's native face.
+     * Builds the curated face, degrading the weight request stepwise
+     * (weight+variation → weight-only → native face; first non-null wins). With
+     * the current all-static set every option's weight is 0, so this degenerates
+     * to a single plain build; the ladder stays as the safety net for a future
+     * variable-font option on runtimes that refuse weighted builds.
      */
     private Typeface build(File from, Context forAsset) {
       for (int level = weight == 0 ? 0 : 2; level >= 0; level--) {
@@ -130,5 +130,18 @@ final class BundledLyricFonts {
       if (option.uri.equals(uri)) return option.load(context);
     }
     return null;
+  }
+
+  /**
+   * Resolves a registry option by its stable id. Callers must use the registry's
+   * own URI (an opaque kanta-font:&lt;id&gt; via Uri.fromParts): a hand-parsed
+   * kanta-font://&lt;id&gt; is hierarchical and never equals() the registry form,
+   * so it would silently resolve to no face.
+   */
+  static Option optionFor(String id) {
+    for (Option option : OPTIONS) {
+      if (option.id.equals(id)) return option;
+    }
+    throw new IllegalArgumentException("Unknown bundled font: " + id);
   }
 }
