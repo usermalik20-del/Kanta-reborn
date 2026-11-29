@@ -111,6 +111,65 @@ int main(int argc, char** argv) {
     assert(bank);
     // A successful open resets the reason so a later failure is never stale.
     assert(kanta_sf_last_open_reason() == KANTA_SF_OPEN_OK);
+
+    // Engine pin 99ef916: the validated SF2 fast path keeps the smpl chunk in its
+    // native 16-bit PCM (one pad frame) and renders byte-exact against the
+    // float-backed load of the same bank.
+    {
+        struct kanta_soundfont* raw = (struct kanta_soundfont*)bank;
+        struct tsf* pcm = raw->synth;
+        assert(pcm->fontSamples16 && !pcm->fontSamples);
+        assert(pcm->fontSamples16[pcm->sampleTotal] == 0);
+        FILE* probe = fopen(argv[1], "rb");
+        assert(probe && fseek(probe, 0, SEEK_END) == 0);
+        size_t probe_size = (size_t)ftell(probe);
+        rewind(probe);
+        unsigned char* probe_bytes = malloc(probe_size);
+        assert(probe_bytes && fread(probe_bytes, 1, probe_size, probe) == probe_size);
+        fclose(probe);
+        size_t frames = sf_validate(probe_bytes, probe_size);
+        assert(frames > 1 && pcm->sampleTotal == (unsigned)frames);
+        free(probe_bytes);
+        FILE* reference_file = fopen(argv[1], "rb");
+        assert(reference_file);
+        struct tsf_stream reference_stream = {reference_file, tsf_stream_stdio_read, tsf_stream_stdio_skip};
+        struct tsf* reference = tsf_load(&reference_stream);
+        assert(reference && reference->fontSamples && !reference->fontSamples16);
+        assert(reference->sampleTotal == pcm->sampleTotal);
+        fclose(reference_file);
+        for (int mode = TSF_STEREO_INTERLEAVED; mode <= TSF_MONO; ++mode) {
+            tsf_reset(pcm); tsf_reset(reference);
+            tsf_set_output(pcm, (enum TSFOutputMode)mode, 44100, -9.0f);
+            tsf_set_output(reference, (enum TSFOutputMode)mode, 44100, -9.0f);
+            assert(tsf_set_max_voices(pcm, 128) && tsf_set_max_voices(reference, 128));
+            tsf_set_effects(pcm, 1, 1); tsf_set_effects(reference, 1, 1);
+            assert(tsf_channel_set_presetindex(pcm, 0, 0) && tsf_channel_set_presetindex(reference, 0, 0));
+            tsf_channel_set_reverb(pcm, 0, 0.4f); tsf_channel_set_reverb(reference, 0, 0.4f);
+            tsf_channel_set_chorus(pcm, 0, 0.3f); tsf_channel_set_chorus(reference, 0, 0.3f);
+            assert(tsf_channel_note_on(pcm, 0, 65, 0.8f) && tsf_channel_note_on(reference, 0, 65, 0.8f));
+            float a[1024], b[1024];
+            for (int block = 0; block < 150; ++block) {
+                if (block == 50) {
+                    tsf_channel_set_pitchwheel(pcm, 0, 9000);
+                    tsf_channel_set_pitchwheel(reference, 0, 9000);
+                }
+                if (block == 100) {
+                    tsf_channel_note_off(pcm, 0, 65);
+                    tsf_channel_note_off(reference, 0, 65);
+                }
+                tsf_render_float(pcm, a, 512, 0);
+                tsf_render_float(reference, b, 512, 0);
+                size_t bytes = (mode == TSF_MONO ? 512 : 1024) * sizeof(float);
+                assert(memcmp(a, b, bytes) == 0);
+            }
+        }
+        tsf_close(reference);
+        // tsf_reset does not restore the output mode: return to the wrapper's
+        // stereo configuration before the frequency checks render.
+        tsf_set_output(pcm, TSF_STEREO_INTERLEAVED, 44100, -9.0f);
+        tsf_reset(pcm);
+        assert(!pcm->fontSamples && pcm->fontSamples16 && allocated > 0);
+    }
     double base = frequency(bank, 0), raised = frequency(bank, 12);
     assert(base > 430 && base < 450);
     assert(raised > 860 && raised < 900);

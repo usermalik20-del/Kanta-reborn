@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/usermalik20-del/tinysoundfont",
-  "revision": "a272fe309c13b79b78e79c71b058cabf8d45ce7c",
+  "revision": "99ef91697feeb1e3c35668bd0b607fea8bdfe3c8",
   "license": "MIT",
   "files": {
-    "tsf.h": "8949461edad4b7c5090240e105ed40321600112d6eade95b7f2fe96597563e7c",
+    "tsf.h": "dd4b97d7538e5424cb0a48cc31cbf3f85bd3bcd682751ec7b73c5e6761d3001e",
     "LICENSE": "ef10cb839de73fb6d5d32ea7151979e87809a6df70dc7e7ee8457ae1c9e7aa7e",
     "tsf_playback.h": "7acefcd052e74e6bb76dc720c1119a0b3652508163ae865c86260ffdebebe207",
     "HARDENING.md": "23be1385c4dcd6e24463fa0397d6a6c1e4d8cc83bce8a08c0d5d870cfc274d59",
@@ -11,7 +11,7 @@
   },
   "upstreamRepository": "https://github.com/schellingb/TinySoundFont",
   "upstreamRevision": "853a0a171759f1ddba0de1442133a75912bbeffa",
-  "description": "TinySoundFont v0.9 with the hardening patch and the quality engine defaults (Catmull-Rom interpolation, low-pass ramping, SF2 modulators, chorus/reverb sends, SF3 pad fix, single-owner playback wrapper) plus the KANTA local `sampleTotal` delta for post-decode region bounds; drop-in replacement for apps/android/app/src/main/cpp/vendor/. stb_vorbis.c enables SF3/Ogg banks. Compiled warning-clean under -Wall -Wextra -Werror on 64-bit hosts. See the kanta-vendor-a272fe30 release.",
+  "description": "TinySoundFont v0.9 with the hardening patch and the quality engine defaults (Catmull-Rom interpolation, low-pass ramping, SF2 modulators, chorus/reverb sends, SF3 pad fix, single-owner playback wrapper), native PCM16 SF2 sample storage (halves SF2 sample RAM versus the float path with byte-exact rendering), bounded sample-tail reads (out-of-range taps return silence), controller reset/sustain fixes and the sampleTotal post-decode frame count. Drop-in replacement for apps/android/app/src/main/cpp/vendor/. stb_vorbis.c enables SF3/Ogg banks. Compiled warning-clean under -Wall -Wextra -Werror on 64-bit hosts. See the kanta-vendor-99ef916 release.",
   "stbVorbis": {
     "source": "https://github.com/nothings/stb (stb_vorbis.c v1.22)",
     "pin": "nothings/stb d14d46f6b",
@@ -19,7 +19,7 @@
     "note": "Ogg Vorbis decoder that enables SF3/Ogg banks; compiled inside soundfont.c behind STB_VORBIS_INCLUDE_STB_VORBIS_H."
   },
   "localDelta": {
-    "tsf.h": "Added `unsigned int sampleTotal` to `struct tsf` and set it after `tsf_load_samples` so the native wrapper can bound decoded regions against the real post-decode frame count (SF3/Ogg banks expand far beyond their on-disk size). Added an internal validated-PCM load path that reuses the existing in-place converter in SF3-enabled builds, avoiding simultaneous raw PCM and float allocations. The odd-sized smpl pad handling is the fork revision's own fix.",
-    "note": "vendor/tsf.h hashes above reflect the KANTA local delta; the fork and upstream revision fields record the unmodified base."
+    "tsf.h": "None. The KANTA local deltas made at the previous pin (the sampleTotal post-decode frame count and a validated-PCM in-place load path exposed as static tsf_load_internal) are now native features of the fork revision: sampleTotal is set on every load path, and tsf_load_internal(stream, validated_pcm) selects the native PCM16 fast path only after caller-side sample-header validation. The vendored file is byte-identical to the fork revision apart from CRLF-to-LF line-ending normalisation.",
+    "note": "vendor/tsf.h hashes reflect the LF-normalised file; the fork revision field records the unmodified base."
   }
 }

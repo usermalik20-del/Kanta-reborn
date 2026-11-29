@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
            "loop_before_offset=%zu loop_past_end=%zu end_at_tail=%zu "
            "tracked_metadata_bytes=%zu pcm_allocation_bytes=%" PRIu64 "\n",
            metadata_bytes, synth.presetNum, regions, unsafe, disabledLoops, loopBeforeOffset,
-           loopPastEnd, endAtTail, allocated - baseline, ((uint64_t)frames + 1) * sizeof(float));
+           loopPastEnd, endAtTail, allocated - baseline, ((uint64_t)frames + 1) * sizeof(tsf_s16));
     for (int p = 0; p < synth.presetNum; ++p) bounded_free(synth.presets[p].regions);
     bounded_free(synth.presets);
     bounded_free(hydra.phdrs); bounded_free(hydra.pbags); bounded_free(hydra.pmods);

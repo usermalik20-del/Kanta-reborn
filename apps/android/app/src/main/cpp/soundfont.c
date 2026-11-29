@@ -190,10 +190,11 @@ kanta_soundfont* kanta_sf_open_fd(int descriptor) {
     for (int p = 0; p < synth->presetNum; ++p) {
         for (int r = 0; r < synth->presets[p].regionNum; ++r) {
             struct tsf_region* region = &synth->presets[p].regions[r];
-            // The Catmull-Rom interpolator reads two floats past the current position while
-            // the loader keeps only one pad float after the decoded buffer, so a region
-            // whose end (or loop end) comes within one float of the buffer end cannot be
-            // rendered safely and must be rejected instead of reading past the pad.
+            // The Catmull-Rom interpolator reads two frames past the current position;
+            // the engine bounds such reads (silence past sampleTotal) and keeps one pad
+            // frame, but this wrapper still rejects a region whose end (or loop end)
+            // comes within one frame of the decoded buffer end, as before the engine
+            // bound landed.
             // Loop points cannot escape the sample buffer: the loader clamps
             // loop_start/loop_end to [0, end] and a loop is only enabled when
             // start < end, so a disabled loop (start >= end) or a loop ending
