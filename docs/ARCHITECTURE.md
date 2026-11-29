@@ -2156,3 +2156,7 @@ The Android runtime runner now allows up to 600 seconds for `RuntimeChecks` inst
 ## Public updater menu entry (2026-11-25)
 
 The public Android build exposes the existing verified OTA updater from **More → Support → App update**. The private legacy build continues to block public OTA installation because it uses a separate package/signing identity.
+
+## Website: 16-bit SF2 sample memory note (2026-11-30)
+
+The Android download page, the guide’s SoundFonts section and the feature comparison state that SF2 samples now stay in native 16-bit form (about half the sample memory of the previous float path, byte-exact audio). The wording is capability, not a per-bank guarantee: memory still depends on the bank’s sample data and available RAM, and bank acceptance is unchanged.

@@ -1825,3 +1825,7 @@ The Android runtime runner now allows up to 600 seconds for `RuntimeChecks` inst
 ## Public updater menu entry (2026-11-25)
 
 The public Android build exposes the existing verified OTA updater from **More → Support → App update**. The private legacy build continues to block public OTA installation because it uses a separate package/signing identity.
+
+## Website: engine pin 99ef916 reflected in public copy (2026-11-30)
+
+The Android download page, the guide and the feature comparison state the 16-bit SF2 sample memory saving so the public site matches the KANTA 989 build. Owner docs were updated in the same change, as the website doc-sync gate requires for apps/web content.

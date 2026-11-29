@@ -2082,3 +2082,7 @@ The Android runtime runner now allows up to 600 seconds for `RuntimeChecks` inst
 ## Public updater menu entry (2026-11-25)
 
 The public Android build exposes the existing verified OTA updater from **More → Support → App update**. The private legacy build continues to block public OTA installation because it uses a separate package/signing identity.
+
+## Website: engine memory note content check (2026-11-30)
+
+The website gate (verify-website plus the doc-sync gate) covers the new 16-bit sample wording on the Android download, guide and comparison pages in one commit; no behavioural claim beyond the native regression’s byte-exact PCM16/float comparison is made in public copy.
