@@ -86,60 +86,6 @@ def main() -> int:
         print(result, flush=True)
         if "KANTA runtime:" not in result or "checks passed" not in result:
             raise RuntimeError("Runtime instrumentation did not report acceptance")
-        # Live UI screenshot capture via adb screencap (captures emulator display)
-        try:
-            result_capture = subprocess.run(
-                [str(adb), "shell", "screencap", "-p"],
-                capture_output=True, timeout=30
-            )
-            if result_capture.returncode == 0 and result_capture.stdout:
-                with (ROOT / "android-runtime-stage.png").open("wb") as f:
-                    f.write(result_capture.stdout)
-                print("Stage screenshot captured via screencap", flush=True)
-            else:
-                raise RuntimeError("screencap failed")
-        except Exception:
-            # Fallback: read from app private files (original behavior)
-            print("screencap failed, falling back to file-read", flush=True)
-            with (ROOT / "android-runtime-stage.png").open("wb") as output:
-                run(adb, "exec-out", "run-as", "ph.kanta.reborn", "cat", "files/runtime-stage.png", stdout=output, timeout=20)
-        if (ROOT / "android-runtime-stage.png").stat().st_size == 0: raise RuntimeError("Missing real stage capture")
-        # Camera capture: fallback to app private file (screencap captures emulator display only)
-        # Read new UI walkthrough screenshots captured by RuntimeChecks.java
-        screenshots = ROOT / "files"
-        screenshots.mkdir(exist_ok=True)
-        for screenshot_name in [
-            "home_dashboard.png",
-            "home_dashboard_restored.png",
-            "menu_screen.png",
-            "search_screen.png",
-            "queue_screen.png",
-            "pitch_tempo_screen.png",
-            "visuals_screen.png",
-            "mic_voice_screen.png",
-            "fullscreen_stage.png",
-            "now_playing_screen.png",
-            "my-set-imported-library.png",
-            "my-set-active-soundfont.png",
-            "library_ready.png",
-            "fixture_loaded.png",
-            "ui_rendered.png",
-            "stage_ready.png",
-            "camera_optin.png",
-            "voice_settings.png",
-            "final_ui.png",
-        ]:
-            screenshot_path = screenshots / screenshot_name
-            print(f"Reading required UI capture {screenshot_name} from app files", flush=True)
-            with screenshot_path.open("wb") as output:
-                run(adb, "exec-out", "run-as", "ph.kanta.reborn", "cat", f"files/{screenshot_name}", stdout=output, timeout=20)
-            if screenshot_path.stat().st_size == 0:
-                raise RuntimeError(f"Missing UI walkthrough screenshot: {screenshot_name}")
-        
-        # Camera capture remains a separate app-private runtime artifact.
-        with (ROOT / "android-runtime-camera.png").open("wb") as output:
-            run(adb, "exec-out", "run-as", "ph.kanta.reborn", "cat", "files/runtime-camera.png", stdout=output, timeout=20)
-        if (ROOT / "android-runtime-camera.png").stat().st_size == 0: raise RuntimeError("Missing real camera capture")
         return 0
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         print(f"Android runtime acceptance failed: {error}", flush=True)

@@ -213,17 +213,22 @@ public final class RuntimeChecks extends Instrumentation {
           check(searchRow.getChildCount() == 3 && searchRow.getChildAt(0) == controls
               && searchRow.getChildAt(1) == searchPill && searchRow.getChildAt(2) == fullscreen,
               "Stage row must contain Controls, the search pill, then fullscreen");
+          // The toggle labels the mode it offers (IME convention): in the default
+          // letter mode it offers numbers, so its label is the digits label.
           check(searchPill.getChildCount() == 3 && keyMode != null
-              && "ABC".equals(keyMode.getText()),
+              && activity.getString(R.string.keyboard_keypad_digits_label)
+                  .contentEquals(keyMode.getText()),
               "Search pill must host the editor, clear button and ABC/123 key mode toggle");
           int edge = Math.round(16 * density), margin = Math.round(12 * density);
           check(searchRow.getPaddingStart() == edge && searchRow.getPaddingEnd() == edge
               && searchPill.getHeight() == Math.round(40 * density)
               && searchField.getWidth() > 0, "Stage search pill dimensions are incorrect");
-          android.widget.LinearLayout.LayoutParams fieldParams =
-              (android.widget.LinearLayout.LayoutParams) searchField.getLayoutParams();
-          check(fieldParams.width == 0 && fieldParams.weight == 1f
-              && fieldParams.getMarginStart() == margin && fieldParams.getMarginEnd() == margin,
+          // Since 972 the editor sits inside the pill: the 12dp margins live on the
+          // pill's row params, and the editor keeps its weight-1 fill inside it.
+          android.widget.LinearLayout.LayoutParams pillParams =
+              (android.widget.LinearLayout.LayoutParams) searchPill.getLayoutParams();
+          check(pillParams.width == 0 && pillParams.weight == 1f
+              && pillParams.getMarginStart() == margin && pillParams.getMarginEnd() == margin,
               "Stage search must fill remaining width with 12dp horizontal margins");
           View actions = sample.findViewWithTag("kanta.stage.transport");
           View actionScroll = (View) actions.getParent();
@@ -269,9 +274,13 @@ public final class RuntimeChecks extends Instrumentation {
           && controlsCheck.getContentDescription()
               .equals(activity.getString(R.string.stage_controls_expand));
       check(controlsIconOnly, "Controls shortcut must be icon-only with its accessible label");
-      check(fullscreenAction.getParent() == search.getParent()
-          && decor.findViewWithTag("kanta.stage.controls").getParent() == search.getParent(),
-          "Controls, search and fullscreen must share one row");
+      // Since 972 the editor sits inside the pill: the row hosts Controls, the pill,
+      // then Fullscreen, so the shared parent is the row, not the pill.
+      ViewGroup liveRow = decor.findViewWithTag("kanta.stage.search");
+      check(liveRow != null && search.getParent() == liveRow
+          && fullscreenAction.getParent() == liveRow
+          && decor.findViewWithTag("kanta.stage.controls").getParent() == liveRow,
+          "Controls, the search pill and fullscreen must share one row");
       View logo = decor.findViewWithTag("kanta.header.logo");
       View remote = decor.findViewWithTag("kanta.stage.remote-status");
       check(remote != null && remote.getParent() == logo.getParent() && remote.getTop() >= logo.getBottom(),

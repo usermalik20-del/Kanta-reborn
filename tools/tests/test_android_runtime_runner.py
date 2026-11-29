@@ -54,12 +54,13 @@ class AndroidRuntimeRunnerContractTests(unittest.TestCase):
             "APK installation must run after the network guard, not inside its failure branch",
         )
 
-        self.assertIn('screenshots = ROOT / "files"', source)
-        self.assertIn("screenshot_path = screenshots / screenshot_name", source)
-        self.assertIn("if screenshot_path.stat().st_size == 0:", source)
-        self.assertNotIn("if screenshot_path.exists()", source)
         self.assertIn('"am", "instrument"', source)
-        self.assertIn('[str(adb), "shell", "screencap", "-p"]', source)
+        # Screenshot capture was removed from the runtime gate (owner request, 2026-11-30):
+        # acceptance is the instrumentation result alone, so no capture code may remain.
+        self.assertNotIn("screencap", source)
+        self.assertNotIn("screenshot", source)
+        self.assertNotIn("runtime-stage.png", source)
+        self.assertNotIn("runtime-camera.png", source)
 
     def test_bundled_video_names_survive_media_store_reload(self) -> None:
         base = REPO_ROOT / "apps/android/app/src/main/java/ph/kanta/reborn"
