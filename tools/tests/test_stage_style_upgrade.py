@@ -58,15 +58,30 @@ class LyricsStyleContractTests(unittest.TestCase):
             self.assertFalse((fonts_dir / (removed + '.ttf')).exists())
             self.assertFalse((fonts_dir / (removed + '.OFL.txt')).exists())
         # Every remaining registry option has its face, license and provenance entry.
+        # Files are static single-weight instances: the from-data font builder on the
+        # CI x86_64 emulator rejects variable (fvar) files at every weight level,
+        # while static instances decode on every runtime (real devices included).
         import re
-        options = re.findall(r'new Option\("([a-z0-9]+)-([a-z]+)", "([^"]+)", "([a-z0-9]+)", \d+\)',
-                             bundled)
+        import struct
+        options = re.findall(
+            r'new Option\("([a-z0-9]+)-([a-z]+)", "([^"]+)", "([a-z0-9]+)", "([a-z0-9-]+)", 0\)',
+            bundled)
         self.assertGreater(len(options), 10)
         provenance = json.loads((fonts_dir / 'PROVENANCE.json').read_text(encoding='utf-8'))
-        for option_id, _style, _label, family in options:
-            face = fonts_dir / (family + '.ttf')
+
+        def sfnt_tags(data):
+            if data[:4] not in (b'\x00\x01\x00\x00', b'OTTO', b'ttcf'):
+                return None
+            ntables = struct.unpack_from('>H', data, 4)[0]
+            return [data[12 + i * 16:16 + i * 16].decode('latin1') for i in range(ntables)]
+
+        for option_id, _style, _label, family, asset in options:
+            face = fonts_dir / (asset + '.ttf')
             license = fonts_dir / (family + '.OFL.txt')
             self.assertTrue(face.exists() and face.stat().st_size > 10_000, face.name)
+            tags = sfnt_tags(face.read_bytes())
+            self.assertIsNotNone(tags, face.name + ' must be a valid sfnt')
+            self.assertNotIn('fvar', tags, face.name + ' must stay a static instance')
             self.assertIn('SIL OPEN FONT', license.read_text(encoding='utf-8'), face.name)
             fam = provenance['families'][family]
             self.assertEqual(fam[face.name]['sha256'],

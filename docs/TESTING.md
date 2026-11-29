@@ -1,3 +1,5 @@
+## 2026-11-30 — KANTA 982 — FontStoreChecks probes a direct decode of every bundled option before the select-based flow; its assertion lists each failing URI, so a decode regression names itself in the CI log instead of surfacing as a 30-second timeout. The contract suite additionally pins the asset set: each registry option's asset file exists, matches its PROVENANCE sha256, carries its OFL license, and is a static sfnt (no fvar table).
+
 ## 2026-11-30 — KANTA 981 — FontStoreChecks verifies a direct bundled decode before the select-based flow, and its assertion message names the failing build level (weight+variation / weight-only / native) so an emulator failure is pinpointed in the CI log instead of surfacing as a bare 30-second timeout. The rest of the font suite (selection, cache identity, rapid settling, per-face preview, default clear) is unchanged.
 
 ## 2026-11-29 — KANTA 980 — The instrumentation suite now verifies the real search-row structure (Controls, search pill with editor plus clear and ABC/123 toggle, fullscreen), the SoundFonts import and FluidR3 download CTAs, and the six-digit generated code assigned to isolated folder tracks.

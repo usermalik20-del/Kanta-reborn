@@ -20,12 +20,19 @@ final class BundledLyricFonts {
     final String label;
     final Uri uri;
     private final String family;
+    // Static single-weight instance file (assets/lyric-fonts/<asset>.ttf). Static
+    // on purpose: the CI x86_64 emulator's from-data font builder rejects variable
+    // (fvar) files at every weight level, while the static instances of the same
+    // design points (wght 400/600/700/800) decode on every runtime and render
+    // identically to the variable instances real devices resolve.
+    private final String asset;
     private final int weight;
 
-    Option(String id, String label, String family, int weight) {
+    Option(String id, String label, String family, String asset, int weight) {
       this.label = label;
       this.uri = Uri.fromParts(SCHEME, id, null);
       this.family = family;
+      this.asset = asset;
       this.weight = weight;
     }
 
@@ -86,37 +93,37 @@ final class BundledLyricFonts {
     }
 
     private String assetPath() {
-      return "lyric-fonts/" + family + ".ttf";
+      return "lyric-fonts/" + asset + ".ttf";
     }
   }
 
   static final List<Option> OPTIONS = Collections.unmodifiableList(Arrays.asList(
-      new Option("alegreya-regular", "Alegreya", "alegreya", 400),
-      new Option("alegreya-bold", "Alegreya Bold", "alegreya", 700),
-      new Option("bebasneue-regular", "Bebas Neue", "bebasneue", 0),
-      new Option("bitter-regular", "Bitter", "bitter", 400),
-      new Option("bitter-bold", "Bitter Bold", "bitter", 700),
-      new Option("caveat-regular", "Caveat", "caveat", 400),
-      new Option("caveat-bold", "Caveat Bold", "caveat", 700),
-      new Option("cinzel-regular", "Cinzel", "cinzel", 400),
-      new Option("cinzel-bold", "Cinzel Bold", "cinzel", 700),
-      new Option("dmsans-regular", "DM Sans", "dmsans", 400),
-      new Option("dmsans-bold", "DM Sans Bold", "dmsans", 700),
-      new Option("fraunces-regular", "Fraunces", "fraunces", 400),
-      new Option("fraunces-bold", "Fraunces Bold", "fraunces", 700),
-      new Option("lexend-regular", "Lexend", "lexend", 400),
-      new Option("lexend-semibold", "Lexend Semibold", "lexend", 600),
-      new Option("manrope-regular", "Manrope", "manrope", 400),
-      new Option("manrope-extrabold", "Manrope Extra Bold", "manrope", 800),
-      new Option("nunito-regular", "Nunito", "nunito", 400),
-      new Option("nunito-extrabold", "Nunito Extra Bold", "nunito", 800),
-      new Option("oswald-regular", "Oswald", "oswald", 400),
-      new Option("oswald-bold", "Oswald Bold", "oswald", 700),
-      new Option("outfit-regular", "Outfit", "outfit", 400),
-      new Option("outfit-bold", "Outfit Bold", "outfit", 700),
-      new Option("playfairdisplay-regular", "Playfair Display", "playfairdisplay", 400),
-      new Option("robotocondensed-regular", "Roboto Condensed", "robotocondensed", 400),
-      new Option("spacegrotesk-regular", "Space Grotesk", "spacegrotesk", 400)));
+      new Option("alegreya-regular", "Alegreya", "alegreya", "alegreya-400", 0),
+      new Option("alegreya-bold", "Alegreya Bold", "alegreya", "alegreya-700", 0),
+      new Option("bebasneue-regular", "Bebas Neue", "bebasneue", "bebasneue", 0),
+      new Option("bitter-regular", "Bitter", "bitter", "bitter-400", 0),
+      new Option("bitter-bold", "Bitter Bold", "bitter", "bitter-700", 0),
+      new Option("caveat-regular", "Caveat", "caveat", "caveat-400", 0),
+      new Option("caveat-bold", "Caveat Bold", "caveat", "caveat-700", 0),
+      new Option("cinzel-regular", "Cinzel", "cinzel", "cinzel-400", 0),
+      new Option("cinzel-bold", "Cinzel Bold", "cinzel", "cinzel-700", 0),
+      new Option("dmsans-regular", "DM Sans", "dmsans", "dmsans-400", 0),
+      new Option("dmsans-bold", "DM Sans Bold", "dmsans", "dmsans-700", 0),
+      new Option("fraunces-regular", "Fraunces", "fraunces", "fraunces-400", 0),
+      new Option("fraunces-bold", "Fraunces Bold", "fraunces", "fraunces-700", 0),
+      new Option("lexend-regular", "Lexend", "lexend", "lexend-400", 0),
+      new Option("lexend-semibold", "Lexend Semibold", "lexend", "lexend-600", 0),
+      new Option("manrope-regular", "Manrope", "manrope", "manrope-400", 0),
+      new Option("manrope-extrabold", "Manrope Extra Bold", "manrope", "manrope-800", 0),
+      new Option("nunito-regular", "Nunito", "nunito", "nunito-400", 0),
+      new Option("nunito-extrabold", "Nunito Extra Bold", "nunito", "nunito-800", 0),
+      new Option("oswald-regular", "Oswald", "oswald", "oswald-400", 0),
+      new Option("oswald-bold", "Oswald Bold", "oswald", "oswald-700", 0),
+      new Option("outfit-regular", "Outfit", "outfit", "outfit-400", 0),
+      new Option("outfit-bold", "Outfit Bold", "outfit", "outfit-700", 0),
+      new Option("playfairdisplay-regular", "Playfair Display", "playfairdisplay", "playfairdisplay-400", 0),
+      new Option("robotocondensed-regular", "Roboto Condensed", "robotocondensed", "robotocondensed-400", 0),
+      new Option("spacegrotesk-regular", "Space Grotesk", "spacegrotesk", "spacegrotesk-400", 0)));
 
   static Typeface load(Context context, Uri uri) {
     for (Option option : OPTIONS) {

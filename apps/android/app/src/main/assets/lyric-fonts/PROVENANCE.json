@@ -4,10 +4,15 @@
   "license": "OFL-1.1",
   "families": {
     "alegreya": {
-      "alegreya.ttf": {
-        "upstream": "ofl/alegreya/Alegreya[wght].ttf",
-        "git_blob": "af2b22024311daaa15ec4ab879bd67f790abb9f1",
-        "sha256": "ba5564634b93a8f8ba57b48cd4f1ae7417d2b4656fbac779028679b00de3cf12"
+      "alegreya-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Alegreya wght 400",
+        "git_blob": "e4c82f7a4028d61be0836d27565ce69db1ff27ca",
+        "sha256": "2f355df26680f857b950e338995b2945df5d5345dd4334fd61c60600d666fbb6"
+      },
+      "alegreya-700.ttf": {
+        "upstream": "google/fonts css2 static instance, Alegreya wght 700",
+        "git_blob": "efc48a2940e6cb396c5374e837db1baaedb2d7ee",
+        "sha256": "613bb372fa6f66a19ed652ea8eea88768ff4321d5eb03cf8b28a217ba8942fbf"
       },
       "alegreya.OFL.txt": {
         "upstream": "ofl/alegreya/OFL.txt",
@@ -28,10 +33,15 @@
       }
     },
     "bitter": {
-      "bitter.ttf": {
-        "upstream": "ofl/bitter/Bitter[wght].ttf",
-        "git_blob": "7f6d58e633e22ab99597e0c0c17bd21c11630d99",
-        "sha256": "ef2b9a711fb02f1e5823b34da1b7450e0fc76793b7d733a8b41006e24916d4a7"
+      "bitter-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Bitter wght 400",
+        "git_blob": "13be74f082b064feb48b470222c3903b062860eb",
+        "sha256": "04b9e632f0791325153b80c882bdb6b1f099fdd5de99406e0485aa9a00e5674a"
+      },
+      "bitter-700.ttf": {
+        "upstream": "google/fonts css2 static instance, Bitter wght 700",
+        "git_blob": "f979a786811ea3db4f6599f888acec74569696fb",
+        "sha256": "266d6ec27877c5c2b5840d1ab5edd0fc1eeb686c6d820b320e7b35e0f62b3e65"
       },
       "bitter.OFL.txt": {
         "upstream": "ofl/bitter/OFL.txt",
@@ -40,10 +50,15 @@
       }
     },
     "caveat": {
-      "caveat.ttf": {
-        "upstream": "ofl/caveat/Caveat[wght].ttf",
-        "git_blob": "f84acf2ce2d1b3329b194749530dbaec047e6df6",
-        "sha256": "0bdb6b660482d31531b3945849fba5916b3ef8695da7024a9e6b9ee3c4157988"
+      "caveat-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Caveat wght 400",
+        "git_blob": "1bfe61a24b0c6bdc20f4506da0c38b33d894b3d1",
+        "sha256": "012f33f9814bf9614973983335c3a375fe267c094e7c09a02a276cd1dcd4180a"
+      },
+      "caveat-700.ttf": {
+        "upstream": "google/fonts css2 static instance, Caveat wght 700",
+        "git_blob": "d3a3f8761eec79aad9d55d4980c2a81665ed6910",
+        "sha256": "f4365d9874c1b64026aca48786cf835a5decf2c740c06de04dbb05ce8c93ff37"
       },
       "caveat.OFL.txt": {
         "upstream": "ofl/caveat/OFL.txt",
@@ -52,10 +67,15 @@
       }
     },
     "cinzel": {
-      "cinzel.ttf": {
-        "upstream": "ofl/cinzel/Cinzel[wght].ttf",
-        "git_blob": "d218a0b9c8879fd5a708872cc0ef357e507b35ca",
-        "sha256": "f4d83d34d1f6c741193e4acf4b3dff9531e5a67b6aa65228d00a7db72a4e0f34"
+      "cinzel-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Cinzel wght 400",
+        "git_blob": "421397723f9d6338197718b452a8a14c8a8961f4",
+        "sha256": "a0242f6698ae0d3220a29986a09274f9d1eddb4a24da4e50faf387fd1804eb7b"
+      },
+      "cinzel-700.ttf": {
+        "upstream": "google/fonts css2 static instance, Cinzel wght 700",
+        "git_blob": "1018a08a8623d9e87862286a508229ac1dff4138",
+        "sha256": "2c6b1ff0d368efb73636700b69dbef707fa5602a06d085a4e91e5125082651f0"
       },
       "cinzel.OFL.txt": {
         "upstream": "ofl/cinzel/OFL.txt",
@@ -64,10 +84,15 @@
       }
     },
     "dmsans": {
-      "dmsans.ttf": {
-        "upstream": "ofl/dmsans/DMSans[opsz,wght].ttf",
-        "git_blob": "c672f98060af9b2c85fca704ebd5ad9a8717c1df",
-        "sha256": "8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d"
+      "dmsans-400.ttf": {
+        "upstream": "google/fonts css2 static instance, DM Sans wght 400",
+        "git_blob": "6c789eadb84764a2d7f75fc989ccb78873ec1540",
+        "sha256": "b0ae3e89a7d3ef2b1838bb4b1ceb0b17cc3435af061eee809d76aa623ff116e9"
+      },
+      "dmsans-700.ttf": {
+        "upstream": "google/fonts css2 static instance, DM Sans wght 700",
+        "git_blob": "811136c6dafecfa0880718f2709ef86e71dc2ff8",
+        "sha256": "2a8e7f713ee79fbccdef3cef5c787aff47580299f7da60144961e7db2ec08211"
       },
       "dmsans.OFL.txt": {
         "upstream": "ofl/dmsans/OFL.txt",
@@ -76,10 +101,15 @@
       }
     },
     "fraunces": {
-      "fraunces.ttf": {
-        "upstream": "ofl/fraunces/Fraunces[SOFT,WONK,opsz,wght].ttf",
-        "git_blob": "8210f9488d3c732359a9292dd09aca3f2bae830e",
-        "sha256": "177ff6c0f14e5550a3c624247cd1189611d4eb65d000b14944c63d967958abbb"
+      "fraunces-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Fraunces wght 400",
+        "git_blob": "2af00401588f5ddc6abd3bf1c11af41a35a98279",
+        "sha256": "3eb6cf0a14feb1876cc464fa093af4e0c5b05dc46dec65619c1d95f2a1ab5aa7"
+      },
+      "fraunces-700.ttf": {
+        "upstream": "google/fonts css2 static instance, Fraunces wght 700",
+        "git_blob": "dd7c873b47179d4706049702c3691f964a841d09",
+        "sha256": "f0a9d39b9f14079c55070189562da36c794f824cbcf514b50a0ad0ef20c69379"
       },
       "fraunces.OFL.txt": {
         "upstream": "ofl/fraunces/OFL.txt",
@@ -88,10 +118,15 @@
       }
     },
     "lexend": {
-      "lexend.ttf": {
-        "upstream": "ofl/lexend/Lexend[wght].ttf",
-        "git_blob": "f70999106bfa76d48051b73ad7c888573663879c",
-        "sha256": "3add53e641fbc81da64da4bb254285e2831b52b029527bc0714e2b9610832ee6"
+      "lexend-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Lexend wght 400",
+        "git_blob": "4bd270a9b39fb44c68806fdfe143fec2a5528296",
+        "sha256": "89d2152dafc3b2033dc61ca9c85695ab86dbe17f534732ae092c060023d7e4a3"
+      },
+      "lexend-600.ttf": {
+        "upstream": "google/fonts css2 static instance, Lexend wght 600",
+        "git_blob": "4528893289a579a740a4d2bd7fa89feb6379291f",
+        "sha256": "cf25b9fec4c9293579914bd6b2c65379f218bb1594f5df990091c3ca7188776b"
       },
       "lexend.OFL.txt": {
         "upstream": "ofl/lexend/OFL.txt",
@@ -100,10 +135,15 @@
       }
     },
     "manrope": {
-      "manrope.ttf": {
-        "upstream": "ofl/manrope/Manrope[wght].ttf",
-        "git_blob": "75274da58537d6123b14f2cd0c355ad4681fc2b3",
-        "sha256": "3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6"
+      "manrope-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Manrope wght 400",
+        "git_blob": "584563d34e601f89f5c4220938cecd50b8fdf469",
+        "sha256": "ed335894f8d954263675f7e457bf657374d8b7be629be4dc43aef97c309ad3ae"
+      },
+      "manrope-800.ttf": {
+        "upstream": "google/fonts css2 static instance, Manrope wght 800",
+        "git_blob": "f428f63a41c3943a265e0d2cc40dd3d12ff2d4bd",
+        "sha256": "a8291b05b2732801abdbbb6d06866c57431c3b990638462423e692151b5e0895"
       },
       "manrope.OFL.txt": {
         "upstream": "ofl/manrope/OFL.txt",
@@ -112,10 +152,15 @@
       }
     },
     "nunito": {
-      "nunito.ttf": {
-        "upstream": "ofl/nunito/Nunito[wght].ttf",
-        "git_blob": "2ec1f4b0676c83ef33049db87b311171699e9192",
-        "sha256": "bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207"
+      "nunito-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Nunito wght 400",
+        "git_blob": "6401d72772b1346b3ed06ba9c9ff5a10bffa1872",
+        "sha256": "9ecbdba35fa74f10a1a916c31649b802a12deb9e66c7b1fe4650afcfd4d16971"
+      },
+      "nunito-800.ttf": {
+        "upstream": "google/fonts css2 static instance, Nunito wght 800",
+        "git_blob": "8c4ffa47a1fd7b5aabd27abe768b7eda8bc6c766",
+        "sha256": "c5776505c7b3df3c3ca763477b795d6bbc6517760bede0462ab77d1fb44954a6"
       },
       "nunito.OFL.txt": {
         "upstream": "ofl/nunito/OFL.txt",
@@ -124,10 +169,15 @@
       }
     },
     "oswald": {
-      "oswald.ttf": {
-        "upstream": "ofl/oswald/Oswald[wght].ttf",
-        "git_blob": "d1a3b9cb1325bf20b3a06ef9849d21c411212a3b",
-        "sha256": "5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817"
+      "oswald-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Oswald wght 400",
+        "git_blob": "1b5cb18e007c307165e9af80a023a7a8eb2b5593",
+        "sha256": "bd6ff5a83bcdc92d7aac6dbb16e4dd2b0b0320bec6402bb81f5dd9735b500e46"
+      },
+      "oswald-700.ttf": {
+        "upstream": "google/fonts css2 static instance, Oswald wght 700",
+        "git_blob": "86812a0ee3554cdebb6dc2c7817af889f8e25909",
+        "sha256": "a6ee8b91ec269a6f48631ba4ba1a3ab7e5039e5482dda8dc9672ee4620d7bd68"
       },
       "oswald.OFL.txt": {
         "upstream": "ofl/oswald/OFL.txt",
@@ -136,10 +186,15 @@
       }
     },
     "outfit": {
-      "outfit.ttf": {
-        "upstream": "ofl/outfit/Outfit[wght].ttf",
-        "git_blob": "466d6245f9582df39bf73da91a8b3c938fd061cd",
-        "sha256": "fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade"
+      "outfit-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Outfit wght 400",
+        "git_blob": "0b0a0d7d6c94b22d97c44352fbf0657e2a26ac1f",
+        "sha256": "6a8c9be856a6b9e09c66615634904616152c9de5e44db343a3ced240479c586a"
+      },
+      "outfit-700.ttf": {
+        "upstream": "google/fonts css2 static instance, Outfit wght 700",
+        "git_blob": "0389ff27183e883930b4d83a18de380bf699ac03",
+        "sha256": "49dcdf653a004a2575b3de649f5e4c549d774fecddf317812330edd0ad70685a"
       },
       "outfit.OFL.txt": {
         "upstream": "ofl/outfit/OFL.txt",
@@ -148,10 +203,10 @@
       }
     },
     "playfairdisplay": {
-      "playfairdisplay.ttf": {
-        "upstream": "ofl/playfairdisplay/PlayfairDisplay[wght].ttf",
-        "git_blob": "7a09eb71f10622fd083134ac9ed46f59b21bee18",
-        "sha256": "c40f2293766a503bc70cce9e512ef844a4ccb7cbcde792fe2ea31d191917d8d6"
+      "playfairdisplay-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Playfair Display wght 400",
+        "git_blob": "4ee80fdecc384568f6f020cd18b00fd92f906eb8",
+        "sha256": "1609a54fa3ad1abc8d0037132f73700333241ea0b65672079998e352f151dea7"
       },
       "playfairdisplay.OFL.txt": {
         "upstream": "ofl/playfairdisplay/OFL.txt",
@@ -160,10 +215,10 @@
       }
     },
     "robotocondensed": {
-      "robotocondensed.ttf": {
-        "upstream": "ofl/robotocondensed/RobotoCondensed[wght].ttf",
-        "git_blob": "221055572bc92e324d26337dee7b43b435e39fc8",
-        "sha256": "dace262afcee68a5276f200d8026c57221735c0118ab5fda8c2c0d3dc409a8d0"
+      "robotocondensed-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Roboto Condensed wght 400",
+        "git_blob": "6268836228a45da7a72d21ab20d2d0d4fcee573b",
+        "sha256": "ef9d48725ff2bd72cd569ca50555fb781f99cf8f3a88a3bb3c8a4c85fd574458"
       },
       "robotocondensed.OFL.txt": {
         "upstream": "ofl/robotocondensed/OFL.txt",
@@ -172,10 +227,10 @@
       }
     },
     "spacegrotesk": {
-      "spacegrotesk.ttf": {
-        "upstream": "ofl/spacegrotesk/SpaceGrotesk[wght].ttf",
-        "git_blob": "a1b2e6c26093066510a31147e7aec9abdc8d6c5e",
-        "sha256": "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"
+      "spacegrotesk-400.ttf": {
+        "upstream": "google/fonts css2 static instance, Space Grotesk wght 400",
+        "git_blob": "576f9b559440869fc6ac0dbb5c0d0457753f2950",
+        "sha256": "ec926d5065eaca49a48f96e312bbae0bbc5733c24215cf5dfabbdccee926fef7"
       },
       "spacegrotesk.OFL.txt": {
         "upstream": "ofl/spacegrotesk/OFL.txt",

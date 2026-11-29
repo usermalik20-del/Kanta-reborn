@@ -51,12 +51,14 @@ public final class FontStoreChecks {
       FontStore store = FontStore.getInstance(context);
       Uri anton = Uri.parse("kanta-font://alegreya-regular");
       Uri sora = Uri.parse("kanta-font://bebasneue-regular");
-      // Direct decode probe: the loader degrades weight+variation -> weight-only ->
-      // native face, so a null here means the runtime rejects every level and the
-      // CI log says exactly that instead of a bare timeout.
-      check(BundledLyricFonts.load(context, anton) != null,
-          "Bundled face must decode (weight+variation, weight-only and native builds all null): "
-              + anton);
+      // Direct decode probe across every bundled option: each static instance must
+      // resolve on this runtime. The message lists every failing URI, so a
+      // regression names itself in the CI log instead of surfacing as a bare timeout.
+      java.util.ArrayList<String> failedFaces = new java.util.ArrayList<>();
+      for (BundledLyricFonts.Option option : BundledLyricFonts.OPTIONS) {
+        if (BundledLyricFonts.load(context, option.uri) == null) failedFaces.add(option.uri.toString());
+      }
+      check(failedFaces.isEmpty(), "Bundled face must decode (all null on this runtime): " + failedFaces);
       AtomicBoolean first = new AtomicBoolean();
       store.select(anton, ok -> first.set(ok));
       awaitFont(first::get, "Built-in font selection must complete");

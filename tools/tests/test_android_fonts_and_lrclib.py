@@ -89,13 +89,18 @@ class FontContractTests(unittest.TestCase):
             self.assertNotIn(gone, families, gone + ' must stay removed')
         self.assertGreaterEqual(len(families), 25,
             "Every remaining bundled option must stay selectable")
-        for family in set(families):
+        # Static single-weight instances: each option names its asset file
+        # (assets/lyric-fonts/<asset>.ttf); variable files were rejected by the
+        # CI emulator's from-data font builder, so the set stays static.
+        options = re.findall(
+            r'new Option\("[a-z0-9-]+", "[^"]+", "([a-z0-9]+)", "([a-z0-9-]+)"', bundled)
+        for family, asset in options:
             assets = provenance['families'].get(family, {})
-            self.assertIn(family + '.ttf', assets, family + ' missing from provenance')
+            self.assertIn(asset + '.ttf', assets, asset + '.ttf missing from provenance')
             self.assertIn(family + '.OFL.txt', assets, family + ' missing its OFL license')
             self.assertTrue(
-                (ROOT / 'apps/android/app/src/main/assets/lyric-fonts' / (family + '.ttf'))
-                .exists(), family + ' ttf missing from assets')
+                (ROOT / 'apps/android/app/src/main/assets/lyric-fonts' / (asset + '.ttf'))
+                .exists(), asset + '.ttf missing from assets')
 
     def test_saf_traversal_and_picker_permission(self):
         scanner = (JAVA / 'content/ContentScanner.java').read_text()
