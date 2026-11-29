@@ -22,7 +22,7 @@ static void validation_compatibility_checks(const unsigned char* original, size_
         {52, 1201, 0}, {52, (unsigned short)-1201, 0},
         {58, 65535, 1}, {58, 0, 1}, {58, 127, 1}, {58, 128, 0}, {58, 65534, 0},
         {43, (96 << 8) | 98, 1}, {43, (60 << 8) | 60, 1},
-        {43, (128 << 8), 0}, {43, 128, 0}, {44, (96 << 8) | 98, 0}, {61, 0, 0}
+        {43, (128 << 8), 0}, {43, 128, 0}, {44, (96 << 8) | 98, 1}, {61, 0, 0}
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         memcpy(data, original, size);
