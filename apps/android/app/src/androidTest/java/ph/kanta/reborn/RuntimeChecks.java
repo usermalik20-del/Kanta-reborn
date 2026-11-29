@@ -274,13 +274,13 @@ public final class RuntimeChecks extends Instrumentation {
           && controlsCheck.getContentDescription()
               .equals(activity.getString(R.string.stage_controls_expand));
       check(controlsIconOnly, "Controls shortcut must be icon-only with its accessible label");
-      // Since 972 the editor sits inside the pill: the row hosts Controls, the pill,
-      // then Fullscreen, so the shared parent is the row, not the pill.
+      // The row contains the pill, not the editor directly.
       ViewGroup liveRow = decor.findViewWithTag("kanta.stage.search");
-      check(liveRow != null && search.getParent() == liveRow
-          && fullscreenAction.getParent() == liveRow
-          && decor.findViewWithTag("kanta.stage.controls").getParent() == liveRow,
-          "Controls, the search pill and fullscreen must share one row");
+      check(liveRow != null && liveRow.getChildCount() == 3
+          && liveRow.getChildAt(0) == controlsCheck
+          && liveRow.getChildAt(1) == search.getParent()
+          && liveRow.getChildAt(2) == fullscreenAction,
+          "Controls, the search pill and fullscreen must share one row in that order");
       View logo = decor.findViewWithTag("kanta.header.logo");
       View remote = decor.findViewWithTag("kanta.stage.remote-status");
       check(remote != null && remote.getParent() == logo.getParent() && remote.getTop() >= logo.getBottom(),

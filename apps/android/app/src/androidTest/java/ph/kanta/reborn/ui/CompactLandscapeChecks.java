@@ -46,8 +46,10 @@ public final class CompactLandscapeChecks {
       layout(pane, width, 225);
       View digit = screen.findViewWithTag("kanta.keyboard.digit.1");
       View letter = screen.findViewWithTag("kanta.keyboard.letter.q");
-      require(digit != null && letter != null && bottomIn(digit, pane) <= bottomIn(letter, pane),
-          "Number row should be above QWERTY at " + width);
+      require(letter != null && digit != null, "Keypad mode keys missing at " + width);
+      require(((View) letter.getParent()).getVisibility() == View.VISIBLE && letter.getHeight() > 0
+          && ((View) digit.getParent()).getVisibility() == View.GONE,
+          "Only letter rows should be visible by default at " + width);
       require(queue.getVisibility() == View.GONE,
           "Landscape Home must omit the duplicate queue card");
       require(keyboard.getBottom() <= pane.getHeight() || pane.canScrollVertically(1),
@@ -64,7 +66,9 @@ public final class CompactLandscapeChecks {
         "Reflow or queue update discarded Home entry");
     screen.findViewWithTag("kanta.keyboard.delete").performClick();
     require("123".equals(screen.getSearchText()), "Backspace no longer deletes one character");
-    screen.findViewWithTag("kanta.stage.song-action.cancel").performClick();
+    View clear = screen.findViewWithTag("kanta.stage.song-action.clear-search");
+    require(clear != null && clear.getVisibility() == View.VISIBLE, "Clear search button missing");
+    clear.performClick();
     require(screen.getSearchText().isEmpty(), "Clear search button did not clear the entry");
 
     HomeScreen portraitHome = new HomeScreen(portrait, null);
@@ -82,16 +86,26 @@ public final class CompactLandscapeChecks {
     View dock = stage.findViewWithTag("kanta.stage.search-dock");
     require(stage.getChildAt(0) == dock && stage.getChildAt(1) == lyrics
         && dock.getBackground() == null, "Results must dock above lyrics without an opaque panel");
-    layout(portraitPane, 411, 410);
+    View mode = portraitHome.findViewWithTag("kanta.home.search.mode");
+    require(mode != null && mode.performClick(), "Keypad mode toggle missing");
     View firstDigit = portraitHome.findViewWithTag("kanta.keyboard.digit.1");
     View sixthDigit = portraitHome.findViewWithTag("kanta.keyboard.digit.6");
     View q = portraitHome.findViewWithTag("kanta.keyboard.letter.q");
-    int initialHeight = firstDigit.getHeight();
-    require(bottomIn(firstDigit, portraitPane) < bottomIn(sixthDigit, portraitPane)
-        && bottomIn(sixthDigit, portraitPane) < bottomIn(q, portraitPane),
-        "Both digit rows must sit above QWERTY");
+    View portraitKeyboard = portraitHome.findViewWithTag("kanta.home.keyboard");
+    for (int height : new int[] {410, 540}) {
+      layout(portraitPane, 411, height);
+      require(firstDigit.getHeight() > 0 && sixthDigit.getHeight() > 0
+          && bottomIn(firstDigit, portraitPane) < bottomIn(sixthDigit, portraitPane)
+          && ((View) q.getParent()).getVisibility() == View.GONE,
+          "Number mode must show two ordered digit rows without QWERTY at " + height);
+      require(bottomIn(portraitKeyboard, portraitPane) <= portraitPane.getHeight()
+          || portraitPane.canScrollVertically(1), "Number keypad must remain reachable at " + height);
+    }
+    mode.performClick();
     layout(portraitPane, 411, 540);
-    require(firstDigit.getHeight() > initialHeight, "Keyboard failed to use the extra height");
+    require(((View) q.getParent()).getVisibility() == View.VISIBLE && q.getHeight() > 0
+        && ((View) firstDigit.getParent()).getVisibility() == View.GONE,
+        "Returning to letters must hide digit rows");
   }
 
   private static void requireTextTransport(HomeScreen screen, int width) {
@@ -120,15 +134,15 @@ public final class CompactLandscapeChecks {
     tallHome.showSongLookup(new LinearLayout(tall));
     ScrollView tallPane = pane(tallHome, true);
     View tallKeyboard = tallHome.findViewWithTag("kanta.home.keyboard");
-    View digit = tallKeyboard.findViewWithTag("kanta.keyboard.digit.1");
+    View letter = tallKeyboard.findViewWithTag("kanta.keyboard.letter.q");
     layout(tallPane, 760, 540);
-    int regularRow = digit.getHeight();
+    int regularRow = letter.getHeight();
     int regularHeight = tallKeyboard.getHeight();
-    require(regularRow > dp(digit, 36) && tallKeyboard.getWidth() == dp(tallKeyboard, 500)
+    require(regularRow > dp(letter, 36) && tallKeyboard.getWidth() == dp(tallKeyboard, 500)
         && Math.abs(tallKeyboard.getLeft() * 2 + tallKeyboard.getWidth() - tallHome.getWidth()) <= 1,
         "Wide landscape keypad should be bounded and centered");
     layout(tallPane, 760, 740);
-    require(tallKeyboard.getHeight() == regularHeight && digit.getHeight() == regularRow,
+    require(tallKeyboard.getHeight() == regularHeight && letter.getHeight() == regularRow,
         "Docked landscape keypad stretched when height increased");
     layout(tallPane, 320, 540);
     require(tallKeyboard.getWidth() == tallHome.getWidth(),
