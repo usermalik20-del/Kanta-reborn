@@ -41,24 +41,20 @@
       </section>
 
       <section id="why-kanta-chose-tinysoundfont-over-fluidsynth">
-        <h2>Why KANTA Chose TinySoundFont Over FluidSynth</h2>
-<table><thead><tr><th>Factor</th><th>TinySoundFont</th><th>FluidSynth</th></tr></thead><tbody><tr><td>Library size</td><td>~200 KB compiled</td><td>2–5 MB compiled</td></tr><tr><td>Memory usage</td><td>Minimal, loads samples on demand</td><td>Higher, loads full SoundFont into RAM</td></tr><tr><td>Startup time</td><td>Near-instant</td><td>Slower, especially for large banks</td></tr><tr><td>CPU overhead</td><td>Low, optimized for mobile</td><td>Moderate</td></tr><tr><td>Android integration</td><td>Simple C++ API, works with AAudio/OpenSL ES</td><td>More complex, more dependencies</td></tr><tr><td>SoundFont support</td><td>SF2 (most common)</td><td>SF2, SF3 (less common)</td></tr></tbody></table><p>FluidSynth is the more famous option, but it's heavy. On Android, every megabyte of RAM and every millisecond of startup time matters. TinySoundFont gives KANTA fast app launch, quick song loading, and smooth performance on budget devices.</p>
-      </section>
+<h2>Why KANTA uses TinySoundFont</h2><p>KANTA uses a native SoundFont synth for MIDI/KAR playback. You can link a bank from your files or download one in the app. The resulting sound depends on the bank you select.</p>
+</section>
 
       <section id="performance-optimizations">
-        <h2>Performance Optimizations</h2>
-<p>KANTA's TinySoundFont integration includes:</p><ul><li><strong>Streaming sample loading</strong> — Large SoundFonts are streamed from storage rather than loaded entirely into RAM</li><li><strong>Polyphony management</strong> — Caps simultaneous voices (default 64) so complex arrangements don't choke the CPU</li><li><strong>Sample rate matching</strong> — Renders at the device's native output rate (44.1 kHz or 48 kHz) to avoid resampling artifacts</li><li><strong>Low-latency audio path</strong> — Uses AAudio on Android 8+ for minimal audio lag</li><li><strong>Background suspension</strong> — Audio engine pauses when the app is backgrounded, resumes instantly on return</li></ul>
-      </section>
+<h2>Storage and memory</h2><p>KANTA validates a linked bank in place, then reads its samples for playback. Linking saves disk space but does not eliminate the memory required to decode samples. The Android output uses AudioTrack at 44.1 kHz.</p>
+</section>
 
       <section id="polyphony-management">
-        <h2>Polyphony Management</h2>
-<p>Polyphony is how many notes can sound at once. A piano with sustain pedal can easily use 20–30 voices. A full backing track with drums, bass, guitar, and keys can use 50+.</p><p>KANTA defaults to 64-voice polyphony — enough for virtually any karaoke track. If you notice notes cutting out on complex arrangements, you can raise it in settings (at the cost of more CPU). On very low-end devices, dropping to 32 voices can prevent stuttering.</p>
-      </section>
+<h2>Polyphony</h2><p>Polyphony is the number of notes the synth can sound at once. KANTA configures 128 voices; there is no user-facing setting for this limit.</p>
+</section>
 
       <section id="soundfont-compatibility">
-        <h2>SoundFont Compatibility</h2>
-<p>TinySoundFont supports SF2 (SoundFont 2.04), the most common format. It reads:</p><ul><li>Instrument samples (PCM, 8/16-bit)</li><li>Velocity layers (different samples for soft vs hard playing)</li><li>Key ranges (different samples across the keyboard)</li><li>Envelope and filter parameters (basic)</li><li>Reverb and chorus effects (basic)</li></ul><p>It does <strong>not</strong> support SF3 (compressed SoundFont) or DLS. If you have an SF3 file, convert it to SF2 first using a tool like Polyphone (free, cross-platform).</p>
-      </section>
+<h2>SoundFont compatibility</h2><p>Choose a compatible SF2 file from Menu → SoundFonts. Not all banks fit every device, and files the app cannot validate or read are refused.</p>
+</section>
 
       <section id="why-it-matters-for-you">
         <h2>Why It Matters for You</h2>

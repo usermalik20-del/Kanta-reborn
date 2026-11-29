@@ -59,7 +59,7 @@
       </section>
 
       <section id="naming-convention:-the-kanta-code-system">
-        <h2>Naming Convention: The KANTA Code System</h2>
+        <h2>Naming Convention: Your Own Filing System</h2>
         <p>When you have 2,000 songs, "song.mp3" doesn't cut it. KANTA uses a code system you can embed in filenames and metadata:</p>
 <pre><code>[ARTIST_INITIALS]-[3-DIGIT_NUM]-[LANGUAGE]-[KEY]-[BPM]
 </code></pre>
@@ -94,7 +94,7 @@
 <tr><td>BPM</td><td>TBPM</td><td>"118"</td><td>Set practice tempo</td></tr>
 <tr><td>Key</td><td>TKEY (custom)</td><td>"E major"</td><td>Match to vocal range</td></tr>
 <tr><td>Language</td><td>TLAN</td><td>"eng" / "tgl"</td><td>Filter ENG / TAG / MIX</td></tr>
-<tr><td>KANTA Code</td><td>TXXX:KANTA_CODE</td><td>"JOU-001-ENG-E-118"</td><td>Unique catalog identifier</td></tr>
+<tr><td>Personal reference</td><td>TXXX:KANTA_CODE</td><td>"JOU-001-ENG-E-118"</td><td>Optional tag for external tools, not read by KANTA</td></tr>
 </tbody>
 </table>
 <p>Use a tool like Mp3tag (Windows/Mac), Kid3 (Linux), or a Python script with mutagen to batch-tag hundreds of files at once from your CSV catalog.</p>
@@ -108,7 +108,7 @@
 <li><strong>2 different media</strong> (e.g., your phone's internal storage + an external SSD)</li>
 <li><strong>1 offsite</strong> (encrypted cloud storage or a drive at a different location)</li>
 </ul>
-<p>For KANTA specifically, also export your <strong>.kanta-book</strong> file regularly. It's an encrypted container of your song catalog, playlists, and settings — smaller than your full audio library but enough to rebuild quickly.</p>
+<p>For KANTA specifically, also export your <strong>.kanta-book</strong> file regularly. It's an encrypted list of song codes, titles, artists and availability, not a backup of playlists, settings or audio — smaller than your full audio library but enough to rebuild quickly.</p>
       </section>
 
       <section id="encrypted-.kanta-book-sharing">

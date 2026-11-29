@@ -1,3 +1,7 @@
+## Android preview website content
+
+Android website descriptions follow public app entry points and distinguish local copies, linked files, private PDF generation, encrypted song lists and opt-in network calls.
+
 ## 2026-11-30 — KANTA 988 idle audio validation
 
 Idle playback requires both the session loop switch and the persisted Interlude BGM preference. This test fixture opts in to both; production still defaults to BGM off.

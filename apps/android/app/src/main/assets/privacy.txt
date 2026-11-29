@@ -48,7 +48,7 @@ The app has no KANTA account, advertising SDK or analytics service. Google Analy
 
 Front camera is optional. KANTA requests camera permission only when you turn on the front-camera stage or choose to scan a Browser Remote pairing QR. The stage uses live preview only. The scanner reads the QR on your device; no camera frames are saved or uploaded. Leaving the foreground turns it off; returning does not turn it back on. You may revoke camera permission in Android Settings. The camera view can move between the primary and fullscreen stage; an external display uses a still background.
 
-Choosing a Scenic preset stops the personal visual but keeps your last private photo/video for reuse. Replacing a photo or video removes its previous same-kind private copy after the new selection commits. Clear KANTA's app storage or uninstall to remove the local library and visual copies; keep your original music and exports backed up elsewhere.
+Choosing a Scenic preset stops the personal visual but keeps your last photo/video selection for reuse. Linked originals remain unchanged when a selection is replaced or removed. Clear KANTA's app storage or uninstall to remove local state and private copies, not linked originals; keep your original music and exports backed up elsewhere.
 
 Voice Search opens the device's selected speech-recognition provider. That provider may process audio online under its own terms. KANTA receives recognized search text and does not automatically reserve a song. Optional wired/USB monitoring and local Dry/Room/Hall/Echo effects are described below. Optional encrypted Android companion networking is described below. Optional chromatic pitch correction is described below. Optional pitch-following estimates are described below.
 
@@ -68,15 +68,12 @@ Hardware camera, audio quality/latency and external-display acceptance remain op
 Optional Android self-update
 Control > App update is off by default; nothing is fetched until you choose Check for updates. The app then reads a small JSON feed (format, channel, publishedAt, sourceCommit, version, apkUrl, apkSha256, apkBytes, mandatory) over HTTPS from kanta-public.vercel.app. A newer build is downloaded only after you start the download; the APK is verified against its published SHA-256 and staged in app-private storage. Installing the verified APK hands off to the system installer and needs the Install unknown apps permission, which is granted separately in Android Settings and used for no other purpose. Checking downloads no media, lyrics, library, singer, reservation or usage data; no information about your songs ever leaves the device for updates. Cancelling or backgrounding the app stops an in-flight download. An update is never required, and a failed check only reports the failure locally.
 
-## Optional LRCLIB lyric search — local Android candidate
+## Optional Android LRCLIB lyric lookup
 
-This unreleased Android candidate can fetch lyrics only after you choose Find lyrics
-on LRCLIB, review the song title and optional artist, and press Search. Those two
-fields, your IP address and ordinary app/client identification are sent over HTTPS
-to lrclib.net, a third-party service. No audio, microphone recording, singer name,
-queue or library file is sent. The app uses a public application ID, not a secret.
-There is no automatic library scan or background lookup. Returned lyrics stay in
-memory for the selected playback or an untimed preview; embedded timed lyrics are
-not replaced. LRCLIB may retain request information under its own policies. This
-is not an iOS feature or a claim that the currently published Android build includes
-it. Network, matching and lyric-timing accuracy still require Android acceptance.
+Manual lookup sends the reviewed song title and optional artist to lrclib.net.
+The Android preview also has Auto lyrics, off by default. If you enable it,
+KANTA can send the current title and available artist during playback without
+a separate Search tap. LRCLIB can see the IP address and ordinary client
+information. KANTA does not upload song audio, recordings, singer names, queue
+or library files. Timed results may be cached privately. This is not an iOS
+feature.

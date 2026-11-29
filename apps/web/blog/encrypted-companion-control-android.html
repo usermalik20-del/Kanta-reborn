@@ -51,14 +51,12 @@
       </section>
 
       <section id="pairing-process">
-        <h2>Pairing Process</h2>
-<ol><li>On both Android devices, open <strong>Control → Companion control</strong></li><li>On the host: select its private network address and choose <strong>Start hosting</strong></li><li>On the second device: enter that address and the full private 32-character code, then <strong>Connect</strong></li><li>Once connected, the second device can search songs, reserve, cancel, and use Play/Pause/Next</li></ol><p>Share the code only with someone you trust — it grants those controls. The code expires in five minutes, and a session lasts up to ten minutes. There is no remembered pairing: if either app stops or you leave it, the session disconnects, and returning does not reconnect.</p>
-      </section>
+<h2>Pairing in the current Android preview</h2><p>Open <strong>Menu → Browser Remote</strong> and start HTTPS hosting. On a second device running KANTA, scan the pairing QR or enter the host details manually. The <a href="/guide#remote">setup guide</a> describes both options. The KCP1 protocol discussed above is separate from Browser Remote.</p>
+</section>
 
       <section id="session-management">
-        <h2>Session Management</h2>
-<ul><li><strong>One host, multiple clients</strong> — Several controllers can connect to one host (useful for a karaoke host with an assistant)</li><li><strong>Session timeout</strong> — Idle connections disconnect after 10 minutes</li><li><strong>Reconnect</strong> — If the client loses Wi-Fi momentarily, it auto-reconnects and resumes</li><li><strong>Disconnect</strong> — Either side can end the session; the host continues playing uninterrupted</li></ul>
-      </section>
+<h2>Browser Remote session limits</h2><p>Pairing closes after five minutes or three wrong codes, and up to four guests can join for up to three hours each. Stopping hosting or leaving the host app revokes access.</p>
+</section>
 
       <section id="security-considerations">
         <h2>Security Considerations</h2>

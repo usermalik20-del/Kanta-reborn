@@ -1,3 +1,7 @@
+## Android preview website content
+
+Removed storefront claims for Android starters, bundled SoundFonts and the old header control deck. Documented the current Imports, Stage, SoundFonts, Songbook, Voice & Scoring and Browser Remote paths.
+
 ## 2026-11-30 — KANTA 988 idle audio validation
 
 The Android 987 runtime reached the final idle audio checks. The harness had selected a custom track and armed the loop, but had never opted in to background music. The correction is test setup only.

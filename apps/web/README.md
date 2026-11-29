@@ -1,3 +1,7 @@
+## Android preview website content
+
+The Android download, comparison and setup pages describe the signed preview from Android validation 46316474240. Download provenance and the iOS download are owned by the platform publisher.
+
 ## Private Android diagnostics candidate
 
 See [the diagnostics protocol, setup and approval gates](DIAGNOSTICS.md). Both

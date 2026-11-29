@@ -60,17 +60,8 @@
       </section>
 
       <section id="calibration:-why-it-matters">
-        <h2>Calibration: Why It Matters</h2>
-        <p>Every microphone is different. Every device's audio chain has slight offsets. Without calibration, your pitch display might consistently read 20 cents sharp or flat.</p>
-<p>KANTA includes a calibration routine:</p>
-<ol>
-<li>Play a reference tone (A4 = 440 Hz) through headphones</li>
-<li>Sing or hum along into the microphone</li>
-<li>KANTA measures the offset between what you sang and what the model heard</li>
-<li>Applies a correction factor to all subsequent pitch estimates</li>
-</ol>
-<p>Recalibrate whenever you switch microphones, headphones, or devices. It takes 30 seconds and dramatically improves scoring accuracy.</p>
-      </section>
+<h2>Timing on your equipment</h2><p>Android offers a manual score timing offset in Voice &amp; Scoring. There is no automatic calibration routine. Backing music, routing and device latency can affect the estimate.</p>
+</section>
 
       <section id="confidence-gating:-when-to-trust-the-display">
         <h2>Confidence Gating: When to Trust the Display</h2>
@@ -98,7 +89,7 @@
 <li><strong>Confidence weighting</strong> — only high-confidence frames count toward your score</li>
 <li><strong>Timing check</strong> — did you start and end the note at the right time?</li>
 </ol>
-<p>Your final score blends pitch accuracy (60%), timing (30%), and consistency (10%).</p>
+<p>Scoring uses dry pitch accuracy and coverage against an eligible MIDI melody. With too little reliable input, no numerical score appears.</p>
       </section>
 
       <section id="privacy-architecture">
@@ -108,7 +99,7 @@
 <li><strong>100% on-device</strong> — SPICE runs via TensorFlow Lite entirely on your phone. No audio is uploaded.</li>
 <li><strong>No server round-trip</strong> — there's no "cloud scoring" mode; pitch estimation runs offline on the device. Note that model output quality itself is a separate matter: accuracy, latency and the confidence threshold have not yet been verified on a physical device.</li>
 <li><strong>No audio storage</strong> — KANTA doesn't record or save your singing. The microphone buffer is processed in memory and discarded.</li>
-<li><strong>No network permission for audio</strong> — KANTA's network permission is used for app updates and companion control, never for audio transmission.</li>
+<li><strong>No network permission for audio</strong> — KANTA's network permission is used for local remote control, app updates and optional downloads and lyric lookup; on-device pitch analysis does not upload microphone audio.</li>
 </ul>
 <p>You can sing in airplane mode and get the exact same pitch display and scoring as online. Your voice stays yours.</p>
       </section>
@@ -117,7 +108,7 @@
         <h2>Tips for Better Pitch Tracking</h2>
         <ol>
 <li><strong>Use headphones</strong> so the backing track doesn't bleed into the microphone and confuse SPICE</li>
-<li><strong>Calibrate</strong> before each session, especially with a new microphone</li>
+<li><strong>Calibrate</strong> the score timing offset if you change equipment</li>
 <li><strong>Sing close to the mic</strong> (6–12 inches) for strong signal-to-noise ratio</li>
 <li><strong>Avoid vibrato at the start of notes</strong> — hold the pitch steady for the first 200 ms so SPICE can lock on</li>
 <li><strong>Quiet environment</strong> — background TV, fans, or conversation lower confidence and create spurious readings</li>

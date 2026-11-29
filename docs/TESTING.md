@@ -1,3 +1,7 @@
+## Android preview website content
+
+Check Android copy against the linked release source. The site verification suite covers page and link contracts; Android runtime acceptance is documented separately by the Android download’s validation run.
+
 ## 2026-11-30 — KANTA 988 idle audio validation
 
 Run 46315317886 passed companion MIDI playback after the descriptor fix, then failed at idle intermission. Instrumentation now explicitly enables the default-off BGM preference before asserting audible idle playback and restores it afterward.
