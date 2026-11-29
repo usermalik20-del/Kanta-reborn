@@ -31,8 +31,10 @@ final class MusicSourceChecks {
           "Import changed or merged the active catalog");
       MusicSource folder = repository.musicSources().get(1);
       Song imported = folder.tracks.get(0);
-      check(imported.code.isEmpty() && imported.artist.isEmpty() && imported.title.equals("Original KAR"),
-          "Folder track must use clean filename-only indexing");
+      check(imported.code.length() == 6 && imported.code.matches("[0-9]+")
+          && !imported.code.equals(original.code)
+          && imported.artist.isEmpty() && imported.title.equals("Original KAR"),
+          "Folder track must keep filename indexing with its own generated code");
       check("KAR".equals(repository.songFormat(imported)), "KAR format badge was lost");
       check(!imported.id.equals(original.id), "Cross-source duplicate stole the original track");
       repository.activateSource(folder.id);

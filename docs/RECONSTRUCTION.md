@@ -1,3 +1,5 @@
+## 2026-11-29 — KANTA 980 — The 980 commit is test and string hygiene only: no production behavior change beyond removing the orphaned Controls caption resource, so the 972-978 recovery notes remain valid.
+
 ## 2026-11-29 — KANTA 979 — why the table changed
 The expectation table encodes intended validator semantics: when 972 relaxed reversed key ranges to inert, this case had to follow or CI rejects banks 972 deliberately allows.
 

@@ -88,7 +88,6 @@
     <string name="nav_stage">Stage</string>
     <string name="nav_imports">Imports</string>
     <string name="nav_menu">Menu</string>
-    <string name="stage_controls">Controls</string>
     <string name="startup_library">Opening song library and saved sets…</string>
     <string name="startup_audio">Preparing keypad and standby sounds…</string>
     <string name="startup_stage">Loading stage background…</string>

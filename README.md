@@ -1,3 +1,5 @@
+## 2026-11-29 — KANTA 980 — CI fix: the device-side checks now match the shipped UI (icon-only Controls with its accessible label, the search pill hosting the ABC/123 key-mode toggle, the SoundFonts pages import and download CTAs, and generated keypad codes on every imported track).
+
 ## 2026-11-29 — KANTA 979 — CI sanitizer table alignment
 A one-line CI fix: the native sanitizer expected-results table (`apps/android/tests/soundfont-validation-test.h`) still expected a reversed key range to be rejected, while the 972 validator change deliberately accepts it as inert (no MIDI key can match such a zone). The C battery is green locally, restoring the sanitizer regression step. No app behavior change.
 

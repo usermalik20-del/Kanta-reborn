@@ -1,3 +1,5 @@
+## 2026-11-29 — KANTA 980 — Instrumentation updated for the shipped UI: icon-only stage shortcut with a11y label, search pill key-mode toggle, SoundFonts import and download actions, generated codes on isolated imports, and the orphaned caption string removed.
+
 ## 2026-11-29 — KANTA 979 — sanitizer expectation fix
 `soundfont-validation-test.h`: the compatibility case `{44, (96<<8)|98}` (reversed key range) now expects `sf_validate` to succeed, matching 972 inert reversed key-range generator acceptance. Test-only change; `kantaVersionCode` is 979.
 

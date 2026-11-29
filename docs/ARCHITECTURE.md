@@ -1,3 +1,5 @@
+## 2026-11-29 — KANTA 980 — No runtime architecture change: imported rows still persist their keypad code with the library row; the fix aligns the device contract with the 972-978 UI (icon-only shortcuts keep their accessible name, the search pill hosts the key-mode toggle, generated codes cover every import path).
+
 ## 2026-11-29 — KANTA 979 — no architecture change
 Test-only: the CI sanitizer compatibility table was aligned with the existing 972 validator semantics (reversed key ranges are inert and therefore valid). Ownership map unchanged.
 

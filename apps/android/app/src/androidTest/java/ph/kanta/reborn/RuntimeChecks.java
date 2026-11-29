@@ -203,17 +203,22 @@ public final class RuntimeChecks extends Instrumentation {
           View queue = sample.findViewWithTag("kanta.home.reservations");
           View keyboard = sample.findViewWithTag("kanta.home.keyboard");
           View searchField = sample.findViewWithTag("kanta.home.search");
-          ViewGroup searchRow = (ViewGroup) searchField.getParent();
+          ViewGroup searchRow = (ViewGroup) sample.findViewWithTag("kanta.stage.search");
+          ViewGroup searchPill = (ViewGroup) searchField.getParent();
           View controls = sample.findViewWithTag("kanta.stage.controls");
           View fullscreen = sample.findViewWithTag("kanta.stage.fullscreen");
+          TextView keyMode = searchRow.findViewWithTag("kanta.home.search.mode");
           check(queue.getWidth() == w && keyboard.getWidth() == w && searchRow.getWidth() == w,
               "Home search row, reservation panel or keyboard has a side gutter");
           check(searchRow.getChildCount() == 3 && searchRow.getChildAt(0) == controls
-              && searchRow.getChildAt(1) == searchField && searchRow.getChildAt(2) == fullscreen,
-              "Stage row must contain Controls, the real editor, then fullscreen");
+              && searchRow.getChildAt(1) == searchPill && searchRow.getChildAt(2) == fullscreen,
+              "Stage row must contain Controls, the search pill, then fullscreen");
+          check(searchPill.getChildCount() == 3 && keyMode != null
+              && "ABC".equals(keyMode.getText()),
+              "Search pill must host the editor, clear button and ABC/123 key mode toggle");
           int edge = Math.round(16 * density), margin = Math.round(12 * density);
           check(searchRow.getPaddingStart() == edge && searchRow.getPaddingEnd() == edge
-              && searchField.getHeight() == Math.round(40 * density)
+              && searchPill.getHeight() == Math.round(40 * density)
               && searchField.getWidth() > 0, "Stage search pill dimensions are incorrect");
           android.widget.LinearLayout.LayoutParams fieldParams =
               (android.widget.LinearLayout.LayoutParams) searchField.getLayoutParams();
@@ -257,7 +262,13 @@ public final class RuntimeChecks extends Instrumentation {
           && fullscreenAction.getContentDescription()
               .equals(activity.getString(R.string.stage_fullscreen));
       check(fullscreenIconOnly, "Fullscreen shortcut must be icon-only with its accessible label");
-      checkStageTextButton(decor.findViewWithTag("kanta.stage.controls"), R.string.stage_controls);
+      // Icon-only controls action: the accessible name stays, the caption text does not.
+      View controlsCheck = decor.findViewWithTag("kanta.stage.controls");
+      boolean controlsIconOnly = controlsCheck instanceof Button
+          && ((Button) controlsCheck).getText().length() == 0
+          && controlsCheck.getContentDescription()
+              .equals(activity.getString(R.string.stage_controls_expand));
+      check(controlsIconOnly, "Controls shortcut must be icon-only with its accessible label");
       check(fullscreenAction.getParent() == search.getParent()
           && decor.findViewWithTag("kanta.stage.controls").getParent() == search.getParent(),
           "Controls, search and fullscreen must share one row");
@@ -753,18 +764,21 @@ public final class RuntimeChecks extends Instrumentation {
       });
       runOnMainSync(() -> openMenuGroup("my-songs"));
       await(
-          () -> contains(activity.getWindow().getDecorView(), "2 imported songs")
-              && contains(activity.getWindow().getDecorView(), "ACTIVE")
+          () -> contains(activity.getWindow().getDecorView(), "ACTIVE")
               && contains(activity.getWindow().getDecorView(), "Use"),
-          "Presets did not show imported songs and SoundFont actions");
+          "SoundFonts did not show the active bank and its use action");
       runOnMainSync(() -> {
-        View back = activity.getWindow().getDecorView().findViewWithTag("kanta.legacy.presets.back");
-        checkIconBack(back, "Presets");
-        check(!contains(activity.getWindow().getDecorView(), activity.getString(R.string.library_notices)),
-            "Library notices belong in Menu, not Presets");
-        android.widget.Button add = activity.getWindow().getDecorView().findViewWithTag("kanta.library.add-folder");
+        View decor = activity.getWindow().getDecorView();
+        View back = decor.findViewWithTag("kanta.legacy.presets.back");
+        checkIconBack(back, "SoundFonts");
+        check(!contains(decor, activity.getString(R.string.library_notices)),
+            "Library notices belong in Menu, not SoundFonts");
+        android.widget.Button add = decor.findViewWithTag("kanta.soundfonts.import");
         check(add != null && add.isEnabled() && add.getCompoundDrawablesRelative()[0] != null,
-            "Presets folder CTA is missing or disabled");
+            "SoundFonts import CTA is missing or disabled");
+        android.widget.Button download = decor.findViewWithTag("kanta.soundfonts.download.fluidr3");
+        check(download != null && download.isEnabled(),
+            "FluidR3 download CTA is missing or disabled");
       });
       capture("my-set-imported-library.png");
       String activeBankLabel = isolated.soundFontName();
@@ -2130,7 +2144,11 @@ public final class RuntimeChecks extends Instrumentation {
   /** The inline panel shows every pad and each remaining control without a second surface. */
   private void openStageControlsForCheck(View decor, String controlsTag) {
     View anchor = decor.findViewWithTag(controlsTag);
-    checkStageTextButton(anchor, R.string.stage_controls);
+    // Icon-only: the accessible name stays, the caption text does not.
+    check(anchor instanceof android.widget.Button
+            && ((android.widget.Button) anchor).getText().length() == 0
+            && anchor.getContentDescription().equals(activity.getString(R.string.stage_controls_expand)),
+        "Controls shortcut must be icon-only with its accessible label");
     check(anchor.performClick(), "Stage Controls did not open");
     View panel = decor.findViewWithTag(controlsTag + ".panel");
     check(panel != null && panel.getVisibility() == View.VISIBLE, "Inline Stage Controls panel missing");

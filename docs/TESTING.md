@@ -1,3 +1,5 @@
+## 2026-11-29 — KANTA 980 — The instrumentation suite now verifies the real search-row structure (Controls, search pill with editor plus clear and ABC/123 toggle, fullscreen), the SoundFonts import and FluidR3 download CTAs, and the six-digit generated code assigned to isolated folder tracks.
+
 ## 2026-11-29 — KANTA 979 — sanitizer table expectation
 The native C battery (`apps/android/tests/soundfont-test.c` + `soundfont-validation-test.h`) failed the CI sanitizer step: the table expected the reversed key-range case to be rejected while the validator has accepted it as inert since 972. The case now expects valid; the full battery was verified locally (HiDef metadata limits, signed offsets, tuning, ranges, terminal references, truncation and 2000 mutation checks).
 
