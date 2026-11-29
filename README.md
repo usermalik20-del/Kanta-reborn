@@ -419,7 +419,7 @@ Read the [privacy information](https://kanta-public.vercel.app/privacy) before u
 
 ## For contributors
 
-- [Android validation and test coverage](docs/TESTING.md#2026-11-30--kanta-986-android-playback-validation)
+- [Android validation and test coverage](docs/TESTING.md#2026-11-30--kanta-987-linked-soundfont-access)
 
 Build instructions, test results and engineering details live in the developer documentation—not on this front page. A daily automated check re-verifies the website, download contracts, and Android/iOS builds every day; see [testing and release requirements](docs/TESTING.md).
 

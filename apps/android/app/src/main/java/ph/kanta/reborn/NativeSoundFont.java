@@ -18,12 +18,16 @@ final class NativeSoundFont {
   // The caller must keep the descriptor open until these synchronous calls return.
   // The native loader reopens the proc path and eagerly loads all sample data.
   static long openDescriptor(android.os.ParcelFileDescriptor descriptor) {
-    return open("/proc/self/fd/" + descriptor.getFd());
+    return openFd(descriptor.getFd());
   }
 
   static boolean validateDescriptor(android.os.ParcelFileDescriptor descriptor) {
-    return validateFile("/proc/self/fd/" + descriptor.getFd());
+    return validateFd(descriptor.getFd());
   }
+
+  private static native long openFd(int descriptor);
+
+  private static native boolean validateFd(int descriptor);
 
   /** Validates the bank structure without decoding its sample data. */
   static native boolean validateFile(String path);

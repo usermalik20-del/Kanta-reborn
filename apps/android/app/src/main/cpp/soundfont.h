@@ -3,6 +3,9 @@ typedef struct kanta_soundfont kanta_soundfont;
 kanta_soundfont* kanta_sf_open(const char* path);
 /* Validate RIFF/SF2 structure without decoding sample data or allocating the synth. */
 int kanta_sf_validate_file(const char* path);
+/* Descriptor remains owned by the caller; neither entry point changes its offset. */
+int kanta_sf_validate_fd(int descriptor);
+kanta_soundfont* kanta_sf_open_fd(int descriptor);
 /* Reason for the most recent kanta_sf_open failure; 0 after a successful open.
  * 1 unreadable, 2 address space, 3 bad structure, 4 not enough memory. */
 int kanta_sf_last_open_reason(void);

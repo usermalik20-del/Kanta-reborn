@@ -90,6 +90,23 @@ int main(int argc, char** argv) {
     budget_checks();
     allocation_checks();
     open_reason_checks();
+    int fixture = open(argv[1], O_RDONLY | O_CLOEXEC);
+    assert(fixture >= 0);
+    char unlinked[] = "/tmp/kanta-sf-descriptor-XXXXXX";
+    int descriptor = mkstemp(unlinked);
+    assert(descriptor >= 0 && unlink(unlinked) == 0);
+    char buffer[4096];
+    ssize_t count;
+    while ((count = read(fixture, buffer, sizeof buffer)) > 0)
+        assert(write(descriptor, buffer, (size_t)count) == count);
+    assert(count == 0 && close(fixture) == 0);
+    off_t offset = lseek(descriptor, 2, SEEK_SET);
+    assert(offset == 2 && kanta_sf_validate_fd(descriptor));
+    kanta_soundfont* linked = kanta_sf_open_fd(descriptor);
+    assert(linked && lseek(descriptor, 0, SEEK_CUR) == offset);
+    kanta_sf_close(linked);
+    assert(close(descriptor) == 0);
+    assert(!kanta_sf_validate_fd(-1) && !kanta_sf_open_fd(-1));
     kanta_soundfont* bank = kanta_sf_open(argv[1]);
     assert(bank);
     // A successful open resets the reason so a later failure is never stale.

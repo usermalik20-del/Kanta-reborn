@@ -20,6 +20,16 @@ JNIEXPORT jboolean JNICALL Java_ph_kanta_reborn_NativeSoundFont_validateFile(JNI
     return valid ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT jlong JNICALL Java_ph_kanta_reborn_NativeSoundFont_openFd(JNIEnv* env, jclass cls, jint descriptor) {
+    (void)env; (void)cls;
+    return (jlong)(intptr_t)kanta_sf_open_fd(descriptor);
+}
+
+JNIEXPORT jboolean JNICALL Java_ph_kanta_reborn_NativeSoundFont_validateFd(JNIEnv* env, jclass cls, jint descriptor) {
+    (void)env; (void)cls;
+    return kanta_sf_validate_fd(descriptor) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jint JNICALL Java_ph_kanta_reborn_NativeSoundFont_openReason(JNIEnv* env, jclass cls) {
     (void)env; (void)cls;
     return (jint)kanta_sf_last_open_reason();

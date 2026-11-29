@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 987 linked SoundFont access
+
+Linked SoundFonts are validated and opened from the file descriptor provided by Android, without reopening a provider-owned path or copying the bank.
+
 ## 2026-11-30 — KANTA 986 Android playback validation
 
 The Android test APK supplies its own SoundFont. Instrumentation links it before the native and browser companion MIDI playback checks; the production APK still contains no bank.

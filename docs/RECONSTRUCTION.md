@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 987 linked SoundFont access
+
+Run 46314113550 obtained the persistable fixture grant but rejected the bank at descriptor validation. The same bank passed the native host suite. The loader no longer requires reopening /proc/self/fd paths for linked imports or playback.
+
 ## 2026-11-30 — KANTA 986 Android playback validation
 
 The 985 emulator failure, `Remote local playback did not start`, came after the Home and landscape checks. The instrumentation now imports and verifies its SoundFont before the first MIDI playback, without changing production playback or the CI acceptance gate.

@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 987 linked SoundFont access
+
+The native SoundFont suite validates and opens an unlinked bank through its descriptor, verifies that the offset stays unchanged, and rejects invalid descriptors. Android instrumentation exercises the same API through a bank from a separate provider.
+
 ## 2026-11-30 — KANTA 986 Android playback validation
 
 Run 46312131565 passed the repaired layout checks and reached companion playback. The imported KAR had no active bank after removal of bundled SoundFonts. The suite now verifies its linked test bank before testing remote playback and checks the active-bank UI and the shipped import and download labels.

@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <fcntl.h>
+#include <errno.h>
+#include <limits.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -111,57 +113,73 @@ static void* bounded_realloc(void* value, size_t bytes) {
 
 struct kanta_soundfont { tsf* synth; };
 
-int kanta_sf_validate_file(const char* path) {
+static size_t sf_descriptor_size(int descriptor) {
     struct stat info;
-    if (!path || stat(path, &info) || !S_ISREG(info.st_mode) || info.st_size < 12
+    if (fstat(descriptor, &info) || !S_ISREG(info.st_mode) || info.st_size < 12
         || (uintmax_t)info.st_size > SIZE_MAX) return 0;
-    size_t size = (size_t)info.st_size;
-    int descriptor = open(path, O_RDONLY | O_CLOEXEC);
-    if (descriptor < 0) return 0;
+    return (size_t)info.st_size;
+}
+
+static size_t sf_validate_descriptor(int descriptor, size_t size) {
     void* mapped = mmap(NULL, size, PROT_READ, MAP_PRIVATE, descriptor, 0);
-    close(descriptor);
     if (mapped == MAP_FAILED) return 0;
     size_t valid = sf_validate((const unsigned char*)mapped, size);
     munmap(mapped, size);
-    return valid != 0;
+    return valid;
 }
 
-kanta_soundfont* kanta_sf_open(const char* path) {
-    struct stat info;
-    if (!path || stat(path, &info) || !S_ISREG(info.st_mode) || info.st_size < 12
-        || (uintmax_t)info.st_size > SIZE_MAX) {
-        s_last_open_reason = KANTA_SF_OPEN_UNREADABLE;
-        return NULL;
-    }
+int kanta_sf_validate_fd(int descriptor) {
+    size_t size = sf_descriptor_size(descriptor);
+    return size && sf_validate_descriptor(descriptor, size);
+}
 
-    // Validate the cross-table references before the third-party loader dereferences them. The
-    // file is mapped for this rather than read, so a large bank costs address space instead of
-    // a heap copy that has to fit in RAM, and the validator only faults in the directory and
-    // the sample headers. This also returns the sample count the region check below needs; the
-    // pinned loader keeps no such count of its own.
-    size_t size = (size_t)info.st_size;
-    int descriptor = open(path, O_RDONLY | O_CLOEXEC);
-    if (descriptor < 0) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
-    void* mapped = mmap(NULL, size, PROT_READ, MAP_PRIVATE, descriptor, 0);
+int kanta_sf_validate_file(const char* path) {
+    int descriptor = path ? open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK) : -1;
+    if (descriptor < 0) return 0;
+    int valid = kanta_sf_validate_fd(descriptor);
     close(descriptor);
+    return valid;
+}
+
+struct sf_descriptor_stream { int descriptor; size_t offset, size; };
+
+static int sf_descriptor_read(void* data, void* dest, unsigned int count) {
+    struct sf_descriptor_stream* source = data;
+    if (count > source->size - source->offset || count > INT_MAX) return 0;
+    unsigned int total = 0;
+    while (total < count) {
+        ssize_t n = pread(source->descriptor, (char*)dest + total, count - total,
+                          (off_t)source->offset);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        total += (unsigned int)n;
+        source->offset += (size_t)n;
+    }
+    return (int)total;
+}
+
+static int sf_descriptor_skip(void* data, unsigned int count) {
+    struct sf_descriptor_stream* source = data;
+    if (count > source->size - source->offset) return 0;
+    source->offset += count;
+    return 1;
+}
+
+kanta_soundfont* kanta_sf_open_fd(int descriptor) {
+    size_t size = sf_descriptor_size(descriptor);
+    if (!size) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
+    // Map only for structure validation; then stream samples without reopening the URI
+    // provider's file by pathname or altering the caller's descriptor offset.
+    void* mapped = mmap(NULL, size, PROT_READ, MAP_PRIVATE, descriptor, 0);
     if (mapped == MAP_FAILED) { s_last_open_reason = KANTA_SF_OPEN_ADDRESS_SPACE; return NULL; }
     size_t sample_count = sf_validate((const unsigned char*)mapped, size);
     munmap(mapped, size);
     if (!sample_count) { s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE; return NULL; }
 
-    // The sample data is streamed into the loader instead of being read into a second copy of
-    // the whole file.
-    FILE* file = fopen(path, "rb");
-    if (!file) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
-    struct tsf_stream stream = {
-        .data = file,
-        .read = (int(*)(void*, void*, unsigned int))&tsf_stream_stdio_read,
-        .skip = (int(*)(void*, unsigned int))&tsf_stream_stdio_skip
-    };
+    struct sf_descriptor_stream source = { descriptor, 0, size };
+    struct tsf_stream stream = { &source, sf_descriptor_read, sf_descriptor_skip };
     // sf_validate returns the frame count for PCM or the sentinel 1 for SF3.
-    // Reuse the in-place PCM converter even when Vorbis support is compiled in.
     tsf* synth = tsf_load_internal(&stream, sample_count > 1);
-    fclose(file);
 
     if (!synth) { s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
     if (tsf_get_presetcount(synth) == 0) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE; return NULL; }
@@ -205,6 +223,14 @@ kanta_soundfont* kanta_sf_open(const char* path) {
     result->synth = synth;
     s_last_open_reason = KANTA_SF_OPEN_OK;
     return result;
+}
+
+kanta_soundfont* kanta_sf_open(const char* path) {
+    int descriptor = path ? open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK) : -1;
+    if (descriptor < 0) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
+    kanta_soundfont* bank = kanta_sf_open_fd(descriptor);
+    close(descriptor);
+    return bank;
 }
 void kanta_sf_close(kanta_soundfont* bank) {
     if (bank) { tsf_close(bank->synth); free(bank); }

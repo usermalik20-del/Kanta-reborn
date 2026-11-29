@@ -1,3 +1,7 @@
+## 2026-11-30 — KANTA 987 linked SoundFont access
+
+The native SoundFont loader consumes the borrowed descriptor with fstat, mmap and bounded pread. It neither takes ownership of the descriptor nor changes its position. Path callers open once and reuse the same implementation.
+
 ## 2026-11-30 — KANTA 986 Android playback validation
 
 The signature-protected instrumentation provider grants durable read access to the fixture bank only. The companion and folder-import checks share the same tree-document URI, preserving linked-bank deduplication.
