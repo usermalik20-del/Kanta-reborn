@@ -37,6 +37,37 @@ static void* allocate_race_worker(void* raw) {
     return NULL;
 }
 
+typedef struct CurrentBudgetRace {
+    pthread_barrier_t* barrier;
+    size_t budget;
+} CurrentBudgetRace;
+
+static void* current_budget_worker(void* raw) {
+    CurrentBudgetRace* race = raw;
+    wait_at(race->barrier);
+    race->budget = current_budget();
+    return NULL;
+}
+
+static void concurrent_budget_cache_checks(void) {
+    size_t previous = atomic_load(&cached_budget);
+    atomic_store(&cached_budget, 0);
+    pthread_barrier_t barrier;
+    assert(pthread_barrier_init(&barrier, NULL, 2) == 0);
+    CurrentBudgetRace first = { &barrier, 0 };
+    CurrentBudgetRace second = { &barrier, 0 };
+    pthread_t a, b;
+    assert(pthread_create(&a, NULL, current_budget_worker, &first) == 0);
+    assert(pthread_create(&b, NULL, current_budget_worker, &second) == 0);
+    assert(pthread_join(a, NULL) == 0);
+    assert(pthread_join(b, NULL) == 0);
+    assert(pthread_barrier_destroy(&barrier) == 0);
+    assert(first.budget >= MIN_BUDGET && first.budget == second.budget);
+    assert(atomic_load(&cached_budget) == first.budget);
+    atomic_store(&cached_budget, previous);
+    puts("SoundFont: dynamic budget cache initializes once across workers");
+}
+
 static void concurrent_allocation_checks(void) {
     assert(atomic_load(&allocated) == 0);
     size_t realBudget = current_budget();
@@ -108,8 +139,8 @@ static void thread_local_open_reason_checks(const char* validPath) {
 static void allocation_checks(void) {
     assert(atomic_load(&allocated) == 0);
     size_t budget = current_budget();
-    // The full piano's decoded samples fit, with headroom for loader metadata.
-    assert(budget > (size_t)1163416536u + 64u * 1024u * 1024u);
+    // The standalone piano's PCM16 sample payload fits with headroom for metadata.
+    assert(budget > (size_t)581742688u + 64u * 1024u * 1024u);
     assert(!bounded_malloc(budget + 1));
     assert(!bounded_malloc(SIZE_MAX));
     assert(atomic_load(&allocated) == 0);
@@ -175,6 +206,7 @@ int main(int argc, char** argv) {
     assert(argc == 2);
     budget_checks();
     allocation_checks();
+    concurrent_budget_cache_checks();
     open_reason_checks();
     thread_local_open_reason_checks(argv[1]);
     concurrent_allocation_checks();

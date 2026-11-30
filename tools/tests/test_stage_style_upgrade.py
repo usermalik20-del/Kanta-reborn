@@ -274,6 +274,7 @@ class SoundFontBudgetContractTests(unittest.TestCase):
                        'sf_effective_budget(4u * gib) == 4u * gib - 4u * gib / 10',
                        'current_budget() >= 3072u * 1024u * 1024u',
                        'concurrent_allocation_checks()',
+                       'concurrent_budget_cache_checks()',
                        'thread_local_open_reason_checks(argv[1])',
                        'atomic_load(&allocated)',
                        'budget_checks()'):

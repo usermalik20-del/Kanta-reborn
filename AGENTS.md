@@ -2,6 +2,19 @@
 
 Vendor pin: TinySoundFont fork `usermalik20-del/tinysoundfont` moved from `a272fe30` (with KANTA local deltas) to `99ef916` (release `kanta-vendor-99ef916`), now vendored with no local delta. Validate engine changes with `apps/android/tests/soundfont-test.c` and `soundfont-file-test.c` (gcc `-Wall -Wextra -Werror` plus Clang UBSan locally; CI adds ASan and the sanitizer battery) before touching playback behaviour.
 
+## 2026-11-30 — SoundFont allocation is process-wide
+
+A `SoundFontPlayback` owns one synthesis worker, but cancelled pending loads
+finish asynchronously while a replacement may start on another worker.
+Therefore the native tracked-payload ceiling must be one atomic process-wide
+counter, not `_Thread_local` accounting. The cached `MemAvailable` budget is
+also atomically published, and open-failure diagnostics are thread-local.
+Keep the 3 GiB floor / 90%-of-`MemAvailable` policy, preserve overflow and
+allocation-failure paths, and retain the barrier-based concurrent allocator,
+budget-cache and open-reason regressions. KANTA CI runs `soundfont-test.c`
+under `-Wall -Wextra -Werror` and ASan/UBSan; `soundfont-file-test.c` is an
+optional local actual-file probe.
+
 ## 2026-11-30 — KANTA 984 Screenshot capture removed from the CI gate
 
 Owner request: the emulator runtime gate no longer captures or requires screenshots. tools/run-android-runtime.py previously read the stage screencap, 19 required UI-walkthrough PNGs and the camera capture from app-private files and raised on any missing/empty one; that is gone — acceptance is the "KANTA runtime: ... checks passed" instrumentation result alone. The workflow artifact list keeps the APKs, lint reports, android-runtime.log, android-logcat.log, browser-remote.png (Chrome companion check, a different gate) and emulator.log. No walkthrough video existed in the Android validation. RuntimeChecks still calls capture() — that is app behavior, untouched. The runner contract (test_android_runtime_runner.py) now pins the no-capture spec. This round also fixed the three stale homeLayoutChecks assertions the UI walk hit first on the emulator (983 line-216 failure): toggle labels the offered mode, 12dp margins on the pill, row (not pill) as shared parent.

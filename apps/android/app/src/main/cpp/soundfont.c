@@ -64,7 +64,7 @@ static size_t current_budget(void) {
     size_t expected = 0;
     if (atomic_compare_exchange_strong_explicit(
             &cached_budget, &expected, measured,
-            memory_order_release, memory_order_acquire)) {
+            memory_order_acq_rel, memory_order_acquire)) {
         return measured;
     }
     return expected;

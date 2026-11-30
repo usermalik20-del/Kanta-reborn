@@ -1,3 +1,23 @@
+## 2026-11-30 — SoundFont loads share one process-wide budget
+
+The per-worker counter was unsafe when a pending MIDI load was cancelled and a
+replacement started: `SessionController.discardPendingStart()` retires the old
+backend asynchronously, while each `SoundFontPlayback` owns a distinct
+synthesis worker. Both native opens could therefore consume an independent
+90%-of-`MemAvailable` allowance, and the lazily initialized cached budget plus
+the global open-reason value had unsynchronized cross-thread access.
+
+The native allocator now publishes its cached ceiling atomically, reserves
+payload bytes against one process-wide atomic counter before malloc/realloc,
+and releases reservations on free, shrink and failed realloc. Open-failure
+reasons are thread-local to the calling loader. The C regression uses two
+barrier-synchronized workers to prove that only one six-byte allocation fits a
+ten-byte shared budget, a coordinated success/failure pair to verify per-thread
+diagnostics, and concurrent first reads to verify atomic budget publication.
+The CI sanitizer compile links pthreads. This changes only tracked native
+payload accounting; it does not reserve OS RAM or change the 3 GiB floor /
+90%-of-`MemAvailable` policy.
+
 ## Android preview website content
 
 Removed storefront claims for Android starters, bundled SoundFonts and the old header control deck. Documented the current Imports, Stage, SoundFonts, Songbook, Voice & Scoring and Browser Remote paths.
@@ -276,11 +296,12 @@ b77bc2a052ae17a4957958594d), recorded in PROVENANCE.json like every other
 bundled face. The font list grows by one bundled id (`vt323-regular`); custom
 SAF import is unchanged.
 
-`soundfont.c`'s tracked-allocation budget moved from 1536 MiB to 3072 MiB
-per worker. The cap still allocates nothing up front, never changes Android
-heap/process limits, and every over-budget allocation remains a failure; the
-128-voice bound and malformed-bank checks are untouched. Large-bank
-memory-pressure acceptance still requires a capable physical device.
+`soundfont.c`'s tracked-allocation budget moved from 1536 MiB to a 3 GiB
+floor shared process-wide across synthesis workers. The ceiling grows to 90%
+of `MemAvailable` when that is larger; it allocates nothing up front, never
+changes Android heap/process limits, and every over-budget allocation remains
+a failure. Large-bank memory-pressure acceptance still requires a capable
+physical device.
 ## PiP surface showed the menu chrome (2026-11-26)
 
 The first PiP pass only hid the utility scroll and the navigation dock, so the
