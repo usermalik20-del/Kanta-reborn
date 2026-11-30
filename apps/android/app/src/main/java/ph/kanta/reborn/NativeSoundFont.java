@@ -15,8 +15,8 @@ final class NativeSoundFont {
 
   static native long open(String path);
 
-  // The caller must keep the descriptor open until these synchronous calls return.
-  // The native loader reopens the proc path and eagerly loads all sample data.
+  // The caller keeps the granted descriptor open for this synchronous read.
+  // Native code reads that descriptor directly; it never reopens a provider path.
   static long openDescriptor(android.os.ParcelFileDescriptor descriptor) {
     return openFd(descriptor.getFd());
   }
