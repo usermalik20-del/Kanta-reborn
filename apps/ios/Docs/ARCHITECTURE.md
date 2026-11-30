@@ -221,11 +221,14 @@ they do not encrypt traffic or globally rate-limit six-digit PIN guesses. Keep
 this legacy path on trusted LANs only.
 
 The separate Browser Remote uses HTTPS with an ephemeral certificate whose
-fingerprint is verified during pairing. The separate `EncryptedCompanionClient`
-uses KCP1 AES-GCM for Android hosts. Neither path upgrades the legacy Bonjour
-stream, and PIN authentication alone does not provide secrecy against a
-local-network observer. Transport confidentiality for the legacy path remains
-an explicit release-hardening gate.
+fingerprint is verified during pairing. It admits at most four guests; only
+incorrect codes consume the three-attempt lockout. A correct code rejected
+solely because all guest slots are occupied remains retryable after a guest
+leaves or expires within the five-minute pairing window. The separate
+`EncryptedCompanionClient` uses KCP1 AES-GCM for Android hosts. Neither path
+upgrades the legacy Bonjour stream, and PIN authentication alone does not
+provide secrecy against a local-network observer. Transport confidentiality
+for the legacy path remains an explicit release-hardening gate.
 
 ## Scoring and microphone boundary
 

@@ -52,3 +52,8 @@ latch while disconnecting active sockets. TLS pinning, endpoint allowlists, requ
 bounds and server authorization are unchanged. The Java regression exercises both a
 rejecting executor and a normal direct executor; Android CI's `:app:coreRegression`
 runs it.
+
+
+### iOS guest-capacity lockout parity — 2026-11-30
+
+The Android host already treated a correct-code capacity rejection as temporary, but the iOS `BrowserRemoteHost` combined capacity and code checks and incremented the wrong-code counter for either failure. The iOS pairing gate now separates expired/locked, incorrect-code and capacity decisions; repeated correct-code denials while full leave the three-wrong-code budget untouched, while three wrong codes still lock. Swift regression tests were added. Exact-head iOS validation is pending; the behavior is not accepted until the hosted package/simulator checks pass.

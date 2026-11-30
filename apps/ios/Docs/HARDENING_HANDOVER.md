@@ -1884,3 +1884,14 @@ Source 339b8f6 passed hosted Android APK/instrumentation assembly, lint, native 
 ## Private Android v34 Browser Remote interoperability
 
 The shared browser script uses reconnect only if the Android host advertises it after pairing. The iOS HTTPS host, native view and manual fallbacks retain their existing lifetime; KCP1 and Bonjour are unchanged. Node tested the legacy fallback. No iOS build or simulator run was made.
+
+
+## 2026-11-30 — Browser Remote capacity denial does not consume PIN lockout
+
+**Finding:** `BrowserRemoteHost` used one combined guard for the five-minute pairing window, three-failure lockout, four-guest capacity and code comparison. Its failure branch incremented the wrong-code counter for every rejection, including a correct code rejected only because all four guest slots were occupied. Three such temporary capacity denials locked pairing until hosting restarted, unlike the Android host and the documented retry behavior.
+
+**Fix:** Added a small `BrowserRemotePairingGate` that distinguishes locked/expired, incorrect-code and capacity decisions. Only an incorrect code increments the three-attempt counter. A correct code rejected for full capacity can be retried when a guest leaves or expires within the pairing window.
+
+**Regression protection:** Added Swift tests for repeated correct-code capacity denials, the independent three-wrong-code lockout, and an expired pairing window. Existing protocol framing, guest expiry, bounded request parsing and replay-cache tests remain unchanged.
+
+**Validation:** Source and test changes are on the safe PR branch. No Swift compiler, macOS runner or simulator command has been executed in this session; exact-head iOS CI is pending. No signed IPA, TestFlight, physical-LAN or mobile-browser certificate acceptance is claimed.

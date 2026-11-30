@@ -80,28 +80,3 @@ See the guide for setup.
   the Android companion or the newer Browser Remote.
 - **YouTube streaming and ad removal are not built in.** The stage browser helps you
   reach a backing-track page, but KANTA does not stream YouTube itself.
-
-## Privacy
-
-Camera and microphone features are optional. The website asks before enabling optional
-analytics and advertising; those website scripts and ads are not included in the native
-apps.
-
-Read the [privacy information](https://kanta-public.vercel.app/privacy) before using
-KANTA.
-
-## For contributors
-
-- [Current Android setup and controls](https://kanta-public.vercel.app/guide)
-- [Testing and release requirements](docs/TESTING.md)
-
-Build instructions, test results and engineering details live in the developer
-documentation, not on this front page. A daily automated check re-verifies the website,
-download contracts, and Android/iOS builds; see [testing and release
-requirements](docs/TESTING.md).
-
-- [Android development](apps/android/README.md) · [iOS development](apps/ios/AGENTS.md) · [Website development](apps/web/README.md)
-- [Architecture](docs/ARCHITECTURE.md) · [Engineering rules](docs/ENGINEERING_ARCHITECTURE_CONTRACT.md)
-- [Testing and release requirements](docs/TESTING.md) · [Download verification](docs/VERIFIED_DOWNLOADS.md)
-- [Outstanding work](docs/UNFINISHED_WORK.md) · [Plain-language writing guide](docs/USER_FACING_LANGUAGE.md)
-- [Archived engineering notes from the previous README](docs/README_HISTORY.md) — historical records, not current download or feature guidance.

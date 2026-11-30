@@ -384,17 +384,20 @@ The Android candidate replaces the detached practice utility with a measured und
 
 ## Android preview website content
 
-Removed storefront claims for Android starters, bundled SoundFonts and the old header control deck. Documented the current Imports, Stage, SoundFonts, Songbook, Voice & Scoring and Browser Remote paths.
+## 2026-11-30 — iOS Browser Remote capacity-lockout parity
 
-## 2026-11-30 — KANTA 988 idle audio validation
+henever the
+combined pairing guard rejected a request. That included a correct code denied
+only because all four guest slots were occupied. Three temporary capacity
+responses could therefore lock pairing until the host restarted, even though a
+guest leaving or expiring should free a slot during the five-minute pairing
+window. The new `BrowserRemotePairingGate` separates expired/locked,
+incorrect-code and capacity decisions; only incorrect codes consume the
+lockout. Swift regression tests cover repeated capacity denials, the separate
+three-wrong-code lockout and an expired window. Exact-head iOS validation is
+pending; no device or signed-release acceptance is claimed.
 
-The Android 987 runtime reached the final idle audio checks. The harness had selected a custom track and armed the loop, but had never opted in to background music. The correction is test setup only.
-
-## 2026-11-30 — KANTA 987 linked SoundFont access
-
-Run 46314113550 obtained the persistable fixture grant but rejected the bank at descriptor validation. The same bank passed the native host suite. The loader no longer requires reopening /proc/self/fd paths for linked imports or playback.
-
-## 2026-11-30 — KANTA 986 Android playback validation
+droid playback validation
 
 The 985 emulator failure, `Remote local playback did not start`, came after the Home and landscape checks. The instrumentation now imports and verifies its SoundFont before the first MIDI playback, without changing production playback or the CI acceptance gate.
 
