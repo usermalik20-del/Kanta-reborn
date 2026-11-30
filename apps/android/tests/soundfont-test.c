@@ -46,7 +46,7 @@ static void* allocate_race_worker(void* raw) {
 }
 
 typedef struct CurrentBudgetRace {
-    pthread_barrier_t* barrier;
+    AtomicGate* barrier;
     size_t budget;
 } CurrentBudgetRace;
 
@@ -86,7 +86,6 @@ static void concurrent_allocation_checks(void) {
     assert(pthread_create(&b, NULL, allocate_race_worker, &second) == 0);
     assert(pthread_join(a, NULL) == 0);
     assert(pthread_join(b, NULL) == 0);
-    assert(pthread_barrier_destroy(&barrier) == 0);
     assert((first.value != NULL) + (second.value != NULL) == 1);
     assert(atomic_load(&allocated) == 6);
     bounded_free(first.value != NULL ? first.value : second.value);

@@ -55,6 +55,8 @@ For music files that need an instrument sound library, KANTA uses files called
 **SoundFonts**. The SoundFonts screen shows your active bank at a glance, lists every
 bank you've imported (so you can switch or remove them), and offers downloadable
 offline packs. Link your own SF2 file where it is stored, or download one in the app.
+KANTA shares one on-device memory budget across the banks it loads, so large
+SoundFonts are managed together rather than each claiming its own allowance.
 See the guide for setup.
 
 ## Before you install
