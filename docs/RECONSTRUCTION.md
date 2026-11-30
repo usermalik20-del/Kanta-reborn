@@ -1,3 +1,16 @@
+## 2026-11-30 — iOS Browser Remote capacity-lockout parity
+
+The iOS host previously incremented its three-wrong-code counter whenever the
+combined pairing guard rejected a request. That included a correct code denied
+only because all four guest slots were occupied. Three temporary capacity
+responses could therefore lock pairing until the host restarted, even though a
+guest leaving or expiring should free a slot during the five-minute pairing
+window. The new `BrowserRemotePairingGate` separates expired/locked,
+incorrect-code and capacity decisions; only incorrect codes consume the
+lockout. Swift regression tests cover repeated capacity denials, the separate
+three-wrong-code lockout and an expired window. Exact-head iOS validation is
+pending; no device or signed-release acceptance is claimed.
+
 ## Android preview website content
 
 Removed storefront claims for Android starters, bundled SoundFonts and the old header control deck. Documented the current Imports, Stage, SoundFonts, Songbook, Voice & Scoring and Browser Remote paths.

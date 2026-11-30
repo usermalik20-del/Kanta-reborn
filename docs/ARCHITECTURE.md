@@ -1701,6 +1701,10 @@ protocol, action allowlist, pairing flow and fingerprint verification are unchan
 the protocol allowlist (Key -, Key +, Slower, Faster, Fullscreen, Previous) are rendered as honestly
 disabled with explanatory tooltips.
 
+The iOS `BrowserRemoteHost` follows the same four-guest admission rule as Android: a correct code
+rejected only for capacity does not consume the three-incorrect-code lockout. Incorrect codes still
+count, and the five-minute pairing window still closes independently.
+
 ## Camera preview ownership across stage transitions
 
 `MainActivity` owns the primary camera preview through `StagePresenterImpl` and creates a dedicated `StageSurface` for fullscreen/external presentation. `CameraStage.moveTo(...)` must bind the preview to the currently visible stage owner, and the CameraX `PreviewView.StreamState.STREAMING` callback must update that owner's visible-camera state. Emulator acceptance covers primary → fullscreen → primary transitions, then explicit disable and foreground-loss cleanup. A successful transfer is proven by the fullscreen `StageSurface.isCameraVisible()` signal, not by the absence of that signal.
