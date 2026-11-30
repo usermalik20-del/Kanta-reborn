@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import java.io.File;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.UUID;
 import ph.kanta.reborn.core.MusicSource;
@@ -68,6 +69,31 @@ final class MusicSourceChecks {
       repository.load();
       check(repository.musicSources().size() == 2 && repository.songs().isEmpty(),
           "Source deletion or empty active album failed to persist");
+
+      int beforeRejectedImport = repository.musicSources().size();
+      LibraryRepository.ImportBatchResult rejected = repository.importSource(
+          Collections.singletonList(FixtureProvider.file("bad")),
+          "Damaged album", true, () -> false);
+      check(rejected.imported == 0 && rejected.failed == 1,
+          "Malformed folder fixture should be reported as a skipped track");
+      check(repository.musicSources().size() == beforeRejectedImport,
+          "All-rejected folder import left an empty source");
+      repository = new LibraryRepository(context);
+      repository.load();
+      check(repository.musicSources().size() == beforeRejectedImport,
+          "All-rejected folder import persisted an empty source");
+
+      LibraryRepository.ImportBatchResult partial = repository.importSource(
+          Arrays.asList(FixtureProvider.file("song"), FixtureProvider.file("bad")),
+          "Partial album", true, () -> false);
+      check(partial.imported == 1 && partial.failed == 1,
+          "Partial import should retain its successful track");
+      check(repository.musicSources().get(repository.musicSources().size() - 1).tracks.size() == 1,
+          "Partial import must retain the album with its imported track");
+      repository = new LibraryRepository(context);
+      repository.load();
+      check(repository.musicSources().get(repository.musicSources().size() - 1).tracks.size() == 1,
+          "Partial import should persist the accepted track");
     } finally {
       erase(sandbox);
     }

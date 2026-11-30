@@ -72,3 +72,20 @@ def test_runtime_gate_covers_source_lifecycle():
                       'repository.deleteSource(folder.id)', 'repository.deleteSong(',
                       '"Cancelled", true, () -> true']:
         assert operation in checks
+
+
+
+def test_all_rejected_new_source_import_is_removed_but_partial_success_is_kept():
+    source = (JAVA / "LibraryRepository.java").read_text()
+    block = source.split("ImportBatchResult importSource(", 1)[1].split("void deleteSource(", 1)[0]
+    assert "result = importBatch(files, cancellation);" in block
+    assert "if (created && !hasSongsInSource(id))" in block
+    assert "MusicSource empty = sources.remove(id);" in block
+    assert "persist();" in block
+    assert "if (empty != null) sources.put(id, empty);" in block
+    assert "private boolean hasSongsInSource(String id)" in source
+
+    checks = (ROOT / "apps/android/app/src/androidTest/java/ph/kanta/reborn/MusicSourceChecks.java").read_text()
+    assert 'FixtureProvider.file("bad")' in checks
+    assert "All-rejected folder import left an empty source" in checks
+    assert "Partial import must retain the album with its imported track" in checks

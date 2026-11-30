@@ -284,6 +284,11 @@ final class LibraryRepository {
     return songSources.getOrDefault(song.id, MusicSource.DEFAULT);
   }
 
+  private boolean hasSongsInSource(String id) {
+    for (Song song : songs) if (id.equals(sourceOf(song))) return true;
+    return false;
+  }
+
   List<MusicSource> musicSources() { return sourceSnapshot; }
 
   String songFormat(Song song) {
@@ -345,9 +350,31 @@ final class LibraryRepository {
         folder ? MusicSource.SourceType.FOLDER : MusicSource.SourceType.INDIVIDUAL,
         Collections.emptyList(), false));
     importingSourceId = id;
-    try { return importBatch(files, cancellation); }
-    catch (Exception failure) { if (created) sources.remove(id); throw failure; }
-    finally { importingSourceId = MusicSource.DEFAULT; }
+    try {
+      ImportBatchResult result;
+      try {
+        result = importBatch(files, cancellation);
+      } catch (Exception failure) {
+        if (created) sources.remove(id);
+        throw failure;
+      }
+      // A completed batch can reject every selected file without throwing.
+      // Do not keep a newly-created album that has no accepted song rows.
+      // Partial success remains visible, and an existing empty Individual
+      // Imports album remains reusable.
+      if (created && !hasSongsInSource(id)) {
+        MusicSource empty = sources.remove(id);
+        try {
+          persist();
+        } catch (Exception failure) {
+          if (empty != null) sources.put(id, empty);
+          throw failure;
+        }
+      }
+      return result;
+    } finally {
+      importingSourceId = MusicSource.DEFAULT;
+    }
   }
 
   void deleteSource(String id) throws Exception {
