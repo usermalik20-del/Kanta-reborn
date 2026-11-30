@@ -1,4 +1,4 @@
-/* KANTA Hero — audio-reactive gradient canvas + animated stage mockup */
+/* KANTA Hero — Aurora Borealis Canvas Animation */
 (function () {
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -19,44 +19,83 @@
     }
     resize(); window.addEventListener("resize", resize);
 
-    var bands = new Array(48).fill(0);
-    function fakeAudio() {
+    // Aurora bands — soft, flowing curtains of light
+    var bands = new Array(6).fill(0);
+    var bandColors = [
+      { r: 95, g: 209, b: 217 },   // cyan-teal
+      { r: 123, g: 143, b: 214 },  // soft blue
+      { r: 184, g: 102, b: 215 },  // purple
+      { r: 247, g: 201, b: 104 },  // gold
+      { r: 95, g: 209, b: 217 },   // cyan (repeated for depth)
+      { r: 123, g: 143, b: 214 }   // blue (repeated)
+    ];
+
+    function updateBands() {
+      t += 0.008;
       for (var i = 0; i < bands.length; i++) {
-        var base = Math.sin(t * 0.9 + i * 0.35) * 0.5 + 0.5;
-        var beat = Math.pow(Math.sin(t * 2.1), 8) * (i < 8 ? 1 : 0.3);
-        bands[i] = Math.max(0, Math.min(1, base * 0.6 + beat * 0.5 + Math.random() * 0.08));
+        var speed = 0.3 + i * 0.15;
+        var offset = i * 0.8;
+        bands[i] = Math.sin(t * speed + offset) * 0.4 + 
+                   Math.sin(t * speed * 1.7 + offset * 2) * 0.3 +
+                   Math.random() * 0.05;
+        bands[i] = Math.max(0.1, Math.min(1, bands[i]));
       }
     }
 
     function draw() {
-      t += 0.016; fakeAudio();
+      updateBands();
       ctx.clearRect(0, 0, w, h);
-      var avg = bands.reduce(function (a, b) { return a + b; }, 0) / bands.length;
-      var blobs = [
-        { x: w * (0.2 + 0.08 * Math.sin(t * 0.31)), y: h * (0.25 + 0.1 * Math.cos(t * 0.23)), r: 260 + avg * 120, c: "rgba(184,102,215,0.20)" },
-        { x: w * (0.8 + 0.07 * Math.cos(t * 0.27)), y: h * (0.2 + 0.12 * Math.sin(t * 0.19)), r: 300 + bands[4] * 140, c: "rgba(27,61,122,0.22)" },
-        { x: w * (0.5 + 0.1 * Math.sin(t * 0.17)), y: h * (0.85 + 0.06 * Math.cos(t * 0.29)), r: 340 + bands[20] * 120, c: "rgba(95,209,217,0.10)" },
-        { x: w * (0.65 + 0.06 * Math.cos(t * 0.37)), y: h * (0.55 + 0.08 * Math.sin(t * 0.41)), r: 180 + bands[32] * 100, c: "rgba(247,201,102,0.08)" }
-      ];
-      blobs.forEach(function (b) {
-        var g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
-        g.addColorStop(0, b.c); g.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      });
-      ctx.beginPath(); var step = w / bands.length;
-      ctx.moveTo(0, h);
+
+      // Draw aurora bands as soft, flowing gradients
       for (var i = 0; i < bands.length; i++) {
-        var x = i * step; var y = h - 40 - bands[i] * 70; ctx.lineTo(x, y);
+        var band = bands[i];
+        var color = bandColors[i];
+        var yBase = h * (0.2 + i * 0.12);
+        var amplitude = 80 + band * 60;
+        
+        // Create a flowing wave path
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        
+        for (var x = 0; x <= w; x += 4) {
+          var wave = Math.sin(x * 0.003 + t * (0.5 + i * 0.2)) * amplitude;
+          var y = yBase + wave - (i * 30);
+          ctx.lineTo(x, y);
+        }
+        
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        
+        // Soft gradient fill for the band
+        var grad = ctx.createLinearGradient(0, yBase - amplitude, 0, yBase + amplitude);
+        grad.addColorStop(0, "rgba(" + color.r + "," + color.g + "," + color.b + "," + (band * 0.08) + ")");
+        grad.addColorStop(0.5, "rgba(" + color.r + "," + color.g + "," + color.b + "," + (band * 0.15) + ")");
+        grad.addColorStop(1, "rgba(" + color.r + "," + color.g + "," + color.b + ",0)");
+        
+        ctx.fillStyle = grad;
+        ctx.fill();
       }
-      ctx.lineTo(w, h); ctx.closePath();
-      var wg = ctx.createLinearGradient(0, h - 120, 0, h);
-      wg.addColorStop(0, "rgba(184,102,215,0.16)"); wg.addColorStop(1, "rgba(95,209,217,0.02)");
-      ctx.fillStyle = wg; ctx.fill();
-      requestAnimationFrame(draw);
+
+      // Subtle star field
+      ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+      for (var s = 0; s < 30; s++) {
+        var sx = (Math.sin(s * 123.456 + t * 0.01) * 0.5 + 0.5) * w;
+        var sy = (Math.cos(s * 789.012 + t * 0.005) * 0.5 + 0.5) * h * 0.6;
+        var size = 0.5 + Math.sin(t + s) * 0.3;
+        ctx.beginPath();
+        ctx.arc(sx, sy, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (!reduced) requestAnimationFrame(draw);
+      else { updateBands(); draw(); }
     }
-    if (!reduced) requestAnimationFrame(draw); else { t = 3; fakeAudio(); draw(); }
+
+    if (!reduced) requestAnimationFrame(draw);
+    else { updateBands(); draw(); }
   }
 
+  // Stage mockup animations (kept mostly the same)
   var LYRICS = ["When the morning light breaks through…", "I will sing together with you…", "Starlight echo, carry me home…", "Every voice a flame, never alone…"];
   var SINGERS = [["Morning Light", "You"], ["Starlight Echo", "Alex"], ["Sing Together", "Sam"], ["Morning Light", "Ria"]];
 

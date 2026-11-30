@@ -2161,3 +2161,8 @@ The public Android build exposes the existing verified OTA updater from **More �
 ## Website: 16-bit SF2 sample memory note (2026-11-30)
 
 The Android download page, the guide’s SoundFonts section and the feature comparison state that SF2 samples now stay in native 16-bit form (about half the sample memory of the previous float path, byte-exact audio). The wording is capability, not a per-bank guarantee: memory still depends on the bank’s sample data and available RAM, and bank acceptance is unchanged.
+
+
+## 2026-11-30 — website redesign: aurora night-sky theme
+
+Redesigned the public website to match the KANTA app visual identity. The dark-mode palette shifts from the generic purple-gradient SaaS look to a deep navy night-sky theme with aurora-borealis accents (cyan, soft blue, purple, gold) that echo the app Stage background. `style.css` is rewritten around the new tokens (`--accent-aurora-*`, light-mode overrides via `[data-theme="light"]`); `index.html` adds a canvas-based aurora animation and a mountain-silhouette SVG to the hero; `hero-animation.js` renders flowing aurora bands and a soft star field; `blog.css` and `theme.css` adopt the same palette so blog and component surfaces stay cohesive. A proper light theme is now implemented (warm cream background with the same accent set). Scroll-driven entry animations use native CSS `animation-timeline: view()` with an `IntersectionObserver` fallback and `prefers-reduced-motion` guards. No product behavior, API or data-surface change.

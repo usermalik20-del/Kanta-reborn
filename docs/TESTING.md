@@ -2090,3 +2090,8 @@ The website gate (verify-website plus the doc-sync gate) covers the new 16-bit s
 ## Repository cleanup, 2026-11-30
 
 Removed `replica/` (superseded design history) and two stale root handoffs. Comment-only edits to Android stage/source files (dangling `{@link replica/...}` javadoc rewritten to describe the removal) — no code behavior changed, so no test delta; branding and website gates remain green.
+
+
+## 2026-11-30 — website redesign: aurora night-sky theme
+
+Redesigned the public website to match the KANTA app visual identity. The dark-mode palette shifts from the generic purple-gradient SaaS look to a deep navy night-sky theme with aurora-borealis accents (cyan, soft blue, purple, gold) that echo the app Stage background. `style.css` is rewritten around the new tokens (`--accent-aurora-*`, light-mode overrides via `[data-theme="light"]`); `index.html` adds a canvas-based aurora animation and a mountain-silhouette SVG to the hero; `hero-animation.js` renders flowing aurora bands and a soft star field; `blog.css` and `theme.css` adopt the same palette so blog and component surfaces stay cohesive. A proper light theme is now implemented (warm cream background with the same accent set). Scroll-driven entry animations use native CSS `animation-timeline: view()` with an `IntersectionObserver` fallback and `prefers-reduced-motion` guards. No product behavior, API or data-surface change.

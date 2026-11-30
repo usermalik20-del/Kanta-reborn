@@ -1,24 +1,45 @@
 :root{
-  color-scheme: dark;
+  color-scheme: dark light;
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --page-background: #080b14;
+  --page-background: #0d1026;
+  --page-background-light: #f5f6fa;
   --surface: #131738;
+  --surface-light: #ffffff;
   --surface-raised: #181c42;
-  --surface-deep: #0d1026;
+  --surface-raised-light: #f0f1f5;
+  --surface-deep: #080b14;
   --text-primary: #f3f4fb;
+  --text-primary-light: #1a1a2e;
   --text-muted: #b8c2dc;
+  --text-muted-light: #6b7280;
   --accent-cyan: #5fd1d9;
-  --accent-pink: #f2a5e8;
+  --accent-cyan-light: #2aa8b0;
+  --accent-gold: #f7c968;
+  --accent-gold-light: #e5b04a;
   --accent-purple: #b866d7;
   --accent-violet: #6d4fd0;
-  --accent-gold: #f7c968;
-  --border-subtle: rgba(255, 255, 255, 0.1);
+  --accent-aurora-1: #5fd1d9;
+  --accent-aurora-2: #7b8fd6;
+  --accent-aurora-3: #b866d7;
+  --accent-aurora-4: #f7c968;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-subtle-light: rgba(0, 0, 0, 0.08);
   --content-width: 1160px;
   --page-gutter: clamp(20px, 4vw, 40px);
   --card-radius: 20px;
   background: var(--page-background);
   color: var(--text-primary);
   font-synthesis: none;
+}
+
+/* Light mode overrides for blog */
+[data-theme="light"], :root[data-theme="light"] {
+  --page-background: var(--page-background-light);
+  --surface: var(--surface-light);
+  --surface-raised: var(--surface-raised-light);
+  --text-primary: var(--text-primary-light);
+  --text-muted: var(--text-muted-light);
+  --border-subtle: var(--border-subtle-light);
 }
 
 * { box-sizing: border-box; }

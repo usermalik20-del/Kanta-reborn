@@ -8,11 +8,15 @@
   position: fixed;
   top: 0; left: 0; right: 0;
   z-index: 1000;
-  background: linear-gradient(90deg, rgba(8,11,20,0.98), rgba(14,18,36,0.98));
+  background: linear-gradient(90deg, rgba(13,16,38,0.98), rgba(24,28,66,0.98));
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border-subtle);
   transform: translateY(0);
   transition: transform var(--duration-base) var(--ease-smooth), opacity var(--duration-base);
+}
+[data-theme="light"] .dl-bar {
+  background: linear-gradient(90deg, rgba(255,255,255,0.98), rgba(240,241,245,0.98));
+  border-bottom-color: var(--border-subtle-light);
 }
 .dl-bar.gone { transform: translateY(-100%); opacity: 0; pointer-events: none; }
 .dl-bar-inner {
@@ -30,10 +34,12 @@
 @keyframes dlPulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.2); } }
 .dl-text { flex: 1; font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
 .dl-progress { flex: 1; height: 3px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; max-width: 200px; }
-.dl-progress i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan)); transition: width var(--duration-base) var(--ease-smooth); }
+[data-theme="light"] .dl-progress { background: rgba(0,0,0,0.08); }
+.dl-progress i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent-cyan), var(--accent-aurora-2)); transition: width var(--duration-base) var(--ease-smooth); }
 .dl-link { font-size: 0.8rem; color: var(--accent-cyan); font-weight: 700; text-underline-offset: 2px; }
 .dl-close { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border-subtle); background: transparent; color: var(--text-muted); font-size: 1.2rem; line-height: 1; cursor: pointer; transition: all var(--duration-fast); }
 .dl-close:hover { background: rgba(255,255,255,0.08); color: #fff; border-color: var(--accent-gold); }
+[data-theme="light"] .dl-close:hover { background: rgba(0,0,0,0.08); color: #000; }
 
 /* ---------- Command Palette ---------- */
 .cmdk-overlay {
