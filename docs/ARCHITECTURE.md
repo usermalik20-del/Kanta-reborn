@@ -2166,3 +2166,13 @@ The Android download page, the guide’s SoundFonts section and the feature comp
 ## 2026-11-30 — website redesign: aurora night-sky theme
 
 Redesigned the public website to match the KANTA app visual identity. The dark-mode palette shifts from the generic purple-gradient SaaS look to a deep navy night-sky theme with aurora-borealis accents (cyan, soft blue, purple, gold) that echo the app Stage background. `style.css` is rewritten around the new tokens (`--accent-aurora-*`, light-mode overrides via `[data-theme="light"]`); `index.html` adds a canvas-based aurora animation and a mountain-silhouette SVG to the hero; `hero-animation.js` renders flowing aurora bands and a soft star field; `blog.css` and `theme.css` adopt the same palette so blog and component surfaces stay cohesive. A proper light theme is now implemented (warm cream background with the same accent set). Scroll-driven entry animations use native CSS `animation-timeline: view()` with an `IntersectionObserver` fallback and `prefers-reduced-motion` guards. No product behavior, API or data-surface change.
+## 2026-12-01 — Website "Tonight's Show" redesign
+
+Redesigned the KANTA public website to match the Android app's night-stage identity. The homepage hero is now the app's own aurora-over-mountains night canvas (always dark, even in the light "matinee" theme). Key changes:
+- `style.css` rewritten around the Anton/Caveat/Inter type stack and the stage-invariant palette (`--stage-sky-top:#05060f`, `--stage-sky-bottom:#0b0e1d`, `--accent-cyan:#5fd1d9`, `--accent-gold:#f7c968`).
+- `index.html` adds a live lyric stage card, a venue-ticker marquee, a numbered 12-track "setlist" instead of the old feature-card grid, and a dedicated app-preview section with two privacy-safe Android screenshots (`images/stage-code.webp` and `images/menu.webp`, compressed WebP, no personal music data).
+- `hero-animation.js` unified: one aurora canvas + stage-card lyric typer, paused on hidden tab and under `prefers-reduced-motion`.
+- All 23 pages now carry the Google Fonts preconnect for Anton/Caveat/Inter and the theme toggles moved into `<span class="nav-themes">` inside the shared navigation.
+- Removed stale "starter songs" claims (the app no longer bundles a starter library) and corrected the iOS ticket copy.
+- `theme.js` meta theme-color updated to `#0b0e1d` / `#f5f2ea` to match the new palette.
+All gates pass: verify-website.py, branding, 12+14 security/Vercel tests, doc-sync (this commit includes the 5-doc set).

@@ -14,7 +14,7 @@
     }
     root.setAttribute("data-theme", mode);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", mode === "light" ? "#f8f7f4" : "#080b14");
+    if (meta) meta.setAttribute("content", mode === "light" ? "#f5f2ea" : "#0b0e1d");
     document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
       btn.setAttribute("aria-pressed", String(btn.dataset.themeToggle === mode));
       btn.classList.toggle("active", btn.dataset.themeToggle === mode);

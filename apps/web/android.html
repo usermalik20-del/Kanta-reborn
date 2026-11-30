@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#111326">
 <title>KANTA for Android · Download APK, Catalog Import & TinySoundFont</title><link rel="canonical" href="https://kanta-public.vercel.app/android">
 <link rel="stylesheet" href="/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
 
 </head><body>
@@ -22,11 +25,13 @@
     <a href="/songbook">My Songbook</a>
     <a href="/support">Help</a>
     <a href="/blog">Blog</a>
+    <span class="nav-themes" role="group" aria-label="Theme selection">
+    <button class="button theme-btn" data-theme-toggle="light" aria-pressed="false" aria-label="Light theme">☀️</button>
+    <button class="button theme-btn" data-theme-toggle="dark" aria-pressed="false" aria-label="Dark theme">🌙</button>
+    <button class="button theme-btn" data-theme-toggle="system" aria-pressed="true" aria-label="System theme">💻</button>
+  </span>
   </nav>
   <div class="header-actions">
-    <button class="button" data-theme-toggle="light" aria-pressed="false" aria-label="Light theme" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;">☀️</button>
-    <button class="button" data-theme-toggle="dark" aria-pressed="false" aria-label="Dark theme" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;">🌙</button>
-    <button class="button" data-theme-toggle="system" aria-pressed="true" aria-label="System theme" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;">💻</button>
     <a class="button primary header-cta" href="/android">Download App</a>
   </div>
 </header>

@@ -5,11 +5,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="A karaoke app for iPhone, iPad and Android. Play your own music library with timed lyrics, singer queues, and private local storage. No forced subscriptions.">
-<meta name="theme-color" content="#0d1026">
+<meta name="theme-color" content="#0b0e1d">
 <title>KANTA Karaoke · Built from scratch, sung by your own music library</title>
 <link rel="canonical" href="https://kanta-public.vercel.app/">
 <link rel="apple-touch-icon" sizes="180x180" href="kanta-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="kanta-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/theme.css">
 
@@ -22,6 +25,9 @@
   <a class="brand" href="/" aria-label="KANTA home">
     <span class="brand-mark" aria-hidden="true">✦</span>KANTA
   </a>
+  <div class="header-actions">
+    <a class="button primary header-cta" href="/android">Download<span class="cta-rest"> App</span></a>
+  </div>
   <nav class="site-nav" aria-label="Main navigation">
     <a href="/ios-download">iPhone / iPad</a>
     <a href="/android">Android</a>
@@ -30,212 +36,246 @@
     <a href="/songbook">My Songbook</a>
     <a href="/support">Help</a>
     <a href="/blog">Blog</a>
+  <span class="nav-themes" role="group" aria-label="Theme selection">
+    <button class="button theme-btn" data-theme-toggle="light" aria-pressed="false" aria-label="Light theme">☀️</button>
+    <button class="button theme-btn" data-theme-toggle="dark" aria-pressed="false" aria-label="Dark theme">🌙</button>
+    <button class="button theme-btn" data-theme-toggle="system" aria-pressed="true" aria-label="System theme">💻</button>
+  </span>
   </nav>
-  <div class="header-actions">
-    <button class="button" data-theme-toggle="light" aria-pressed="false" aria-label="Light theme" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;">☀️</button>
-    <button class="button" data-theme-toggle="dark" aria-pressed="false" aria-label="Dark theme" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;">🌙</button>
-    <button class="button" data-theme-toggle="system" aria-pressed="true" aria-label="System theme" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;">💻</button>
-    <a class="button primary header-cta" href="/android">Download App</a>
-  </div>
 </header>
 
 <main id="content">
 
-  <!-- Hero Section -->
-  <section class="section hero">
-    <div style="text-align: center; max-width: 820px; margin: 0 auto 40px;">
-      <div class="eyebrow"><span style="width:7px;height:7px;border-radius:50%;background:#f7c968;display:inline-block;"></span> Built from scratch • Your library, your stage</div>
-      <h1>Sing your own songs.<br><span class="gradient-text">Crafted for performers.</span></h1>
-      <p class="lead" style="margin-left: auto; margin-right: auto;">A pristine karaoke experience for iPhone, iPad and Android — no forced catalog, no subscription lock-in. Bring your music library, follow timed lyrics, run singer queues, and keep your Songbook 100% private.</p>
-      <div class="actions" style="justify-content: center;">
+  <!-- The night stage -->
+  <section class="hero" id="top">
+    <canvas id="hero-aurora" aria-hidden="true"></canvas>
+    <div class="hero-inner">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Tonight's show · Built from scratch</p>
+      <h1 class="hero-title">Sing your<br>own songs<span class="hero-dot" aria-hidden="true">.</span></h1>
+      <p class="hero-script" aria-hidden="true">— crafted for performers —</p>
+      <p class="hero-lead">A karaoke stage for iPhone, iPad and Android. Bring your music library, follow timed lyrics, run singer queues and keep your Songbook 100% private — no forced catalog, no subscription.</p>
+      <div class="actions">
         <a class="button primary" href="#downloads">
-          <svg style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8.5M12 22v-8.5M5 12h7M19 12h-7"/></svg>
+          <svg style="width:17px;height:17px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v8.5M12 22v-8.5M5 12h7M19 12h-7"/></svg>
           Download KANTA
         </a>
-        <a class="button" href="/guide">Explore Guide →</a>
+        <a class="button" href="/guide">How it works →</a>
       </div>
-    </div>
 
-    <!-- Dynamic Hero: canvas gradient + animated stage mockup + mountain silhouette -->
-    <div class="device-showcase" style="position:relative;overflow:hidden;">
-      <canvas id="hero-gradient" style="position:absolute;inset:0;z-index:0;width:100%;height:100%;"></canvas>
-      <!-- Aurora mountain silhouette -->
-      <svg style="position:absolute;bottom:0;left:0;width:100%;height:120px;z-index:1;opacity:0.3;" viewBox="0 0 1200 120" preserveAspectRatio="none">
-        <path d="M0,120 L0,80 Q150,20 300,60 Q450,100 600,40 Q750,0 900,50 Q1050,90 1200,30 L1200,120 Z" fill="url(#mountain-gradient)"/>
-        <defs>
-          <linearGradient id="mountain-gradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#5fd1d9" stop-opacity="0.4"/>
-            <stop offset="100%" stop-color="#0d1026" stop-opacity="0"/>
-          </linearGradient>
-        </defs>
-      </svg>
-      <div style="position:relative;z-index:2;max-width:1100px;margin:0 auto;">
-        <div class="mockup-desktop" data-mockup-stage>
-          <div class="mockup-desktop-bar">
-            <div class="dot-ctrl dot-red"></div>
-            <div class="dot-ctrl dot-yellow"></div>
-            <div class="dot-ctrl dot-green"></div>
-            <span style="font-size: 0.75rem; color: #8d99c0; margin-left: 12px; font-weight: 600;">KANTA Stage &bull; Live Session</span>
+      <!-- A window onto the live app stage -->
+      <figure class="stage-card" data-mockup-stage aria-label="KANTA stage preview with timed lyrics">
+        <figcaption class="stage-card-top">
+          <span class="stage-live">● Now performing</span>
+          <span class="stage-meta">Key 0 · Tempo 1.00×</span>
+        </figcaption>
+        <blockquote class="stage-line" data-mockup-line>Every voice a flame, not a name.</blockquote>
+        <div class="stage-progress" data-mockup-meter role="presentation"><i></i></div>
+        <p class="stage-upnext" data-mockup-upnext>Up next · 1. Morning Light · 2. Starlight Echo</p>
+      </figure>
+
+      <a class="scroll-cue" href="#app-preview" aria-label="See the Android app">▾</a>
+    </div>
+  </section>
+
+  <!-- The actual Android experience, cropped from owner-provided screenshots -->
+  <section class="section app-preview" id="app-preview" aria-labelledby="app-preview-title">
+    <div class="app-preview-copy">
+      <p class="eyebrow">Inside KANTA · Android preview</p>
+      <h2 id="app-preview-title">This is the stage.<br>Not a mockup.</h2>
+      <p>These are real screens from the Android preview. The stage shows an empty song-code prompt; the Menu brings SoundFonts, songbooks and controls within reach. No personal music library is shown here.</p>
+      <a class="button" href="/android">Explore Android →</a>
+    </div>
+    <div class="app-preview-images">
+      <figure class="app-shot app-shot-stage">
+        <img src="/images/stage-code.webp" width="620" height="1370" alt="KANTA Android stage: aurora over a mountain lake, an empty song-code prompt, colorful keypad and playback controls" decoding="async" fetchpriority="low">
+        <figcaption>01 / The stage</figcaption>
+      </figure>
+      <figure class="app-shot app-shot-menu">
+        <img src="/images/menu.webp" width="620" height="1370" alt="KANTA Android Menu with SoundFonts, songbooks, stage visuals and party pad settings" loading="lazy" decoding="async">
+        <figcaption>02 / The tools</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- The setlist -->
+  <section class="section" id="setlist">
+    <div class="setlist-grid">
+      <div class="setlist-head reveal">
+        <p class="eyebrow">The setlist</p>
+        <h2>Twelve tracks.<br>No fillers.</h2>
+        <p class="lead">Everything the room needs for a karaoke night — built natively for iOS and Android, nothing rented from a cloud.</p>
+        <p class="setlist-note">12 · your call</p>
+      </div>
+      <ol class="setlist-rows">
+        <li class="setlist-row reveal" style="--i:0">
+          <span class="setlist-num" aria-hidden="true">01</span>
+          <div>
+            <h3>Your own library</h3>
+            <p>Bring your own music. On Android, switch between imported libraries, use song codes and make printable PDF songbooks.</p>
+            <div class="platform-tags"><span class="tag-both">iOS &amp; Android</span></div>
           </div>
-          <div class="mockup-desktop-body">
-            <div class="mockup-sidebar">
-              <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.12em; color: #b866d7; font-weight: 800; margin-bottom: 12px;">Up Next Queue</div>
-              <div data-mockup-queue style="display:flex;flex-direction:column;gap:8px;"></div>
-            </div>
-            <div class="mockup-stage">
-              <div style="font-size: 0.75rem; letter-spacing: 0.2em; color: #f7c968; font-weight: 800; margin-bottom: 8px;">NOW PERFORMING</div>
-              <div data-mockup-line style="font-size: clamp(1.4rem, 2.5vw, 2rem); font-weight: 900; color: #fff; margin-bottom: 12px; min-height: 2.5em;" class="gradient-text">When the morning light breaks through…</div>
-              <div data-mockup-chip style="font-size: 0.9rem; color: #95dfec; background: rgba(95,209,217,0.1); padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(95,209,217,0.3);">Character-level timed lyrics active</div>
-              <div data-mockup-meter style="width:100%;height:6px;background:rgba(255,255,255,0.1);border-radius:99px;overflow:hidden;margin-top:16px;">
-                <i style="display:block;width:0%;height:100%;background:linear-gradient(90deg,var(--accent-purple),var(--accent-cyan));transition:width 0.1s;"></i>
-              </div>
-            </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:1">
+          <span class="setlist-num" aria-hidden="true">02</span>
+          <div>
+            <h3>Timed lyrics</h3>
+            <p>Follow timed lyrics when the song provides them. On Android, customize the current and upcoming lines with your choice of size, color and font.</p>
+            <div class="platform-tags"><span class="tag-both">iOS &amp; Android</span></div>
           </div>
-        </div>
-        <div class="mockup-phone-float" style="position:absolute;top:-20px;right:-40px;z-index:2;">
-          <div style="width: 40px; height: 6px; background: #111530; border-radius: 99px; margin: 0 auto 16px;"></div>
-          <div style="width: 50px; height: 50px; border-radius: 16px; background: linear-gradient(135deg,#b866d7,#6d4fd0); display: grid; place-items: center; margin: 0 auto 12px; font-weight: 900; font-size: 1.4rem; color: #fff; box-shadow: 0 8px 20px rgba(184,102,215,0.4);">K</div>
-          <div style="font-weight: 900; font-size: 1.1rem; color: #fff; letter-spacing: 0.15em;">KANTA MOBILE</div>
-          <div style="font-size: 0.78rem; color: #94a0c4; margin-top: 6px;">Personal Stage &bull; iOS & Android</div>
-        </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:2">
+          <span class="setlist-num" aria-hidden="true">03</span>
+          <div>
+            <h3>Singer queue</h3>
+            <p>Named reservations, reorderable Up Next, and saved sets for your next karaoke night — one authoritative queue.</p>
+            <div class="platform-tags"><span class="tag-both">iOS &amp; Android</span></div>
+          </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:3">
+          <span class="setlist-num" aria-hidden="true">04</span>
+          <div>
+            <h3>Personal stage</h3>
+            <p>Go fullscreen for lyrics and visuals. Android can rotate bundled background videos, use your own photo or video, and show a song-code prompt while idle.</p>
+            <div class="platform-tags"><span class="tag-both">iOS &amp; Android</span></div>
+          </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:4">
+          <span class="setlist-num" aria-hidden="true">05</span>
+          <div>
+            <h3>Private Songbook</h3>
+            <p>Export an encrypted song list and open it with a separate access code in your browser. Your song files stay yours.</p>
+            <div class="platform-tags"><span class="tag-both">iOS &amp; Android</span></div>
+          </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:5">
+          <span class="setlist-num" aria-hidden="true">06</span>
+          <div>
+            <h3>Voice &amp; scoring</h3>
+            <p>Optional wired/USB voice monitoring with studio effects and pitch-following estimates for solo practice. Effects start muted while routing is checked and stop on a route change.</p>
+            <div class="platform-tags"><span class="tag-android">Experimental tools</span></div>
+          </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:6">
+          <span class="setlist-num" aria-hidden="true">07</span>
+          <div>
+            <h3>On-device pitch training</h3>
+            <p>Pitch estimation runs from a machine-learned model on the phone itself, and practice targets the song's own key read from its MIDI. Nothing is recorded and no audio leaves the device.</p>
+            <div class="platform-tags"><span class="tag-android">Android</span></div>
+          </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:7">
+          <span class="setlist-num" aria-hidden="true">08</span>
+          <div>
+            <h3>Choose your SoundFont</h3>
+            <p>Link your own compatible SF2 bank without copying it, or download one in KANTA. MIDI and KAR need an active bank, and large banks need enough memory to play.</p>
+            <div class="platform-tags"><span class="tag-android">Android</span></div>
+          </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:8">
+          <span class="setlist-num" aria-hidden="true">09</span>
+          <div>
+            <h3>Party &amp; intermission</h3>
+            <p>Eight original stage effects with independent volume, plus your own between-song music that steps aside when the next singer starts.</p>
+            <div class="platform-tags"><span class="tag-both">iOS &amp; Android</span></div>
+          </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:9">
+          <span class="setlist-num" aria-hidden="true">10</span>
+          <div>
+            <h3>Camera &amp; personal visuals</h3>
+            <p>On Android, use scenic presets, your own photo or video backgrounds, and an optional front-camera stage. Camera is off by default, records nothing and releases when you leave.</p>
+            <div class="platform-tags"><span class="tag-android">Android</span></div>
+          </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:10">
+          <span class="setlist-num" aria-hidden="true">11</span>
+          <div>
+            <h3>Stage controls</h3>
+            <p>Search by title, artist or code. Switch the built-in keypad between 123 and ABC, and open Controls or Fullscreen beside the search field.</p>
+            <div class="platform-tags"><span class="tag-android">Android</span></div>
+          </div>
+        </li>
+        <li class="setlist-row reveal" style="--i:11">
+          <span class="setlist-num" aria-hidden="true">12</span>
+          <div>
+            <h3>Companion remote</h3>
+            <p>Search, reserve and control playback from another device on the same private network. Pair in KANTA using Browser Remote's QR or manual setup.</p>
+            <div class="platform-tags"><span class="tag-android">Experimental</span></div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Tonight's flow -->
+  <section class="section" id="flow">
+    <div class="section-head reveal">
+      <p class="eyebrow">Tonight's flow</p>
+      <h2>From music folder to first song in minutes.</h2>
+    </div>
+    <div class="flow-steps">
+      <div class="flow-step reveal" style="--i:0">
+        <span class="flow-num" aria-hidden="true">01</span>
+        <h3>Load your library</h3>
+        <p>Import your own music files. On Android, keep separate libraries, search by song code and generate PDF songbooks.</p>
+      </div>
+      <div class="flow-step reveal" style="--i:1">
+        <span class="flow-num" aria-hidden="true">02</span>
+        <h3>Open the stage</h3>
+        <p>Go fullscreen: timed lyrics over scenic backgrounds, your own photo or video, and a SoundFont for MIDI and KAR playback.</p>
+      </div>
+      <div class="flow-step reveal" style="--i:2">
+        <span class="flow-num" aria-hidden="true">03</span>
+        <h3>Run the room</h3>
+        <p>Reserve singers, reorder Up Next, drop party pads between songs, and export a Songbook that never leaves your device.</p>
       </div>
     </div>
   </section>
 
-  <!-- Features Section -->
-  <section class="section reveal" id="features">
-    <div class="section-head">
-      <div class="eyebrow"><span style="width:7px;height:7px;border-radius:50%;background:#5fd1d9;display:inline-block;"></span> Precision Engineering</div>
-      <h2>Features designed for singing, not scrolling.</h2>
-      <p>Everything you need for an elite karaoke party, engineered with native performance across iOS and Android.</p>
-    </div>
-    <div class="features-grid reveal-stagger">
-      <article class="feature-card">
-        <div class="mark">&#127925;</div>
-        <h3>Your own library</h3>
-        <p>Bring your own music. On Android, switch between imported libraries, use song codes and make printable PDF songbooks.</p>
-        <div class="platform-tags"><span class="tag-both">iOS & Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#128234;</div>
-        <h3>Timed lyrics</h3>
-        <p>Follow timed lyrics when the song provides them. On Android, customize the current and upcoming lines with your choice of size, color and font.</p>
-        <div class="platform-tags"><span class="tag-both">iOS & Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#128101;</div>
-        <h3>Singer queue</h3>
-        <p>Named reservations, reorderable Up Next, and saved sets for your next karaoke night &mdash; one authoritative queue.</p>
-        <div class="platform-tags"><span class="tag-both">iOS & Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#127882;</div>
-        <h3>Personal stage</h3>
-        <p>Go fullscreen for lyrics and visuals. Android can rotate bundled background videos, use your own photo or video, and show a song-code prompt while idle.</p>
-        <div class="platform-tags"><span class="tag-both">iOS & Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#127910;</div>
-        <h3>Private Songbook</h3>
-        <p>Encrypt your song list and open it in any browser with a separate access code. Zero server uploads or cloud lock-in.</p>
-        <div class="platform-tags"><span class="tag-both">iOS & Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#127908;</div>
-        <h3>Voice & scoring</h3>
-        <p>Optional wired/USB voice monitoring with studio effects and pitch-following estimates for solo practice. Effects start muted while routing is checked and stop on a route change.</p>
-        <div class="platform-tags"><span class="tag-both">Experimental tools</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#127919;</div>
-        <h3>On-device pitch training</h3>
-        <p>Pitch estimation runs from a machine-learned model on the phone itself, and practice targets the song's own key read from its MIDI. Nothing is recorded and no audio leaves the device.</p>
-        <div class="platform-tags"><span class="tag-android">Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#127929;</div>
-        <h3>Choose your SoundFont</h3>
-        <p>Link your own compatible SF2 bank without copying it, or download one in KANTA. MIDI and KAR need an active bank, and large banks need enough memory to play.</p>
-        <div class="platform-tags"><span class="tag-android">Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#127881;</div>
-        <h3>Party & intermission</h3>
-        <p>Eight original stage effects with independent volume, plus your own between-song music that steps aside when the next singer starts.</p>
-        <div class="platform-tags"><span class="tag-both">iOS & Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#128247;</div>
-        <h3>Camera & personal visuals</h3>
-        <p>On Android, use scenic presets, your own photo or video backgrounds, and an optional front-camera stage. Camera is off by default, records nothing and releases when you leave.</p>
-        <div class="platform-tags"><span class="tag-android">Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#127899;</div>
-        <h3>Stage controls</h3>
-        <p>Search by title, artist or code. Switch the built-in keypad between 123 and ABC, and open Controls or Fullscreen beside the search field.</p>
-        <div class="platform-tags"><span class="tag-android">Android</span></div>
-      </article>
-      <article class="feature-card">
-        <div class="mark">&#128241;</div>
-        <h3>Companion remote</h3>
-        <p>Search, reserve and control playback from another device on the same private network. Pair in KANTA using Browser Remote’s QR or manual setup.</p>
-        <div class="platform-tags"><span class="tag-android">Experimental</span></div>
-      </article>
-    </div>
+  <!-- Proof point -->
+  <section class="stat-strip reveal" aria-label="Privacy and offline support">
+    <strong data-count-to="100" data-count-suffix="%">100%</strong>
+    <span>Private &amp; local</span>
+    <small>Core playback works offline — no cloud lock-in</small>
   </section>
 
-  <!-- How It Works / Platforms Section -->
-  <section class="section reveal" id="howto">
-    <div class="split-banner">
-      <div>
-        <div class="eyebrow">Getting Started</div>
-        <h2>Get ready for your first song.</h2>
-        <p style="color: #cbd3e8; margin-bottom: 20px;">Pick your preview and follow the setup guide. On Android, add your music and choose a SoundFont if you play MIDI or KAR. No mandatory cloud accounts or subscriptions.</p>
-        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-          <a class="button primary" href="/ios-download">iPhone / iPad Guide</a>
-          <a class="button" href="/android">Android Preview</a>
+  <!-- Tickets -->
+  <section class="section" id="downloads">
+    <div class="section-head reveal">
+      <p class="eyebrow">Release builds</p>
+      <h2>Get on stage tonight.</h2>
+      <p>Verified pre-release builds with provenance summaries, signatures and step-by-step setup.</p>
+    </div>
+    <div class="ticket-row">
+      <article class="ticket ticket-ios reveal" style="--i:0">
+        <div class="ticket-stub" aria-hidden="true"><span>Admit one</span></div>
+        <div class="ticket-body">
+          <h3>iPhone &amp; iPad</h3>
+          <p>Recovered iOS development build. Unsigned IPA requiring personal signing or simulator walkthrough.</p>
+          <ul>
+            <li>Bring your own music library</li>
+            <li>Full timed lyrics &amp; queue manager</li>
+            <li>Private browser Songbook export</li>
+          </ul>
+          <a class="button primary" href="/ios-download">View iOS Build →</a>
         </div>
-      </div>
-      <div class="stat">
-        <strong data-count-to="100" data-count-suffix="%">0%</strong>
-        <span>Private & Local</span>
-        <small>Core playback works offline</small>
-      </div>
-    </div>
-  </section>
-
-  <!-- Downloads Section -->
-  <section class="section reveal" id="downloads">
-    <div class="section-head">
-      <div class="eyebrow"><span style="width:7px;height:7px;border-radius:50%;background:#f2a5e8;display:inline-block;"></span> Release Builds</div>
-      <h2>Choose your platform.</h2>
-      <p>Select your device to access verified pre-release testing builds, provenance summaries, and step-by-step instructions.</p>
-    </div>
-    <div class="download-row reveal-stagger">
-      <div class="download-card">
-        <div style="font-size: 2.2rem; margin-bottom: 14px;">🍏</div>
-        <h3>iPhone & iPad</h3>
-        <p>Recovered iOS development build. Unsigned IPA requiring personal signing or simulator walkthrough.</p>
-        <ul>
-          <li>Original starter songs included</li>
-          <li>Full timed lyrics & queue manager</li>
-          <li>Private browser Songbook export</li>
-        </ul>
-        <a class="btn primary" href="/ios-download">View iOS Build →</a>
-      </div>
-      <div class="download-card">
-        <div style="font-size: 2.2rem; margin-bottom: 14px;">🤖</div>
-        <h3>Android Phone & Tablet</h3>
-        <p>Signed Android testing preview for Android 8 or newer, complete with SoundFont MIDI playback and scenic stages; not a Google Play release.</p>
-        <ul>
-          <li>Native TinySoundFont audio engine</li>
-          <li>Custom lyrics, stage backgrounds and optional camera preview</li>
-          <li>Encrypted companion control options</li>
-          <li>Separate library imports, PDF songbooks and linked SoundFonts</li>
-        </ul>
-        <a class="btn primary" href="/android">View Android Build →</a>
-      </div>
+        <div class="ticket-barcode" aria-hidden="true"></div>
+      </article>
+      <article class="ticket ticket-android reveal" style="--i:1">
+        <div class="ticket-stub" aria-hidden="true"><span>Admit one</span></div>
+        <div class="ticket-body">
+          <h3>Android Phone &amp; Tablet</h3>
+          <p>Signed Android testing preview for Android 8 or newer, complete with SoundFont MIDI playback and scenic stages; not a Google Play release.</p>
+          <ul>
+            <li>Native TinySoundFont audio engine</li>
+            <li>Custom lyrics, stage backgrounds and optional camera preview</li>
+            <li>Encrypted companion control options</li>
+            <li>Separate library imports, PDF songbooks and linked SoundFonts</li>
+          </ul>
+          <a class="button primary" href="/android">View Android Build →</a>
+        </div>
+        <div class="ticket-barcode" aria-hidden="true"></div>
+      </article>
     </div>
   </section>
 
@@ -244,7 +284,7 @@
 <footer>
   <div class="inner">
     <div class="col">
-      <span class="brand" style="font-size: 1.1rem; margin-bottom: 8px;"><span class="brand-mark" aria-hidden="true" style="width:24px;height:24px;font-size:.85rem;">✦</span> KANTA</span>
+      <span class="brand" style="font-size:1.05rem;margin-bottom:8px;"><span class="brand-mark" aria-hidden="true" style="width:24px;height:24px;font-size:0.85rem;">✦</span> KANTA</span>
       <p>Your music. Your stage. Built from scratch for true karaoke enthusiasts.</p>
     </div>
     <div class="col">
@@ -260,12 +300,12 @@
       <ul>
         <li><a href="/guide">How to Use</a></li>
         <li><a href="/songbook">My Songbook</a></li>
-        <li><a href="/support">Help</a>
-    <a href="/blog">Blog</a></li>
+        <li><a href="/support">Help</a></li>
+        <li><a href="/blog">Blog</a></li>
       </ul>
     </div>
     <div class="col">
-      <h4>Legal & Privacy</h4>
+      <h4>Legal &amp; Privacy</h4>
       <ul>
         <li><a href="/about">About This Site</a></li>
         <li><a href="/privacy">Privacy Policy</a></li>
