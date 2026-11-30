@@ -1015,7 +1015,7 @@ audio/scoring component, the legacy bundled media, the legacy Smart Link transpo
 legacy phone remote application, and the legacy screens themselves. The engine
 decision in `docs/ARCHITECTURE.md` stands: KANTA keeps its own synthesis and scoring
 path and does not integrate BASS. Evidence and open items are recorded in
-`replica/meg-format.md` and `replica/architecture.md`.
+the design-history notes that used to live under `replica/` (removed 2026-11-30 as superseded dead design artifacts).
 
 ## Lyric-stage animation and fun countdown candidate
 

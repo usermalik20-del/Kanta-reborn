@@ -5,7 +5,8 @@
 The owner selected **Keep current** rather than adopt Media3. Retain the existing
 platform `MediaPlayer` / `TextureView` adapters: `BackgroundStage` for the embedded
 stage and `StageSurface` for fullscreen. The earlier Media3 requirement
-in `replica/architecture.md` and `replica/design/components.md` is superseded.
+in `replica/architecture.md` and `replica/design/components.md` is superseded
+(the `replica/` directory has since been removed as dead design history).
 No dependency, playback migration or third-party notice addition is required.
 
 The video is decoration: muted, looping, prepared asynchronously and released with

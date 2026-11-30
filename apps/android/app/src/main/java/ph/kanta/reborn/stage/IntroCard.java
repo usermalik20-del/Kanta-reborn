@@ -15,7 +15,7 @@ import android.widget.TextView;
 /**
  * Song metadata card shown before countdown.
  *
- * <p>Per {@link replica/design/components.md} IntroCard spec.
+ * <p>Per the KANTA design system (IntroCard behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
  * Auto-dismisses after 3s or on tap.
  */
 public final class IntroCard extends FrameLayout {

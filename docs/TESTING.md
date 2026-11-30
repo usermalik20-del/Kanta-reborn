@@ -2086,3 +2086,7 @@ The public Android build exposes the existing verified OTA updater from **More �
 ## Website: engine memory note content check (2026-11-30)
 
 The website gate (verify-website plus the doc-sync gate) covers the new 16-bit sample wording on the Android download, guide and comparison pages in one commit; no behavioural claim beyond the native regression’s byte-exact PCM16/float comparison is made in public copy.
+
+## Repository cleanup, 2026-11-30
+
+Removed `replica/` (superseded design history) and two stale root handoffs. Comment-only edits to Android stage/source files (dangling `{@link replica/...}` javadoc rewritten to describe the removal) — no code behavior changed, so no test delta; branding and website gates remain green.

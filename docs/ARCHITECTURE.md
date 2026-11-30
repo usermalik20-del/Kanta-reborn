@@ -1576,8 +1576,9 @@ playback or queue owner, and it does not change the `docs/ARCHITECTURE.md` engin
 decision: KANTA keeps its own synthesis and scoring path, does not integrate BASS, and
 does not copy proprietary APK libraries or bundled media. `tools/check-product-branding.py`
 fails CI when legacy product branding reappears under `apps/` or the Android application
-id changes. Evidence, open items and the rejected alternatives are recorded in
-`replica/meg-format.md`.
+id changes. Evidence, open items and the rejected alternatives were recorded in
+`replica/meg-format.md`, a design-history directory removed on 2026-11-30 as
+superseded dead design notes; the decision rationale stands in this document.
 
 ## AdSense nonce and consent security contract
 

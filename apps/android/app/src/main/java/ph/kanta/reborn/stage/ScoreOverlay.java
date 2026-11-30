@@ -18,7 +18,7 @@ import java.util.Locale;
 /**
  * Post-song score breakdown overlay.
  *
- * <p>Per {@link replica/design/components.md} ScoreOverlay spec.
+ * <p>Per the KANTA design system (ScoreOverlay behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
  * Shows overall score, tier, and breakdown (pitch, timing, bonus).
  */
 public final class ScoreOverlay extends FrameLayout {

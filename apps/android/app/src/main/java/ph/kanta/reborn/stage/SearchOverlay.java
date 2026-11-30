@@ -30,7 +30,7 @@ import java.util.Locale;
 /**
  * Type-ahead search overlay with reserve action.
  *
- * <p>Per {@link replica/design/components.md} SearchOverlay spec.
+ * <p>Per the KANTA design system (SearchOverlay behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
  * Bottom sheet on handset, center modal on TV.
  */
 public final class SearchOverlay extends FrameLayout {

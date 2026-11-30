@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from replica/design/tokens.json -->
+<!-- Theme tokens were originally generated from replica/design/tokens.json (removed 2026-11-30 as dead design history); values below are now the source of truth. -->
 <resources>
     <!-- Base KANTA Theme -->
     <style name="KantaTheme" parent="android:style/Theme.Material.NoActionBar">

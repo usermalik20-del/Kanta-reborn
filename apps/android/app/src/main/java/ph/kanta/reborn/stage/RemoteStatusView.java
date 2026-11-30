@@ -13,7 +13,7 @@ import android.widget.TextView;
 /**
  * In-player indicator showing Kanta-Connect host state.
  *
- * <p>Per {@link replica/design/components.md} RemoteStatusView spec.
+ * <p>Per the KANTA design system (RemoteStatusView behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
  */
 public final class RemoteStatusView extends FrameLayout {
 

@@ -14,7 +14,7 @@ import android.widget.TextView;
 /**
  * On-screen numeric keypad for song code entry (TV/D-pad).
  *
- * <p>Per {@link replica/design/components.md} Keypad spec.
+ * <p>Per the KANTA design system (Keypad behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
  */
 public final class Keypad extends FrameLayout {
 

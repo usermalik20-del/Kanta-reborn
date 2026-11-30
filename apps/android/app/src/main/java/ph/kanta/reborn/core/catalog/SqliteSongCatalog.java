@@ -22,7 +22,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 /**
  * SQLite-backed song catalog with FTS4 search.
  *
- * <p>Schema (per replica/schema.sql):
+ * <p>Schema (the former replica/schema.sql was removed as dead design history on 2026-11-30; the canonical schema is inlined below):
  *   volumes(volume_id, name, song_count)
  *   songs(song_id, volume_id, title, artist, code, file_path, starter, legacy_span_index)
  *   artists(artist_id, name, song_count)
@@ -41,7 +41,7 @@ public final class SqliteSongCatalog implements SongCatalog {
   private static final String DB_NAME = "songbook.db";
   private static final int DB_VERSION = 2;
 
-  // Schema per replica/schema.sql
+  // Canonical schema (formerly documented in replica/schema.sql, removed 2026-11-30)
   private static final String SQL_CREATE_VOLUMES =
       "CREATE TABLE IF NOT EXISTS volumes ("
           + "volume_id INTEGER PRIMARY KEY AUTOINCREMENT,"

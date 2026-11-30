@@ -533,3 +533,7 @@ The Android runtime runner now allows up to 600 seconds for `RuntimeChecks` inst
 ## Public updater menu entry (2026-11-25)
 
 The public Android build exposes the existing verified OTA updater from **More → Support → App update**. The private legacy build continues to block public OTA installation because it uses a separate package/signing identity.
+
+## 2026-11-30 — repository cleanup: remove superseded design history
+
+Removed the dead `replica/` design-history directory (drawables, tokens, schema.sql, feature matrix, meg-format notes) and the two stale root handoff documents (`shub.md`, `MILESTONE_2_HANDOFF.md`). `replica/` was explicitly marked superseded in `docs/D5-video-backend.md` and was no longer referenced by any build, workflow or gate. Dangling javadoc/comment references to `replica/design/components.md`, `replica/design/tokens.json` and `replica/schema.sql` in Android source and resource files were rewritten to describe the removal; the canonical schema and theme tokens now live inline where they are used. `recovery/` and `docs/evidence/` are kept unchanged as the architecture contract designates them immutable historical context. No product behavior, build or runtime surface changed.

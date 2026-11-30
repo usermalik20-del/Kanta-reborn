@@ -1829,3 +1829,7 @@ The public Android build exposes the existing verified OTA updater from **More â
 ## Website: engine pin 99ef916 reflected in public copy (2026-11-30)
 
 The Android download page, the guide and the feature comparison state the 16-bit SF2 sample memory saving so the public site matches the KANTA 989 build. Owner docs were updated in the same change, as the website doc-sync gate requires for apps/web content.
+
+## Repository cleanup â€” 2026-11-30
+
+Deleted the superseded `replica/` design-history directory and the stale root handoffs `shub.md` and `MILESTONE_2_HANDOFF.md`. Android source javadoc/comments that referenced the removed `replica/` spec and schema files were rewritten inline; resource token comments now mark the removed source. `recovery/` and `docs/evidence/` are unchanged per the architecture contract (immutable historical context). No runtime or build behavior changed.

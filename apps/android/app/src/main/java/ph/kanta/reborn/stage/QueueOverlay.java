@@ -24,7 +24,7 @@ import java.util.UUID;
 /**
  * Read-only projection of the ReservationQueue.
  *
- * <p>Per {@link replica/design/components.md} QueueOverlay spec.
+ * <p>Per the KANTA design system (QueueOverlay behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
  * Shows position, title, reserver. Current playing highlighted.
  */
 public final class QueueOverlay extends FrameLayout {

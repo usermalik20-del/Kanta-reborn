@@ -25,7 +25,7 @@ import java.util.List;
 /**
  * Renders background media: solid gradient, photo, camera preview, or BGV video.
  *
- * <p>Per {@link replica/design/components.md} BackgroundStage spec.
+ * <p>Per the KANTA design system (BackgroundStage behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
  * Draws behind StageSurface and LyricStage.
  */
 public final class BackgroundStage extends FrameLayout {

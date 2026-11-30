@@ -13,7 +13,7 @@ import android.widget.TextView;
 /**
  * Real-time key and tempo adjustment overlay. Master volume stays in the control deck.
  *
- * <p>Per {@link replica/design/components.md} AdjustmentOverlay spec.
+ * <p>Per the KANTA design system (AdjustmentOverlay behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
  * Bottom sheet on handset, side panel on TV.
  */
 public final class AdjustmentOverlay extends FrameLayout {
