@@ -27,7 +27,8 @@ not ask for your Apple password.
   libraries (an IDX + BLOB pair): the shipped library unlocks automatically, and for
   any other library you are asked for the unlock details supplied with it, which KANTA
   does not save. Legacy-library compatibility is experimental and may not play every
-  song.
+  song. If none of the files you select are usable, KANTA does not leave an empty
+  album behind.
 - **Sing a duet.** When a MIDI/KAR file marks its two singers, KANTA shows the parts in
   separate lanes — Singer 1 and Singer 2 — or both together. You can dim the other
   part to practise your own.
