@@ -71,4 +71,26 @@ struct BrowserRemoteProtocolTests {
         #expect(material.certificate != (try BrowserRemoteIdentity.create(address: "192.168.1.20")).certificate)
         #expect(throws: (any Error).self) { try BrowserRemoteIdentity.create(address: "8.8.8.8") }
     }
+    @Test func fullGuestCapacityDoesNotConsumeWrongCodeLockout() {
+        var gate = BrowserRemotePairingGate()
+        for _ in 0..<3 {
+            #expect(gate.attempt(codeMatches: true, pairingWindowOpen: true, hasCapacity: false) == .capacity)
+        }
+        #expect(gate.failedCodes == 0)
+        #expect(gate.attempt(codeMatches: true, pairingWindowOpen: true, hasCapacity: true) == .accepted)
+    }
+    @Test func incorrectCodesStillLockAfterThreeAttemptsEvenWhenCapacityIsFull() {
+        var gate = BrowserRemotePairingGate()
+        for _ in 0..<3 {
+            #expect(gate.attempt(codeMatches: false, pairingWindowOpen: true, hasCapacity: false) == .invalidCode)
+        }
+        #expect(gate.failedCodes == 3)
+        #expect(gate.attempt(codeMatches: true, pairingWindowOpen: true, hasCapacity: true) == .locked)
+    }
+    @Test func closedPairingWindowDoesNotConsumeIncorrectCodeBudget() {
+        var gate = BrowserRemotePairingGate()
+        #expect(gate.attempt(codeMatches: false, pairingWindowOpen: false, hasCapacity: true) == .locked)
+        #expect(gate.failedCodes == 0)
+    }
+
 }
