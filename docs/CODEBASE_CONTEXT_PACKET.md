@@ -142,7 +142,17 @@ The current source compiles against official API 36 references. All 167 core reg
 
 SAF individual/folder imports accept MIDI/KAR, MP3/WAV and SF2. Folder scans are bounded to 10,000 entries, 1,024 directories and depth 16. Cancellation rolls back the batch's new copies and metadata; byte-identical orphan copies can be recovered after integrity verification. A folder is copied explicitly, not watched automatically. The selected bank is persisted independently of song names.
 
-SF2 acceptance is deliberately bounded: 32 MiB input, 128 MiB native allocation budget per worker, 128 voices, 1,024 presets, 8,192 expanded regions and bounded traversal. Structural chunk/table/reference checks precede the unchanged third-party parser; final sample/loop bounds are checked before rendering. Negative coarse sample offsets are rejected before the pinned loader can perform a signed shift. Out-of-range coarse/fine tuning and root keys are rejected. Unsupported banks fail visibly rather than being treated as a successful override. Physical sound quality, latency, bank compatibility and long-session acceptance remain open.
+SF2 acceptance is deliberately bounded: 32 MiB input, one process-wide native
+payload budget set to the greater of a 3 GiB floor or 90% of `MemAvailable`,
+128 voices, 1,024 presets, 8,192 expanded regions and bounded traversal. The
+atomic counter is shared across synthesis workers, including overlapping
+cancelled loads; allocator headers, mappings and unrelated app allocations are
+not included. Structural chunk/table/reference checks precede the pinned
+parser; final sample/loop bounds are checked before rendering. SF2 sample
+storage is PCM16 in the pinned engine, while SF3/Ogg may decode to float.
+Negative coarse sample offsets, out-of-range tuning and root keys are rejected.
+Physical sound quality, latency, bank compatibility and long-session acceptance
+remain open.
 
 The iOS runtime follow-up changes only accessibility identities, UI-test isolation/waits, and root validation/artifact orchestration. Core playback ownership and persisted formats are unchanged. Xcode UI-target compilation, both simulator walkthroughs and the unsigned device archive remain pending on that branch.
 

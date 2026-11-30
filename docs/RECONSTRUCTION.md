@@ -381,8 +381,14 @@ The Android candidate replaces the detached practice utility with a measured und
 
 `LibraryRepository.importSource` previously removed a new source only when the batch threw. Per-file decode failures are accumulated in `ImportBatchResult`, so a folder containing only malformed files returned normally and persisted an empty album card. The import path now checks whether the new source owns any song rows after a completed batch; it removes and persists the source when none were accepted. Partial success keeps the album, while cancellation/exception rollback and an existing empty Individual Imports album remain unchanged. `MusicSourceChecks` covers the all-rejected and mixed valid/invalid cases. Exact-head CI is pending.
 
+## 2026-11-30 — SoundFont loads share one process-wide budget
 
-## Android preview website content
+The per-worker counter was unsafe when a pending MIDI load was cancelled and a
+replacement started: `SessionController.discardPendingStart()` retires the old
+backend asynchronously, while each `SoundFontPlayback` owns a distinct
+synthesis worker. Both native opens could therefore consume an independent
+90%-of-`MemAvailable` allowance, and the lazily initialized cached budget plus
+the global open-reason value had unsynchronized cross-thread access.
 
 ## 2026-11-30 — iOS Browser Remote capacity-lockout parity
 
@@ -405,7 +411,20 @@ The 985 emulator failure, `Remote local playback did not start`, came after the 
 
 KANTA 984 passed the earlier sample layout checks and then failed the live search-row assertion. The correction applies to Android instrumentation only; the runtime acceptance gate and capture policy are unchanged.
 
-## 2026-11-30 — KANTA 984 — The 983 run’s log showed the font section passing fully for the first time and the UI walk dying at homeLayoutChecks line 216 ("Search pill must host the editor, clear button and ABC/123 key mode toggle"): the assertion expected the toggle to label the CURRENT mode ("ABC"), but the shipped toggle labels the mode it OFFERS (digits label in the default letter mode — IME convention, user-tested since 976); the same 972 pill redesign also moved the 12dp margins from the editor to the pill and made the row (not the pill) the shared parent of Controls/search/Fullscreen. These three assertions had been aligned in 980 from static reading and had never actually executed on the emulator. The owner also requested screenshot capture be removed from the CI gate, so the same round dropped the runner’s capture reads and the artifact PNG list.
+The native allocator now publishes its cached ceiling atomically, reserves
+payload bytes against one process-wide atomic counter before malloc/realloc,
+and releases reservations on free, shrink and failed realloc. Open-failure
+reasons are thread-local to the calling loader. The C regression uses two
+barrier-synchronized workers to prove that only one six-byte allocation fits a
+ten-byte shared budget, a coordinated success/failure pair to verify per-thread
+diagnostics, and concurrent first reads to verify atomic budget publication.
+The CI sanitizer compile links pthreads. This changes only tracked native
+payload accounting; it does not reserve OS RAM or change the 3 GiB floor /
+90%-of-`MemAvailable` policy.
+
+ssertion. The correction applies to Android instrumentation only; the runtime acceptance gate and capture policy are unchanged.
+
+ifact PNG list.
 ## 2026-11-30 — KANTA 983 — Corrected evidence trail for the 968–982 gate red: (1) 980/981/982 all failed the same 30-second select deadline; (2) 981’s level-naming probe used a parse-form URI, so its "all levels null" result measured the registry-match failure — the "emulator rejects variable fonts" hypothesis was a false trail (981/982 docs corrected); (3) 982’s probe used the registry’s own URIs and passed for all 26 static faces on the same emulator, proving from-data decoding works there; (4) AOSP Uri.fromParts source (always OpaqueUri) plus the 982 run’s line numbers (probe passed, first select timed out) identified the test’s hierarchical URI form as the root cause; (5) the app’s UI always used registry URIs, which is why bundled fonts worked on real devices all along. The 982 static-font swap is kept: proven decode, identical rendering, provenance/contracts aligned. Whether the emulator decodes the old variable files is now unknown and moot.
 ## 2026-11-30 — KANTA 982 — Evidence trail for the 968-981 emulator font failure: (1) the assertion could only fire because the synchronous bundled select returned a null face; (2) the CI-APK assets verified byte-identical to git and stored uncompressed (corruption and missing entries excluded); (3) the 971-era probe proved a plain static font (Anton) decodes in under 20 ms on the same emulator class; (4) the 981 level-naming probe showed every level — weighted+variation, weight-only, plain — null for a variable face; (5) the system-font decode check passed in the same 981 run. Conclusion: the emulator's from-data builder rejects variable fonts; 982 swaps the asset set to static instances at the identical design points, keeping the full decode assertion meaningful on every runtime.
 
@@ -663,11 +682,12 @@ b77bc2a052ae17a4957958594d), recorded in PROVENANCE.json like every other
 bundled face. The font list grows by one bundled id (`vt323-regular`); custom
 SAF import is unchanged.
 
-`soundfont.c`'s tracked-allocation budget moved from 1536 MiB to 3072 MiB
-per worker. The cap still allocates nothing up front, never changes Android
-heap/process limits, and every over-budget allocation remains a failure; the
-128-voice bound and malformed-bank checks are untouched. Large-bank
-memory-pressure acceptance still requires a capable physical device.
+`soundfont.c`'s tracked-allocation budget moved from 1536 MiB to a 3 GiB
+floor shared process-wide across synthesis workers. The ceiling grows to 90%
+of `MemAvailable` when that is larger; it allocates nothing up front, never
+changes Android heap/process limits, and every over-budget allocation remains
+a failure. Large-bank memory-pressure acceptance still requires a capable
+physical device.
 ## PiP surface showed the menu chrome (2026-11-26)
 
 The first PiP pass only hid the utility scroll and the navigation dock, so the
