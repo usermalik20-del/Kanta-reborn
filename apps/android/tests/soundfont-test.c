@@ -4,6 +4,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
+#include <sched.h>
 #include "../app/src/main/cpp/soundfont.c"
 #include "soundfont-validation-test.h"
 
@@ -20,19 +21,26 @@ static void budget_checks(void) {
     assert(current_budget() >= 3072u * 1024u * 1024u);
 }
 
+typedef struct AtomicGate {
+    _Atomic int arrived;
+    _Atomic int released;
+} AtomicGate;
+
+static void wait_at(AtomicGate* gate, int participants) {
+    int arrived = atomic_fetch_add_explicit(&gate->arrived, 1, memory_order_acq_rel) + 1;
+    if (arrived == participants)
+        atomic_store_explicit(&gate->released, 1, memory_order_release);
+    while (!atomic_load_explicit(&gate->released, memory_order_acquire)) sched_yield();
+}
+
 typedef struct AllocationRace {
-    pthread_barrier_t* barrier;
+    AtomicGate* barrier;
     void* value;
 } AllocationRace;
 
-static void wait_at(pthread_barrier_t* barrier) {
-    int result = pthread_barrier_wait(barrier);
-    assert(result == 0 || result == PTHREAD_BARRIER_SERIAL_THREAD);
-}
-
 static void* allocate_race_worker(void* raw) {
     AllocationRace* race = raw;
-    wait_at(race->barrier);
+    wait_at(race->barrier, 2);
     race->value = bounded_malloc(6);
     return NULL;
 }
@@ -44,7 +52,7 @@ typedef struct CurrentBudgetRace {
 
 static void* current_budget_worker(void* raw) {
     CurrentBudgetRace* race = raw;
-    wait_at(race->barrier);
+    wait_at(race->barrier, 2);
     race->budget = current_budget();
     return NULL;
 }
@@ -52,8 +60,7 @@ static void* current_budget_worker(void* raw) {
 static void concurrent_budget_cache_checks(void) {
     size_t previous = atomic_load(&cached_budget);
     atomic_store(&cached_budget, 0);
-    pthread_barrier_t barrier;
-    assert(pthread_barrier_init(&barrier, NULL, 2) == 0);
+    AtomicGate barrier = { 0, 0 };
     CurrentBudgetRace first = { &barrier, 0 };
     CurrentBudgetRace second = { &barrier, 0 };
     pthread_t a, b;
@@ -61,7 +68,6 @@ static void concurrent_budget_cache_checks(void) {
     assert(pthread_create(&b, NULL, current_budget_worker, &second) == 0);
     assert(pthread_join(a, NULL) == 0);
     assert(pthread_join(b, NULL) == 0);
-    assert(pthread_barrier_destroy(&barrier) == 0);
     assert(first.budget >= MIN_BUDGET && first.budget == second.budget);
     assert(atomic_load(&cached_budget) == first.budget);
     atomic_store(&cached_budget, previous);
@@ -72,8 +78,7 @@ static void concurrent_allocation_checks(void) {
     assert(atomic_load(&allocated) == 0);
     size_t realBudget = current_budget();
     atomic_store(&cached_budget, 10);
-    pthread_barrier_t barrier;
-    assert(pthread_barrier_init(&barrier, NULL, 2) == 0);
+    AtomicGate barrier = { 0, 0 };
     AllocationRace first = { &barrier, NULL };
     AllocationRace second = { &barrier, NULL };
     pthread_t a, b;
@@ -91,8 +96,8 @@ static void concurrent_allocation_checks(void) {
 }
 
 typedef struct OpenReasonRace {
-    pthread_barrier_t* opened;
-    pthread_barrier_t* failed;
+    AtomicGate* opened;
+    AtomicGate* failed;
     const char* validPath;
     int reason;
 } OpenReasonRace;
@@ -101,8 +106,8 @@ static void* valid_open_reason_worker(void* raw) {
     OpenReasonRace* race = raw;
     kanta_soundfont* bank = kanta_sf_open(race->validPath);
     assert(bank);
-    wait_at(race->opened);
-    wait_at(race->failed);
+    wait_at(race->opened, 2);
+    wait_at(race->failed, 2);
     race->reason = kanta_sf_last_open_reason();
     kanta_sf_close(bank);
     return NULL;
@@ -110,17 +115,16 @@ static void* valid_open_reason_worker(void* raw) {
 
 static void* invalid_open_reason_worker(void* raw) {
     OpenReasonRace* race = raw;
-    wait_at(race->opened);
+    wait_at(race->opened, 2);
     assert(kanta_sf_open("/nonexistent/kanta-soundfont-thread-local-test.sf2") == NULL);
-    wait_at(race->failed);
+    wait_at(race->failed, 2);
     race->reason = kanta_sf_last_open_reason();
     return NULL;
 }
 
 static void thread_local_open_reason_checks(const char* validPath) {
-    pthread_barrier_t opened, failed;
-    assert(pthread_barrier_init(&opened, NULL, 2) == 0);
-    assert(pthread_barrier_init(&failed, NULL, 2) == 0);
+    AtomicGate opened = { 0, 0 };
+    AtomicGate failed = { 0, 0 };
     OpenReasonRace valid = { &opened, &failed, validPath, -1 };
     OpenReasonRace invalid = { &opened, &failed, validPath, -1 };
     pthread_t a, b;
@@ -128,8 +132,6 @@ static void thread_local_open_reason_checks(const char* validPath) {
     assert(pthread_create(&b, NULL, invalid_open_reason_worker, &invalid) == 0);
     assert(pthread_join(a, NULL) == 0);
     assert(pthread_join(b, NULL) == 0);
-    assert(pthread_barrier_destroy(&opened) == 0);
-    assert(pthread_barrier_destroy(&failed) == 0);
     assert(valid.reason == KANTA_SF_OPEN_OK);
     assert(invalid.reason == KANTA_SF_OPEN_UNREADABLE);
     assert(atomic_load(&allocated) == 0);
