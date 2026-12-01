@@ -569,4 +569,19 @@ Fixed malformed Google Fonts preconnect URL caused by repeated sed commands crea
 - Replaced SVG logo with actual app logo: cropped circular WebP from 2070.jpg (`images/kanta-app-logo.webp`) used on header and footer across index.html, features.html, guide.html, android.html, ios-download.html.
 - Fixed malformed Google Fonts URL on all 33 pages: removed duplicate/broken preconnect/link tags; inserted single correct URL with Anton, Caveat, Great Vibes, Inter.
 - New asset: `images/kanta-app-logo.webp` (circular crop of owner-provided app logo, WebP compressed).
-All gates pass: verify-website.py, branding, security (12), Vercel workflow (14).
+All gates pass: verify-website.py, branding, security (12), Vercel workflow (14).## 2026-12-01 — Website: Kanta brand lockup + tagline
+
+Branded the public site to match the shipped app identity.
+
+- Replaced the generic star mark and the hand-drawn SVG wordmark with the actual
+  Kanta app icon (`apps/web/images/kanta-app-logo.webp`, 180px circle) in the
+  header and footer of every page, paired with a neon pink-to-cyan "Kanta"
+  wordmark (Great Vibes) so the logo lockup reads like the app.
+- Brand tagline is now "Kanta Karaoke — Community MIDI Platform": set in the
+  homepage `<title>`, meta description, and the hero eyebrow.
+- Fixed the malformed Google Fonts `<link>` (duplicate/corrupted `family=` params)
+  on all 30 pages; every page now loads a single clean Anton / Caveat / Great
+  Vibes / Inter preconnect + stylesheet.
+- Normalized the shared header brand across core, content, and blog pages so the
+  lockup is consistent site-wide.
+
