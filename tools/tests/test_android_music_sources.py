@@ -12,7 +12,28 @@ def test_sources_persist_as_exclusive_partition():
     assert 'if (sourceOf(song).equals(activeSourceId)) active.add(song)' in source
     assert 'sourceOf(s).equals(activeSourceId)' in source
     assert 'if (sourceOf(song).equals(activeSourceId)) available.add(song.id)' in source
-    assert 'if (id.equals(activeSourceId)) { activeSourceId = MusicSource.DEFAULT; queue.clear(); }' in source
+    # The Default Library is removable like any album: removing it sets the
+    # removal flag (its card stays gone) and, when it was loaded, the first
+    # remaining album takes over or the catalog stays empty.
+    assert 'if (!MusicSource.DEFAULT.equals(id) && !sources.containsKey(id))' in source
+    assert 'if (MusicSource.DEFAULT.equals(id)) defaultLibraryRemoved = true;' in source
+    assert 'root.put("defaultLibraryRemoved", defaultLibraryRemoved)' in source
+    assert 'root.optBoolean("defaultLibraryRemoved", false)' in source
+    assert 'sources.isEmpty()\n          ? MusicSource.DEFAULT\n          : sources.values().iterator().next().id;' in source
+    # The user's metadata cap raised the persisted library ceiling from 16 to 64 MiB.
+    assert 'if (encoded.length > 64 * 1024 * 1024)' in source
+
+
+def test_default_library_is_removable_from_imports_page():
+    source = (JAVA / 'MainActivity.java').read_text()
+    page = source.split('private void importsPage()', 1)[1].split('private void selectMainMenu', 1)[0]
+    # Every album card — including the Default Library — offers Remove.
+    assert 'boolean isDefault = source.sourceType == MusicSource.SourceType.DEFAULT;' in page
+    assert 'This removes every song in your Default Library from KANTA.' in page
+    controller = (JAVA / 'SessionController.java').read_text()
+    switch = controller.split('private void changeMusicSource(', 1)[1].split('void importMusicSource(', 1)[0]
+    assert 'MusicSource.DEFAULT.equals(id)) return' not in switch
+    assert 'Default Library removed.' in switch
 
 
 def test_imports_keep_filename_index_and_source_local_duplicates():

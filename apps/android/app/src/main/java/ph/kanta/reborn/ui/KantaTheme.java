@@ -30,7 +30,29 @@ public final class KantaTheme {
   public static final int SUCCESS = 0xFF36E394;
   public static final int WARNING = 0xFFF5C451;
   public static final int DANGER = 0xFFFF5277;
+  // Website identity ramp: Kanta wordmark pink, CTA gold, and the periwinkle body copy
+  // tone the public site uses on its night stage.
+  public static final int BRAND_PINK = 0xFFFF3D7F;
+  public static final int ACCENT_GOLD = 0xFFF7C968;
+  public static final int TEXT_PERIWINKLE = 0xFF9BA4D4;
   private KantaTheme() {}
+
+  /**
+   * Bold multi-color title painted across the measured text with the Kanta wordmark ramp
+   * (brand pink, CTA gold, stage cyan) — the website's heading identity for menu titles.
+   */
+  public static TextView gradientTitle(Context context, String text, float sizeSp) {
+    TextView tv = titleText(context, text, sizeSp);
+    float width = Math.max(1f, tv.getPaint().measureText(text));
+    android.graphics.Paint.FontMetrics metrics = tv.getPaint().getFontMetrics();
+    int height = Math.max(1, Math.round(metrics.descent - metrics.ascent));
+    tv.getPaint().setShader(new android.graphics.LinearGradient(
+        0, 0, width, height,
+        new int[] {BRAND_PINK, ACCENT_GOLD, PRIMARY_CYAN},
+        new float[] {0f, 0.5f, 1f},
+        android.graphics.Shader.TileMode.CLAMP));
+    return tv;
+  }
   public static Drawable stageBackground(Context context, boolean wide) {
     int artwork = wide ? R.drawable.kanta_stage_tv : R.drawable.kanta_stage_phone;
     Drawable image = context.getDrawable(artwork).mutate();

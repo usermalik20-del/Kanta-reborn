@@ -81,6 +81,8 @@ public final class SettingsStore {
   public static final String KEY_KEEP_SCREEN_ON = "display.keepScreenOn";
   public static final String KEY_OLED_SHIFT = "display.oledShift";
   public static final String KEY_SAFE_ZONE_PERCENT = "display.safeZonePercent";
+  // Stage search keypad mode: true = number keypad (default), false = letter rows.
+  public static final String KEY_KEYPAD_NUMBERS = "ui.keypad.numbers";
 
   // Group: interlude quick messages (custom, user order)
   public static final String KEY_INTERLUDE_QUICK_MESSAGES = "interlude.quickMessages";
@@ -304,6 +306,8 @@ public final class SettingsStore {
   }
   public boolean getKeepScreenOn() { return prefs.getBoolean(KEY_KEEP_SCREEN_ON, true); }
   public void setKeepScreenOn(boolean v) { prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, v).apply(); }
+  public boolean getKeypadNumbers() { return prefs.getBoolean(KEY_KEYPAD_NUMBERS, true); }
+  public void setKeypadNumbers(boolean v) { prefs.edit().putBoolean(KEY_KEYPAD_NUMBERS, v).apply(); }
   public boolean getOledShift() { return prefs.getBoolean(KEY_OLED_SHIFT, true); }
   public void setOledShift(boolean v) { prefs.edit().putBoolean(KEY_OLED_SHIFT, v).apply(); }
   public int getSafeZonePercent() {

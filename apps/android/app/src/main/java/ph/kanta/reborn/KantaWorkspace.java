@@ -44,7 +44,6 @@ public final class KantaWorkspace extends FrameLayout {
 
   public static final String ACCESSORY_QUEUE = "queue";
   public static final String ACCESSORY_VISUALS = "visuals";
-  public static final String ACCESSORY_MORE = "more";
 
   /** Pitch meter game accessory for pitch practice. */
   public static final String ACCESSORY_PITCH_GAME = "pitch_game";

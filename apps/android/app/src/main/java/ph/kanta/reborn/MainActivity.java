@@ -972,7 +972,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           : null);
       if ("More".equals(name)) {
         b.setContentDescription(getString(R.string.nav_menu));
-        b.setOnLongClickListener(v -> { showWorkspaceActions(v); return true; });
       }
       navigationButtons.put(name, b);
       b.setGravity(Gravity.CENTER);
@@ -1425,25 +1424,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   };
 
   /** The More tab is the canonical home for utility destinations. */
-  private void showWorkspaceActions(View anchor) {
-    if (anchor == null) return;
-    PopupMenu menu = new PopupMenu(this, anchor);
-    String[] labels = {"Search", "Queue", "Stage Visuals", "Controls", "Pitch", "Coach", "Menu"};
-    for (String label : labels) menu.getMenu().add(label);
-    menu.setOnMenuItemClickListener(item -> {
-      String label = String.valueOf(item.getTitle());
-      if ("Search".equals(label)) openStageSearch();
-      else if ("Queue".equals(label)) presentAccessory(KantaWorkspace.ACCESSORY_QUEUE);
-      else if ("Stage Visuals".equals(label)) presentAccessory(KantaWorkspace.ACCESSORY_VISUALS);
-      else if ("Controls".equals(label)) presentAccessory(KantaWorkspace.ACCESSORY_MORE);
-      else if ("Pitch".equals(label)) presentAccessory(KantaWorkspace.ACCESSORY_PITCH_GAME);
-      else if ("Coach".equals(label)) presentAccessory(KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT);
-      else selectMainMenu("More");
-      return true;
-    });
-    menu.show();
-  }
-
   private void presentAccessory(String accessoryId) {
     if (accessoryId == null) return;
     if (workspace != null && workspace.activeAccessory() != null) workspace.deactivateAccessory();
@@ -1485,44 +1465,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       item.addView(button("Remove", () -> session.remove(e.id)));
       target.addView(item);
     }
-  }
-
-  /** Controls accessory: pitch, voice, remote controls, diagnostics, and fullscreen. */
-  private void controlsAccessory(LinearLayout target) {
-    target.addView(
-        button("Pitch Settings", () -> {
-          dismissAccessory();
-          showPitchSettings();
-        }));
-    target.addView(
-        button("Pitch Practice", () -> {
-          dismissAccessory();
-          presentAccessory(KantaWorkspace.ACCESSORY_PITCH_GAME);
-        }));
-    target.addView(
-        button("Voice Coach", () -> {
-          dismissAccessory();
-          presentAccessory(KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT);
-        }));
-    target.addView(button(getString(R.string.browser_remote_title), () -> {
-      dismissAccessory();
-      openBrowserRemote();
-    }));
-    target.addView(
-        button("Diagnostics", () -> {
-          dismissAccessory();
-          diagnostics(false);
-        }));
-    target.addView(
-        button("App update", () -> {
-          dismissAccessory();
-          showUpdatePanel();
-        }));
-    target.addView(
-        button("Fullscreen stage", () -> {
-          dismissAccessory();
-          fullscreen();
-        }));
   }
 
   private void openAndroidCompanion() {
@@ -1723,9 +1665,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       queueAccessory(body);
     } else if (KantaWorkspace.ACCESSORY_VISUALS.equals(lowerUtilityAccessory)) {
       visualsScreen();
-    } else if (KantaWorkspace.ACCESSORY_MORE.equals(lowerUtilityAccessory)) {
-      body.addView(text("Controls", 18, ACCENT));
-      controlsAccessory(body);
     } else if (KantaWorkspace.ACCESSORY_PITCH_GAME.equals(lowerUtilityAccessory)) {
       body.addView(text("Pitch Practice", 18, ACCENT));
       body.addView(button("Start pitch practice", () -> stagePresenter.startPitchPractice()));
@@ -1862,7 +1801,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     Button folder = menuAction("+ Import Folder", R.drawable.kanta_submenu_folder_plus,
         () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
-            IMPORT_SOURCE_FOLDER));
+            IMPORT_SOURCE_FOLDER), true);
     folder.setTag("kanta.imports.folder");
     folder.setEnabled(session.canRemoveLibraryContent());
     actions.addView(folder);
@@ -1871,7 +1810,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
-            IMPORT_SOURCE_FILES));
+            IMPORT_SOURCE_FILES), true);
     files.setTag("kanta.imports.files");
     files.setEnabled(session.canRemoveLibraryContent());
     actions.addView(files);
@@ -1879,7 +1818,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
-            IMPORT_SOURCE_SHUBIDX));
+            IMPORT_SOURCE_SHUBIDX), true);
     shubidx.setTag("kanta.imports.shubidx");
     shubidx.setEnabled(session.canRemoveLibraryContent());
     actions.addView(shubidx);
@@ -1904,7 +1843,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       String type = source.sourceType == MusicSource.SourceType.DEFAULT ? "Default"
           : source.sourceType == MusicSource.SourceType.FOLDER ? "Folder" : "Individual";
       TextView badge = MenuSurface.detail(this, type + " · " + source.tracks.size() + " tracks");
-      badge.setTextColor(CYAN);
+      badge.setTextColor(KantaTheme.ACCENT_GOLD);
       card.addView(badge);
       Switch loaded = styleToggle("kanta.imports.loaded." + source.id, "Loaded", source.isActive,
           (view, checked) -> {
@@ -1961,10 +1900,18 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         if (source.tracks.size() > 100) card.addView(menuAction("View all tracks",
             R.drawable.kanta_menu_music_list, () -> showSourceTracks(source)));
       }
-      if (source.sourceType != MusicSource.SourceType.DEFAULT) {
+      {
+        boolean isDefault = source.sourceType == MusicSource.SourceType.DEFAULT;
+        StringBuilder removalMessage = new StringBuilder(isDefault
+            ? "This removes every song in your Default Library from KANTA. "
+            : "This removes all app copies in this album. ");
+        removalMessage.append("Original files are kept.");
+        if (source.isActive) removalMessage.append(session.musicSources().size() > 1
+            ? " The next album is loaded instead."
+            : " Your library will be empty until you import songs.");
         Button remove = menuAction("Remove album", R.drawable.kanta_submenu_folder_plus,
             () -> new AlertDialog.Builder(this).setTitle("Remove " + source.name + "?")
-                .setMessage("This removes all app copies in this album. Original files are kept. If loaded, Default Library will be loaded instead.")
+                .setMessage(removalMessage.toString())
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Remove", (dialog, which) -> session.deleteMusicSource(source.id)).show());
         remove.setTag("kanta.imports.remove." + source.id);
@@ -3646,6 +3593,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     options.addView(micLastScore);
 
     addEqualizerSection(options);
+    options.addView(KantaTheme.titleText(this, "Practice", 16));
+    options.addView(button("Start pitch practice",
+        () -> presentAccessory(KantaWorkspace.ACCESSORY_PITCH_GAME)));
+    options.addView(button("Start voice coach",
+        () -> presentAccessory(KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT)));
+    options.addView(button("Pitch settings", () -> showPitchSettings()));
+    options.addView(text(
+        "Pitch practice tunes your ear; the voice coach listens and guides your tone while you sing.",
+        13, KantaTheme.TEXT_SECONDARY));
     content.addView(options, new LinearLayout.LayoutParams(-1, -2));
   }
 
@@ -3884,6 +3840,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     homeScreen = new ph.kanta.reborn.ui.HomeScreen(
             this,
             new ph.kanta.reborn.ui.HomeScreen.Listener() {
+              @Override public boolean keypadNumbers() {
+                return new SettingsStore(MainActivity.this).getKeypadNumbers();
+              }
+
+              @Override public void onKeyModeChanged(boolean numbers) {
+                new SettingsStore(MainActivity.this).setKeypadNumbers(numbers);
+              }
+
               @Override public void onHome() {
                 selectMainMenu("Home");
               }
@@ -4181,6 +4145,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         R.drawable.kanta_menu_party_pads);
     addMenuRow(core, "voice-scoring", getString(R.string.menu_voice_scoring), getString(R.string.menu_voice_summary),
         R.drawable.kanta_menu_music_mic);
+    addMenuRow(core, "queue", "Up Next", "Reserve, order and remove the songs you will sing",
+        R.drawable.kanta_menu_queue);
+    addMenuRow(core, "display", "Fullscreen stage", "Present the stage on a TV or fill the room",
+        R.drawable.kanta_menu_fullscreen);
     addMenuRow(core, "settings", getString(R.string.menu_settings), getString(R.string.menu_settings_summary),
         R.drawable.kanta_menu_gear);
     LinearLayout remotes = MenuSurface.section(body, getString(R.string.menu_remotes));
@@ -4194,8 +4162,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private Button menuAction(String label, int icon, Runnable action) {
+    return menuAction(label, icon, action, false);
+  }
+
+  private Button menuAction(String label, int icon, Runnable action, boolean primary) {
     Button result = actionButton(label, icon, action);
-    MenuSurface.actionStyle(result, false);
+    MenuSurface.actionStyle(result, primary);
     return result;
   }
 

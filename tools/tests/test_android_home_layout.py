@@ -73,6 +73,13 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn('keyModeToggle.setTag("kanta.home.search.mode")', source)
         self.assertIn('searchPill.addView(keyModeToggle', source)
         self.assertIn('setKeyModeNumbers(!keyModeNumbers)', source)
+        # The Stage defaults to the number keypad, and the user's toggle is
+        # persisted so re-renders keep it (a true default, not a reset).
+        self.assertIn('setKeyModeNumbers(listener != null ? listener.keypadNumbers() : true)', source)
+        self.assertIn('listener.onKeyModeChanged(keyModeNumbers)', source)
+        settings = (JAVA / 'settings/SettingsStore.java').read_text()
+        self.assertIn('KEY_KEYPAD_NUMBERS = "ui.keypad.numbers"', settings)
+        self.assertIn('getBoolean(KEY_KEYPAD_NUMBERS, true)', settings)
         self.assertIn('digit.setVisibility(numbers ? VISIBLE : GONE)', keyboard)
         self.assertIn('letters.setVisibility(numbers ? GONE : VISIBLE)', keyboard)
         strings = ROOT / 'apps/android/app/src/main/res/values/inline_keyboard_strings.xml'

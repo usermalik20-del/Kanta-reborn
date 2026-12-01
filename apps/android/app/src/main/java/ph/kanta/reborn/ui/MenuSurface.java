@@ -18,6 +18,9 @@ import android.widget.TextView;
 import androidx.core.view.ViewCompat;
 import ph.kanta.reborn.R;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /** The inset KANTA surfaces used by Menu and its grouped destinations, not by Stage. */
 public final class MenuSurface {
   public static final int SECONDARY = KantaTheme.TEXT_SECONDARY;
@@ -54,23 +57,63 @@ public final class MenuSurface {
     return section(parent, title, 0);
   }
 
+  /**
+   * Foldable menu section: tapping the heading folds or unfolds the whole card so sections
+   * stop taking space while they are not in use. Sections open expanded, and a fold lasts
+   * for this app session only. Callers add their rows to the returned content container.
+   */
   public static LinearLayout section(LinearLayout parent, String title, int iconResource) {
     Context context = parent.getContext();
     LinearLayout card = column(context);
-    card.setBackground(shape(context, KantaTheme.SURFACE, 22, KantaTheme.BORDER));
+    card.setBackground(KantaTheme.edgeLitCard(context.getResources().getDisplayMetrics().density));
     int padding = dp(context, 16);
     card.setPadding(padding, padding, padding, padding);
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
     params.setMargins(dp(context, 14), 0, dp(context, 14), dp(context, 16));
     parent.addView(card, params);
     TextView heading = heading(context, title, 19, iconResource);
-    heading.setPadding(0, 0, 0, dp(context, 4));
-    card.addView(heading);
-    return card;
+    LinearLayout headingRow = new LinearLayout(context);
+    headingRow.setOrientation(LinearLayout.HORIZONTAL);
+    headingRow.setGravity(Gravity.CENTER_VERTICAL);
+    headingRow.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+    ImageView chevron = new ImageView(context);
+    chevron.setImageResource(R.drawable.kanta_submenu_next);
+    chevron.setColorFilter(KantaTheme.TEXT_SECONDARY);
+    chevron.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+    chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    headingRow.addView(chevron, new LinearLayout.LayoutParams(dp(context, 16), dp(context, 16)));
+    card.addView(headingRow);
+    LinearLayout content = column(context);
+    card.addView(content);
+    foldState(headingRow, content, chevron, context, title);
+    return content;
+  }
+
+  /** Sections the user has folded this session; a fold re-expands on the next launch. */
+  private static final Set<String> foldedSections = new HashSet<>();
+
+  private static void foldState(LinearLayout headingRow, LinearLayout content, ImageView chevron,
+      Context context, String title) {
+    String key = "kanta.fold." + title;
+    boolean folded = foldedSections.contains(key);
+    content.setVisibility(folded ? View.GONE : View.VISIBLE);
+    chevron.setRotation(folded ? 0f : 90f);
+    headingRow.setMinimumHeight(dp(context, 48));
+    headingRow.setClickable(true);
+    headingRow.setFocusable(true);
+    headingRow.setContentDescription((folded ? "Expand " : "Collapse ") + title);
+    headingRow.setOnClickListener(v -> {
+      boolean nowFolded = content.getVisibility() == View.VISIBLE;
+      if (nowFolded) foldedSections.add(key);
+      else foldedSections.remove(key);
+      content.setVisibility(nowFolded ? View.GONE : View.VISIBLE);
+      chevron.setRotation(nowFolded ? 0f : 90f);
+      headingRow.setContentDescription((nowFolded ? "Expand " : "Collapse ") + title);
+    });
   }
 
   public static TextView heading(Context context, String title, int sp, int iconResource) {
-    TextView heading = label(context, title, sp, KantaTheme.TEXT_PRIMARY, true);
+    TextView heading = KantaTheme.gradientTitle(context, title, sp);
     setLeadingIcon(heading, iconResource);
     heading.setCompoundDrawableTintList(ColorStateList.valueOf(ACCENT));
     ViewCompat.setAccessibilityHeading(heading, true);
@@ -78,7 +121,7 @@ public final class MenuSurface {
   }
 
   public static TextView detail(Context context, String text) {
-    TextView detail = label(context, text, 14, SECONDARY, false);
+    TextView detail = label(context, text, 14, KantaTheme.TEXT_PERIWINKLE, false);
     detail.setPadding(0, dp(context, 4), 0, dp(context, 8));
     return detail;
   }
@@ -102,7 +145,7 @@ public final class MenuSurface {
     LinearLayout labels = column(context);
     labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     labels.addView(label(context, title, 16, Color.WHITE, true));
-    labels.addView(label(context, detail, 13, SECONDARY, false));
+    labels.addView(label(context, detail, 13, KantaTheme.TEXT_PERIWINKLE, false));
     row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
     ImageView chevron = new ImageView(context);
     chevron.setImageResource(R.drawable.kanta_submenu_next);
@@ -193,8 +236,9 @@ public final class MenuSurface {
   }
 
   private static GradientDrawable primarySurface(Context context, int radius, int stroke) {
-    GradientDrawable drawable = KantaTheme.gradientDrawable(ACCENT, KantaTheme.PRIMARY_BLUE, radius,
-        context.getResources().getDisplayMetrics().density);
+    // The website's CTA: warm gold pill with dark text.
+    GradientDrawable drawable = KantaTheme.gradientDrawable(KantaTheme.ACCENT_GOLD, 0xFFF0B352,
+        radius, context.getResources().getDisplayMetrics().density);
     if (stroke != 0) drawable.setStroke(dp(context, 2), stroke);
     return drawable;
   }

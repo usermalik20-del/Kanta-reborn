@@ -89,6 +89,8 @@ final class LibraryRepository {
   private final Map<String, String> songFormats = new HashMap<>();
   private String activeSourceId = MusicSource.DEFAULT;
   private String importingSourceId = MusicSource.DEFAULT;
+  /** True once the user removed the Default Library; its card stays gone. */
+  private boolean defaultLibraryRemoved;
   private volatile List<MusicSource> sourceSnapshot = Collections.emptyList();
 
   private final ArrayList<SavedSet> sets = new ArrayList<>();
@@ -160,6 +162,7 @@ final class LibraryRepository {
         }
       }
       activeSourceId = root.optString("activeSourceId", MusicSource.DEFAULT);
+      defaultLibraryRemoved = root.optBoolean("defaultLibraryRemoved", false);
       if (!sources.containsKey(activeSourceId)) activeSourceId = MusicSource.DEFAULT;
       JSONArray rows = root.getJSONArray("songs");
       if (rows.length() > 150000) throw new IOException("Too many library rows");
@@ -294,8 +297,9 @@ final class LibraryRepository {
   private void refreshSources() {
     ArrayList<MusicSource> snapshot = new ArrayList<>();
     ArrayList<MusicSource> definitions = new ArrayList<>();
-    definitions.add(new MusicSource(MusicSource.DEFAULT, "Default Library",
-        MusicSource.SourceType.DEFAULT, Collections.emptyList(), false));
+    if (!defaultLibraryRemoved)
+      definitions.add(new MusicSource(MusicSource.DEFAULT, "Default Library",
+          MusicSource.SourceType.DEFAULT, Collections.emptyList(), false));
     definitions.addAll(sources.values());
     Map<String, ArrayList<Song>> partitions = new HashMap<>();
     for (Song song : songs)
@@ -351,8 +355,8 @@ final class LibraryRepository {
   }
 
   void deleteSource(String id) throws Exception {
-    if (MusicSource.DEFAULT.equals(id) || !sources.containsKey(id))
-      throw new IOException("Default Library cannot be removed.");
+    if (!MusicSource.DEFAULT.equals(id) && !sources.containsKey(id))
+      throw new IOException("That album is no longer available.");
     ArrayList<Song> before = new ArrayList<>(songs);
     ArrayList<SavedSet> setsBefore = new ArrayList<>(sets);
     List<ReservationQueue.Entry> queueBefore = new ArrayList<>(queue);
@@ -368,13 +372,20 @@ final class LibraryRepository {
       remaining.removeIf(removed::contains);
       sets.set(i, new SavedSet(set.id, set.name, remaining));
     }
+    boolean removedBefore = defaultLibraryRemoved;
     sources.remove(id);
-    if (id.equals(activeSourceId)) { activeSourceId = MusicSource.DEFAULT; queue.clear(); }
+    if (MusicSource.DEFAULT.equals(id)) defaultLibraryRemoved = true;
+    if (id.equals(activeSourceId)) {
+      queue.clear();
+      activeSourceId = sources.isEmpty()
+          ? MusicSource.DEFAULT
+          : sources.values().iterator().next().id;
+    }
     try { persist(); }
     catch (Exception failure) {
       songs.clear(); songs.addAll(before); sets.clear(); sets.addAll(setsBefore);
       queue = queueBefore; sources.clear(); sources.putAll(sourcesBefore);
-      activeSourceId = previous; throw failure;
+      activeSourceId = previous; defaultLibraryRemoved = removedBefore; throw failure;
     }
     for (Song song : before) if (removed.contains(song.id)) {
       songSources.remove(song.id); songFormats.remove(song.id);
@@ -1198,6 +1209,7 @@ final class LibraryRepository {
               .put("legacySourceNumber", s.legacySourceNumber));
     root.put("songs", rows);
     root.put("activeSourceId", activeSourceId);
+    root.put("defaultLibraryRemoved", defaultLibraryRemoved);
     JSONArray albums = new JSONArray();
     for (MusicSource source : sources.values())
       albums.put(new JSONObject().put("id", source.id).put("name", source.name)
@@ -1228,7 +1240,7 @@ final class LibraryRepository {
     try {
       out = state.startWrite();
       byte[] encoded = root.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-      if (encoded.length > 16 * 1024 * 1024)
+      if (encoded.length > 64 * 1024 * 1024)
         throw new IOException("Library metadata capacity reached");
       out.write(encoded);
       state.finishWrite(out);

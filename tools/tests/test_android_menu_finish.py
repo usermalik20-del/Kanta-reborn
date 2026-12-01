@@ -41,7 +41,8 @@ class MenuFinishTest(unittest.TestCase):
         menu = activity.split('private void moreGroup()', 1)[1].split('private void addMenuRow(', 1)[0]
         settings = activity.split('private void control()', 1)[1].split('private void queue()', 1)[0]
         presets = activity.split('private void mySet()', 1)[1].split('private void songbookExports(', 1)[0]
-        for item in ('stage-visual', 'intermission', 'party-pads', 'voice-scoring'):
+        for item in ('stage-visual', 'intermission', 'party-pads', 'voice-scoring',
+                     'queue', 'display'):
             self.assertEqual(1, menu.count(f'"{item}"'))
             self.assertNotIn(f'"{item}"', settings)
         for item in ('stage', 'visual', 'voice', 'scoring'):

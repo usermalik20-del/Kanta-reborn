@@ -24,6 +24,8 @@ public final class RuntimeChecks extends Instrumentation {
   private int checks;
   private MainActivity activity;
   private SessionController session;
+  /** Whether the media equalizer attached to the pre-transition song's session. */
+  private boolean eqAttachedBefore;
   private View persistentPrimaryStage;
   private int persistentStageOrientation = -1;
 
@@ -214,10 +216,10 @@ public final class RuntimeChecks extends Instrumentation {
           check(searchRow.getChildCount() == 3 && searchRow.getChildAt(0) == controls
               && searchRow.getChildAt(1) == searchPill && searchRow.getChildAt(2) == fullscreen,
               "Stage row must contain Controls, the search pill, then fullscreen");
-          // The toggle labels the mode it offers (IME convention): in the default
-          // letter mode it offers numbers, so its label is the digits label.
+          // The toggle labels the mode it offers (IME convention): the stage defaults to
+          // the number keypad, so the toggle offers the letter rows (the letters label).
           check(searchPill.getChildCount() == 3 && keyMode != null
-              && activity.getString(R.string.keyboard_keypad_digits_label)
+              && activity.getString(R.string.keyboard_keypad_letters_label)
                   .contentEquals(keyMode.getText()),
               "Search pill must host the editor, clear button and ABC/123 key mode toggle");
           int edge = Math.round(16 * density), margin = Math.round(12 * density);
@@ -1446,6 +1448,18 @@ public final class RuntimeChecks extends Instrumentation {
       check(
           state(() -> !session.microphone.enabled() && !session.monitor.enabled()),
           "Scoring opt-in implicitly enabled microphone or monitored output");
+      // Equalizer regression: pick a preset mid-song; the choice must survive the
+      // natural completion below instead of reverting to off on the next song.
+      runOnMainSync(() -> {
+        View vocal = activity.getWindow().getDecorView()
+            .findViewWithTag("kanta.settings.eq.preset.vocal-clarity");
+        check(vocal != null && vocal.isEnabled() && vocal.performClick(),
+            "Vocal clarity preset did not respond");
+        check(vocal.isSelected(), "Vocal clarity preset is not highlighted after selecting it");
+      });
+      check(state(() -> "vocal-clarity".equals(session.equalizer().preset())),
+          "Vocal clarity preset was not stored");
+      eqAttachedBefore = state(() -> session.equalizer().isAttached());
       AtomicReference<MelodyScoreSession> priorScore = new AtomicReference<>();
       runOnMainSync(() -> priorScore.set(session.score));
       runOnMainSync(() -> {
@@ -1552,6 +1566,22 @@ public final class RuntimeChecks extends Instrumentation {
       await(
           () -> session.playing && session.singer.equals("Score B") && session.scoreReady(),
           "Scoring completion did not advance the existing FIFO");
+      // The preset picked on the previous song must not revert to off after the
+      // natural completion, and the UI must still highlight it.
+      check(state(() -> "vocal-clarity".equals(session.equalizer().preset())),
+          "Equalizer preset reverted after the song transition");
+      runOnMainSync(() -> {
+        View vocal = activity.getWindow().getDecorView()
+            .findViewWithTag("kanta.settings.eq.preset.vocal-clarity");
+        check(vocal != null && vocal.isSelected(),
+            "Vocal clarity no longer highlighted after the song transition");
+      });
+      // Where the device exposed a media equalizer for the previous song, the effect
+      // must re-attach to the successor song's session (late binding is retried live).
+      if (eqAttachedBefore) {
+        await(() -> session.equalizer().isAttached(),
+            "Equalizer did not re-attach to the successor song's session");
+      }
       runOnMainSync(() -> scoreB.set(session.playbackIdentity));
       check(!scoreA.get().equals(scoreB.get()), "Repeated song reused scoring playback identity");
       await(

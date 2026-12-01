@@ -128,8 +128,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     ph.kanta.reborn.core.MusicSource target = null;
     for (ph.kanta.reborn.core.MusicSource source : musicSources())
       if (source.id.equals(id)) target = source;
-    if (target == null || (!remove && target.isActive)
-        || (remove && ph.kanta.reborn.core.MusicSource.DEFAULT.equals(id))) return;
+    if (target == null || !remove && target.isActive) return;
     boolean reset = !remove || target.isActive;
     if (remove) {
       for (Song track : target.tracks) {
@@ -150,7 +149,10 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       String result;
       try {
         if (remove) repository.deleteSource(id); else repository.activateSource(id);
-        result = remove ? "Folder removed." : "Library loaded. Reserve queue cleared.";
+        result = remove
+            ? (ph.kanta.reborn.core.MusicSource.DEFAULT.equals(id)
+                ? "Default Library removed." : "Folder removed.")
+            : "Library loaded. Reserve queue cleared.";
       } catch (Exception failure) {
         result = "Could not change the library. Try again.";
         // The in-memory queue was intentionally cleared; do not resurrect it on restart.
@@ -2830,7 +2832,9 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   /**
    * Attaches the equalizer to the backend's media session now, and keeps retrying while the
    * backend stays live: some devices only accept a session effect once audio is audible, which
-   * happens a moment after {@link PlaybackBackend#start()}.
+   * happens a moment after {@link PlaybackBackend#start()} — on the next song that delay can be
+   * tens of seconds, so the window runs nearly a minute instead of the six seconds that let
+   * the stored preset silently drop when the following song's session bound late.
    */
   private void scheduleEqualizerRetry(PlaybackBackend candidate) {
     main.removeCallbacks(equalizerRetry);
@@ -2861,7 +2865,9 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       equalizerRetryFor = null;
       return;
     }
-    if (++equalizerRetries >= 15) {
+    // ~48 s of 400 ms attempts: long enough for a late-binding session on the next song,
+    // short enough to stop hammering a device that has no media equalizer at all.
+    if (++equalizerRetries >= 120) {
       equalizerRetryFor = null;
       return;
     }

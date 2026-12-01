@@ -21,6 +21,10 @@ import android.widget.TextView;
 @android.annotation.SuppressLint("ViewConstructor")
 public class HomeScreen extends LinearLayout {
   public interface Listener {
+    /** Initial stage keypad mode: true = number keypad (the default), false = letter rows. */
+    default boolean keypadNumbers() { return true; }
+    /** The user toggled the stage keypad mode; persist it. */
+    default void onKeyModeChanged(boolean numbers) {}
     void onHome();
     void onSing();
     void onPerformance();
@@ -181,7 +185,10 @@ public class HomeScreen extends LinearLayout {
     keyModeToggle.setContentDescription(
         context.getString(R.string.keyboard_keypad_digits_description));
     keyModeToggle.setTag("kanta.home.search.mode");
-    keyModeToggle.setOnClickListener(v -> setKeyModeNumbers(!keyModeNumbers));
+    keyModeToggle.setOnClickListener(v -> {
+      setKeyModeNumbers(!keyModeNumbers);
+      if (listener != null) listener.onKeyModeChanged(keyModeNumbers);
+    });
     searchPill.addView(keyModeToggle, new LayoutParams(dp(40), -1));
     searchRow.addView(searchPill, searchParams);
     // Reopen expired results on an explicit tap/focus, never by replacing editor text.
@@ -295,7 +302,7 @@ public class HomeScreen extends LinearLayout {
     });
     keyboard.setTag("kanta.home.keyboard");
     addView(keyboard, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-    setKeyModeNumbers(false);
+    setKeyModeNumbers(listener != null ? listener.keypadNumbers() : true);
 
     searchInput.addTextChangedListener(new android.text.TextWatcher() {
       public void beforeTextChanged(CharSequence s, int a, int b, int c) {}

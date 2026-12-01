@@ -86,26 +86,29 @@ public final class CompactLandscapeChecks {
     View dock = stage.findViewWithTag("kanta.stage.search-dock");
     require(stage.getChildAt(0) == dock && stage.getChildAt(1) == lyrics
         && dock.getBackground() == null, "Results must dock above lyrics without an opaque panel");
-    View mode = portraitHome.findViewWithTag("kanta.home.search.mode");
-    require(mode != null && mode.performClick(), "Keypad mode toggle missing");
     View firstDigit = portraitHome.findViewWithTag("kanta.keyboard.digit.1");
     View sixthDigit = portraitHome.findViewWithTag("kanta.keyboard.digit.6");
     View q = portraitHome.findViewWithTag("kanta.keyboard.letter.q");
+    require(((View) firstDigit.getParent()).getVisibility() == View.VISIBLE
+        && ((View) q.getParent()).getVisibility() == View.GONE,
+        "The stage must default to the number keypad");
+    View mode = portraitHome.findViewWithTag("kanta.home.search.mode");
+    require(mode != null && mode.performClick(), "Keypad mode toggle missing");
     View portraitKeyboard = portraitHome.findViewWithTag("kanta.home.keyboard");
     for (int height : new int[] {410, 540}) {
       layout(portraitPane, 411, height);
-      require(firstDigit.getHeight() > 0 && sixthDigit.getHeight() > 0
-          && bottomIn(firstDigit, portraitPane) < bottomIn(sixthDigit, portraitPane)
-          && ((View) q.getParent()).getVisibility() == View.GONE,
-          "Number mode must show two ordered digit rows without QWERTY at " + height);
+      require(((View) q.getParent()).getVisibility() == View.VISIBLE && q.getHeight() > 0
+          && ((View) firstDigit.getParent()).getVisibility() == View.GONE,
+          "One toggle press must switch the keypad to letters at " + height);
       require(bottomIn(portraitKeyboard, portraitPane) <= portraitPane.getHeight()
-          || portraitPane.canScrollVertically(1), "Number keypad must remain reachable at " + height);
+          || portraitPane.canScrollVertically(1), "Letter keyboard must remain reachable at " + height);
     }
     mode.performClick();
     layout(portraitPane, 411, 540);
-    require(((View) q.getParent()).getVisibility() == View.VISIBLE && q.getHeight() > 0
-        && ((View) firstDigit.getParent()).getVisibility() == View.GONE,
-        "Returning to letters must hide digit rows");
+    require(firstDigit.getHeight() > 0 && sixthDigit.getHeight() > 0
+        && bottomIn(firstDigit, portraitPane) < bottomIn(sixthDigit, portraitPane)
+        && ((View) q.getParent()).getVisibility() == View.GONE,
+        "Returning to the keypad must show two ordered digit rows without QWERTY");
   }
 
   private static void requireTextTransport(HomeScreen screen, int width) {
