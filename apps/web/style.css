@@ -144,20 +144,14 @@ header.site-header, header {
   letter-spacing: 0.16em;
   white-space: nowrap;
 }
-.brand img, .brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  object-fit: cover;
+.brand-logo {
+  display: block;
+  width: auto;
+  height: 38px;
+  max-width: 160px;
+  filter: drop-shadow(0 2px 8px rgba(255, 61, 127, 0.35));
 }
-.brand-mark {
-  display: inline-grid;
-  place-items: center;
-  background: linear-gradient(135deg, var(--accent-violet), var(--accent-purple));
-  color: var(--accent-gold);
-  font-size: 1rem;
-  box-shadow: 0 3px 12px color-mix(in oklab, var(--accent-purple) 40%, transparent);
-}
+.brand-logo:hover { filter: drop-shadow(0 4px 16px rgba(255, 61, 127, 0.55)); }
 
 .header-actions {
   grid-area: actions;
