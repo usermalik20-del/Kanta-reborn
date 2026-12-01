@@ -1363,3 +1363,10 @@ A product-requested UX pass over the Stage and the Menu/Imports surfaces. Key ch
 - **Equalizer preset survival**: the media-equalizer re-attach retry window grew from ~6 s to ~48 s (120 × 400 ms), so a preset chosen on one song is applied to the next song's late-binding session instead of silently reverting to off. `RuntimeChecks` now selects Vocal clarity mid-song and asserts the preset and its highlight survive the natural song transition (plus re-attach where the device exposed an equalizer).
 - **Website look on Menu/Imports**: `MenuSurface` section titles render bold with the Kanta wordmark gradient (pink → gold → cyan), row subtitles use the site's periwinkle tone, section cards use the edge-lit card, primary actions (the three Imports CTAs, PDF add-book, dialog primary buttons) use the site's warm-gold CTA, and album track-count badges are gold. Tokens live in `KantaTheme` (`BRAND_PINK`, `ACCENT_GOLD`, `TEXT_PERIWINKLE`, `gradientTitle`).
 - New contract file `tools/tests/test_android_stage_ux_arc.py` pins all of the above; `test_android_music_sources.py`, `test_android_home_layout.py` and `test_android_menu_finish.py` were extended for the changed pins.
+
+## 2026-12-02 — CI realignment: keypad digits default and merged Menu rows
+
+Follow-up to the stage UX arc: the runtime gate caught two CI checks still pinning the pre-arc design, now realigned to the owner-approved design:
+- `CompactLandscapeChecks` asserted the old letters-first keypad default (and measured a GONE letter row's zero height in the tall-keyboard check); it now asserts the digit rows are visible by default and measures the visible digit row.
+- The `RuntimeChecks` menu walk listed "queue" as a forbidden redundant row; the merged-utility arc intentionally moved Queue (plus a new Fullscreen row) into the Menu, so the walk's required order now includes `queue` and `display` between Voice & Scoring and Settings.
+

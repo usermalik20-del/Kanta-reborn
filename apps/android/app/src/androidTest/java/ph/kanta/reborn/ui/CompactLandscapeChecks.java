@@ -47,9 +47,11 @@ public final class CompactLandscapeChecks {
       View digit = screen.findViewWithTag("kanta.keyboard.digit.1");
       View letter = screen.findViewWithTag("kanta.keyboard.letter.q");
       require(letter != null && digit != null, "Keypad mode keys missing at " + width);
-      require(((View) letter.getParent()).getVisibility() == View.VISIBLE && letter.getHeight() > 0
-          && ((View) digit.getParent()).getVisibility() == View.GONE,
-          "Only letter rows should be visible by default at " + width);
+      // The Stage defaults to the number keypad, so compact landscape opens
+      // with the digit rows, not QWERTY.
+      require(((View) digit.getParent()).getVisibility() == View.VISIBLE && digit.getHeight() > 0
+          && ((View) letter.getParent()).getVisibility() == View.GONE,
+          "Only digit rows should be visible by default at " + width);
       require(queue.getVisibility() == View.GONE,
           "Landscape Home must omit the duplicate queue card");
       require(keyboard.getBottom() <= pane.getHeight() || pane.canScrollVertically(1),
@@ -137,15 +139,17 @@ public final class CompactLandscapeChecks {
     tallHome.showSongLookup(new LinearLayout(tall));
     ScrollView tallPane = pane(tallHome, true);
     View tallKeyboard = tallHome.findViewWithTag("kanta.home.keyboard");
-    View letter = tallKeyboard.findViewWithTag("kanta.keyboard.letter.q");
+    // The Stage defaults to the number keypad, so the digit row is the
+    // visible regular row to measure (the GONE letter rows measure zero).
+    View digitRow = (View) tallKeyboard.findViewWithTag("kanta.keyboard.digit.1").getParent();
     layout(tallPane, 760, 540);
-    int regularRow = letter.getHeight();
+    int regularRow = digitRow.getHeight();
     int regularHeight = tallKeyboard.getHeight();
-    require(regularRow > dp(letter, 36) && tallKeyboard.getWidth() == dp(tallKeyboard, 500)
+    require(regularRow > dp(digitRow, 36) && tallKeyboard.getWidth() == dp(tallKeyboard, 500)
         && Math.abs(tallKeyboard.getLeft() * 2 + tallKeyboard.getWidth() - tallHome.getWidth()) <= 1,
         "Wide landscape keypad should be bounded and centered");
     layout(tallPane, 760, 740);
-    require(tallKeyboard.getHeight() == regularHeight && letter.getHeight() == regularRow,
+    require(tallKeyboard.getHeight() == regularHeight && digitRow.getHeight() == regularRow,
         "Docked landscape keypad stretched when height increased");
     layout(tallPane, 320, 540);
     require(tallKeyboard.getWidth() == tallHome.getWidth(),

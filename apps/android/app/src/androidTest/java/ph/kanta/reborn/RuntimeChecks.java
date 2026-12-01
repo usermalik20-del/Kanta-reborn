@@ -418,13 +418,15 @@ public final class RuntimeChecks extends Instrumentation {
       runOnMainSync(() -> {
         View decor = activity.getWindow().getDecorView();
         decor.findViewWithTag("kanta.nav.More").performClick();
+        // "queue" is no longer redundant: the merged utility arc moved the Queue
+        // and Fullscreen shortcuts into the Menu as first-class rows.
         for (String removed : new String[]{"sing-menu", "performance-menu", "experience-menu",
-            "find-song", "key-tempo", "queue", "background", "party", "stage", "visual", "voice", "scoring",
+            "find-song", "key-tempo", "background", "party", "stage", "visual", "voice", "scoring",
             "backup", "app-update", "legal", "help"}) {
           check(decor.findViewWithTag("kanta.group." + removed) == null, "Redundant Menu row: " + removed);
         }
         String[] ordered = {"my-songs", "import-pdf", "stage-visual", "intermission", "party-pads", "voice-scoring",
-            "settings", "browser-remote"};
+            "queue", "display", "settings", "browser-remote"};
         for (String action : ordered) checkIconTile(decor.findViewWithTag("kanta.group." + action), action);
         checkIconBack(decor.findViewWithTag("kanta.group.back"), "Menu");
       });
@@ -434,7 +436,7 @@ public final class RuntimeChecks extends Instrumentation {
         View decor = activity.getWindow().getDecorView();
         int lastTop = Integer.MIN_VALUE;
         for (String action : new String[]{"my-songs", "import-pdf", "stage-visual", "intermission", "party-pads", "voice-scoring",
-            "settings", "browser-remote"}) {
+            "queue", "display", "settings", "browser-remote"}) {
           int[] location = new int[2];
           decor.findViewWithTag("kanta.group." + action).getLocationInWindow(location);
           check(location[1] > lastTop, "Menu order is wrong at " + action);
