@@ -564,4 +564,9 @@ Updated website branding to match the Kanta app's visual identity:
 All gates pass: verify-website.py, branding, security (12), Vercel workflow (14).## 2026-12-01 — Website: fix malformed Google Fonts URL
 
 Fixed malformed Google Fonts preconnect URL caused by repeated sed commands creating duplicate family parameters. Corrected on all 16 core pages and 17 blog pages to:
-`<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600;700&family=Great+Vibes&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">`
+`<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600;700&family=Great+Vibes&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">`## 2026-12-01 — Website: actual Kanta app logo + Google Fonts fix
+
+- Replaced SVG logo with actual app logo: cropped circular WebP from 2070.jpg (`images/kanta-app-logo.webp`) used on header and footer across index.html, features.html, guide.html, android.html, ios-download.html.
+- Fixed malformed Google Fonts URL on all 33 pages: removed duplicate/broken preconnect/link tags; inserted single correct URL with Anton, Caveat, Great Vibes, Inter.
+- New asset: `images/kanta-app-logo.webp` (circular crop of owner-provided app logo, WebP compressed).
+All gates pass: verify-website.py, branding, security (12), Vercel workflow (14).
