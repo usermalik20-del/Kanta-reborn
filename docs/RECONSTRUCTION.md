@@ -1849,4 +1849,12 @@ Redesigned the KANTA public website to match the Android app's night-stage ident
 - `theme.js` meta theme-color updated to `#0b0e1d` / `#f5f2ea` to match the new palette.
 All gates pass: verify-website.py, branding, 12+14 security/Vercel tests, doc-sync (this commit includes the 5-doc set).## 2026-12-01 — Website static asset build fix
 
-Fixed Vercel static asset build to include `.webp` images and the new `images/` directory. `apps/web/server/build-static.mjs` now copies `.webp` files and the `images/` folder so the homepage app-preview gallery (`stage-code.webp`, `menu.webp`) loads correctly on the deployed site.
+Fixed Vercel static asset build to include `.webp` images and the new `images/` directory. `apps/web/server/build-static.mjs` now copies `.webp` files and the `images/` folder so the homepage app-preview gallery (`stage-code.webp`, `menu.webp`) loads correctly on the deployed site.## 2026-12-01 — Website branding update: Kanta app visual identity
+
+Updated website branding to match the Kanta app's visual identity:
+- New `images/kanta-logo.svg`: neon cursive "Kanta" wordmark (hot pink → cyan gradient), vintage microphone accent (purple gradient), "KARAOKE" tagline with per-letter neon colors (cyan/pink/gold).
+- Updated all 16 pages to use logo SVG with `brand-mark` class for gate compliance.
+- Added Great Vibes Google Font for cursive wordmark (preconnect on all pages).
+- Updated brand styling in `style.css` for SVG logo (height 38px, neon drop-shadow).
+- Files changed: `index.html`, `features.html`, `guide.html`, `android.html`, `ios-download.html`, `style.css`, new `images/kanta-logo.svg`.
+All gates pass: verify-website.py, branding, security (12), Vercel workflow (14).
