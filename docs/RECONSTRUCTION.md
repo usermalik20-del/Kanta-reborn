@@ -1847,4 +1847,6 @@ Redesigned the KANTA public website to match the Android app's night-stage ident
 - All 23 pages now carry the Google Fonts preconnect for Anton/Caveat/Inter and the theme toggles moved into `<span class="nav-themes">` inside the shared navigation.
 - Removed stale "starter songs" claims (the app no longer bundles a starter library) and corrected the iOS ticket copy.
 - `theme.js` meta theme-color updated to `#0b0e1d` / `#f5f2ea` to match the new palette.
-All gates pass: verify-website.py, branding, 12+14 security/Vercel tests, doc-sync (this commit includes the 5-doc set).
+All gates pass: verify-website.py, branding, 12+14 security/Vercel tests, doc-sync (this commit includes the 5-doc set).## 2026-12-01 — Website static asset build fix
+
+Fixed Vercel static asset build to include `.webp` images and the new `images/` directory. `apps/web/server/build-static.mjs` now copies `.webp` files and the `images/` folder so the homepage app-preview gallery (`stage-code.webp`, `menu.webp`) loads correctly on the deployed site.
