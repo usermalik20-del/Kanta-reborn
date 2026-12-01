@@ -1857,4 +1857,7 @@ Updated website branding to match the Kanta app's visual identity:
 - Added Great Vibes Google Font for cursive wordmark (preconnect on all pages).
 - Updated brand styling in `style.css` for SVG logo (height 38px, neon drop-shadow).
 - Files changed: `index.html`, `features.html`, `guide.html`, `android.html`, `ios-download.html`, `style.css`, new `images/kanta-logo.svg`.
-All gates pass: verify-website.py, branding, security (12), Vercel workflow (14).
+All gates pass: verify-website.py, branding, security (12), Vercel workflow (14).## 2026-12-01 — Website: fix malformed Google Fonts URL
+
+Fixed malformed Google Fonts preconnect URL caused by repeated sed commands creating duplicate family parameters. Corrected on all 16 core pages and 17 blog pages to:
+`<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600;700&family=Great+Vibes&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">`
