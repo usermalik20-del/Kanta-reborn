@@ -1040,6 +1040,7 @@ public final class CoreRegressionTests {
     karaokeMetaAndCharsetChecks();
     catalogMergeChecks();
     uniqueCodeChecks();
+    checks += ph.kanta.reborn.MusicSourceLifecycleRegressionTests.run(args[2]);
     scoringChecks(args[2]);
     pitchCorrectionChecks();
     ReservationQueue queue = new ReservationQueue();

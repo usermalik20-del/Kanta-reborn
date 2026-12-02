@@ -115,7 +115,7 @@ final class LibraryRepository {
       if (Math.max(
               state.getBaseFile().length(),
               new File(state.getBaseFile().getPath() + ".bak").length())
-          > 16 * 1024 * 1024) throw new IOException("Saved library is too large");
+          > 64 * 1024 * 1024) throw new IOException("Saved library is too large");
       JSONObject root =
           new JSONObject(new String(state.readFully(), java.nio.charset.StandardCharsets.UTF_8));
       if (root.getInt("version") != 1) throw new IOException("Unsupported library version");
@@ -377,9 +377,16 @@ final class LibraryRepository {
     if (MusicSource.DEFAULT.equals(id)) defaultLibraryRemoved = true;
     if (id.equals(activeSourceId)) {
       queue.clear();
-      activeSourceId = sources.isEmpty()
-          ? MusicSource.DEFAULT
-          : sources.values().iterator().next().id;
+      // Established behavior: removing an active album restores the Default
+      // Library. Only when the owner has removed the Default Library does the
+      // next remaining album take over — or the catalog stays empty.
+      if (!defaultLibraryRemoved) {
+        activeSourceId = MusicSource.DEFAULT;
+      } else if (!sources.isEmpty()) {
+        activeSourceId = sources.values().iterator().next().id;
+      } else {
+        activeSourceId = MusicSource.DEFAULT;
+      }
     }
     try { persist(); }
     catch (Exception failure) {

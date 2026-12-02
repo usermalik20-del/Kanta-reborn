@@ -33,14 +33,14 @@ jobs:
       GITHUB_TOKEN: ${{ github.token }}
       GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4 # v4
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: true
       - name: Package only the completed platform build
         run: python3 tools/prepare-platform-download.py
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4 # v4
         with:
           name: ${{ env.PLATFORM == 'android' && 'KANTA-Android-preview-download' || 'KANTA-iOS-personal-unsigned-download' }}
           path: verified-downloads/${{ env.PLATFORM }}/*

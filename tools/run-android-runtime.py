@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Run clean-install Android acceptance with bounded startup and retained diagnostics."""
+"""Run clean-install Android acceptance with bounded startup and retained diagnostics.
+
+By default this spins up a throwaway x86_64 emulator. Set
+KANTA_RUNTIME_TARGET=device to run the identical acceptance walk on an
+already-connected, unlocked phone (adb pair / wireless debugging) instead —
+useful to validate against a real device without the emulator boot overhead.
+"""
 from __future__ import annotations
 import os
 import ipaddress
@@ -15,6 +21,7 @@ def run(*args, **kwargs):
     return subprocess.run(list(map(str, args)), check=True, **kwargs)
 
 def main() -> int:
+    device_mode = "--device" in os.environ.get("KANTA_RUNTIME_TARGET", "emulator").lower()
     sdk = Path(os.environ["ANDROID_HOME"])
     adb = sdk / "platform-tools/adb"
     env = dict(os.environ)
@@ -22,33 +29,39 @@ def main() -> int:
     env["QT_QPA_PLATFORM"] = "offscreen"
     emulator = None
     try:
-        run(sdk / "cmdline-tools/latest/bin/sdkmanager", "platform-tools", "emulator",
-            "system-images;android-35;google_apis;x86_64", timeout=300)
-        run(sdk / "cmdline-tools/latest/bin/avdmanager", "create", "avd", "--force", "-n", "kanta-test",
-            "-k", "system-images;android-35;google_apis;x86_64", "--device", "pixel_6",
-            env=env, input="no\n", text=True, timeout=60)
-        run("sudo", "chmod", "666", "/dev/kvm", timeout=10)
-        # Ensure clean adb state
-        run(adb, "kill-server", timeout=10)
-        run(adb, "start-server", timeout=10)
-        with (ROOT / "emulator.log").open("wb") as log:
-            emulator = subprocess.Popen([str(sdk / "emulator/emulator"), "-avd", "kanta-test", "-no-window",
-                "-no-audio", "-no-snapshot", "-no-boot-anim", "-gpu", "swiftshader", "-accel", "on",
-                "-cores", "2", "-memory", "2048", "-camera-front", "emulated", "-camera-back", "emulated"], env=env, stdout=log, stderr=subprocess.STDOUT)
-            deadline = time.monotonic() + 600  # 10 minutes for emulator boot
-            booted = False
-            while time.monotonic() < deadline:
-                if emulator.poll() is not None: raise RuntimeError(f"Emulator exited before boot ({emulator.returncode})")
-                try:
-                    state = subprocess.run([str(adb), "shell", "getprop", "sys.boot_completed"],
-                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=8)
-                    if state.returncode == 0 and state.stdout.strip() == "1": booted = True; break
-                except subprocess.TimeoutExpired: pass
-                time.sleep(2)
-            if not booted: raise RuntimeError("Emulator did not boot within ten minutes")
-        # Wait a bit more for system to settle
-        time.sleep(10)
-        run(adb, "shell", "svc", "wifi", "enable", timeout=15)
+        if not device_mode:
+            run(sdk / "cmdline-tools/latest/bin/sdkmanager", "platform-tools", "emulator",
+                "system-images;android-35;google_apis;x86_64", timeout=300)
+            run(sdk / "cmdline-tools/latest/bin/avdmanager", "create", "avd", "--force", "-n", "kanta-test",
+                "-k", "system-images;android-35;google_apis;x86_64", "--device", "pixel_6",
+                env=env, input="no\n", text=True, timeout=60)
+            run("sudo", "chmod", "666", "/dev/kvm", timeout=10)
+            with (ROOT / "emulator.log").open("wb") as log:
+                emulator = subprocess.Popen([str(sdk / "emulator/emulator"), "-avd", "kanta-test", "-no-window",
+                    "-no-audio", "-no-snapshot", "-no-boot-anim", "-gpu", "swiftshader", "-accel", "on",
+                    "-cores", "2", "-memory", "2048", "-camera-front", "emulated", "-camera-back", "emulated"], env=env, stdout=log, stderr=subprocess.STDOUT)
+                deadline = time.monotonic() + 600  # 10 minutes for emulator boot
+                booted = False
+                while time.monotonic() < deadline:
+                    if emulator.poll() is not None: raise RuntimeError(f"Emulator exited before boot ({emulator.returncode})")
+                    try:
+                        state = subprocess.run([str(adb), "shell", "getprop", "sys.boot_completed"],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=8)
+                        if state.returncode == 0 and state.stdout.strip() == "1": booted = True; break
+                    except subprocess.TimeoutExpired: pass
+                    time.sleep(2)
+                if not booted: raise RuntimeError("Emulator did not boot within ten minutes")
+            time.sleep(10)
+            run(adb, "shell", "svc", "wifi", "enable", timeout=15)
+        else:
+            # Device mode: run the identical acceptance walk on an already-connected,
+            # already-unlocked phone (adb pair / wireless debugging). The install step
+            # below is a clean reinstall, matching the emulator flow.
+            state = subprocess.run([str(adb), "shell", "getprop", "sys.boot_completed"],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=8)
+            if state.returncode != 0 or state.stdout.strip() != "1":
+                raise RuntimeError("Connected device is not booted (unlock it and re-run)")
+            run(adb, "shell", "wm", "dismiss-keyboard", timeout=10)
 
         private_ranges = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
         network_ok = False
@@ -75,7 +88,7 @@ def main() -> int:
             time.sleep(2)
             run(adb, "shell", "svc", "wifi", "enable", timeout=15)
         if not network_ok:
-            raise RuntimeError(f"Emulator has no private IPv4 after Wi-Fi enable after retries")
+            raise RuntimeError("No private IPv4 available after Wi-Fi retries (emulator or device)")
         run(adb, "shell", "input", "keyevent", "82", timeout=15)
         run(adb, "install", ROOT / "apps/android/app/build/outputs/apk/debug/app-debug.apk", timeout=60)
         run(adb, "install", ROOT / "apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk", timeout=60)

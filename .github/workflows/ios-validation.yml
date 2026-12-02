@@ -37,7 +37,7 @@ jobs:
       run:
         working-directory: apps/ios
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4 # v4
         with:
           fetch-depth: 0
       - name: Enforce documentation synchronization before release
@@ -50,7 +50,7 @@ jobs:
           base="${DOC_SYNC_BASE:-$(git rev-parse "${DOC_SYNC_HEAD}^")}"
           python3 tools/check-documentation-sync.py "$base" "$DOC_SYNC_HEAD"
 
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+      - uses: actions/setup-java@v5 # v4
         with:
           distribution: temurin
           java-version: '17'
@@ -78,7 +78,7 @@ jobs:
           set -o pipefail
           date +%s > swift-tests-start.txt
           swift test --skip-build --no-parallel 2>&1 | tee swift-test-results.log
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4 # v4
         if: always()
         with:
           name: ios-package-diagnostics
@@ -96,7 +96,7 @@ jobs:
       - name: Collect package crash reports
         if: always()
         run: python3 ../../tools/collect-swift-test-crashes.py
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4 # v4
         if: always()
         with:
           name: ios-reconstruction-diagnostics

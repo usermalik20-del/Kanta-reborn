@@ -47,7 +47,7 @@ jobs:
       run:
         working-directory: apps/ios
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -76,7 +76,7 @@ jobs:
         run: python3 ../../tools/capture-ios-runtime.py --device iphone
       - name: Preserve compact iPhone presentation diagnostics
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@v4 # v4
         with:
           name: ios-iphone-presentation-diagnostics
           path: |
@@ -87,7 +87,7 @@ jobs:
             apps/ios/runtime-captures/iphone-screenshots/**/*.txt
           if-no-files-found: ignore
           retention-days: 7
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4 # v4
         if: always()
         with:
           name: ios-iphone-runtime-evidence
@@ -107,7 +107,7 @@ jobs:
       run:
         working-directory: apps/ios
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v4 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -136,7 +136,7 @@ jobs:
         run: python3 ../../tools/capture-ios-runtime.py --device ipad
       - name: Preserve compact iPad presentation diagnostics
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@v4 # v4
         with:
           name: ios-ipad-presentation-diagnostics
           path: |
@@ -147,7 +147,7 @@ jobs:
             apps/ios/runtime-captures/ipad-screenshots/**/*.txt
           if-no-files-found: ignore
           retention-days: 7
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@v4 # v4
         if: always()
         with:
           name: ios-ipad-runtime-evidence
