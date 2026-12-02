@@ -1,3 +1,7 @@
+## 2026-11-30 — Android empty-album cleanup after rejected imports
+
+`LibraryRepository.importSource` previously removed a new source only when the batch threw. Per-file decode failures are accumulated in `ImportBatchResult`, so a folder containing only malformed files returned normally and persisted an empty album card. The import path now checks whether the new source owns any song rows after a completed batch; it removes and persists the source when none were accepted. Partial success keeps the album, while cancellation/exception rollback and an existing empty Individual Imports album remain unchanged. `MusicSourceChecks` covers the all-rejected and mixed valid/invalid cases. Exact-head CI is pending.
+
 ## Android preview website content
 
 Removed storefront claims for Android starters, bundled SoundFonts and the old header control deck. Documented the current Imports, Stage, SoundFonts, Songbook, Voice & Scoring and Browser Remote paths.

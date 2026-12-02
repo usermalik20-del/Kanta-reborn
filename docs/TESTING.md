@@ -1,3 +1,7 @@
+## 2026-11-30 — All-rejected folder imports do not leave empty albums
+
+The emulator `MusicSourceChecks` now feeds the malformed `Damaged.kar` provider fixture to a newly created folder source and verifies that the failed file is reported without leaving an album, both before and after repository reload. A mixed valid/invalid batch must retain the source and its accepted track. `tools/tests/test_android_music_sources.py` pins the cleanup path. Exact-head Android build, lint, core regressions and emulator runtime acceptance are pending; no local Android runtime was executed.
+
 ## Android preview website content
 
 Check Android copy against the linked release source. The site verification suite covers page and link contracts; Android runtime acceptance is documented separately by the Android download’s validation run.
