@@ -43,6 +43,74 @@ public final class LyricWordAnimation {
   }
 
   /**
+   * The inactive slot receives the next upcoming line this far into the active
+   * line (80%: the finished line stays visible until the singer is nearly done).
+   */
+  public static final float PRE_SWAP_PROGRESS = 0.8f;
+  /** ...or this long before the next line's start timestamp, whichever comes first. */
+  public static final long PRE_SWAP_LEAD_MS = 2000L;
+
+  /** Fixed two-slot (ping-pong) assignment for one rendered frame. */
+  public static final class PingPongSlots {
+    /** Line index in the top slot, -1 when the slot is empty. */
+    public int topIndex;
+    /** Line index in the bottom slot, -1 when the slot is empty. */
+    public int bottomIndex;
+    /** Line currently being sung, -1 before the first cue (lead-in). */
+    public int activeIndex;
+  }
+
+  /**
+   * Classic two-line karaoke assignment: even lines always occupy the top slot,
+   * odd lines the bottom slot. The sung line owns one slot; the other slot keeps
+   * the just-finished line and is pre-swapped to the next upcoming line only
+   * when the sung line is nearly finished ({@link #PRE_SWAP_PROGRESS} or
+   * {@link #PRE_SWAP_LEAD_MS} before the next cue), so at a line boundary the
+   * text on screen never changes - only which slot is lit. Before the first
+   * cue, line 0 and line 1 are preloaded dim so the singer can read ahead.
+   *
+   * @param cueStartMs each cue's start timestamp in the lyric clock
+   * @param activeIndex result of the caller's current-cue search (-1 pre-cue)
+   * @param positionMs playback position in the same clock
+   */
+  public static PingPongSlots pingPong(int[] cueStartMs, int activeIndex, long positionMs) {
+    PingPongSlots slots = new PingPongSlots();
+    slots.activeIndex = activeIndex;
+    int n = cueStartMs == null ? 0 : cueStartMs.length;
+    if (n == 0) return slots;
+    if (activeIndex < 0) {
+      // Lead-in: preload the first pair dim; no line is singing yet.
+      slots.topIndex = 0;
+      slots.bottomIndex = n > 1 ? 1 : -1;
+      return slots;
+    }
+    int active = Math.min(activeIndex, n - 1);
+    int next = active + 1 < n ? active + 1 : -1;
+    int finished = active - 1;
+    boolean preSwap = next >= 0 && nearlyFinished(cueStartMs, active, next, positionMs);
+    if (active % 2 == 0) {
+      // Even line sings in the top slot; the bottom slot holds the finished
+      // line until the pre-swap, then the next upcoming line.
+      slots.topIndex = active;
+      slots.bottomIndex =
+          preSwap ? next : (finished >= 0 ? finished : next);
+    } else {
+      slots.bottomIndex = active;
+      slots.topIndex = preSwap ? next : finished;
+    }
+    return slots;
+  }
+
+  /** True once the active line is close enough to its end to preload the next line. */
+  private static boolean nearlyFinished(int[] start, int active, int next, long positionMs) {
+    long lineStart = start[active];
+    long nextStart = start[next];
+    long span = Math.max(1L, nextStart - lineStart);
+    if ((positionMs - lineStart) >= (long) (span * PRE_SWAP_PROGRESS)) return true;
+    return nextStart - positionMs <= PRE_SWAP_LEAD_MS;
+  }
+
+  /**
    * Character range of the fragment currently being sung, as {start, endExclusive}.
    * Returns an empty range when there is no fragment at or before the position.
    */

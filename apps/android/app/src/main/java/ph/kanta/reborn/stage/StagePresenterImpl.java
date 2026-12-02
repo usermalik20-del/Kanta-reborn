@@ -418,7 +418,14 @@ public final class StagePresenterImpl extends FrameLayout
           scoreOverlay.show(result, celebrationMillis, () -> {
             // Score dismissed - the celebration has its own bounded duration.
             celebration.cancel();
+            // The card is gone: hand the stage back to the standby surface if
+            // nothing else owns it (bind keeps it hidden while a song is up).
+            presenceOverlay.bind(session.currentSong());
           });
+          // While the score card owns the stage center, the standby prompt must
+          // not share it: the 00000 code prompt and the score number rendered
+          // over each other (and the page showed two Dismiss controls).
+          presenceOverlay.setVisibility(GONE);
         };
     handler.postDelayed(pendingReveal, ScoreRevealPlan.DRUMROLL_MILLIS);
   }
@@ -712,6 +719,9 @@ public final class StagePresenterImpl extends FrameLayout
     Song current = session.currentSong();
     boolean standby = current == null && !session.isPlaying();
     presenceOverlay.bind(standby ? null : current);
+    // A 100 ms session refresh can run throughout the score card's lifetime.
+    // Its standby projection must not bring the 00000 prompt back over the card.
+    if (scoreOverlay.getVisibility() == VISIBLE) presenceOverlay.setVisibility(GONE);
     lyricStage.setStandby(standby);
     // While the reserved song waits for its first cue, the standby interlude owns the
     // primary line; animated interludes keep their text line in the embedded panel.

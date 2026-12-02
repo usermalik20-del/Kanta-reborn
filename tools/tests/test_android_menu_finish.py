@@ -42,9 +42,11 @@ class MenuFinishTest(unittest.TestCase):
         settings = activity.split('private void control()', 1)[1].split('private void queue()', 1)[0]
         presets = activity.split('private void mySet()', 1)[1].split('private void songbookExports(', 1)[0]
         for item in ('stage-visual', 'intermission', 'party-pads', 'voice-scoring',
-                     'queue', 'display'):
+                     'display'):
             self.assertEqual(1, menu.count(f'"{item}"'))
             self.assertNotIn(f'"{item}"', settings)
+        for moved in ('queue', 'import-pdf'):
+            self.assertNotIn(f'"{moved}"', menu)
         for item in ('stage', 'visual', 'voice', 'scoring'):
             self.assertNotIn(f'"{item}"', menu)
         for removed in ('kanta.voice.settings', 'kanta.settings.intermission', 'menu_visuals_summary'):

@@ -68,7 +68,7 @@ def test_switch_invalidates_playback_and_blocks_stale_reservations():
 
 def test_imports_dock_and_picker_contract():
     source = (JAVA / 'MainActivity.java').read_text()
-    assert 'new String[] {"Home", "Imports", "More"}' in source
+    assert 'new String[] {"Home", "Imports", PDF_SONGBOOKS, "Queue", "More"}' in source
     assert 'case "Imports":\n        importsPage();' in source
     assert 'R.string.nav_imports' in source
     for tag in ['kanta.imports.page', 'kanta.imports.folder', 'kanta.imports.files',
@@ -91,7 +91,7 @@ def test_runtime_gate_covers_source_lifecycle():
     tests = ROOT / 'apps/android/app/src/androidTest/java/ph/kanta/reborn'
     runtime = (tests / 'RuntimeChecks.java').read_text()
     assert 'MusicSourceChecks.run(getTargetContext())' in runtime
-    assert 'new String[] {"Home", "Imports", "More"}' in runtime
+    assert 'new String[] {"Home", "Imports", "PDF Songbooks", "Queue", "More"}' in runtime
     checks = (tests / 'MusicSourceChecks.java').read_text()
     for operation in ['repository.load()', 'repository.activateSource(folder.id)',
                       'repository.deleteSource(folder.id)', 'repository.deleteSong(',

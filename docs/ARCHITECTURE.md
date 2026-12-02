@@ -2237,3 +2237,9 @@ The 2026-12-02 red run (46771454704) exposed a real design conflict my change ha
 
 To stop this class of failure reaching CI: the emulator `MusicSourceChecks` lifecycle scenario is now ported to the host-side `coreRegression` JVM task (`MusicSourceLifecycleRegressionTests` under `src/hosttest/`, with `android.*` shims that are never packaged in the APK), so source-lifecycle regressions run in a local build before push. `run-android-runtime.py` gains a `KANTA_RUNTIME_TARGET=device` mode to run the identical acceptance walk on a connected phone. GitHub Actions pinned to Node 20 majors were updated (checkout v4, setup-java v5, setup-node v4, upload-artifact v4).
 
+
+## 2026-12-02 — Alternating lyric slots and direct dock destinations (local candidate)
+
+`LyricWordAnimation.pingPong` assigns even cues to the top lyric slot and odd cues to the bottom in both `LyricStage` and the embedded `StageView`. The inactive slot holds the finished cue until the next cue is near (80% of the active interval or 2 seconds before the next start); it then preloads the next cue, leaving both row positions unchanged across the handoff. The interlude retains its separate single-message rendering. `StageLyricLayout` supports a wipe independently on either slot. The score card hides the standby presence until dismissal; Interlude image/video controls appear beside the message, ahead of the longer styling options.
+
+`MainActivity`'s persistent bottom dock now routes Stage, Imports, K-Book (`PDF_SONGBOOKS`), Up Next (`Queue`), and Menu; the Menu's PDF and queue rows were removed. Dock navigation clears the current history and remembers the Menu route when leaving it. The PDF reader and queue retain their existing content/state owners and direct Stage shortcuts; no duplicate dock or playback owner was introduced. Source contracts and host tests passed locally; emulator/physical-device layout and interactions still need acceptance.

@@ -177,7 +177,9 @@ public final class MenuSurface {
 
   public static void actionStyle(Button button, boolean primary) {
     Context context = button.getContext();
-    int radius = primary ? 26 : 12;
+    // 26dp made tall stacked CTAs into fused pill blobs (radius > half the
+    // button height on dense displays); 14dp keeps a clean rounded rectangle.
+    int radius = primary ? 14 : 12;
     GradientDrawable normal = primary ? primarySurface(context, radius, 0)
         : shape(context, KantaTheme.SURFACE_ELEVATED, radius, KantaTheme.BORDER);
     StateListDrawable states = new StateListDrawable();

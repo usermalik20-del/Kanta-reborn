@@ -33,6 +33,9 @@ final class StageView extends View {
   private float cachedSize;
   private int cachedColor = -1, cachedUpcomingColor = -1;
   private String cachedAlign = "center";
+  private boolean cachedInterlude;
+  private List<MidiLyrics.Cue> startsSource;
+  private int[] cachedStarts = new int[0];
   private boolean externalMedia;
   private boolean fullscreenMode;
   private static final long LINE_FADE_MS = 450;
@@ -167,13 +170,28 @@ final class StageView extends View {
       // is clear where the first sung line lands.
       float interludeAlpha = interlude ? interludeFadeAlpha() : 1f;
       boolean interludeVisible = interlude && interludeAlpha > 0f;
-      String current = session.current == null ? "Your music. Your stage." : cue != null ? cue.line
-          : session.lyrics.isEmpty() ? session.current.title
-          : (interludeVisible ? session.resolvedInterludeText() : "");
-      MidiLyrics.Cue nextCue = cue != null && index + 1 < session.lyrics.size()
-          ? session.lyrics.get(index + 1) : null;
+      // Ping-pong slots mirror the main stage: even lines own the top row, odd
+      // lines the bottom row, the lit slot follows the sung line, and the dim
+      // slot is pre-swapped to the upcoming line right before it is needed.
+      // Before the first cue the first pair is preloaded dim so the singer can
+      // read ahead immediately.
+      LyricWordAnimation.PingPongSlots slots =
+          session.current == null || session.lyrics.isEmpty() || interludeVisible
+              ? null
+              : LyricWordAnimation.pingPong(lyricStarts(session.lyrics), index, position);
+      boolean topActive = slots != null && index >= 0 && slots.topIndex == index;
+      boolean bottomActive = slots != null && index >= 0 && slots.bottomIndex == index;
+      String current = session.current == null ? "Your music. Your stage."
+          : interludeVisible ? session.resolvedInterludeText()
+          : slots != null ? slotLine(slots.topIndex)
+          : (cue != null ? cue.line : session.current.title);
+      MidiLyrics.Cue bottomCue = slots != null && slots.bottomIndex >= 0
+          ? session.lyrics.get(slots.bottomIndex) : null;
       String next = session.current == null ? "Reserve your next song in CONTROL"
-          : nextCue == null ? "" : nextCue.line;
+          : interludeVisible ? ""
+          : slots != null ? slotLine(slots.bottomIndex)
+          : (cue != null && index + 1 < session.lyrics.size()
+              ? session.lyrics.get(index + 1).line : "");
       float font = StageLyricLayout.preferredSize(
           getResources(), Math.max(0, getWidth() - 2 * safeInset), true)
           * session.lyricScale;
@@ -193,7 +211,7 @@ final class StageView extends View {
       int upcomingColor = argb(
           (int) Math.round(session.lyricUpcomingOpacity() * 255), 0xB9, 0xD8, 0xE8);
       String upcomingLine = showUpcoming ? next : "";
-      boolean echo = nextCue != null && nextCue.echo;
+      boolean echo = bottomCue != null && bottomCue.echo;
       int width = getWidth() - dp(36) - 2 * safeInset;
       int padding = Math.min(dp(18), lyricHeight / 10);
       int height = lyricHeight - 2 * padding;
@@ -202,9 +220,11 @@ final class StageView extends View {
             || echo != cachedEcho || width != cachedWidth || height != cachedHeight
             || font != cachedSize || lineColor != cachedColor
             || upcomingColor != cachedUpcomingColor || !align.equals(cachedAlign)) {
-          // Fixed rows: when the sung line changes, the previous pair dissolves in
-          // place while the new pair fades in at the same anchor.
-          if (visibleLyrics != null && !current.equals(cachedCurrent)
+          // Fixed slots: the ghost crossfade only covers the real handoff when
+          // the standby interlude steps down. Normal line advances swap lit
+          // slots with no text change (the incoming line was preloaded), and
+          // the pre-swap rewrites only the dim slot, so neither fades.
+          if (visibleLyrics != null && interludeVisible != cachedInterlude
               && !cachedCurrent.isEmpty()) {
             ghostLyrics = visibleLyrics;
             ghostX = lastX;
@@ -220,6 +240,7 @@ final class StageView extends View {
             fadeMs = remaining <= 0 ? 80L : Math.min(LINE_FADE_MS, Math.max(80L, remaining * 3 / 5));
             fadeStartMs = SystemClock.elapsedRealtime();
           }
+          cachedInterlude = interludeVisible;
           cachedCurrent = current;
           cachedNext = upcomingLine;
           cachedEcho = echo;
@@ -230,18 +251,27 @@ final class StageView extends View {
           cachedUpcomingColor = upcomingColor;
           cachedAlign = align;
           lyricPaint.setTextSize(font);
-          lyricPaint.setColor(lineColor);
           applyOutline(lyricPaint, session.lyricOutline());
           TextPaint preview = new TextPaint(lyricPaint);
-          // The next line renders at the same size as the sung line so the two-line
-          // block keeps a stable height: a sung line never grows and the rows never
-          // jump as the active cue advances.
+          // Both slots render at the same size as the sung line so the two-line
+          // block keeps a stable height: a sung line never grows and the rows
+          // never jump as the active cue advances.
           preview.setTextSize(font);
-          preview.setColor(echo ? 0x55FFFFFF : upcomingColor);
           Layout.Alignment la = "left".equals(align)
               ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER;
           visibleLyrics = StageLyricLayout.fit(current, lyricPaint, upcomingLine, preview,
               width, height, dp(12), dp(18), la);
+        }
+        // The lit slot follows the sung line. Colors are applied per frame (the
+        // layouts keep the same paint references), so a slot swap never rebuilds
+        // the text and the rows stay perfectly still.
+        if (visibleLyrics != null) {
+          visibleLyrics.current.getPaint().setColor(
+              topActive || interludeVisible ? lineColor : upcomingColor);
+          if (visibleLyrics.next != null) {
+            visibleLyrics.next.getPaint().setColor(bottomActive ? lineColor
+                : (echo ? 0x55FFFFFF : upcomingColor));
+          }
         }
         float x = (w - width) / 2f;
         if (interludeVisible && "side".equals(session.interludeImagePlacement())
@@ -324,10 +354,17 @@ final class StageView extends View {
         } else {
           withAlpha(canvas, fadeIn,
               () -> visibleLyrics.draw(canvas, drawX, drawTop,
-                  LyricWordAnimation.highlightedCharacters(cue, position),
+                  topActive ? LyricWordAnimation.highlightedCharacters(cue, position) : 0f,
+                  bottomActive ? LyricWordAnimation.highlightedCharacters(cue, position) : 0f,
                   highlightColor(lineColor)));
         }
-        if (cue != null) drawPitchWave(canvas, visibleLyrics.current, x, blockTop, cue, position);
+        if (cue != null) {
+          // The pitch wave follows the sung slot, wherever it sits.
+          StaticLayout activeLayout = bottomActive ? visibleLyrics.next : visibleLyrics.current;
+          float activeTop = bottomActive && visibleLyrics.next != null
+              ? blockTop + visibleLyrics.current.getHeight() + visibleLyrics.gap : blockTop;
+          drawPitchWave(canvas, activeLayout, x, activeTop, cue, position);
+        }
         if (interludeVisible && session.interludeShowVisualizer())
           drawVisualizerBars(canvas, w, h, t);
         if ((ghostLyrics != null || (interlude && session.countdownRemainingMs() >= 0))
@@ -582,6 +619,26 @@ final class StageView extends View {
     paint.setStyle(Paint.Style.FILL);
     paint.setColor(0xE676E4FF);
     for (int d = 0; d < seconds; d++) canvas.drawCircle(x0 + d * gapX, y0, dp(5), paint);
+  }
+
+  /** The slot line for a ping-pong index (-1 or out of range renders empty). */
+  private String slotLine(int index) {
+    if (index < 0 || index >= session.lyrics.size()) return "";
+    String line = session.lyrics.get(index).line;
+    return session.lyricAllCaps() ? oneToOneUpper(line) : line;
+  }
+
+  /** Cue start timestamps in the lyric clock, cached against the cue list. */
+  private int[] lyricStarts(List<MidiLyrics.Cue> lyrics) {
+    if (lyrics != startsSource) {
+      startsSource = lyrics;
+      cachedStarts = new int[lyrics.size()];
+      for (int i = 0; i < lyrics.size(); i++) {
+        cachedStarts[i] = (int) Math.max(0L, Math.min(Integer.MAX_VALUE,
+            lyrics.get(i).milliseconds));
+      }
+    }
+    return cachedStarts;
   }
 
   /** Per-character upper case: preserves length so cue offsets stay valid. */

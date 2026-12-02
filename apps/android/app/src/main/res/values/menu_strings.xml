@@ -3,8 +3,6 @@
     <string name="menu_back">Back</string>
     <string name="menu_presets">SoundFonts</string>
     <string name="menu_presets_summary">Import, download and switch banks</string>
-    <string name="menu_songbook">KANTA Songbook</string>
-    <string name="menu_songbook_summary">Open, generate and download PDF songbooks</string>
     <string name="menu_settings">Settings</string>
     <string name="menu_settings_summary">Volume, display, updates, backup and diagnostics</string>
     <string name="menu_remotes">Remote controls</string>

@@ -70,13 +70,13 @@ class StageUxArcTests(unittest.TestCase):
         # The long-press utility popup on the nav buttons is gone (other views
         # keep their own long-press menus, e.g. the theme preset chips)...
         self.assertNotIn('showWorkspaceActions', activity)
-        nav = activity.split('for (String name : new String[] {"Home", "Imports", "More"})', 1)[1]
+        nav = activity.split('for (String name : new String[] {"Home", "Imports", PDF_SONGBOOKS, "Queue", "More"})', 1)[1]
         self.assertNotIn('setOnLongClickListener', nav.split('navigationButtons.put', 1)[0])
         self.assertNotIn('controlsAccessory', activity)
         workspace = read('KantaWorkspace.java')
         self.assertNotIn('ACCESSORY_MORE', workspace)
         # ...and each hidden feature now lives where it belongs.
-        self.assertIn('addMenuRow(core, "queue", "Up Next"', activity)
+        self.assertIn('"Queue".equals(name) ? R.string.nav_up_next', activity)
         self.assertIn('addMenuRow(core, "display", "Fullscreen stage"', activity)
         mic = activity.split('private void addMicVoiceOptions()', 1)[1].split('private void addEqualizerSection(', 1)[0]
         self.assertIn('KantaTheme.titleText(this, "Practice", 16)', mic)

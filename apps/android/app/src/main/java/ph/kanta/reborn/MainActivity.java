@@ -670,9 +670,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (navigationTabs != null) navigationTabs.setVisibility(View.VISIBLE);
     for (Map.Entry<String, Button> entry : navigationButtons.entrySet()) {
       Button nav = entry.getValue();
-      boolean active = "Imports".equals(entry.getKey()) ? "Imports".equals(tab)
-          : "Home".equals(entry.getKey()) ? showsPrimaryStage()
-          : !showsPrimaryStage() && !"Imports".equals(tab);
+      boolean active = entry.getKey().equals(tab)
+          || ("More".equals(entry.getKey()) && !showsPrimaryStage()
+              && !"Imports".equals(tab) && !PDF_SONGBOOKS.equals(tab)
+              && !"Queue".equals(tab));
       nav.setSelected(active);
       nav.setTextColor(active ? ACCENT : KantaTheme.TEXT_MUTED);
       final float navDensity = getResources().getDisplayMetrics().density;
@@ -940,12 +941,16 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     dockParams.setMargins(0, 0, 0, dp(2));
     tabs.setLayoutParams(dockParams);
     navigationButtons.clear();
-    for (String name : new String[] {"Home", "Imports", "More"}) {
+    for (String name : new String[] {"Home", "Imports", PDF_SONGBOOKS, "Queue", "More"}) {
       boolean stageTab = "Home".equals(name);
       int labelId = stageTab ? R.string.nav_stage
-          : "Imports".equals(name) ? R.string.nav_imports : R.string.nav_menu;
+          : "Imports".equals(name) ? R.string.nav_imports
+          : PDF_SONGBOOKS.equals(name) ? R.string.nav_k_book
+          : "Queue".equals(name) ? R.string.nav_up_next : R.string.nav_menu;
       int iconId = stageTab ? R.drawable.kanta_home_color
-          : "Imports".equals(name) ? R.drawable.kanta_menu_music_list : R.drawable.kanta_more_color;
+          : "Imports".equals(name) ? R.drawable.kanta_menu_music_list
+          : PDF_SONGBOOKS.equals(name) ? R.drawable.kanta_menu_books
+          : "Queue".equals(name) ? R.drawable.kanta_menu_queue : R.drawable.kanta_more_color;
       Button b = button(getString(labelId),
           () -> selectMainMenu(name));
       b.setMinWidth(0);
@@ -1940,7 +1945,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private void selectMainMenu(String destination) {
     boolean inMenu = "More".equals(tab) || navigationParents.contains("More");
-    if ("Home".equals(destination) || "Imports".equals(destination)) {
+    if (!"More".equals(destination)) {
       if (inMenu) rememberMenuRoute();
       navigationParents.clear();
     } else if ("More".equals(destination)) {
@@ -2891,6 +2896,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     chip.setMinWidth(0);
     chip.setMinHeight(dp(44));
     chip.setPadding(dp(6), dp(8), dp(6), dp(8));
+    // A saved message with many lines or a long run of characters must not
+    // stretch the chip (and with it the whole Interlude page): one line, ellipsized.
+    chip.setSingleLine(true);
+    chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
     return chip;
   }
 
@@ -2898,7 +2907,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     java.util.List<String> out = new java.util.ArrayList<>();
     try {
       org.json.JSONArray arr = new org.json.JSONArray(raw == null || raw.isEmpty() ? "[]" : raw);
-      for (int i = 0; i < arr.length(); i++) out.add(arr.getString(i));
+      for (int i = 0; i < arr.length(); i++) {
+        String entry = arr.getString(i).trim();
+        // Empty saved entries used to render as giant invisible rows that
+        // stretched the Interlude page.
+        if (!entry.isEmpty()) out.add(entry);
+      }
     } catch (Exception ignored) { }
     return out;
   }
@@ -2987,6 +3001,73 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     target.addView(text(getString(R.string.interlude_presets), 15, KantaTheme.TEXT_PRIMARY));
     addQuickMessageChips(target, message);
 
+    // Keep image and video controls beside the message, above the long styling
+    // section so they are discoverable without scrolling past every setting.
+    target.addView(sectionHeader(getString(R.string.interlude_image)));
+    if (session.interludeImage() != null) {
+      TextView imageSet = text(getString(R.string.visuals_interlude_image_set), 15, KantaTheme.TEXT_PRIMARY);
+      imageSet.setTag("kanta.visuals.interlude.image");
+      imageSet.setMinHeight(dp(48));
+      target.addView(imageSet);
+      target.addView(text(getString(R.string.interlude_image_size), 15, KantaTheme.TEXT_PRIMARY));
+      SeekBar imageSize = new SeekBar(this);
+      imageSize.setTag("kanta.visuals.interlude.image.scale");
+      imageSize.setMax(100);
+      imageSize.setProgress(Math.max(0, Math.min(100,
+          Math.round((session.interludeImageScale() - 0.5f) * 100))));
+      imageSize.setOnSeekBarChangeListener(seekListener(value -> {
+        session.setInterludeImageScale(0.5f + value / 100f);
+        refreshVisualsPreview();
+      }));
+      target.addView(imageSize);
+      target.addView(text(getString(R.string.interlude_placement), 15, KantaTheme.TEXT_PRIMARY));
+      String placement = session.interludeImagePlacement();
+      target.addView(pillGroup("kanta.interlude.image.placement",
+          new String[] {getString(R.string.interlude_placement_above),
+              getString(R.string.interlude_placement_background),
+              getString(R.string.interlude_placement_side)},
+          "background".equals(placement) ? 1 : "side".equals(placement) ? 2 : 0, index -> {
+            session.setInterludeImagePlacement(
+                index == 1 ? "background" : index == 2 ? "side" : "above");
+            refreshVisualsPreview();
+          }));
+      Button remove = actionButton(getString(R.string.interlude_remove_image),
+          R.drawable.kanta_submenu_remove, () -> constrainDialog(new AlertDialog.Builder(this)
+              .setTitle(R.string.visuals_interlude_remove_title)
+              .setMessage(R.string.visuals_interlude_remove_message)
+              .setPositiveButton(getString(R.string.interlude_remove_image), (d, w) -> {
+                session.clearInterludeImage();
+                render();
+              })
+              .setNegativeButton("Cancel", null).show()));
+      remove.setTag("kanta.visuals.interlude.image.remove");
+      target.addView(remove);
+    } else {
+      Button add = actionButton(getString(R.string.interlude_image), R.drawable.kanta_submenu_upload,
+          () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+              .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), INTERLUDE_IMAGE));
+      add.setTag("kanta.visuals.interlude.image.add");
+      target.addView(add);
+      target.addView(text(getString(R.string.interlude_image_summary), 14, KantaTheme.TEXT_SECONDARY));
+    }
+
+    if (session.interludeVideoFile() != null) {
+      Button removeVideo = actionButton(getString(R.string.interlude_remove_video),
+          R.drawable.kanta_submenu_remove, () -> session.setInterludeVideo(null));
+      removeVideo.setTag("kanta.visuals.interlude.video.remove");
+      target.addView(removeVideo);
+    } else {
+      Button addVideo = actionButton(getString(R.string.interlude_video),
+          R.drawable.kanta_submenu_upload, () -> startActivityForResult(
+              new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                  .addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), INTERLUDE_VIDEO));
+      addVideo.setTag("kanta.visuals.interlude.video.add");
+      target.addView(addVideo);
+      target.addView(text(getString(R.string.interlude_video_summary), 14,
+          KantaTheme.TEXT_SECONDARY));
+    }
+
+
     target.addView(text(getString(R.string.interlude_font), 15, KantaTheme.TEXT_PRIMARY));
     Button font = actionButton(getString(R.string.interlude_font_button),
         R.drawable.kanta_submenu_lyrics, () -> chooseLyricFont());
@@ -3061,69 +3142,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       refreshVisualsPreview();
     }));
     target.addView(shadow);
-    if (session.interludeImage() != null) {
-      TextView imageSet = text(getString(R.string.visuals_interlude_image_set), 15, KantaTheme.TEXT_PRIMARY);
-      imageSet.setTag("kanta.visuals.interlude.image");
-      imageSet.setMinHeight(dp(48));
-      target.addView(imageSet);
-      target.addView(text(getString(R.string.interlude_image_size), 15, KantaTheme.TEXT_PRIMARY));
-      SeekBar imageSize = new SeekBar(this);
-      imageSize.setTag("kanta.visuals.interlude.image.scale");
-      imageSize.setMax(100);
-      imageSize.setProgress(Math.max(0, Math.min(100,
-          Math.round((session.interludeImageScale() - 0.5f) * 100))));
-      imageSize.setOnSeekBarChangeListener(seekListener(value -> {
-        session.setInterludeImageScale(0.5f + value / 100f);
-        refreshVisualsPreview();
-      }));
-      target.addView(imageSize);
-      target.addView(text(getString(R.string.interlude_placement), 15, KantaTheme.TEXT_PRIMARY));
-      String placement = session.interludeImagePlacement();
-      target.addView(pillGroup("kanta.interlude.image.placement",
-          new String[] {getString(R.string.interlude_placement_above),
-              getString(R.string.interlude_placement_background),
-              getString(R.string.interlude_placement_side)},
-          "background".equals(placement) ? 1 : "side".equals(placement) ? 2 : 0, index -> {
-            session.setInterludeImagePlacement(
-                index == 1 ? "background" : index == 2 ? "side" : "above");
-            refreshVisualsPreview();
-          }));
-      Button remove = actionButton(getString(R.string.interlude_remove_image),
-          R.drawable.kanta_submenu_remove, () -> constrainDialog(new AlertDialog.Builder(this)
-              .setTitle(R.string.visuals_interlude_remove_title)
-              .setMessage(R.string.visuals_interlude_remove_message)
-              .setPositiveButton(getString(R.string.interlude_remove_image), (d, w) -> {
-                session.clearInterludeImage();
-                render();
-              })
-              .setNegativeButton("Cancel", null).show()));
-      remove.setTag("kanta.visuals.interlude.image.remove");
-      target.addView(remove);
-    } else {
-      Button add = actionButton(getString(R.string.interlude_image), R.drawable.kanta_submenu_upload,
-          () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-              .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), INTERLUDE_IMAGE));
-      add.setTag("kanta.visuals.interlude.image.add");
-      target.addView(add);
-      target.addView(text(getString(R.string.interlude_image_summary), 14, KantaTheme.TEXT_SECONDARY));
-    }
-
-    if (session.interludeVideoFile() != null) {
-      Button removeVideo = actionButton(getString(R.string.interlude_remove_video),
-          R.drawable.kanta_submenu_remove, () -> session.setInterludeVideo(null));
-      removeVideo.setTag("kanta.visuals.interlude.video.remove");
-      target.addView(removeVideo);
-    } else {
-      Button addVideo = actionButton(getString(R.string.interlude_video),
-          R.drawable.kanta_submenu_upload, () -> startActivityForResult(
-              new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                  .addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), INTERLUDE_VIDEO));
-      addVideo.setTag("kanta.visuals.interlude.video.add");
-      target.addView(addVideo);
-      target.addView(text(getString(R.string.interlude_video_summary), 14,
-          KantaTheme.TEXT_SECONDARY));
-    }
-
     target.addView(sectionHeader(getString(R.string.lyrics_overlays_heading)));
     target.addView(styleToggle("kanta.interlude.up_next", getString(R.string.interlude_show_up_next),
         session.interludeShowUpNext(), (button, checked) -> {
@@ -4135,8 +4153,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout core = MenuSurface.section(body, "KANTA");
     addMenuRow(core, "my-songs", getString(R.string.menu_presets), getString(R.string.menu_presets_summary),
         R.drawable.kanta_menu_presets);
-    addMenuRow(core, "import-pdf", getString(R.string.menu_songbook), getString(R.string.menu_songbook_summary),
-        R.drawable.kanta_menu_books);
     addMenuRow(core, "stage-visual", getString(R.string.menu_stage_visual), getString(R.string.menu_visuals_summary),
         R.drawable.kanta_menu_visual);
     addMenuRow(core, "intermission", getString(R.string.menu_intermission), getString(R.string.menu_intermission_summary),
@@ -4145,8 +4161,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         R.drawable.kanta_menu_party_pads);
     addMenuRow(core, "voice-scoring", getString(R.string.menu_voice_scoring), getString(R.string.menu_voice_summary),
         R.drawable.kanta_menu_music_mic);
-    addMenuRow(core, "queue", "Up Next", "Reserve, order and remove the songs you will sing",
-        R.drawable.kanta_menu_queue);
     addMenuRow(core, "display", "Fullscreen stage", "Present the stage on a TV or fill the room",
         R.drawable.kanta_menu_fullscreen);
     addMenuRow(core, "settings", getString(R.string.menu_settings), getString(R.string.menu_settings_summary),
@@ -5639,7 +5653,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       boolean ok = session.setInterludeImage(data.getData());
       Toast.makeText(this, ok ? R.string.visuals_interlude_image_added
           : R.string.interlude_image_failed, Toast.LENGTH_LONG).show();
-      refreshVisualsPreview();
+      if (ok) render(); // Replace Add with Remove/size controls on the current editor.
+      else refreshVisualsPreview();
       return;
     }
     if (request == INTERLUDE_VIDEO && data.getData() != null) {

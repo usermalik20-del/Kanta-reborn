@@ -193,7 +193,9 @@ public final class CountdownStage extends View {
     float cx = w / 2f, cy = h / 2f;
     float density = getResources().getDisplayMetrics().density;
     float radius = Math.min(46f * density, Math.min(w, h) * 0.30f);
-    badgePaint.setColor(0xF00A0614);
+    // Fully opaque: at 0xF0 the pre-song interlude text ghosted through the
+    // badge, reading as doubled, broken lettering behind the number.
+    badgePaint.setColor(0xFF0A0614);
     ring.set(cx - radius, cy - radius, cx + radius, cy + radius);
     glowPaint.setShader(
         new LinearGradient(

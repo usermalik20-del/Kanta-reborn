@@ -127,13 +127,25 @@ public final class StageLyricLayout {
 
   /** Draw the pair at a shared left/top origin, using the same glyphs for the timed prefix. */
   public void draw(Canvas canvas, float x, float y, float characters, int highlightColor) {
+    draw(canvas, x, y, characters, 0f, highlightColor);
+  }
+
+  /**
+   * Two fixed slots (ping-pong): per-slot wipe characters at a shared
+   * left/top origin. Pass 0 for the slot that is not being sung; it draws
+   * through in its own dim paint while the active slot's sung prefix is
+   * re-painted in the highlight color.
+   */
+  public void draw(Canvas canvas, float x, float y, float topCharacters,
+      float bottomCharacters, int highlightColor) {
     canvas.save();
     canvas.translate(x, y);
     current.draw(canvas);
-    if (characters > 0f) drawHighlight(canvas, characters, highlightColor);
+    if (topCharacters > 0f) drawHighlight(canvas, current, topCharacters, highlightColor);
     if (next != null) {
       canvas.translate(0, current.getHeight() + gap);
       next.draw(canvas);
+      if (bottomCharacters > 0f) drawHighlight(canvas, next, bottomCharacters, highlightColor);
     }
     canvas.restore();
   }
@@ -143,42 +155,42 @@ public final class StageLyricLayout {
   private final Path lineBounds = new Path();
   private final RectF glyphBounds = new RectF();
 
-  private void drawHighlight(Canvas canvas, float characters, int color) {
+  private void drawHighlight(Canvas canvas, StaticLayout layout, float characters, int color) {
     int line = 0;
     // Paint completed rows as a band. At a wrap the end offset belongs to the
     // next row, so treating it as the old row's horizontal position is incorrect.
-    while (line < current.getLineCount() && characters >= current.getLineVisibleEnd(line)) line++;
-    TextPaint paint = current.getPaint();
+    while (line < layout.getLineCount() && characters >= layout.getLineVisibleEnd(line)) line++;
+    TextPaint paint = layout.getPaint();
     int originalColor = paint.getColor();
     paint.setColor(color);
     if (line > 0) {
       canvas.save();
-      if (line < current.getLineCount()) {
-        canvas.clipRect(-current.getWidth(), 0, 2f * current.getWidth(), current.getLineTop(line));
+      if (line < layout.getLineCount()) {
+        canvas.clipRect(-layout.getWidth(), 0, 2f * layout.getWidth(), layout.getLineTop(line));
       }
-      current.draw(canvas);
+      layout.draw(canvas);
       canvas.restore();
     }
-    if (line < current.getLineCount() && characters > current.getLineStart(line)) {
-      CharSequence text = current.getText();
+    if (line < layout.getLineCount() && characters > layout.getLineStart(line)) {
+      CharSequence text = layout.getText();
       int whole = (int) characters;
       if (whole > 0 && Character.isLowSurrogate(text.charAt(whole))
           && Character.isHighSurrogate(text.charAt(whole - 1))) whole--;
-      current.getSelectionPath(current.getLineStart(line), whole, selection);
+      layout.getSelectionPath(layout.getLineStart(line), whole, selection);
       if (characters > whole) {
         int end = whole + Character.charCount(Character.codePointAt(text, whole));
-        current.getSelectionPath(whole, end, glyph);
-        if (end == current.getLineEnd(line) && line + 1 < current.getLineCount()) {
+        layout.getSelectionPath(whole, end, glyph);
+        if (end == layout.getLineEnd(line) && line + 1 < layout.getLineCount()) {
           // Drop the extra selection rectangles Android adds for a cross-row selection.
           lineBounds.rewind();
-          lineBounds.addRect(current.getLineLeft(line), current.getLineTop(line),
-              current.getLineRight(line), current.getLineBottom(line), Path.Direction.CW);
+          lineBounds.addRect(layout.getLineLeft(line), layout.getLineTop(line),
+              layout.getLineRight(line), layout.getLineBottom(line), Path.Direction.CW);
           glyph.op(lineBounds, Path.Op.INTERSECT);
         }
         glyph.computeBounds(glyphBounds, true);
         float advance = glyphBounds.width() * (characters - whole) / (end - whole);
         if (advance > 0f) {
-          boolean rtl = current.isRtlCharAt(whole);
+          boolean rtl = layout.isRtlCharAt(whole);
           float left = rtl ? glyphBounds.right - advance : glyphBounds.left;
           selection.addRect(left, glyphBounds.top, left + advance, glyphBounds.bottom,
               Path.Direction.CW);
@@ -186,7 +198,7 @@ public final class StageLyricLayout {
       }
       canvas.save();
       canvas.clipPath(selection);
-      current.draw(canvas);
+      layout.draw(canvas);
       canvas.restore();
     }
     paint.setColor(originalColor);

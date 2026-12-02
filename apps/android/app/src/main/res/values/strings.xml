@@ -87,6 +87,8 @@
     <string name="stage_search_preview_empty">No matching songs</string>
     <string name="nav_stage">Stage</string>
     <string name="nav_imports">Imports</string>
+    <string name="nav_k_book">K-Book</string>
+    <string name="nav_up_next">Up Next</string>
     <string name="nav_menu">Menu</string>
     <string name="startup_library">Opening song library and saved sets…</string>
     <string name="startup_audio">Preparing keypad and standby sounds…</string>

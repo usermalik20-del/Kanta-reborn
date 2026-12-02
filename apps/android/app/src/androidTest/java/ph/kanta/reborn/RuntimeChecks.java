@@ -418,15 +418,14 @@ public final class RuntimeChecks extends Instrumentation {
       runOnMainSync(() -> {
         View decor = activity.getWindow().getDecorView();
         decor.findViewWithTag("kanta.nav.More").performClick();
-        // "queue" is no longer redundant: the merged utility arc moved the Queue
-        // and Fullscreen shortcuts into the Menu as first-class rows.
+        // K-Book and Up Next are direct dock destinations, not duplicate Menu rows.
         for (String removed : new String[]{"sing-menu", "performance-menu", "experience-menu",
             "find-song", "key-tempo", "background", "party", "stage", "visual", "voice", "scoring",
-            "backup", "app-update", "legal", "help"}) {
+            "import-pdf", "queue", "backup", "app-update", "legal", "help"}) {
           check(decor.findViewWithTag("kanta.group." + removed) == null, "Redundant Menu row: " + removed);
         }
-        String[] ordered = {"my-songs", "import-pdf", "stage-visual", "intermission", "party-pads", "voice-scoring",
-            "queue", "display", "settings", "browser-remote"};
+        String[] ordered = {"my-songs", "stage-visual", "intermission", "party-pads", "voice-scoring",
+            "display", "settings", "browser-remote"};
         for (String action : ordered) checkIconTile(decor.findViewWithTag("kanta.group." + action), action);
         checkIconBack(decor.findViewWithTag("kanta.group.back"), "Menu");
       });
@@ -435,19 +434,19 @@ public final class RuntimeChecks extends Instrumentation {
       runOnMainSync(() -> {
         View decor = activity.getWindow().getDecorView();
         int lastTop = Integer.MIN_VALUE;
-        for (String action : new String[]{"my-songs", "import-pdf", "stage-visual", "intermission", "party-pads", "voice-scoring",
-            "queue", "display", "settings", "browser-remote"}) {
+        for (String action : new String[]{"my-songs", "stage-visual", "intermission", "party-pads", "voice-scoring",
+            "display", "settings", "browser-remote"}) {
           int[] location = new int[2];
           decor.findViewWithTag("kanta.group." + action).getLocationInWindow(location);
           check(location[1] > lastTop, "Menu order is wrong at " + action);
           lastTop = location[1];
         }
-        check(decor.findViewWithTag("kanta.group.import-pdf").performClick(), "KANTA Songbook did not open");
+        check(decor.findViewWithTag("kanta.nav.PDF Songbooks").performClick(), "K-Book dock did not open");
       });
-      await(() -> visibleOnScreen("kanta.screen.pdf-songbooks"), "Menu Songbook destination is missing");
+      await(() -> visibleOnScreen("kanta.screen.pdf-songbooks"), "K-Book destination is missing");
+      runOnMainSync(() -> activity.getWindow().getDecorView().findViewWithTag("kanta.nav.More").performClick());
+      await(() -> visibleOnScreen("kanta.group.back"), "Menu dock did not restore after K-Book");
       runOnMainSync(() -> activity.getOnBackPressedDispatcher().onBackPressed());
-      await(() -> visibleOnScreen("kanta.group.back"), "Songbook did not return to Menu");
-      runOnMainSync(() -> activity.getWindow().getDecorView().findViewWithTag("kanta.group.back").performClick());
       await(() -> visibleOnScreen("kanta.home.search"), "Back from Menu did not return to Stage");
       capture("home_dashboard_restored.png");
       awaitStageSearch("Stage Search");
@@ -455,10 +454,12 @@ public final class RuntimeChecks extends Instrumentation {
       runOnMainSync(() -> session.importSongs(java.util.Collections.singletonList(FixtureProvider.file("song"))));
       await(() -> !session.importing && session.songs.size() == 1, "Stage search fixture did not import");
       stageSearchReservationChecks();
-      runOnMainSync(this::openStageQueueShortcut);
+      runOnMainSync(() -> activity.getWindow().getDecorView().findViewWithTag("kanta.nav.Queue").performClick());
       await(
-          () -> activity.getWindow().getDecorView().findViewWithTag("kanta.screen.queue") != null,
-          "Home Queue did not open the reference Queue destination");
+          () -> visibleOnScreen("kanta.screen.queue"),
+          "Up Next dock did not open the reference Queue destination");
+      check(state(() -> ((Button) activity.getWindow().getDecorView()
+          .findViewWithTag("kanta.nav.Queue")).isSelected()), "Up Next dock was not selected");
       capture("queue_screen.png", "kanta.screen.queue");
       runOnMainSync(() -> {
         View back = activity.getWindow().getDecorView().findViewWithTag("kanta.screen.queue.back");
@@ -966,7 +967,7 @@ public final class RuntimeChecks extends Instrumentation {
       check(
           state(
               () -> {
-                for (String name : new String[] {"Home", "Imports", "More"}) {
+                for (String name : new String[] {"Home", "Imports", "PDF Songbooks", "Queue", "More"}) {
                   View tab =
                       activity.getWindow().getDecorView().findViewWithTag("kanta.nav." + name);
                   android.graphics.Rect visible = new android.graphics.Rect();

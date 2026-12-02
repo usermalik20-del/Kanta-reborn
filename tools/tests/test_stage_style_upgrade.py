@@ -299,7 +299,8 @@ class SoundFontBudgetContractTests(unittest.TestCase):
         for marker in ('public void setStyle(StageStyle style)',
                        'fadeColor(style.interludeColor, interludeAlpha)',
                        'android.text.Layout.Alignment align',
-                       'oneToOneUpper(cue.line)',
+                       # allCaps is applied per slot line (ping-pong slots).
+                       'oneToOneUpper(line)',
                        '"background".equals(style.imagePlacement)',
                        'postInvalidateOnAnimation()'):
             self.assertIn(marker, lyric)
