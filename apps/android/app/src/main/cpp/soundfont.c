@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stddef.h>
+#include <stdatomic.h>
 #include <fcntl.h>
 #include <errno.h>
 #include <limits.h>
@@ -19,12 +20,13 @@ typedef union allocation_header { size_t size; max_align_t alignment; } allocati
 #define KANTA_SF_OPEN_ADDRESS_SPACE 2
 #define KANTA_SF_OPEN_BAD_STRUCTURE 3
 #define KANTA_SF_OPEN_NO_MEMORY 4
-static int s_last_open_reason = KANTA_SF_OPEN_OK;
+static _Thread_local int s_last_open_reason = KANTA_SF_OPEN_OK;
 int kanta_sf_last_open_reason(void) { return s_last_open_reason; }
-static _Thread_local size_t allocated;
-// Floor for the tracked-allocation ceiling: full-tail banks decode to well over
-// 1 GiB of floats, so 3 GiB is the minimum headroom a worker gets for samples,
-// tables, channels and voice state.
+static _Atomic size_t allocated;
+// Floor for the tracked-allocation ceiling. This is one process-wide payload
+// budget shared by every synthesis worker, not a separate allowance per bank.
+// SF2 samples remain PCM16 in the pinned engine; SF3/Ogg may decode to floats,
+// and tables, channels and voice state also consume tracked payload bytes.
 static const size_t MIN_BUDGET = (size_t)3072u * 1024u * 1024u;
 
 // The ceiling is dynamic, not a hard file-size wall: a bank may use up to 90%
@@ -53,37 +55,78 @@ static size_t read_available_bytes(void) {
     return found ? (size_t)kb * 1024u : 0;
 }
 
+static _Atomic size_t cached_budget = 0;
+
 static size_t current_budget(void) {
-    static size_t cached = 0;
-    if (cached == 0) cached = sf_effective_budget(read_available_bytes());
-    return cached;
+    size_t cached = atomic_load_explicit(&cached_budget, memory_order_acquire);
+    if (cached != 0) return cached;
+    size_t measured = sf_effective_budget(read_available_bytes());
+    size_t expected = 0;
+    if (atomic_compare_exchange_strong_explicit(
+            &cached_budget, &expected, measured,
+            memory_order_acq_rel, memory_order_acquire)) {
+        return measured;
+    }
+    return expected;
+}
+
+// Reserve against one shared counter before touching the heap. CAS prevents
+// concurrent bank loaders from each observing the same remaining headroom.
+static int reserve_budget_bytes(_Atomic size_t* used, size_t budget, size_t bytes) {
+    size_t current = atomic_load_explicit(used, memory_order_relaxed);
+    for (;;) {
+        if (bytes > budget || current > budget - bytes) return 0;
+        if (atomic_compare_exchange_weak_explicit(
+                used, &current, current + bytes,
+                memory_order_acq_rel, memory_order_relaxed)) {
+            return 1;
+        }
+    }
+}
+
+static void release_budget_bytes(_Atomic size_t* used, size_t bytes) {
+    atomic_fetch_sub_explicit(used, bytes, memory_order_acq_rel);
 }
 
 static void* bounded_malloc(size_t bytes) {
     size_t budget = current_budget();
-    if (bytes > budget - allocated || bytes > SIZE_MAX - sizeof(allocation_header)) return NULL;
+    if (bytes > SIZE_MAX - sizeof(allocation_header) ||
+        !reserve_budget_bytes(&allocated, budget, bytes)) return NULL;
     allocation_header* p = malloc(sizeof(*p) + bytes);
-    if (!p) return NULL;
+    if (!p) {
+        release_budget_bytes(&allocated, bytes);
+        return NULL;
+    }
     p->size = bytes;
-    allocated += bytes;
     return p + 1;
 }
 static void bounded_free(void* value) {
     if (!value) return;
     allocation_header* p = (allocation_header*)value - 1;
-    allocated -= p->size;
+    release_budget_bytes(&allocated, p->size);
     free(p);
 }
 static void* bounded_realloc(void* value, size_t bytes) {
     if (!value) return bounded_malloc(bytes);
     allocation_header* p = (allocation_header*)value - 1;
     size_t old = p->size;
-    size_t budget = current_budget();
-    if (bytes > budget - (allocated - old) || bytes > SIZE_MAX - sizeof(*p)) return NULL;
-    p = realloc(p, sizeof(*p) + bytes);
-    if (!p) return NULL;
+    if (bytes > SIZE_MAX - sizeof(*p)) return NULL;
+    if (bytes > old) {
+        size_t additional = bytes - old;
+        if (!reserve_budget_bytes(&allocated, current_budget(), additional)) return NULL;
+        allocation_header* resized = realloc(p, sizeof(*p) + bytes);
+        if (!resized) {
+            release_budget_bytes(&allocated, additional);
+            return NULL;
+        }
+        p = resized;
+    } else {
+        allocation_header* resized = realloc(p, sizeof(*p) + bytes);
+        if (!resized) return NULL;
+        p = resized;
+        if (old > bytes) release_budget_bytes(&allocated, old - bytes);
+    }
     p->size = bytes;
-    allocated = allocated - old + bytes;
     return p + 1;
 }
 #define TSF_MALLOC bounded_malloc

@@ -240,9 +240,10 @@ interlude fades out across the vocal countdown so it no longer blocks the
 first sung line. The scrolling-marquee interlude scrolls at a readable
 text-proportional speed, and the score celebration sound (about 12 seconds)
 now plays to natural completion instead of stopping when the next song starts.
-The SoundFont memory cap is now dynamic: a 3 GiB floor that grows with the
-device's RAM, so large banks (for example a 4.2 GiB file) can be imported on
-phones with enough memory.
+The SoundFont memory cap is dynamic and shared across simultaneous bank loads:
+a 3 GiB floor that grows with available memory. Cancelled or overlapping loads
+cannot each consume a separate full allowance; actual device memory still
+determines whether playback succeeds.
 
 The Lyrics tab now offers a horizontal font row (KANTA Default, Bold Videoke,
 Clean Sans, Retro LED, Classic Serif, plus custom font import), ALL CAPS /
@@ -254,8 +255,9 @@ Static/Pulse/Scrolling-Marquee animation, image size and placement controls,
 and toggles for the Up Next banner, reactive visualizer bars and watermark.
 Every control updates the live Stage preview and persists across restarts.
 
-The SoundFont memory budget raised from 1.5 to 3 GiB per worker so the larger
-bundled GM banks keep full headroom; allocation failures still fail safely.
+The SoundFont memory budget now applies once across all synthesis workers,
+rather than granting each worker a separate 3 GiB allowance. Allocation
+failures still fail safely.
 ## PiP shows only the Stage (2026-11-26)
 
 Minimizing during a song now opens the Picture-in-Picture window with just the
