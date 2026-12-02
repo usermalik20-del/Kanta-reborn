@@ -309,6 +309,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       return;
     }
     if (intermissionGuide != null) intermissionGuide.dismiss();
+    stopPractice();
     closeInlineStageControls();
     if (homeScreen != null) homeScreen.dismissSongLookup();
     if (homeLookup != null) homeLookup.cancel(true);
@@ -396,6 +397,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout.LayoutParams scrollParams =
         (LinearLayout.LayoutParams) pageScroll.getLayoutParams();
     if (inPip) {
+      stopPractice();
       closeInlineStageControls();
       if (appHeader != null) appHeader.setVisibility(View.GONE);
       if (stageAdjustments != null) stageAdjustments.setVisibility(View.GONE);
@@ -438,6 +440,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   @Override
   protected void onDestroy() {
+    stopPractice();
     settingsBackup.close();
     pdfSongbooks.close();
     searchWorker.shutdownNow();
@@ -458,6 +461,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       session.diagnostics.record("Window rebuild: orient " + lastOrientation + " -> " + newOrient
           + " pip=" + isInPictureInPictureMode(), null);
       if (fullscreen == null || !fullscreen.isShowing()) session.cancelCountdown();
+      stopPractice();
       closeInlineStageControls();
       // Rebuild from the incoming configuration. Resources can still reflect the old
       // orientation while this callback is executing in synthetic/runtime checks.
@@ -762,8 +766,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private boolean showsPrimaryStage() {
-    return lowerUtilityAccessory == null
-        && "Home".equals(tab);
+    return "Home".equals(tab) && (lowerUtilityAccessory == null
+        || KantaWorkspace.ACCESSORY_PITCH_GAME.equals(lowerUtilityAccessory)
+        || KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT.equals(lowerUtilityAccessory));
   }
 
   private void updatePrimaryStageVisibility() {
@@ -1207,6 +1212,23 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             handler.postDelayed(() -> refreshStageControls(result), 400);
           }
         });
+    if (!full) {
+      TextView practice = MenuSurface.label(this, "Practice", 13, KantaTheme.TEXT_PRIMARY, true);
+      androidx.core.view.ViewCompat.setAccessibilityHeading(practice, true);
+      panel.addView(practice);
+      LinearLayout practiceActions = row();
+      panel.addView(practiceActions);
+      addStageControl(practiceActions, result, "pitch-practice", R.string.stage_pitch_practice,
+          R.drawable.kanta_submenu_score, () -> presentAccessory(KantaWorkspace.ACCESSORY_PITCH_GAME));
+      addStageControl(practiceActions, result, "voice-coach", R.string.stage_voice_coach,
+          R.drawable.kanta_stage_action_mic,
+          () -> presentAccessory(KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT));
+      addStageControl(practiceActions, result, "pitch-settings", R.string.stage_pitch_settings,
+          R.drawable.kanta_menu_gear, () -> {
+            setStageControlsExpanded(result, false);
+            showPitchSettings();
+          });
+    }
     LinearLayout shortcuts = row();
     panel.addView(shortcuts);
     if (!full) {
@@ -1428,9 +1450,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   };
 
-  /** The More tab is the canonical home for utility destinations. */
+  /** Route practice beneath the visible Stage; keep other utilities unchanged. */
   private void presentAccessory(String accessoryId) {
     if (accessoryId == null) return;
+    boolean practice = KantaWorkspace.ACCESSORY_PITCH_GAME.equals(accessoryId)
+        || KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT.equals(accessoryId);
+    if (practice && !"Home".equals(tab)) selectMainMenu("Home");
+    stopPractice();
     if (workspace != null && workspace.activeAccessory() != null) workspace.deactivateAccessory();
     if (KantaWorkspace.ACCESSORY_VISUALS.equals(accessoryId)) {
       visualsSelectedTab = KantaVisualsScreen.BACKGROUND;
@@ -1439,9 +1465,18 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     render();
   }
 
+  private void stopPractice() {
+    if (stagePresenter == null) return;
+    if (KantaWorkspace.ACCESSORY_PITCH_GAME.equals(lowerUtilityAccessory))
+      stagePresenter.hidePitchGame();
+    else if (KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT.equals(lowerUtilityAccessory))
+      stagePresenter.hideLearningAssistant();
+  }
+
   /** Dismisses the active accessory, leaving the stage untouched. */
   private void dismissAccessory() {
     workspaceSearchGeneration++;
+    stopPractice();
     lowerUtilityAccessory = null;
     if (workspace != null) workspace.deactivateAccessory();
     render();
@@ -1663,8 +1698,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     nowPlaying = null;
     playButton = null;
     nextButton = null;
-    if (lowerUtilityAccessory != null && !KantaWorkspace.ACCESSORY_VISUALS.equals(lowerUtilityAccessory))
-      body.addView(button("Close utility", this::dismissAccessory));
+    if (lowerUtilityAccessory != null && !KantaWorkspace.ACCESSORY_VISUALS.equals(lowerUtilityAccessory)) {
+      Button close = button("Close practice", this::dismissAccessory);
+      close.setTag("kanta.practice.close");
+      body.addView(close);
+    }
     if (KantaWorkspace.ACCESSORY_QUEUE.equals(lowerUtilityAccessory)) {
       body.addView(text("Queue", 18, ACCENT));
       queueAccessory(body);
@@ -1672,16 +1710,18 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       visualsScreen();
     } else if (KantaWorkspace.ACCESSORY_PITCH_GAME.equals(lowerUtilityAccessory)) {
       body.addView(text("Pitch Practice", 18, ACCENT));
-      body.addView(button("Start pitch practice", () -> stagePresenter.startPitchPractice()));
+      android.widget.Button start = button("Start pitch practice", () -> stagePresenter.startPitchPractice());
+      start.setTag("kanta.stage.pitch-game.start");
+      body.addView(start);
       ph.kanta.reborn.stage.PitchGameOverlay overlay = stagePresenter.detachPitchGameOverlay();
       overlay.showPanel();
-      body.addView(overlay, new LinearLayout.LayoutParams(-1, dp(420)));
+      body.addView(overlay, new LinearLayout.LayoutParams(-1, dp(300)));
     } else if (KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT.equals(lowerUtilityAccessory)) {
       body.addView(text("Voice Coach", 18, ACCENT));
       body.addView(button("Start voice coach", () -> stagePresenter.startVoiceCoach()));
       ph.kanta.reborn.stage.LearningAssistantOverlay overlay = stagePresenter.detachLearningAssistantOverlay();
       overlay.showPanel();
-      body.addView(overlay, new LinearLayout.LayoutParams(-1, dp(420)));
+      body.addView(overlay, new LinearLayout.LayoutParams(-1, dp(300)));
     }
   }
 
@@ -2043,6 +2083,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (changed && lowerUtilityAccessory == null && outgoing != null && !PDF_SONGBOOKS.equals(tab)) {
       pageScrollPositions.put(tab, outgoing.getScrollY());
     }
+    stopPractice();
     lowerUtilityAccessory = null;
     if (workspace != null && workspace.activeAccessory() != null) workspace.deactivateAccessory();
     tab = destination;
@@ -2867,7 +2908,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     Button add = quickMessageChip(getString(R.string.interlude_message_add),
         v -> promptQuickMessageAdd(customs, message));
     add.setTag("kanta.interlude.preset.add");
-    chips.add(add);
+    // Three built-ins leave one free cell in the second row. Place Add there
+    // rather than on a later row after any custom messages.
+    chips.add(3, add);
     LinearLayout grid = column();
     for (int i = 0; i < chips.size(); i += 2) {
       LinearLayout line = row();
@@ -3003,7 +3046,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
     // Keep image and video controls beside the message, above the long styling
     // section so they are discoverable without scrolling past every setting.
-    target.addView(sectionHeader(getString(R.string.interlude_image)));
+    target.addView(sectionHeader("Image & video"));
     if (session.interludeImage() != null) {
       TextView imageSet = text(getString(R.string.visuals_interlude_image_set), 15, KantaTheme.TEXT_PRIMARY);
       imageSet.setTag("kanta.visuals.interlude.image");
@@ -3577,6 +3620,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             + " monitoring. Your singing is not saved or uploaded.",
         13, KantaTheme.TEXT_SECONDARY));
 
+    options.addView(KantaTheme.titleText(this, "Song Scoring · Timing & last result", 16));
     micScoreTimingLabel = text("", 13, KantaTheme.TEXT_PRIMARY);
     options.addView(micScoreTimingLabel);
     micScoreTiming = ph.kanta.reborn.ui.KantaTheme.adjustmentSlider(this);
@@ -3611,14 +3655,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     options.addView(micLastScore);
 
     addEqualizerSection(options);
-    options.addView(KantaTheme.titleText(this, "Practice", 16));
-    options.addView(button("Start pitch practice",
-        () -> presentAccessory(KantaWorkspace.ACCESSORY_PITCH_GAME)));
-    options.addView(button("Start voice coach",
-        () -> presentAccessory(KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT)));
-    options.addView(button("Pitch settings", () -> showPitchSettings()));
-    options.addView(text(
-        "Pitch practice tunes your ear; the voice coach listens and guides your tone while you sing.",
+    options.addView(text("Pitch practice and Voice coach are in Stage Controls, beside the live lyrics.",
         13, KantaTheme.TEXT_SECONDARY));
     content.addView(options, new LinearLayout.LayoutParams(-1, -2));
   }
@@ -4965,6 +5002,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private void loop() {
+    // Keep the selected lyric/interlude editor reachable on entry; long track
+    // lists must not bury its image and video actions below the fold.
+    intermissionEditors();
     LinearLayout music = MenuSurface.section(body, getString(R.string.intermission_music_heading));
     intermissionState = text("", 15, ACCENT);
     intermissionState.setTag("kanta.intermissions.status");
@@ -5017,7 +5057,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         return item;
       });
     }
-    intermissionEditors();
   }
 
   private void partyPadsPage() {
@@ -5396,6 +5435,18 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     fullscreenAdjustments = makeStageAdjustments("kanta.fullscreen.adjustments");
     fullscreenAdjustments.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
     header.addView(fullscreenAdjustments, new LinearLayout.LayoutParams(0, -2, 1));
+    // Balance the close button so the readout centers on the screen, not on
+    // the remaining width to its right.
+    View headerBalance = new View(this);
+    header.addView(headerBalance, new LinearLayout.LayoutParams(0, 1));
+    header.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight,
+        oldBottom) -> {
+      int closeWidth = close.getWidth();
+      if (closeWidth > 0 && headerBalance.getLayoutParams().width != closeWidth) {
+        headerBalance.getLayoutParams().width = closeWidth;
+        headerBalance.requestLayout();
+      }
+    });
     header.setGravity(Gravity.CENTER_VERTICAL);
     // Fullscreen keeps the stage clear in every orientation: Stage Controls lives on the
     // Home stage. Back closes the dialog directly.

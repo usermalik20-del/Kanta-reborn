@@ -229,13 +229,13 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     monitorCard.addView(monitorNote);
     addViewCard(content, monitorCard);
 
-    LinearLayout coachCard = card();
-    TextView coachTitle = sectionTitle("Vocal Coach", R.drawable.kanta_submenu_score);
-    coachCard.addView(coachTitle);
+    LinearLayout scoringCard = card();
+    TextView scoringTitle = sectionTitle("Song Scoring", R.drawable.kanta_submenu_score);
+    scoringCard.addView(scoringTitle);
     scoreStatus = bodyText("Song scoring is off");
     scoreStatus.setTag("kanta.score.status");
     scoreStatus.setPadding(0, dp(8), 0, dp(8));
-    coachCard.addView(scoreStatus);
+    scoringCard.addView(scoreStatus);
     scoringToggle = actionButton("Enable song scoring");
     if (menuSurface) MenuSurface.setLeadingIcon(scoringToggle, R.drawable.kanta_submenu_score);
     scoringToggle.setTag("kanta.score.toggle");
@@ -243,13 +243,13 @@ public final class KantaMicVoiceScreen extends LinearLayout {
       boolean enabled = scoringToggle.getText().toString().startsWith("Enable");
       if (listener != null) listener.onScoringToggle(enabled);
     });
-    coachCard.addView(scoringToggle);
+    scoringCard.addView(scoringToggle);
     TextView note = bodyText(
         "Scores appear only when the current song has a supported melody reference and reliable "
             + "microphone input. No example scores are displayed.");
     note.setTextSize(12);
-    coachCard.addView(note);
-    addViewCard(content, coachCard);
+    scoringCard.addView(note);
+    addViewCard(content, scoringCard);
   }
 
   private String voiceSoundName(String engineName) {

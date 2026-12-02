@@ -78,11 +78,13 @@ class StageUxArcTests(unittest.TestCase):
         # ...and each hidden feature now lives where it belongs.
         self.assertIn('"Queue".equals(name) ? R.string.nav_up_next', activity)
         self.assertIn('addMenuRow(core, "display", "Fullscreen stage"', activity)
-        mic = activity.split('private void addMicVoiceOptions()', 1)[1].split('private void addEqualizerSection(', 1)[0]
-        self.assertIn('KantaTheme.titleText(this, "Practice", 16)', mic)
-        self.assertIn('presentAccessory(KantaWorkspace.ACCESSORY_PITCH_GAME)', mic)
-        self.assertIn('presentAccessory(KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT)', mic)
-        self.assertIn('showPitchSettings()', mic)
+        practice = activity.split('private StageControlsPanel makeStageControls(', 1)[1].split(
+            'private Button addStageControl(', 1)[0]
+        for action in ('pitch-practice', 'voice-coach', 'pitch-settings'):
+            self.assertIn('"' + action + '"', practice)
+        self.assertIn('presentAccessory(KantaWorkspace.ACCESSORY_PITCH_GAME)', practice)
+        self.assertIn('presentAccessory(KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT)', practice)
+        self.assertIn('showPitchSettings()', practice)
 
     def test_equalizer_preset_survives_song_transition(self):
         controller = read('SessionController.java')

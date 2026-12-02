@@ -475,6 +475,7 @@ public final class RuntimeChecks extends Instrumentation {
         check(add != null && add.performClick(), "Queue Add songs did not respond");
       });
       awaitStageSearch("Queue Add songs");
+      openStagePracticeShortcut();
       runOnMainSync(() -> openMenuGroup("settings"));
       await(this::hasSettingsWithoutDuplicateControls, "Key & Tempo belongs on Stage, not in Settings");
       runOnMainSync(() -> {
@@ -643,6 +644,14 @@ public final class RuntimeChecks extends Instrumentation {
         check(docked != null && expanded != null && expanded.isShown()
                 && expected.contentEquals(docked.getText()) && expected.contentEquals(expanded.getText()),
             "Docked and fullscreen Stages must show the effective key and tempo even at rest");
+        View fullscreenHeader = (View) expanded.getParent();
+        int[] headerLocation = new int[2], labelLocation = new int[2];
+        fullscreenHeader.getLocationOnScreen(headerLocation);
+        expanded.getLocationOnScreen(labelLocation);
+        int headerCenter = headerLocation[0] + fullscreenHeader.getWidth() / 2;
+        int labelCenter = labelLocation[0] + expanded.getWidth() / 2;
+        check(Math.abs(labelCenter - headerCenter) <= 2,
+            "Fullscreen key and tempo readout is not centered above the stage");
       });
       runOnMainSync(() -> {
         View close = fullscreenDialog.getWindow().getDecorView().findViewWithTag("kanta.fullscreen.close");
@@ -782,6 +791,15 @@ public final class RuntimeChecks extends Instrumentation {
         check(activity.getWindow().getDecorView().findViewWithTag("kanta.visuals.tab.lyrics") != null
                 && activity.getWindow().getDecorView().findViewWithTag("kanta.visuals.tab.interlude") != null,
             "Intermission editor tabs missing");
+        activity.getWindow().getDecorView().findViewWithTag("kanta.visuals.tab.interlude").performClick();
+        View decor = activity.getWindow().getDecorView();
+        check(decor.findViewWithTag("kanta.visuals.interlude.image.add") != null
+                && decor.findViewWithTag("kanta.visuals.interlude.video.add") != null,
+            "Interlude editor did not mount both image and video import controls");
+        View chips = decor.findViewWithTag("kanta.interlude.preset.add");
+        check(chips != null && chips.getParent() instanceof ViewGroup
+                && ((ViewGroup) chips.getParent()).getChildAt(0) != chips,
+            "Quick-message Add is not beside the third preset");
         openMenuGroup("party-pads");
         checkPartyPadsPanel();
       });
@@ -2186,6 +2204,41 @@ public final class RuntimeChecks extends Instrumentation {
     checkStageTextButton(action, R.string.stage_reserve_list);
     check(action.performClick(), "Stage Controls action failed");
     check(panel.getVisibility() != View.VISIBLE, "Stage Controls stayed above the reserve list");
+  }
+
+  private void openStagePracticeShortcut() {
+    View decor = activity.getWindow().getDecorView();
+    runOnMainSync(() -> openStageControlsForCheck(decor, "kanta.stage.controls"));
+    // The inline embedded panel reports an empty global-visible rect in the CI
+    // emulator even when its rows are mounted and shown, so verify this panel the
+    // same way openStageQueueShortcut does: present, visible, and clickable.
+    check(state(() -> {
+      View panel = decor.findViewWithTag("kanta.stage.controls.panel");
+      View pitch = decor.findViewWithTag("kanta.stage.control.pitch-practice");
+      View coach = decor.findViewWithTag("kanta.stage.control.voice-coach");
+      View settings = decor.findViewWithTag("kanta.stage.control.pitch-settings");
+      return panel != null && panel.getVisibility() == View.VISIBLE && panel.getScrollY() == 0
+          && pitch != null && pitch.getVisibility() == View.VISIBLE && pitch.isClickable()
+          && coach != null && coach.getVisibility() == View.VISIBLE && coach.isClickable()
+          && settings != null && settings.getVisibility() == View.VISIBLE && settings.isClickable();
+    }), "Practice controls are not beside the live Stage");
+    runOnMainSync(() -> decor.findViewWithTag("kanta.stage.control.pitch-practice").performClick());
+    await(() -> {
+      View overlay = decor.findViewWithTag("kanta.stage.pitch-game");
+      View stage = decor.findViewWithTag("kanta.stage.primary");
+      return overlay != null && overlay.getVisibility() == View.VISIBLE
+          && stage != null && stage.isShown()
+          && decor.findViewWithTag("kanta.stage.pitch-game.start") != null
+          && decor.findViewWithTag("kanta.practice.close") != null;
+    }, "Pitch practice did not open below the visible Stage");
+    check(state(() -> decor.findViewWithTag("kanta.stage.pitch-game.start") != null
+            && decor.findViewWithTag("kanta.practice.close") != null),
+        "Pitch practice pane did not mount its start and close controls");
+    runOnMainSync(() -> decor.findViewWithTag("kanta.practice.close").performClick());
+    await(() -> {
+      View stage = decor.findViewWithTag("kanta.stage.primary");
+      return stage != null && stage.isShown() && decor.findViewWithTag("kanta.practice.close") == null;
+    }, "Closing practice did not restore the full Stage");
   }
 
   /** The inline panel shows every pad and each remaining control without a second surface. */

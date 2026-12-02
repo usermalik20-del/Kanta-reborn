@@ -108,13 +108,13 @@ public final class InlineKeyboard extends LinearLayout {
           listener.onBackspace();
         });
 
-    // Bottom row: − + KEY | Space | TEM − +.
+    // Bottom row: − + KEY | Space | TEM − +, without an oversized center key.
     LinearLayout actions = row();
     addAdjustments(actions, R.string.stage_key_short, "key", true, R.string.stage_key_lower,
         R.string.stage_key_raise, listener::onKeyStep);
     String spaceLabel = context.getString(R.string.keyboard_space);
     // Space doubles as backspace in number mode, where a space would be noise.
-    addKey(actions, spaceLabel, spaceLabel, "space", 4.3f, Tone.SPACE, 14, 0, () -> {
+    addKey(actions, spaceLabel, spaceLabel, "space", 1.6f, Tone.SPACE, 14, 0, () -> {
       if (numbersMode) {
         keyFeedback.accept("delete");
         listener.onBackspace();
@@ -260,7 +260,7 @@ public final class InlineKeyboard extends LinearLayout {
       Tone tone = tones[i];
       SpannableString caption = new SpannableString(value);
       caption.setSpan(new DigitOutline(tone.ink), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-      addKey(row, caption, value, "digit." + value, 1, tone, 33, 0, () -> {
+      addKey(row, caption, value, "digit." + value, 1, tone, 37, 0, () -> {
         keyFeedback.accept(value);
         listener.onText(value);
       });

@@ -203,13 +203,18 @@ public class HomeScreen extends LinearLayout {
     LinearLayout actions = new LinearLayout(context);
     actions.setTag("kanta.stage.transport");
     pauseResume = addSongAction(actions, R.string.stage_play, R.string.stage_play, "pause-resume",
+        R.drawable.kanta_play_color, KantaTheme.PRIMARY_CYAN,
         () -> { if (listener != null) listener.onPauseResumeSong(); });
     pauseResume.setEnabled(false);
-    addSongAction(actions, R.string.stage_reserve, R.string.stage_reserve_match, "submit", this::submitEntry);
-    addSongAction(actions, R.string.stage_next, R.string.stage_next_song, "next", () -> {
+    pauseResume.setAlpha(0.45f);
+    addSongAction(actions, R.string.stage_reserve, R.string.stage_reserve_match, "submit",
+        R.drawable.kanta_transport_reserve, KantaTheme.ACCENT_GOLD, this::submitEntry);
+    addSongAction(actions, R.string.stage_next, R.string.stage_next_song, "next",
+        R.drawable.kanta_next_color, KantaTheme.PRIMARY_BLUE, () -> {
       if (listener != null) listener.onNextSong();
     });
-    addSongAction(actions, R.string.stage_stop, R.string.stage_stop_song, "stop", () -> {
+    addSongAction(actions, R.string.stage_stop, R.string.stage_stop_song, "stop",
+        R.drawable.kanta_submenu_stop, KantaTheme.DANGER, () -> {
       if (listener != null) listener.onStopSong();
     });
     // Intrinsic widths prevent labels from being squeezed in split-screen or at large font sizes.
@@ -446,12 +451,36 @@ public class HomeScreen extends LinearLayout {
     return button;
   }
 
-  private Button addSongAction(LinearLayout row, int label, int description, String tag, Runnable action) {
+  private Button addSongAction(LinearLayout row, int label, int description, String tag,
+      int icon, int accent, Runnable action) {
     Button button = stageAction(label, description, tag, false, action);
+    setTransportIcon(button, icon, accent);
+    // Keep readable labels; color supplements the distinct symbols, never replaces them.
+    button.setCompoundDrawablePadding(dp(6));
+    button.setMinimumHeight(dp(48));
+    button.setBackgroundTintList(null);
+    StateListDrawable background = new StateListDrawable();
+    background.addState(new int[]{-android.R.attr.state_enabled},
+        KantaTheme.backgroundDrawable(KantaTheme.SURFACE, 12, KantaTheme.BORDER, 1, density));
+    for (int state : new int[]{android.R.attr.state_pressed, android.R.attr.state_focused}) {
+      background.addState(new int[]{state}, KantaTheme.backgroundDrawable(
+          KantaTheme.SURFACE_ELEVATED, 12, accent, 2, density));
+    }
+    background.addState(new int[]{}, KantaTheme.backgroundDrawable(
+        KantaTheme.SURFACE, 12, accent, 1, density));
+    button.setBackground(background);
     LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, 1);
     params.setMargins(dp(1), 0, dp(1), 0);
     row.addView(button, params);
     return button;
+  }
+
+  private void setTransportIcon(Button button, int resource, int accent) {
+    // These transport assets are monochrome; mutate so other uses retain their colors.
+    Drawable icon = context.getDrawable(resource).mutate();
+    icon.setTint(accent);
+    icon.setBounds(0, 0, dp(20), dp(20));
+    button.setCompoundDrawablesRelative(icon, null, null, null);
   }
 
   /** The transport controls current playback or the queue; typed search is separate. */
@@ -463,6 +492,8 @@ public class HomeScreen extends LinearLayout {
     if (!spoken.contentEquals(pauseResume.getContentDescription())) {
       pauseResume.setText(label);
       pauseResume.setContentDescription(spoken);
+      setTransportIcon(pauseResume, playing ? R.drawable.kanta_pause_color : R.drawable.kanta_play_color,
+          KantaTheme.PRIMARY_CYAN);
     }
     pauseResume.setEnabled(available);
     pauseResume.setAlpha(available ? 1f : 0.45f);

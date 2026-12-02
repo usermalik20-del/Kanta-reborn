@@ -117,6 +117,7 @@ public class PitchGameOverlay extends FrameLayout {
         closeButton.setOnClickListener(v -> dismiss());
         addView(closeButton, closeParams);
 
+        setTag("kanta.stage.pitch-game");
         setVisibility(GONE);
     }
 

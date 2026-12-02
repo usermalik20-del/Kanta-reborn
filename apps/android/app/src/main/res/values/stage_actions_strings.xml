@@ -15,6 +15,9 @@
     <string name="stage_mic">Microphone</string>
     <string name="stage_monitor">Hear my voice</string>
     <string name="stage_scoring">Song scoring</string>
+    <string name="stage_pitch_practice">Pitch practice</string>
+    <string name="stage_voice_coach">Voice coach</string>
+    <string name="stage_pitch_settings">Pitch settings</string>
     <string name="stage_control_state">%1$s · %2$s</string>
     <string name="stage_state_on">On</string>
     <string name="stage_state_off">Off</string>

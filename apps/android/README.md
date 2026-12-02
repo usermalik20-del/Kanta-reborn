@@ -1384,3 +1384,7 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
 ## 2026-12-02 — K-Book and Up Next on the dock (local candidate)
 
 The persistent bottom dock now has five destinations: Stage, Imports, K-Book, Up Next, and Menu. K-Book opens the same saved PDF songbook reader; Up Next opens the existing editable queue. Their redundant Menu rows are removed. Interlude image and video buttons now sit by the message rather than below its styling options. Song lyrics alternate between fixed top and bottom rows, with the next line preloaded shortly before it starts. The updated Android sources compile and the local contracts/host regression suite pass; emulator and phone acceptance are pending.
+
+## 2026-12-02 — Practice on Stage and clearer controls (local candidate)
+
+Stage Controls includes a Practice row with Pitch Practice, Voice Coach, and Pitch Settings directly below Microphone, Monitoring, and Song Scoring, so it is visible when the panel opens. The interactive practice/coach panel opens below the live Stage so the singer can see it alongside the lyrics; close it from the panel or by navigating away. Voice & Scoring uses the “Song Scoring” title for the score toggle and separates its timing/last-result settings. The keypad’s bottom row is more evenly spaced with larger digit labels, the fullscreen Key/Tempo readout is centered, and Pause/Play, Reserve, Next, and Stop have distinct palette-colored icons. Interlude image/video controls appear in an “Image & video” section near the message.

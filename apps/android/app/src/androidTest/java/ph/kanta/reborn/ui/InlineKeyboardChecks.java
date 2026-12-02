@@ -79,6 +79,12 @@ final class InlineKeyboardChecks {
     require(context.getString(R.string.stage_key_short).contentEquals(((TextView) actions.getChildAt(2)).getText())
         && context.getString(R.string.stage_tempo_short).contentEquals(((TextView) actions.getChildAt(4)).getText()),
         "KEY and TEM no longer flank Space");
+    int actionWidth = actions.getChildAt(0).getWidth();
+    require(actions.getChildAt(3).getWidth() < actionWidth * 2
+        && actions.getChildAt(2).getWidth() > 0 && actions.getChildAt(4).getWidth() > 0,
+        "Space/DEL still dominates the keypad action row");
+    require(key(keyboard, "digit.1").getTextSize() > q.getTextSize() * 1.5f,
+        "Keypad digits did not grow above letter-key size");
     String[] tags = {"key.down", "key.up", "space", "tempo.down", "tempo.up"};
     int[] positions = {0, 1, 3, 5, 6};
     key(keyboard, "digit.4").performClick();
