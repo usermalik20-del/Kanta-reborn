@@ -2178,3 +2178,7 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
 ## 2026-12-02 — Stage Practice, keypad, transport, and Interlude acceptance candidate
 
 `RuntimeChecks.openStagePracticeShortcut` opens Stage Controls, asserts the panel is present, at its top scroll position, and that all three Practice actions are visible and clickable beside the live Stage (matching how `openStageQueueShortcut` verifies this inline panel, since it reports an empty global-visible rect in the CI emulator), opens Pitch Practice, requires the Stage to remain shown while the interactive panel mounts, and closes it through the pane control. `InlineKeyboardChecks` asserts the Space/DEL key no longer dominates the action row and that digits are clearly larger than letter keys. The fullscreen runtime walk asserts the Key/Tempo label’s screen center matches the header center within 2 px. Source contracts pin the three Stage Controls actions, the Interlude image/video placement, quick-message pairing, renamed Song Scoring card, and distinct transport symbols/accessibility labels. Local Python contracts, host `coreRegression`, Android compile, APK build, and lint gates passed; this is not phone or emulator acceptance.
+
+## 2026-12-03 — Stage tray layout-parameter regression
+
+`test_android_home_layout.py` pins the parent/type guards around `pinStageForControls` and was negation-tested against the crashing direct cast. The guard fails when that cast is restored.

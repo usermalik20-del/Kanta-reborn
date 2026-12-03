@@ -617,3 +617,7 @@ The 2026-12-02 red run (46771454704) exposed a real design conflict my change ha
 
 To stop this class of failure reaching CI: the emulator `MusicSourceChecks` lifecycle scenario is now ported to the host-side `coreRegression` JVM task (`MusicSourceLifecycleRegressionTests` under `src/hosttest/`, with `android.*` shims that are never packaged in the APK), so source-lifecycle regressions run in a local build before push. `run-android-runtime.py` gains a `KANTA_RUNTIME_TARGET=device` mode to run the identical acceptance walk on a connected phone. GitHub Actions pinned to Node 20 majors were updated (checkout v4, setup-java v5, setup-node v4, upload-artifact v4).
 
+
+## 2026-12-03 — Stage tray runtime guard
+
+Stage Controls now verifies that the Stage still has the expected linear-layout parent parameters before pinning its portrait height. This prevents a configuration-transition crash without changing playback or editor ownership.
