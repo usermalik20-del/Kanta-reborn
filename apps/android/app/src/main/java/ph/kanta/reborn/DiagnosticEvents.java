@@ -11,11 +11,14 @@ import java.util.ArrayDeque;
 /** App-only breadcrumbs. Callers supply fixed operation names and non-personal counters. */
 final class DiagnosticEvents {
   private static final int LIMIT = 32;
+  private static final int EXIT_LIMIT = 3;
+  private final Context applicationContext;
   private final ArrayDeque<String> recent = new ArrayDeque<>();
   private final AtomicFile lastCrash;
   private final AtomicFile lastCheckpoint;
 
   DiagnosticEvents(Context context) {
+    applicationContext = context.getApplicationContext();
     File directory = context.getNoBackupFilesDir();
     lastCrash = new AtomicFile(new File(directory, "last-app-crash.txt"));
     lastCheckpoint = new AtomicFile(new File(directory, "last-diagnostic-checkpoint.txt"));
@@ -60,7 +63,42 @@ final class DiagnosticEvents {
     } catch (IOException unavailable) {
       out.append("\nNo persisted checkpoint.\n");
     }
+    out.append("\nAndroid process exits (up to 3 recent records; may be from earlier launches)\n");
+    if (android.os.Build.VERSION.SDK_INT < 30) {
+      out.append("Android process exit history requires Android 11 (API 30).\n");
+    } else {
+      try {
+        out.append(ExitHistory.summary(applicationContext));
+      } catch (RuntimeException unavailable) {
+        // Service/OEM failures must not break the report or expose exception text.
+        out.append("Android process exit history unavailable.\n");
+      }
+    }
     return out.toString();
+  }
+
+  /** Isolate API 30 types from older runtimes. Never read descriptions or traces. */
+  @androidx.annotation.RequiresApi(30)
+  private static final class ExitHistory {
+    static String summary(Context context) {
+      android.app.ActivityManager manager = (android.app.ActivityManager)
+          context.getSystemService(Context.ACTIVITY_SERVICE);
+      if (manager == null) return "Android process exit history unavailable.\n";
+      java.util.List<android.app.ApplicationExitInfo> exits =
+          manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, EXIT_LIMIT);
+      if (exits == null || exits.isEmpty()) return "No Android process exits available.\n";
+      StringBuilder out = new StringBuilder();
+      // Bound both the OS query and output; only numeric allowlisted fields leave here.
+      for (int i = 0; i < Math.min(EXIT_LIMIT, exits.size()); i++) {
+        android.app.ApplicationExitInfo exit = exits.get(i);
+        out.append("reason=").append(exit.getReason())
+            .append(" status=").append(exit.getStatus())
+            .append(" timestampMs=").append(exit.getTimestamp())
+            .append(" pssKb=").append(exit.getPss())
+            .append(" rssKb=").append(exit.getRss()).append('\n');
+      }
+      return out.toString();
+    }
   }
 
   private synchronized void saveCheckpoint(String item) {

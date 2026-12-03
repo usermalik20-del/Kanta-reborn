@@ -1,3 +1,58 @@
+## 2026-12-04 — Countdown stickers visible, App update counter restored, process-exit diagnostics
+
+Follow-up on build 1008 reports.
+
+1. **Countdown stickers drawn correctly** (`stage/CountdownStage.java`). The sticker
+   draw computed a fit scale but applied it only to the bitmap offsets, so
+   `drawBitmap(bitmap, left, top, paint)` still painted the native 768×768 art —
+   oversized and off-centre, with the visible part often clipped outside small stage
+   and window bounds. The canvas now carries the fit *and* pop scale and the bitmap is
+   drawn centred. Executable host regression drives the production `onDraw` against a
+   recording canvas across small-window, density-scaled, portrait, landscape and short
+   embedded hosts, all six stickers and the final hold, animated and reduced-motion.
+2. **Countdown artwork lifetime is bounded** (same file). One decode per sticker slot
+   (an in-flight slot can no longer be re-queued by a second `start()`), decoding is
+   skipped entirely while the countdown is hidden, only the steps the configured
+   countdown can reach are decoded, completions from a released generation are never
+   installed, and `onDetachedFromWindow` now shuts the decode worker down and recycles
+   the retained stickers. Window-hosted countdowns create a fresh view per cue, so this
+   is what kept the ~13.5 MiB sticker set and its decode thread from stacking across
+   repeated countdowns. A re-attached running stage decodes again. Public API
+   (`start`/`cancel`/`dismissFinalCue`/`BADGE_SIZE_DP`) is unchanged. Host regression
+   proves duplicate decodes, post-detach installation and the un-released worker on the
+   previous code, and their absence after the fix.
+3. **App update download counter restored** (`MainActivity.showUpdateProgress`). The
+   Download action's progress callback only advanced the bar, so the "Downloading
+   update… %d%% · x of y MB" text disappeared. Both the check and download callbacks now
+   share one bounded renderer that sets the text and a percentage progress bar and falls
+   back to "x.x MB" with an indeterminate bar when the feed carries no size. The bar
+   previously capped its maximum at 1,000,000 while using raw byte counts and filled
+   after roughly 1 MB; it now tracks a bounded percentage.
+4. **Android process-exit evidence in the diagnostics report** (`DiagnosticEvents`). The
+   report can now show an "Android process exits" section listing, for up to three recent
+   records of this app's own package, the numeric exit reason, status, timestamp, PSS and
+   RSS. This covers native aborts and OS low-memory kills that the Java uncaught-exception
+   handler cannot see, so "No saved app crash" no longer implies nothing was recorded.
+   API 30+ only; older versions print an explicit unsupported line and do not query the
+   service. No descriptions, traces, process names or process-state summaries are read or
+   exported, query/output are both bounded, and missing service, empty history and
+   service failures degrade to a constant line. This improves evidence gathering only.
+
+**Not fixed and still open:** the report that tapping Next during a song shows a black
+screen and the app closes. Playback/native teardown was reviewed and no defect was
+found there; the two-bank SoundFont handoff across a song switch is a proven transient
+memory multiplier but predates build 1008 and does not explain the new failure. OOM is
+not proven — `trim-memory level=5` is TRIM_MEMORY_RUNNING_MODERATE, not an OOM report,
+and the recorded PSS/native heap are checkpoint samples. Section 4 exists to capture the
+decisive evidence (the OS exit reason) on the next occurrence; local compilation is not
+device acceptance.
+
+Gates: 459 Python tests, 73,417 core regression checks, Android debug/release Java and
+instrumentation compilation, debug lint with zero debt. The three new executable
+regressions (`test_android_countdown_geometry.py`, `test_android_countdown_lifecycle.py`,
+`test_android_update_progress.py`) fail against the previous code. No emulator or physical
+device acceptance was run.
+
 ## 2026-12-04 — Duet Mode, sticker countdown, per-score sounds, BGM swap, score BGP
 
 One batch covering five Android changes:

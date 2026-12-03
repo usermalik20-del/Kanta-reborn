@@ -57,10 +57,14 @@ public final class CountdownStage extends View {
   private final Paint artPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
   private final Typeface numberTypeface = Typeface.create("sans-serif-black", Typeface.BOLD);
 
-  /** Off-main decode pipeline. Lazily created; the view outlives any single countdown. */
+  /** Off-main decode pipeline. Lazily created; released when the view detaches. */
   private volatile ExecutorService decodeExecutor;
   /** Decoded art keyed by ART_FOR_SECOND index; null slot = not decoded yet. */
   private final Bitmap[] art = new Bitmap[ART_FOR_SECOND.length];
+  /** True while a decode for that slot is queued or running (one decode per slot). */
+  private final boolean[] decoding = new boolean[ART_FOR_SECOND.length];
+  /** Bumped by release(); a completion from an older generation is never installed. */
+  private int artGeneration;
 
   private ValueAnimator currentAnimator;
   private CountdownListener listener;
@@ -73,6 +77,8 @@ public final class CountdownStage extends View {
   public void setVisualsEnabled(boolean enabled) {
     if (visualsEnabled == enabled) return;
     visualsEnabled = enabled;
+    if (!enabled) release();
+    else decodeCountdownArt();
     invalidate();
   }
 
@@ -124,40 +130,87 @@ public final class CountdownStage extends View {
     return -1;                                                         // above five: text fallback
   }
 
+  /** Decodes the artwork the running countdown can reach, never while it is hidden. */
+  private void decodeCountdownArt() {
+    if (!visualsEnabled || getVisibility() != VISIBLE || !isAttachedToWindow()) return;
+    for (int index = 0; index <= Math.min(maxSeconds, ART_FOR_SECOND.length - 1); index++) {
+      decodeArt(index);
+    }
+  }
+
   private void decodeArt(final int index) {
-    if (index < 0 || art[index] != null) return;
-    ExecutorService executor = decodeExecutor;
-    if (executor == null) {
+    int generation;
+    ExecutorService executor;
+    synchronized (this) {
+      // One decode per slot: a queued or running job owns it until it completes.
+      if (index < 0 || art[index] != null || decoding[index]) return;
+      if (decodeExecutor == null) {
+        decodeExecutor = Executors.newSingleThreadExecutor(runnable -> {
+          Thread thread = new Thread(runnable, "kanta-countdown-decode");
+          thread.setDaemon(true);
+          return thread;
+        });
+      }
+      decoding[index] = true;
+      generation = artGeneration;
+      executor = decodeExecutor;
+    }
+    try {
+      executor.execute(() -> decodeArtwork(index, generation));
+    } catch (java.util.concurrent.RejectedExecutionException released) {
+      // Detach released the worker between the claim and the submit.
       synchronized (this) {
-        if (decodeExecutor == null) {
-          decodeExecutor = Executors.newSingleThreadExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "kanta-countdown-decode");
-            thread.setDaemon(true);
-            return thread;
-          });
-          executor = decodeExecutor;
-        }
+        decoding[index] = false;
       }
     }
-    executor.execute(
-        () -> {
-          Bitmap decoded =
-              BitmapFactory.decodeResource(
-                  getResources(), ART_FOR_SECOND[index], new BitmapFactory.Options());
-          if (decoded == null) return;
-          boolean install = false;
-          synchronized (this) {
-            if (art[index] == null) {
-              art[index] = decoded;
-              install = true;
-            }
-          }
-          if (install && isAttachedToWindow()) {
-            post(this::invalidate);
-          } else if (!install) {
-            decoded.recycle();
-          }
-        });
+  }
+
+  private void decodeArtwork(int index, int generation) {
+    Bitmap decoded = null;
+    try {
+      decoded = BitmapFactory.decodeResource(getResources(), ART_FOR_SECOND[index], null);
+      if (decoded == null) return;
+      boolean install = false;
+      synchronized (this) {
+        if (artGeneration == generation && art[index] == null) {
+          art[index] = decoded;
+          install = true;
+        }
+      }
+      if (install) {
+        if (isAttachedToWindow()) post(this::invalidate);
+      } else {
+        decoded.recycle();
+      }
+    } catch (RuntimeException decodeFailure) {
+      // Broken artwork must not take the stage down with it.
+      if (decoded != null) decoded.recycle();
+    } finally {
+      synchronized (this) {
+        decoding[index] = false;
+      }
+    }
+  }
+
+  /**
+   * Fences queued or completed work and releases the retained artwork. Views are
+   * discarded when they detach; a later view builds its own executor lazily.
+   */
+  private void release() {
+    ExecutorService executor;
+    Bitmap[] retained;
+    synchronized (this) {
+      artGeneration++;
+      executor = decodeExecutor;
+      decodeExecutor = null;
+      java.util.Arrays.fill(decoding, false);
+      retained = art.clone();
+      java.util.Arrays.fill(art, null);
+    }
+    if (executor != null) executor.shutdownNow();
+    for (Bitmap bitmap : retained) {
+      if (bitmap != null) bitmap.recycle();
+    }
   }
 
   /** Starts the countdown. A non-positive request falls back to the KANTA default of four. */
@@ -170,7 +223,8 @@ public final class CountdownStage extends View {
     this.stepProgress = 0f;
     this.running = true;
     setVisibility(VISIBLE);
-    for (int index = 0; index < ART_FOR_SECOND.length; index++) decodeArt(index);
+    // Only the steps this countdown can reach; never decode while hidden.
+    decodeCountdownArt();
     updateDescription();
     invalidate();
     scheduleStep();
@@ -265,8 +319,10 @@ public final class CountdownStage extends View {
       canvas.save();
       canvas.translate(cx, cy);
       canvas.rotate(tilt);
-      canvas.scale(pop, pop);
-      canvas.drawBitmap(bitmap, -bitmap.getWidth() * scale / 2f, -bitmap.getHeight() * scale / 2f,
+      // drawBitmap(left, top) keeps the bitmap's native size: scale the canvas,
+      // not just its offset, so all hosts show the whole centered sticker.
+      canvas.scale(scale * pop, scale * pop);
+      canvas.drawBitmap(bitmap, -bitmap.getWidth() / 2f, -bitmap.getHeight() / 2f,
           artPaint);
       canvas.restore();
       if (index == 0 && !reducedMotion) {
@@ -325,14 +381,27 @@ public final class CountdownStage extends View {
     setVisibility(GONE);
   }
 
-  /** Hides the final cue when the count finished but the owner has not dismissed it yet. */
-  public void dismissFinalCue() {
-    if (!running && getVisibility() == VISIBLE) setVisibility(GONE);
-  }
-
+  /**
+   * The window-hosted and fullscreen cues are added to a window view hierarchy and
+   * removed again; dropping the worker and the 13.5 MiB of retained stickers here
+   * keeps a repeated countdown from stacking decodes or leaking a decode thread.
+   */
   @Override
   protected void onDetachedFromWindow() {
     super.onDetachedFromWindow();
     cancel();
+    release();
+  }
+
+  /** A stage that keeps running across a re-attach gets its stickers back. */
+  @Override
+  protected void onAttachedToWindow() {
+    super.onAttachedToWindow();
+    if (running) decodeCountdownArt();
+  }
+
+  /** Hides the final cue when the count finished but the owner has not dismissed it yet. */
+  public void dismissFinalCue() {
+    if (!running && getVisibility() == VISIBLE) setVisibility(GONE);
   }
 }

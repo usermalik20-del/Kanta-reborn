@@ -6388,23 +6388,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
           @Override
           public void onProgress(long bytes, long total) {
-            handler.post(
-                () -> {
-                  if (updateProgress == null) {
-                    return;
-                  }
-                  int max = (int) Math.min(Math.max(total, 1), 1_000_000);
-                  updateProgress.setMax(max);
-                  updateProgress.setProgress((int) Math.min(bytes, max));
-                  // Show a live count, not just a moving bar: percentage when
-                  // the feed carries a size, bytes-so-far otherwise.
-                  String count = total > 0
-                      ? String.format(java.util.Locale.ROOT, "%d%% · %.1f of %.1f MB",
-                          (int) (bytes * 100 / total), bytes / 1048576f, total / 1048576f)
-                      : String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576f);
-                  updateStatusText = "Downloading update… " + count;
-                  if (updateStatus != null) updateStatus.setText(updateStatusText);
-                });
+            handler.post(() -> showUpdateProgress(bytes, total));
           }
 
           @Override
@@ -6446,12 +6430,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         });
       }
       @Override public void onProgress(long bytes, long total) {
-        handler.post(() -> {
-          if (updateProgress == null) return;
-          int max = (int) Math.min(Math.max(total, 1), 1_000_000);
-          updateProgress.setMax(max);
-          updateProgress.setProgress((int) Math.min(bytes, max));
-        });
+        handler.post(() -> showUpdateProgress(bytes, total));
       }
       @Override public void onReady(UpdateManifest.AndroidBuild build, File apk) {
         handler.post(() -> {
@@ -6464,6 +6443,21 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         });
       }
     });
+  }
+
+  private void showUpdateProgress(long bytes, long total) {
+    int percent = total > 0 ? (int) Math.min(100d, Math.max(0d, bytes * 100d / total)) : 0;
+    if (updateProgress != null) {
+      updateProgress.setIndeterminate(total <= 0);
+      updateProgress.setMax(100);
+      updateProgress.setProgress(percent);
+    }
+    String count = total > 0
+        ? String.format(java.util.Locale.ROOT, "%d%% · %.1f of %.1f MB",
+            percent, bytes / 1048576f, total / 1048576f)
+        : String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576f);
+    updateStatusText = "Downloading update… " + count;
+    if (updateStatus != null) updateStatus.setText(updateStatusText);
   }
 
   private void installReadyUpdate() {
