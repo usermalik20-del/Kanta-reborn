@@ -2,17 +2,17 @@
   "format": "kanta-update-feed",
   "formatVersion": 1,
   "channel": "stable-reconstruction",
-  "publishedAt": "2026-12-03T22:24:11Z",
-  "sourceCommit": "ce05b147454aed04dd5b79e3b9a76364236c962e",
+  "publishedAt": "2026-12-03T23:34:14Z",
+  "sourceCommit": "0302ef6480804935ef6ae0108b8cea7146030c06",
   "android": {
-    "versionCode": 1010,
-    "versionName": "0.10.0.1010-preview",
+    "versionCode": 1012,
+    "versionName": "0.10.0.1012-preview",
     "minSdk": 26,
     "signingCertSha256": "04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc",
-    "apkUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v0.10.0.1010-preview-ce05b147/KANTA-Android-preview-ce05b147.apk",
-    "apkBytes": 101092525,
-    "apkSha256": "cb159ed32928214c4f232b84feb84986c824e7e3fcd07e09f889419ee45c397e",
-    "notes": "KANTA preview built from ce05b147",
+    "apkUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v0.10.0.1012-preview-0302ef64/KANTA-Android-preview-0302ef64.apk",
+    "apkBytes": 101092529,
+    "apkSha256": "d41ac1b8937cc4138a5b02bd6e8a7ca6f1ab099cfde680b3b6eaaa8b32b80489",
+    "notes": "KANTA preview built from 0302ef64",
     "mandatory": false
   }
 }
