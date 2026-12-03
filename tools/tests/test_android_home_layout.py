@@ -215,6 +215,18 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertNotIn('pageScroll.scrollTo', expanded)
         self.assertIn('pinStageForControls(expanded)', expanded)
 
+    def test_stage_control_pinning_does_not_cast_nested_scroll_layout_params(self):
+        activity = (JAVA / 'MainActivity.java').read_text()
+        pinning = activity.split('private void pinStageForControls(', 1)[1].split(
+            'private void closeInlineStageControls', 1)[0]
+        # pageScroll is hosted by a FrameLayout utility container in the pinned editor layout,
+        # so it must not be treated as a LinearLayout child when the Stage tray opens.
+        self.assertNotIn('scrollParams =\\n            (LinearLayout.LayoutParams) pageScroll.getLayoutParams()', pinning)
+        self.assertIn('stagePane.getParent() instanceof LinearLayout', pinning)
+        self.assertIn('current instanceof LinearLayout.LayoutParams', pinning)
+        self.assertNotIn('(LinearLayout.LayoutParams) stagePane.getLayoutParams()', pinning)
+        self.assertIn('stagePane.setLayoutParams(stageParams)', pinning)
+
     def test_landscape_hides_duplicate_queue_and_fullscreen_keyboard(self):
         screen = (JAVA / 'ui/HomeScreen.java').read_text()
         self.assertIn('if (!lookupDocked) queuePanel.setVisibility(landscape ? GONE : VISIBLE)', screen)

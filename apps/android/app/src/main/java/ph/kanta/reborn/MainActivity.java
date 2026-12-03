@@ -1361,10 +1361,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
    * split when the tray collapses.
    */
   private void pinStageForControls(boolean pinned) {
-    if (stagePane == null || !(stagePane.getParent() instanceof ViewGroup)) return;
-    ViewGroup main = (ViewGroup) stagePane.getParent();
-    LinearLayout.LayoutParams stageParams =
-        (LinearLayout.LayoutParams) stagePane.getLayoutParams();
+    if (stagePane == null || !(stagePane.getParent() instanceof LinearLayout)) return;
+    LinearLayout main = (LinearLayout) stagePane.getParent();
+    ViewGroup.LayoutParams current = stagePane.getLayoutParams();
+    if (!(current instanceof LinearLayout.LayoutParams)) return;
+    LinearLayout.LayoutParams stageParams = (LinearLayout.LayoutParams) current;
     if (pinned) {
       int currentHeight = stagePane.getHeight();
       if (currentHeight > 0) {
@@ -1372,22 +1373,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         stageParams.weight = 0f;
       }
       stagePane.setLayoutParams(stageParams);
-      if (pageScroll != null) {
-        LinearLayout.LayoutParams scrollParams =
-            (LinearLayout.LayoutParams) pageScroll.getLayoutParams();
-        scrollParams.weight = 1f;
-        pageScroll.setLayoutParams(scrollParams);
-      }
     } else {
       stageParams.height = 0;
       stageParams.weight = 0.60f;
       stagePane.setLayoutParams(stageParams);
-      if (pageScroll != null) {
-        LinearLayout.LayoutParams scrollParams =
-            (LinearLayout.LayoutParams) pageScroll.getLayoutParams();
-        scrollParams.weight = 0.40f;
-        pageScroll.setLayoutParams(scrollParams);
-      }
     }
     main.requestLayout();
   }
