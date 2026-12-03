@@ -4,6 +4,9 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.BitmapFactory;
+import android.graphics.Bitmap;
+import android.net.Uri;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +17,7 @@ import ph.kanta.reborn.core.score.ScoreResultTier;
 import ph.kanta.reborn.core.score.ScoreRevealPlan;
 import ph.kanta.reborn.R;
 import java.util.Locale;
+import ph.kanta.reborn.settings.SettingsStore;
 
 /**
  * Post-song score breakdown overlay.
@@ -32,7 +36,9 @@ public final class ScoreOverlay extends FrameLayout {
 
   private TextView scoreValueView;
   private TextView tierLabelView;
+  private android.widget.ImageView presetImageView;
   private LinearLayout breakdownContainer;
+  private final SettingsStore presetSettings;
   private TextView closeButton;
   private Runnable onDismiss;
 
@@ -56,6 +62,7 @@ public final class ScoreOverlay extends FrameLayout {
     rowGapPx = (int) (12 * density);
 
     reducedMotion = isReducedMotion(context);
+    presetSettings = new SettingsStore(context);
     initViews(context);
   }
 
@@ -80,6 +87,12 @@ public final class ScoreOverlay extends FrameLayout {
     scoreValueView.setShadowLayer(12 * density, 0f, 6 * density, 0xCC000000);
     scoreValueView.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null);
     container.addView(scoreValueView);
+
+    // Optional user image for this score tier. It remains hidden when the built-in visual is used.
+    presetImageView = new android.widget.ImageView(context);
+    presetImageView.setAdjustViewBounds(true);
+    presetImageView.setMaxHeight((int) (180 * density));
+    container.addView(presetImageView, new LinearLayout.LayoutParams(-1, (int) (120 * density)));
 
     // Tier label
     tierLabelView = new TextView(context);
@@ -144,8 +157,20 @@ public final class ScoreOverlay extends FrameLayout {
     // The presenter does not carry the original reportable flag, so this cannot replace
     // source-side eligibility or prevent its already-triggered sound effects.
     boolean reportable = result.bonusScore >= 20 && result.timingScore >= 10 * 100;
-    tierLabelView.setText(reportable ? result.tier.label() : getContext().getString(R.string.score_result_unavailable));
+    String presetKey = result.tier.name();
+    String customLabel = presetSettings.getScorePresetText(presetKey);
+    tierLabelView.setText(reportable
+        ? (customLabel.isEmpty() ? result.tier.label() : customLabel)
+        : getContext().getString(R.string.score_result_unavailable));
     tierLabelView.setTextColor(reportable ? tierColor : 0xFFFFFFFF);
+    String imageUri = presetSettings.getScorePresetImage(presetKey);
+    presetImageView.setVisibility(reportable && !imageUri.isEmpty() ? VISIBLE : GONE);
+    if (reportable && !imageUri.isEmpty()) {
+      try (java.io.InputStream input = getContext().getContentResolver().openInputStream(Uri.parse(imageUri))) {
+        Bitmap image = input == null ? null : BitmapFactory.decodeStream(input);
+        presetImageView.setImageBitmap(image);
+      } catch (Exception ignored) { presetImageView.setVisibility(GONE); }
+    }
     breakdownContainer.removeAllViews();
     if (reportable) {
       addBreakdownRow(getContext().getString(R.string.score_result_pitch_accuracy),

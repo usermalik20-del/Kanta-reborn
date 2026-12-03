@@ -2223,14 +2223,16 @@ public final class RuntimeChecks extends Instrumentation {
           && settings != null && settings.getVisibility() == View.VISIBLE && settings.isClickable();
     }), "Practice controls are not beside the live Stage");
     runOnMainSync(() -> decor.findViewWithTag("kanta.stage.control.pitch-practice").performClick());
+    // Presenting the guide is the enable step: it must come up live, with no Start control.
     await(() -> {
       View overlay = decor.findViewWithTag("kanta.stage.pitch-game");
       View stage = decor.findViewWithTag("kanta.stage.primary");
+      View guide = decor.findViewWithTag("kanta.stage.pitch-guide");
       return overlay != null && overlay.getVisibility() == View.VISIBLE
           && stage != null && stage.isShown()
-          && decor.findViewWithTag("kanta.stage.pitch-game.start") != null
-          && decor.findViewWithTag("kanta.practice.close") != null;
-    }, "Pitch practice did not open below the visible Stage");
+          && guide != null && guide.getVisibility() == View.VISIBLE
+          && decor.findViewWithTag("kanta.stage.pitch-game.start") == null;
+    }, "Pitch guide did not enable directly from the Stage control");
     await(() -> {
       View host = decor.findViewWithTag("kanta.stage.practice.host");
       View lyrics = decor.findViewWithTag("kanta.stage.primary");
@@ -2252,14 +2254,18 @@ public final class RuntimeChecks extends Instrumentation {
           && meter.getParent() == host
           && host.getParent() == lyrics.getParent().getParent().getParent();
     }, "Practice lane must stay bottom-anchored inside the visible Stage");
-    check(state(() -> decor.findViewWithTag("kanta.stage.pitch-game.start") != null
-            && decor.findViewWithTag("kanta.practice.close") != null),
-        "Pitch practice pane did not mount its start and close controls");
-    runOnMainSync(() -> decor.findViewWithTag("kanta.practice.close").performClick());
+    check(state(() -> {
+      View guide = decor.findViewWithTag("kanta.stage.pitch-guide");
+      return guide != null && guide.getWidth() > 0 && guide.getHeight() > 0;
+    }), "Pitch guide did not lay out two lanes inside the Stage lane");
+    // Toggling the same control again disables guidance and restores the Stage.
+    runOnMainSync(() -> openStageControlsForCheck(decor, "kanta.stage.controls"));
+    runOnMainSync(() -> decor.findViewWithTag("kanta.stage.control.pitch-practice").performClick());
     await(() -> {
       View stage = decor.findViewWithTag("kanta.stage.primary");
-      return stage != null && stage.isShown() && decor.findViewWithTag("kanta.practice.close") == null;
-    }, "Closing practice did not restore the full Stage");
+      return stage != null && stage.isShown()
+          && decor.findViewWithTag("kanta.stage.pitch-game") == null;
+    }, "Toggling the pitch guide off did not restore the full Stage");
   }
 
   /** The inline panel shows every pad and each remaining control without a second surface. */

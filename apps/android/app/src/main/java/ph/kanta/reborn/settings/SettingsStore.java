@@ -94,6 +94,9 @@ public final class SettingsStore {
   public static final String KEY_MIC_COMPRESSOR = "mic.compressor";
 
   // Group: score
+  public static final String KEY_SCORE_PRESET_TEXT_PREFIX = "score.preset.text.";
+  public static final String KEY_SCORE_PRESET_IMAGE_PREFIX = "score.preset.image.";
+  public static final String KEY_SCORE_PRESET_SOUND_PREFIX = "score.preset.sound.";
   public static final String KEY_SCORE_DIFFICULTY = "score.difficulty";
   public static final String KEY_SCORE_MODE = "score.mode";
   public static final String KEY_SCORE_SHOW_BREAKDOWN = "score.showBreakdown";
@@ -422,7 +425,15 @@ public final class SettingsStore {
   public boolean getMicCompressor() { return prefs.getBoolean(KEY_MIC_COMPRESSOR, false); }
   public void setMicCompressor(boolean v) { prefs.edit().putBoolean(KEY_MIC_COMPRESSOR, v).apply(); }
 
-  // Score
+  // Score presets: empty values retain the built-in presentation.
+  public String getScorePresetText(String tier) { return prefs.getString(KEY_SCORE_PRESET_TEXT_PREFIX + tier, ""); }
+  public String getScorePresetImage(String tier) { return prefs.getString(KEY_SCORE_PRESET_IMAGE_PREFIX + tier, ""); }
+  public String getScorePresetSound(String tier) { return prefs.getString(KEY_SCORE_PRESET_SOUND_PREFIX + tier, ""); }
+  public void setScorePresetText(String tier, String value) { prefs.edit().putString(KEY_SCORE_PRESET_TEXT_PREFIX + tier, value == null ? "" : value).apply(); }
+  public void setScorePresetImage(String tier, String value) { prefs.edit().putString(KEY_SCORE_PRESET_IMAGE_PREFIX + tier, value == null ? "" : value).apply(); }
+  public void setScorePresetSound(String tier, String value) { prefs.edit().putString(KEY_SCORE_PRESET_SOUND_PREFIX + tier, value == null ? "" : value).apply(); }
+  public void clearScorePreset(String tier) { prefs.edit().remove(KEY_SCORE_PRESET_TEXT_PREFIX + tier).remove(KEY_SCORE_PRESET_IMAGE_PREFIX + tier).remove(KEY_SCORE_PRESET_SOUND_PREFIX + tier).apply(); }
+
   public int getScoreDifficulty() { return prefs.getInt(KEY_SCORE_DIFFICULTY, 2); }
   public void setScoreDifficulty(int v) { prefs.edit().putInt(KEY_SCORE_DIFFICULTY, v).apply(); }
 

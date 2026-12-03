@@ -260,6 +260,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   long currentMelodyStart;
   MelodyScoreSession score;
   private MelodyTarget currentTarget;
+  private MelodyTarget currentGuideTarget;
   private long currentDuration;
   private long currentMelodyStartMillis;
   private boolean currentKeyPresent, currentKeyMinor;
@@ -764,6 +765,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   private int equalizerRetries;
   boolean realm;
   final PartyAudio party;
+  private android.media.MediaPlayer scorePresetPlayer;
   final KeypadSounds keypadSounds;
   final MicrophoneInput microphone;
   /** Scenic video library; null when its private storage cannot be opened. */
@@ -948,6 +950,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                   if (change < 0) {
                     auxiliaryInterrupted = true;
                     loopEnabled = false;
+                    stopScorePresetSound();
                     party.stopAll();
                     interruptMonitor("Voice playback stopped because another app took over audio.");
                     pause();
@@ -1514,6 +1517,40 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     return hz > 0f ? hz : 440f;
   }
 
+  /**
+   * The melody note sounding at the current playback position (0-127), or -1 when the song has
+   * no melody reference or nothing is sounding right now. Read-only, used so coaching is about
+   * the song being sung rather than a fixed reference note.
+   */
+  public int currentMelodyNote() {
+    MelodyTarget target = currentGuideTarget;
+    if (target == null || !target.available() || current == null) return -1;
+    long at = position();
+    for (MelodyTarget.Window window : target.windows) {
+      if (at < window.start) return -1;
+      if (at < window.end) return window.note;
+    }
+    return -1;
+  }
+
+  /**
+   * The loaded song's melody reference, or null when playback has none. Read-only: the pitch
+   * guide renders these windows but never edits or re-extracts them.
+   */
+  public MelodyTarget melodyTarget() {
+    return currentTarget;
+  }
+
+  /** Melody selected for the visual guide; may exist even when scoring stays unavailable. */
+  public MelodyTarget melodyGuideTarget() {
+    return currentGuideTarget;
+  }
+
+  /** Semitone transpose currently applied to playback, so the guide can align to it. */
+  public int keyOffset() {
+    return pitch;
+  }
+
   /** The playing song's key name, for the learning assistant. */
   public String practiceKeyName() {
     if (!currentKeyPresent) return "C major";
@@ -1661,6 +1698,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     MelodyScoreSession.Estimate estimate =
         completed == null ? MelodyScoreSession.Estimate.noSinging() : completed.estimate;
     lastScore = new CompletedScore(playbackIdentity, current.title, singer, estimate);
+    ScoreResultTier completedTier = ScoreResultTier.fromScore(ScoreResultTier.present(estimate.overall));
     if (scoreSink != null) {
       ph.kanta.reborn.score.ScoreSink.CompletedScore sinkScore =
           new ph.kanta.reborn.score.ScoreSink.CompletedScore(
@@ -1670,7 +1708,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     }
     // The user's celebration track layers over the party cues until Stop or focus loss.
     // When it starts, the score song owns the boundary: nothing may auto-continue until it ends.
-    if (foreground && !auxiliaryInterrupted
+    if (foreground && !auxiliaryInterrupted && !hasScorePresetSound(completedTier)
         && audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         && party.playCelebration())
       celebrationEndsAt = SystemClock.elapsedRealtime() + CELEBRATION_HOLD_MS;
@@ -1788,6 +1826,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       browserCompanion.stop();
       monitor.stop();
       microphone.stop();
+      stopScorePresetSound();
       party.stopAll();
       loopEnabled = false;
     } else if (hostLoopStateSaved) {
@@ -1861,6 +1900,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
 
   void stopParty() {
     loopEnabled = false;
+    stopScorePresetSound();
     party.stopAll();
     publish();
   }
@@ -1910,6 +1950,34 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   public void playEffectCue(int slot) {
     if (slot < 0 || slot >= PartySounds.TITLES.size()) return;
     triggerPad(slot);
+  }
+
+  /** Whether a custom tier sound is configured, so bundled celebration can be suppressed. */
+  public boolean hasScorePresetSound(ph.kanta.reborn.core.score.ScoreResultTier tier) {
+    return tier != null && !settings.getScorePresetSound(tier.name()).isEmpty();
+  }
+
+  /** Plays a user score-tier sound, returning false so the built-in cue can be used. */
+  public boolean playScorePresetSound(ph.kanta.reborn.core.score.ScoreResultTier tier) {
+    if (tier == null) return false;
+    String raw = settings.getScorePresetSound(tier.name());
+    if (raw == null || raw.isEmpty()) return false;
+    try {
+      if (scorePresetPlayer != null) scorePresetPlayer.release();
+      scorePresetPlayer = android.media.MediaPlayer.create(context, android.net.Uri.parse(raw));
+      if (scorePresetPlayer == null) return false;
+      scorePresetPlayer.setOnCompletionListener(player -> { player.release(); if (scorePresetPlayer == player) scorePresetPlayer = null; });
+      scorePresetPlayer.start();
+      return true;
+    } catch (RuntimeException failure) { if (scorePresetPlayer != null) scorePresetPlayer.release(); scorePresetPlayer = null; return false; }
+  }
+
+  private void stopScorePresetSound() {
+    if (scorePresetPlayer != null) {
+      scorePresetPlayer.stop();
+      scorePresetPlayer.release();
+      scorePresetPlayer = null;
+    }
   }
 
   void partyVolumes(float sfx, float intermission) {
@@ -2096,6 +2164,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                     ? MidiLyrics.decode(file)
                     : null;
             MelodyTarget melody = MelodyTarget.extract(midi);
+            MelodyTarget guideMelody = MelodyTarget.extractGuide(midi);
             boolean keyPresent = midi != null && midi.keyPresent;
             int keySharpsFlats = keyPresent ? midi.keySharpsFlats : 0;
             boolean keyMinor = keyPresent && midi.keyMinor;
@@ -2229,6 +2298,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                           current = entry.song;
                           playbackIdentity = entry.id;
                           currentTarget = melody;
+                          currentGuideTarget = guideMelody;
                           currentDuration = midi == null ? 0 : midi.durationMilliseconds;
                           currentMelodyStart = melodyStart;
                           currentKeyPresent = keyPresent;
@@ -2820,6 +2890,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     score = null;
     playbackIdentity = null;
     currentTarget = null;
+    currentGuideTarget = null;
     currentDuration = 0;
     currentKeyPresent = false;
     currentKeySharpsFlats = 0;

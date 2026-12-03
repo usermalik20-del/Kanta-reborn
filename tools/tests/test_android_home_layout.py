@@ -215,6 +215,13 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertNotIn('pageScroll.scrollTo', expanded)
         self.assertIn('pinStageForControls(expanded)', expanded)
 
+    def test_pip_restore_does_not_cast_nested_scroll_layout_params(self):
+        activity = (JAVA / 'MainActivity.java').read_text()
+        pip = activity.split('private void applyPipLayout(', 1)[1].split(
+            'private void updatePrimaryStageVisibility', 1)[0]
+        self.assertNotIn('scrollParams =\\n        (LinearLayout.LayoutParams) pageScroll.getLayoutParams()', pip)
+        self.assertIn('pageScroll.setVisibility(View.VISIBLE)', pip)
+
     def test_stage_control_pinning_does_not_cast_nested_scroll_layout_params(self):
         activity = (JAVA / 'MainActivity.java').read_text()
         pinning = activity.split('private void pinStageForControls(', 1)[1].split(

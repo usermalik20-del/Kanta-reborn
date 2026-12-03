@@ -191,13 +191,13 @@ public final class StagePresenterImpl extends FrameLayout
     pitchGameOverlay = new PitchGameOverlay(context);
     pitchGameOverlay.setPitchSource(session);
     pitchGameOverlay.setListener(new PitchGameOverlay.PitchGameListener() {
-      @Override public void onGameStarted() {}
-      @Override public void onGameEnded(int score, int maxStreak) {}
+      @Override public void onGuidanceStarted() {}
       @Override public void onDismissed() {}
     });
 
     learningAssistantOverlay = new LearningAssistantOverlay(context);
     learningAssistantOverlay.setPitchSource(session);
+    learningAssistantOverlay.setSongNoteSource(session::currentMelodyNote);
     learningAssistantOverlay.setListener(new LearningAssistantOverlay.LearningAssistantListener() {
       @Override public void onAdviceGenerated(String advice) {}
       @Override public void onDismissed() {}
@@ -401,7 +401,8 @@ public final class StagePresenterImpl extends FrameLayout
           pendingReveal = null;
           if (generation != revealGeneration) return;
           int slot = ScoreRevealPlan.revealSlot(result.tier);
-          if (!applausePlayed || slot != ph.kanta.reborn.core.PartySounds.APPLAUSE)
+          boolean customSound = session.playScorePresetSound(result.tier);
+          if (!customSound && (!applausePlayed || slot != ph.kanta.reborn.core.PartySounds.APPLAUSE))
             session.playEffectCue(slot);
           // Deterministic per completion: the same score for the same song always plays the
           // same choreography, so the celebration is reproducible and testable.
@@ -487,7 +488,9 @@ public final class StagePresenterImpl extends FrameLayout
 
   @Override
   public void showPitchGame(float targetPitchHz) {
-    pitchGameOverlay.startGame(targetPitchHz);
+    // Guides follow the song's own melody per note, so a fixed target is no longer required.
+    pitchGameOverlay.showPanel();
+    pitchGameOverlay.enable();
   }
 
   @Override
@@ -801,10 +804,10 @@ public final class StagePresenterImpl extends FrameLayout
     upNextTicker.setVisualActive(active);
   }
 
-  /** Starts microphone-backed pitch practice only after explicit user action. */
+  /** Enables the pitch guide; presenting it is the only user action required. */
   public void startPitchPractice() { showPitchGame(session.practiceTargetHz()); }
 
-  /** Starts microphone-backed voice coaching only after explicit user action. */
+  /** Enables voice coaching; presenting it is the only user action required. */
   public void startVoiceCoach() { showLearningAssistant(); }
 
   /** Reparents the original practice feature into MainActivity's lower utility panel. */

@@ -24,6 +24,10 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     void onMonitorGainChanged(float value);
     void onMonitorModeSelected(String mode);
     void onScoringToggle(boolean enabled);
+    void onScorePresetText(String tier, String text);
+    void onScorePresetImage(String tier);
+    void onScorePresetSound(String tier);
+    void onScorePresetReset(String tier);
   }
 
   private final Context context;
@@ -279,11 +283,34 @@ public final class KantaMicVoiceScreen extends LinearLayout {
       if (listener != null) listener.onScoringToggle(!scoringEnabled);
     });
     scoringCard.addView(scoringToggle);
-    TextView note = bodyText(
-        "Scores appear only when the current song has a supported melody reference and reliable "
-            + "microphone input. No example scores are displayed.");
+    TextView note = bodyText("Built-in result sets are shown below. Customize each band with your own text, image and sound; empty fields keep the built-in preset.");
     note.setTextSize(12);
     scoringCard.addView(note);
+    ph.kanta.reborn.core.score.ScoreResultTier[] tiers = ph.kanta.reborn.core.score.ScoreResultTier.values();
+    for (ph.kanta.reborn.core.score.ScoreResultTier tier : tiers) {
+      String key = tier.name();
+      LinearLayout row = new LinearLayout(context);
+      row.setOrientation(VERTICAL);
+      TextView builtIn = bodyText(tier.minimum() + "+  " + tier.label());
+      builtIn.setTag("kanta.score.preset." + key);
+      row.addView(builtIn);
+      Button text = actionButton("Custom text… (built-in: " + tier.label() + ")");
+      text.setTag("kanta.score.preset." + key + ".text");
+      text.setOnClickListener(v -> { if (listener != null) listener.onScorePresetText(key, ""); });
+      row.addView(text);
+      Button image = actionButton("Choose image");
+      image.setTag("kanta.score.preset." + key + ".image");
+      image.setOnClickListener(v -> { if (listener != null) listener.onScorePresetImage(key); });
+      row.addView(image);
+      Button sound = actionButton("Choose sound");
+      sound.setTag("kanta.score.preset." + key + ".sound");
+      sound.setOnClickListener(v -> { if (listener != null) listener.onScorePresetSound(key); });
+      row.addView(sound);
+      Button reset = actionButton("Use built-in preset");
+      reset.setOnClickListener(v -> { if (listener != null) listener.onScorePresetReset(key); });
+      row.addView(reset);
+      scoringCard.addView(row);
+    }
     addSection(3, scoringCard);
     showSection(0);
   }

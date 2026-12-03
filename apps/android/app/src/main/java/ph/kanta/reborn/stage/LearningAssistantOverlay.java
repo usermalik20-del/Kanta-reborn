@@ -35,6 +35,7 @@ public class LearningAssistantOverlay extends FrameLayout {
     private AchievementSystem achievementSystem;
     private AudioService audioService;
     private PitchSource pitchSource;
+    private SongNoteSource songNoteSource;
     private SettingsStore settingsStore;
     private boolean isVisible = false;
     private LearningAssistantListener listener;
@@ -49,6 +50,16 @@ public class LearningAssistantOverlay extends FrameLayout {
     /** Supplies the shared pitch estimate. Set once by the presenter. */
     public void setPitchSource(PitchSource source) {
         this.pitchSource = source;
+    }
+
+    /** Supplies the note the song's melody is sounding right now, or -1 when none. */
+    public void setSongNoteSource(SongNoteSource source) {
+        this.songNoteSource = source;
+    }
+
+    /** Read-only view of the song's current melody note. */
+    public interface SongNoteSource {
+        int currentMelodyNote();
     }
 
     public LearningAssistantOverlay(Context context) {
@@ -66,35 +77,33 @@ public class LearningAssistantOverlay extends FrameLayout {
 
     private void init(Context context) {
         int inset = (int) (8 * getResources().getDisplayMetrics().density + .5f);
-        setBackgroundColor(Color.parseColor("#D6101B2D"));
-        setPadding(inset, inset / 2, inset, inset / 2);
+        setBackgroundColor(Color.TRANSPARENT);
+        setPadding(inset, 0, inset, 0);
+        setClipChildren(false);
         android.widget.LinearLayout content = new android.widget.LinearLayout(context);
         content.setOrientation(android.widget.LinearLayout.VERTICAL);
         addView(content, new FrameLayout.LayoutParams(-1, -1));
+
+        // Coaching feedback is intentionally not rendered as a banner over lyrics. The
+        // shared pitch guide is the visual feedback surface; these views remain state-only.
         adviceTextView = new TextView(context);
-        adviceTextView.setText(ph.kanta.reborn.R.string.label_start_singing_for_personalized_guidance);
-        adviceTextView.setTextColor(Color.WHITE);
-        adviceTextView.setTextSize(15);
-        adviceTextView.setMaxLines(3);
-        content.addView(adviceTextView, new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
         progressTextView = new TextView(context);
-        progressTextView.setText(ph.kanta.reborn.R.string.label_no_data_yet);
-        progressTextView.setTextColor(Color.parseColor("#D0D9EF"));
-        progressTextView.setTextSize(12);
-        progressTextView.setMaxLines(1);
-        content.addView(progressTextView);
+
         exerciseTextView = new TextView(context);
         exerciseTextView.setText(ph.kanta.reborn.R.string.label_will_appear_after_singing);
         exerciseTextView.setTextColor(Color.parseColor("#F7C968"));
         exerciseTextView.setTextSize(12);
-        exerciseTextView.setMaxLines(2);
-        content.addView(exerciseTextView);
+        exerciseTextView.setVisibility(GONE);
+        exerciseTextView.setShadowLayer(inset / 2f, 0, 1, Color.parseColor("#CC000000"));
+        exerciseTextView.setMaxLines(1);
+        exerciseTextView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        // Keep recommendations available to the controller without reserving lyric space.
+        content.addView(exerciseTextView, new android.widget.LinearLayout.LayoutParams(-1, 0));
+        exerciseTextView.setVisibility(GONE);
+
         summaryTextView = new TextView(context);
-        summaryTextView.setText(ph.kanta.reborn.R.string.label_summary_will_appear_after_session);
-        summaryTextView.setTextColor(Color.parseColor("#9BA4D4"));
-        summaryTextView.setTextSize(12);
-        summaryTextView.setMaxLines(2);
-        content.addView(summaryTextView);
+        summaryTextView.setVisibility(GONE);
+        content.addView(summaryTextView, new android.widget.LinearLayout.LayoutParams(-1, -2));
         setTag("kanta.stage.voice-coach");
         setVisibility(GONE);
     }
@@ -104,8 +113,18 @@ public class LearningAssistantOverlay extends FrameLayout {
     }
 
     /** Shows the coach panel without opening the microphone. */
+    /** Presents coaching and starts listening; presenting the accessory is the enable step. */
     public void showPanel() {
+        adviceTextView.setText(ph.kanta.reborn.R.string.label_start_singing_for_personalized_guidance);
+        progressTextView.setText(ph.kanta.reborn.R.string.label_no_data_yet);
+        exerciseTextView.setText(ph.kanta.reborn.R.string.label_will_appear_after_singing);
+        summaryTextView.setVisibility(GONE);
         setVisibility(VISIBLE);
+    }
+
+    /** One-call enable: starts the session without a separate Start control. */
+    public void enable() {
+        startSession();
     }
 
     public void startSession() {
@@ -170,7 +189,16 @@ public class LearningAssistantOverlay extends FrameLayout {
         float sensitivity = settingsStore != null ? settingsStore.getAssistantSensitivity() : 1.0f;
         learningAssistant.setSensitivity(sensitivity);
 
-        String advice = learningAssistant.generateAdvice(pitchData);
+        // Coaching follows the song actually being sung: when the melody is sounding, the
+        // observation is measured against that note instead of a fixed reference pitch.
+        int songNote = songNoteSource == null ? -1 : songNoteSource.currentMelodyNote();
+        PitchData observed = pitchData;
+        if (songNote >= 0 && pitchData.currentPitchHz > 0) {
+            float referenceHz = (float) (440.0 * Math.pow(2, (songNote - 69) / 12.0));
+            observed = new PitchData(pitchData.currentPitchHz, referenceHz, pitchData.accuracy,
+                pitchData.timestampMs);
+        }
+        String advice = learningAssistant.generateAdvice(observed);
         adviceTextView.setText(advice);
 
         // Update progress
@@ -180,19 +208,21 @@ public class LearningAssistantOverlay extends FrameLayout {
             for (PitchData pd : pitchHistory) sum += pd.accuracy;
             avgAccuracy = sum / pitchHistory.size();
         }
-        progressTextView.setText(String.format(Locale.getDefault(), "Average Accuracy: %.0f%% | Notes Analyzed: %d",
-                avgAccuracy * 100, pitchHistory.size()));
+        progressTextView.setText(String.format(Locale.getDefault(), "%.0f%% on pitch",
+                avgAccuracy * 100));
 
         // Update exercise recommendation periodically
         if (pitchHistory.size() % 10 == 0) {
             String exercise = learningAssistant.recommendExercise(pitchHistory);
             exerciseTextView.setText(exercise);
+            exerciseTextView.setVisibility(GONE);
         }
 
-        // Update summary periodically
+        // Update summary periodically; only show it once there is real content.
         if (pitchHistory.size() % 20 == 0) {
             String summary = learningAssistant.generatePerformanceSummary(pitchHistory);
             summaryTextView.setText(summary);
+            summaryTextView.setVisibility(pitchHistory.isEmpty() ? GONE : VISIBLE);
         }
 
         // Check achievements
@@ -219,13 +249,14 @@ public class LearningAssistantOverlay extends FrameLayout {
 
             String exercise = learningAssistant.recommendExercise(pitchHistory);
             exerciseTextView.setText(exercise);
+            exerciseTextView.setVisibility(GONE);
 
             float avgAccuracy = 0f;
             float sum = 0f;
             for (PitchData pd : pitchHistory) sum += pd.accuracy;
             avgAccuracy = sum / pitchHistory.size();
-            progressTextView.setText(String.format(Locale.getDefault(), "Final Accuracy: %.0f%% | Total Notes: %d",
-                    avgAccuracy * 100, pitchHistory.size()));
+            progressTextView.setText(String.format(Locale.getDefault(), "%.0f%% on pitch",
+                    avgAccuracy * 100));
 
             // Record session for achievements
             if (achievementSystem != null) {

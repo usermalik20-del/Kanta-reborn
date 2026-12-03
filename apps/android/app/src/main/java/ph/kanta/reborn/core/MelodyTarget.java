@@ -66,6 +66,15 @@ public final class MelodyTarget {
   }
 
   public static MelodyTarget extract(MidiLyrics.Document document) {
+    return extract(document, false);
+  }
+
+  /** Visual guide extraction may choose the strongest labelled candidate; scoring does not. */
+  public static MelodyTarget extractGuide(MidiLyrics.Document document) {
+    return extract(document, true);
+  }
+
+  private static MelodyTarget extract(MidiLyrics.Document document, boolean guideMode) {
     if (document == null) return unavailable("No melody reference for this audio file");
     MidiLyrics.Track candidate = null;
     int channel = -1;
@@ -73,7 +82,12 @@ public final class MelodyTarget {
       int mask = track.noteChannelMask & ~(1 << 9);
       if (Integer.bitCount(mask) != 1
           || !(track.hasLyrics || named(track.name) || named(track.instrumentName))) continue;
-      if (candidate != null) return unavailable("More than one melody candidate");
+      if (candidate != null) {
+        if (!guideMode) return unavailable("More than one melody candidate");
+        int existingScore = named(candidate.name) || named(candidate.instrumentName) ? 2 : 1;
+        int nextScore = named(track.name) || named(track.instrumentName) ? 2 : 1;
+        if (nextScore <= existingScore) continue;
+      }
       candidate = track;
       channel = Integer.numberOfTrailingZeros(mask);
     }

@@ -48,6 +48,15 @@ class StagePracticeLaneTests(unittest.TestCase):
         self.assertIn('params.bottomMargin = tickerHeight + gap', activity)
         self.assertIn('kanta.stage.up-next', activity)
 
+    def test_practice_lane_blends_with_lyrics_without_opaque_card(self):
+        activity = (JAVA / 'MainActivity.java').read_text()
+        self.assertIn('stagePracticeHost.setBackgroundColor(Color.TRANSPARENT)', activity)
+        pitch = (JAVA / 'stage/PitchGameOverlay.java').read_text()
+        coach = (JAVA / 'stage/LearningAssistantOverlay.java').read_text()
+        self.assertIn('setBackgroundColor(Color.TRANSPARENT)', pitch)
+        self.assertIn('setBackgroundColor(Color.TRANSPARENT)', coach)
+        self.assertIn('setEllipsize(android.text.TextUtils.TruncateAt.END)', activity)
+
     def test_feedback_is_not_covered_by_dismiss_scrim(self):
         pitch = (JAVA / 'stage/PitchGameOverlay.java').read_text()
         coach = (JAVA / 'stage/LearningAssistantOverlay.java').read_text()
@@ -55,8 +64,8 @@ class StagePracticeLaneTests(unittest.TestCase):
             self.assertNotIn('closeButton.setOnClickListener', overlay)
             self.assertNotIn('topMargin = 400', overlay)
         runtime = (ROOT / 'apps/android/app/src/androidTest/java/ph/kanta/reborn/RuntimeChecks.java').read_text()
-        self.assertIn('hostLocation[1] >= lyricLocation[1] + lyrics.getHeight()', runtime)
-        self.assertIn('"Practice lane must reserve space inside Stage below lyrics"', runtime)
+        self.assertIn('hostBottom <= lyricBottom', runtime)
+        self.assertIn('"Practice lane must stay bottom-anchored inside the visible Stage"', runtime)
 
 
 if __name__ == '__main__':

@@ -68,6 +68,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private static final int MICROPHONE = 17;
   private static final int INTERLUDE_IMAGE = 22;
   private static final int INTERLUDE_VIDEO = 23;
+  private static final int SCORE_PRESET_IMAGE = 30;
+  private static final int SCORE_PRESET_SOUND = 31;
+  private String pendingScorePresetTier;
   private static final int NAVY = KantaTheme.BG_MAIN;
   private static final int PANEL = KantaTheme.SURFACE_ELEVATED;
   private static final int CYAN = KantaTheme.PRIMARY_CYAN;
@@ -427,8 +430,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         || !(stagePane.getParent() instanceof ViewGroup)) return;
     LinearLayout.LayoutParams stageParams =
         (LinearLayout.LayoutParams) stagePane.getLayoutParams();
-    LinearLayout.LayoutParams scrollParams =
-        (LinearLayout.LayoutParams) pageScroll.getLayoutParams();
     if (inPip) {
       stopPractice();
       closeInlineStageControls();
@@ -452,8 +453,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       stageParams.height = 0;
       stageParams.weight = 0.60f;
       stagePane.setLayoutParams(stageParams);
-      scrollParams.weight = 0.40f;
-      pageScroll.setLayoutParams(scrollParams);
       updatePrimaryStageVisibility();
       session.diagnostics.record("PiP layout restored: tab=" + tab + " orient=" + lastOrientation, null);
     }
@@ -936,9 +935,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     stagePracticeHost = column();
     stagePracticeHost.setTag("kanta.stage.practice.host");
     stagePracticeHost.setVisibility(View.GONE);
-    stagePracticeHost.setPadding(dp(8), dp(6), dp(8), dp(6));
-    stagePracticeHost.setBackground(KantaTheme.backgroundDrawable(0xB3101B2D, 12,
-        KantaTheme.BORDER, 1, getResources().getDisplayMetrics().density));
+    stagePracticeHost.setClickable(false);
+    stagePracticeHost.setFocusable(false);
+    stagePracticeHost.setPadding(dp(10), dp(2), dp(10), dp(2));
+    stagePracticeHost.setBackgroundColor(Color.TRANSPARENT);
     stageAdjustments = makeStageAdjustments("kanta.stage.adjustments");
     stagePane.addView(stageAdjustments, new LinearLayout.LayoutParams(-1, -2));
     stagePane.addView(stageLayers, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -1144,6 +1144,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       upNext.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
           updateStagePlaybackTimeInsets(upNext));
       upNext.post(() -> updateStagePlaybackTimeInsets(upNext));
+      upNext.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+          updateStagePracticeInsets(upNext));
     }
     refreshStagePlaybackTime();
   }
@@ -1250,11 +1252,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout panel = column();
     panel.setPadding(dp(6), dp(3), dp(6), dp(6));
     result.addView(panel);
-    TextView heading = MenuSurface.label(this, getString(R.string.intermission_pads_heading),
-        13, KantaTheme.TEXT_PRIMARY, true);
-    androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
-    heading.setPaddingRelative(dp(4), 0, 0, 0);
-    panel.addView(heading);
+    // No section titles: they cost vertical space and covered the Stage beneath the lyrics.
+    // Each row keeps its accessible labels, so the panel is still navigable by TalkBack.
     LinearLayout pads = null;
     for (int slot = 0; slot < PartySounds.TITLES.size(); slot++) {
       if (slot % 4 == 0) {
@@ -1287,9 +1286,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           }
         });
     if (!full) {
-      TextView practice = MenuSurface.label(this, "Practice", 13, KantaTheme.TEXT_PRIMARY, true);
-      androidx.core.view.ViewCompat.setAccessibilityHeading(practice, true);
-      panel.addView(practice);
       LinearLayout practiceActions = row();
       panel.addView(practiceActions);
       addStageControl(practiceActions, result, "pitch-practice", R.string.stage_pitch_practice,
@@ -1786,32 +1782,63 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     renderedPracticeAccessory = lowerUtilityAccessory;
     boolean pitch = KantaWorkspace.ACCESSORY_PITCH_GAME.equals(lowerUtilityAccessory);
-    LinearLayout actions = row();
-    actions.setGravity(Gravity.CENTER_VERTICAL);
-    TextView title = text(pitch ? "Pitch Practice · target note" : "Voice Coach · live guidance",
-        13, KantaTheme.TEXT_PRIMARY);
-    title.setMaxLines(1);
-    actions.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-    Button start = button(pitch ? "Start practice" : "Start coach",
-        pitch ? stagePresenter::startPitchPractice : stagePresenter::startVoiceCoach);
-    start.setTag(pitch ? "kanta.stage.pitch-game.start" : "kanta.stage.voice-coach.start");
-    actions.addView(start);
-    Button close = button("Close practice", this::dismissAccessory);
-    close.setTag("kanta.practice.close");
-    actions.addView(close);
-    actions.setBackgroundColor(0x66101B2D);
-    stagePracticeHost.addView(actions);
+    // Presenting the accessory IS the enable step; there is no separate start control.
+    startMicrophoneWithPermission();
     if (pitch) {
       ph.kanta.reborn.stage.PitchGameOverlay overlay = stagePresenter.detachPitchGameOverlay();
       overlay.showPanel();
-      stagePracticeHost.addView(overlay, new LinearLayout.LayoutParams(-1, dp(isLandscape() ? 68 : 94)));
+      overlay.bindGuide(pitchGuideSource());
+      overlay.enable();
+      stagePracticeHost.addView(overlay,
+          new LinearLayout.LayoutParams(-1, dp(isLandscape() ? 54 : 64)));
     } else {
       ph.kanta.reborn.stage.LearningAssistantOverlay overlay =
           stagePresenter.detachLearningAssistantOverlay();
       overlay.showPanel();
-      stagePracticeHost.addView(overlay, new LinearLayout.LayoutParams(-1, dp(isLandscape() ? 68 : 94)));
+      overlay.enable();
+      stagePracticeHost.addView(overlay,
+          new LinearLayout.LayoutParams(-1, dp(isLandscape() ? 42 : 48)));
     }
     stagePracticeHost.setVisibility(View.VISIBLE);
+    View upNext = stagePresenter.findViewWithTag("kanta.stage.up-next");
+    if (upNext != null) updateStagePracticeInsets(upNext);
+  }
+
+  /** Read-only view of the authoritative playback and pitch state for the pitch guide. */
+  private ph.kanta.reborn.stage.PitchGuideView.Source pitchGuideSource() {
+    return new ph.kanta.reborn.stage.PitchGuideView.Source() {
+      @Override public long positionMs() {
+        return session.current == null ? -1 : session.position();
+      }
+
+      @Override public ph.kanta.reborn.core.MelodyTarget melody() {
+        return session.melodyGuideTarget();
+      }
+
+      @Override public int keyOffset() { return session.keyOffset(); }
+
+      @Override public float sungPitchHz() { return session.currentPitchHz(); }
+
+      @Override public boolean playing() { return session.playing && !session.loading; }
+    };
+  }
+
+  /**
+   * Keeps the practice lane above the Up Next ticker so its text is never covered, and
+   * lets the Stage stay visible behind the translucent lane.
+   */
+  private void updateStagePracticeInsets(View upNext) {
+    if (stagePracticeHost == null || upNext == null) return;
+    if (!(stagePracticeHost.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+    FrameLayout.LayoutParams params =
+        (FrameLayout.LayoutParams) stagePracticeHost.getLayoutParams();
+    int gap = dp(10);
+    int tickerHeight = upNext.getVisibility() == View.VISIBLE ? upNext.getMeasuredHeight() : 0;
+    int margin = Math.max(dp(8), tickerHeight + gap);
+    if (params.bottomMargin != margin) {
+      params.bottomMargin = margin;
+      stagePracticeHost.setLayoutParams(params);
+    }
   }
 
   /** Lower utility strip remains separate from the live Stage. */
@@ -3844,6 +3871,29 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
               }
               @Override public void onScoringToggle(boolean enabled) {
                 session.setScoring(enabled);
+              }
+              @Override public void onScorePresetText(String tier, String ignored) {
+                final EditText input = new EditText(MainActivity.this);
+                input.setSingleLine(true);
+                input.setText(new SettingsStore(MainActivity.this).getScorePresetText(tier));
+                new AlertDialog.Builder(MainActivity.this).setTitle("Custom score text")
+                    .setMessage("Leave empty to use the built-in label.").setView(input)
+                    .setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
+                      new SettingsStore(MainActivity.this).setScorePresetText(tier, input.getText().toString().trim());
+                      Toast.makeText(MainActivity.this, "Score text saved", Toast.LENGTH_SHORT).show();
+                    }).show();
+              }
+              @Override public void onScorePresetImage(String tier) {
+                pendingScorePresetTier = tier;
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), SCORE_PRESET_IMAGE);
+              }
+              @Override public void onScorePresetSound(String tier) {
+                pendingScorePresetTier = tier;
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), SCORE_PRESET_SOUND);
+              }
+              @Override public void onScorePresetReset(String tier) {
+                new SettingsStore(MainActivity.this).clearScorePreset(tier);
+                Toast.makeText(MainActivity.this, "Built-in score preset restored", Toast.LENGTH_SHORT).show();
               }
             }, usesMenuSurface());
     micVoiceScreen.setTag("kanta.screen.mic-voice");
@@ -5979,6 +6029,19 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       if (!session.ready || !session.canChangeStageMedia()) return;
       List<Uri> sources = pickedDocuments(data, StageMediaStore.MAX_IMPORTS);
       if (!sources.isEmpty()) session.importStageBatch(sources, request == VIDEO);
+      return;
+    }
+    if ((request == SCORE_PRESET_IMAGE || request == SCORE_PRESET_SOUND) && data.getData() != null) {
+      Uri uri = data.getData();
+      try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException | IllegalArgumentException ignored) {}
+      SettingsStore store = new SettingsStore(this);
+      if (pendingScorePresetTier != null) {
+        if (request == SCORE_PRESET_IMAGE) store.setScorePresetImage(pendingScorePresetTier, uri.toString());
+        else store.setScorePresetSound(pendingScorePresetTier, uri.toString());
+      }
+      pendingScorePresetTier = null;
+      Toast.makeText(this, "Score preset updated", Toast.LENGTH_SHORT).show();
+      render();
       return;
     }
     if (request == INTERLUDE_IMAGE && data.getData() != null) {
