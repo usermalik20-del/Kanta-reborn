@@ -1,3 +1,9 @@
+## 2026-12-04 — Vocal countdown is on by default
+
+The sticker countdown now defaults to **on** (`lyric.showCountdown` default flipped false→true in `SettingsStore`). It is the expected out-of-the-box behaviour for a karaoke app; the owner can still switch it off from **Menu → Stage & Visual → Lyrics tab → "Stage overlays" → "Vocal countdown dots"**. Users who never touched the toggle get the countdown from this build onward; an explicit off stays persisted. The countdown length setting (default 4 s) and the intro-length skip rule are unchanged; songs whose intro is shorter than the count still start without the visual.
+
+Contract: `test_stage_style_upgrade.py::test_countdown_visual_defaults_on` pins the `true` default (and the absence of the old `false` literal); it fails against the previous source.
+
 ## 2026-12-04 — One SoundFont bank at a time across a song change
 
 Follow-up to the "Not fixed and still open" note below: the proven two-bank handoff is

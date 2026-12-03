@@ -350,6 +350,15 @@ class SoundFontBudgetContractTests(unittest.TestCase):
         self.assertIn('public void setVisualsEnabled(boolean enabled)', countdown)
         self.assertIn('if (!visualsEnabled) return;', countdown)
 
+    def test_countdown_visual_defaults_on(self):
+        # The sticker countdown is a must in a karaoke app: it must be visible out of
+        # the box, not behind an off-by-default toggle users cannot find.
+        settings = (JAVA / 'settings/SettingsStore.java').read_text(encoding='utf-8')
+        self.assertIn(
+            'prefs.getBoolean(KEY_LYRIC_SHOW_COUNTDOWN, true)', settings)
+        self.assertNotIn(
+            'prefs.getBoolean(KEY_LYRIC_SHOW_COUNTDOWN, false)', settings)
+
 
 class InterludeFadeAndFixedRowsTests(unittest.TestCase):
     def test_session_exposes_countdown_window(self):

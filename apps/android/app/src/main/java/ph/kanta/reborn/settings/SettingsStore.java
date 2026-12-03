@@ -355,7 +355,7 @@ public final class SettingsStore {
   public boolean getLyricShowWatermark() { return prefs.getBoolean(KEY_LYRIC_SHOW_WATERMARK, true); }
   public void setLyricShowWatermark(boolean v) { prefs.edit().putBoolean(KEY_LYRIC_SHOW_WATERMARK, v).apply(); }
 
-  public boolean getLyricShowCountdown() { return prefs.getBoolean(KEY_LYRIC_SHOW_COUNTDOWN, false); }
+  public boolean getLyricShowCountdown() { return prefs.getBoolean(KEY_LYRIC_SHOW_COUNTDOWN, true); }
   public void setLyricShowCountdown(boolean v) { prefs.edit().putBoolean(KEY_LYRIC_SHOW_COUNTDOWN, v).apply(); }
 
   public int getInterludeTextColor() { return prefs.getInt(KEY_INTERLUDE_TEXT_COLOR, 0xFFFFFFFF); }
