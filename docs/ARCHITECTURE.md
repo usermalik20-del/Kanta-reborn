@@ -2257,3 +2257,7 @@ The numeric keypad now treats Space as a proportional action rather than a domin
 ## 2026-12-03 — Defensive Stage layout mutation
 
 `MainActivity.pinStageForControls` mutates Stage weight only when `stagePane` is currently a direct `LinearLayout` child with `LinearLayout.LayoutParams`. This keeps the presentation mutation safe across window rebuilds and does not affect controller, media, or microphone ownership.
+
+## 2026-12-03 — Practice lane geometry
+
+The presentation-only practice host is a bottom-gravity child of `stageLayers`; `StagePresenterImpl` continues filling the same layer. Runtime geometry checks use this shared-parent model and do not infer a second Stage or audio owner.

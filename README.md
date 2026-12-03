@@ -621,3 +621,7 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
 ## 2026-12-03 — Stage tray runtime guard
 
 Stage Controls now verifies that the Stage still has the expected linear-layout parent parameters before pinning its portrait height. This prevents a configuration-transition crash without changing playback or editor ownership.
+
+## 2026-12-03 — Practice lane acceptance
+
+Android runtime validation now checks the compact practice lane at its actual bottom anchor inside the Stage, rather than comparing it with the full-size presenter background.

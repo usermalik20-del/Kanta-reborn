@@ -2182,3 +2182,7 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
 ## 2026-12-03 — Stage tray layout-parameter regression
 
 `test_android_home_layout.py` pins the parent/type guards around `pinStageForControls` and was negation-tested against the crashing direct cast. The guard fails when that cast is restored.
+
+## 2026-12-03 — Practice lane emulator geometry
+
+`RuntimeChecks.openStagePracticeShortcut` requires a measured, visible host inside the presenter bounds, aligned to the bottom within 32dp, with the meter parented by that host and both views sharing the expected Stage layer.

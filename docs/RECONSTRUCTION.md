@@ -1925,3 +1925,7 @@ Stage Controls hosts Pitch Practice, Voice Coach, and Pitch Settings as a labell
 ## 2026-12-03 — Stage tray crash repair
 
 Emulator validation exposed a `FrameLayout.LayoutParams` to `LinearLayout.LayoutParams` cast during Stage Controls expansion. The pin path now validates the live parent and parameter type and otherwise leaves layout unchanged.
+
+## 2026-12-03 — Practice runtime assertion correction
+
+Emulator evidence showed the compact practice host correctly bottom-anchored inside the Stage while the presenter fills the layer behind it. The stale assertion that required the host below the presenter bounds was replaced with the actual hierarchy contract.

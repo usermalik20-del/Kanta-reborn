@@ -1396,3 +1396,7 @@ Stage Controls includes a Practice row with Pitch Practice, Voice Coach, and Pit
 ## 2026-12-03 — Stage tray runtime guard
 
 The portrait Stage Controls height pin now checks both the Stage parent and layout-parameter type before changing weight. Unexpected or transitioning containers are left unchanged instead of crashing.
+
+## 2026-12-03 — Practice lane acceptance
+
+The emulator acceptance follows the implemented hierarchy: the practice host is bottom-anchored within the Stage layer while the presenter fills that layer behind it.

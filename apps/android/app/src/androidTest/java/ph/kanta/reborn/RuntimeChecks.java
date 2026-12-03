@@ -2240,12 +2240,18 @@ public final class RuntimeChecks extends Instrumentation {
       int[] lyricLocation = new int[2];
       host.getLocationInWindow(hostLocation);
       lyrics.getLocationInWindow(lyricLocation);
-      // Presenter -> workspace -> stageLayers -> stagePane, which also owns the lane.
+      // Presenter -> workspace -> stageLayers. The compact lane is bottom-anchored
+      // inside that same Stage layer; it does not pretend to sit below the full-size
+      // presenter, whose view intentionally fills the layer behind Stage chrome.
+      int hostBottom = hostLocation[1] + host.getHeight();
+      int lyricBottom = lyricLocation[1] + lyrics.getHeight();
       return host.getWidth() > 0 && host.getHeight() > 0 && lyrics.getHeight() > 0
-          && hostLocation[1] >= lyricLocation[1] + lyrics.getHeight()
+          && hostLocation[1] >= lyricLocation[1]
+          && hostBottom <= lyricBottom && lyricBottom - hostBottom <= Math.round(
+              activity.getResources().getDisplayMetrics().density * 32)
           && meter.getParent() == host
           && host.getParent() == lyrics.getParent().getParent().getParent();
-    }, "Practice lane must reserve space inside Stage below lyrics");
+    }, "Practice lane must stay bottom-anchored inside the visible Stage");
     check(state(() -> decor.findViewWithTag("kanta.stage.pitch-game.start") != null
             && decor.findViewWithTag("kanta.practice.close") != null),
         "Pitch practice pane did not mount its start and close controls");
