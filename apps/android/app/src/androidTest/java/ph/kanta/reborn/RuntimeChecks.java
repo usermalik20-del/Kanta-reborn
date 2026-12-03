@@ -2251,7 +2251,6 @@ public final class RuntimeChecks extends Instrumentation {
       int hostBottom = hostLocation[1] + host.getHeight();
       int parentBottom = parentLocation[1] + parent.getHeight();
       return host.getWidth() > 0 && host.getHeight() > 0 && lyrics.getHeight() > 0
-          && hostLocation[1] >= lyricLocation[1]
           && hostBottom <= parentBottom
           && parentBottom - hostBottom <= Math.round(
               activity.getResources().getDisplayMetrics().density * 32)

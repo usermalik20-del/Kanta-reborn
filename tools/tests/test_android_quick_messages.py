@@ -23,6 +23,15 @@ class QuickMessageTests(unittest.TestCase):
         self.assertIn('Interlude video selected', source)
         self.assertIn('live motion appears on Stage', source)
 
+    def test_quick_messages_use_two_column_rows_not_horizontal_scrolling(self):
+        source = ACTIVITY.read_text()
+        quick = source.split('private void addQuickMessageChips', 1)[1].split(
+            'private Button quickMessageChip', 1)[0]
+        self.assertIn('LinearLayout grid = column();', quick)
+        self.assertIn('for (int i = 0; i < chips.size(); i += 2)', quick)
+        self.assertIn('new LinearLayout.LayoutParams(0, -2, 1)', quick)
+        self.assertNotIn('HorizontalScrollView', quick)
+
     def test_empty_saved_messages_do_not_render_as_chips(self):
         source = ACTIVITY.read_text()
         parser = source.split('private java.util.List<String> parseQuickMessages', 1)[1].split(

@@ -23,7 +23,6 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
   private boolean active = true, prepared, mediaLive, cameraLive;
   private final ph.kanta.reborn.stage.StagePresenceOverlay presence;
   private final ph.kanta.reborn.stage.InterludeVideoHost interludeVideoHost;
-  private android.widget.TextView standbyPrompt;
   private final UpNextTicker upNextTicker;
   private int topOverlayInset, bottomOverlayInset;
 
@@ -48,17 +47,6 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     presence.setTag("kanta.fullscreen.presence");
     presence.setInteractive(false);
     addView(presence, new FrameLayout.LayoutParams(-1, -1));
-    standbyPrompt = new android.widget.TextView(context);
-    standbyPrompt.setTag("kanta.fullscreen.standby");
-    standbyPrompt.setText(ph.kanta.reborn.R.string.label_reserve_a_song_to_begin);
-    standbyPrompt.setTextColor(0xFFB9D8E8);
-    standbyPrompt.setTextSize(12);
-    FrameLayout.LayoutParams promptParams = new FrameLayout.LayoutParams(-2, -2);
-    promptParams.gravity = Gravity.BOTTOM | Gravity.START;
-    promptParams.leftMargin = (int) (16 * getResources().getDisplayMetrics().density);
-    promptParams.bottomMargin = (int) (16 * getResources().getDisplayMetrics().density);
-    addView(standbyPrompt, promptParams);
-
     // Fullscreen places the ticker below its transport, while the normal Stage keeps its inset.
     upNextTicker = suppliedTicker == null ? new UpNextTicker(context) : suppliedTicker;
     FrameLayout.LayoutParams tickerParams = new FrameLayout.LayoutParams(
@@ -113,7 +101,6 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
       next = java.util.Collections.emptyList();
     upNextTicker.updateFromSnapshot(next);
     upNextTicker.setVisualActive(active && session.foreground);
-    standbyPrompt.setVisibility(standby && upNextTicker.getVisibility() != VISIBLE ? VISIBLE : GONE);
     updateTickerInsets();
   }
 
@@ -124,7 +111,6 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     topOverlayInset = top;
     bottomOverlayInset = bottom;
     if (upNextTicker.getParent() == this) setVerticalMargins(upNextTicker, 0, bottom);
-    setVerticalMargins(standbyPrompt, 0, bottom + (int) (16 * getResources().getDisplayMetrics().density));
     updateTickerInsets();
   }
 

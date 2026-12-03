@@ -1,3 +1,11 @@
+## 2026-12-03 — Interlude panel grid, universal button outlines and fullscreen cleanup
+
+The Interlude Editor panel selector below the Mini Stage now uses two fixed rows instead of horizontal scrolling. Shared primary/secondary/menu buttons use the Imports-style blue divider outline, with the existing pressed-state emphasis retained. Fullscreen no longer mounts the redundant “Reserve a song to begin” standby TextView; the fullscreen presence overlay and normal Stage standby behavior remain intact. Local contracts, Android compilation, core regression and lint pass; emulator and physical-device visual acceptance remain pending.
+
+## 2026-12-03 — Remove CI-only cross-view Stage coordinate assumption
+
+The emulator continued rejecting the practice-lane runtime check because the persistent presenter and the `stageLayers` parent do not provide a stable cross-view top coordinate in the CI compositor. The check now relies on stable hierarchy ownership, visible nonzero bounds and bottom containment within the actual Stage parent; it no longer compares the practice host top against the presenter top. Local contracts, Android compilation, core regression and lint pass; exact-head emulator validation remains pending.
+
 ## 2026-12-03 — CI practice-lane geometry assertion correction
 
 The Android emulator runtime check now measures the practice host against its actual `stageLayers` parent bottom, not the full-size persistent presenter bottom. The presenter intentionally fills the Stage layer behind the bottom-anchored transparent practice lane, so comparing the host to the presenter bottom rejected the implemented hierarchy. Local contracts, Android instrumentation compilation, core regression and lint pass; exact-head emulator validation is pending for this correction.

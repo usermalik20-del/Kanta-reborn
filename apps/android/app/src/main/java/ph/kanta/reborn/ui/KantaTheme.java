@@ -117,6 +117,7 @@ public final class KantaTheme {
     b.setTypeface(null, Typeface.BOLD); b.setGravity(Gravity.CENTER);
     b.setPadding((int)(16*density),(int)(12*density),(int)(16*density),(int)(12*density));
     GradientDrawable normal = gradientDrawable(PRIMARY_CYAN, PRIMARY_BLUE, 12, density);
+    normal.setStroke((int) density, 0xFF2B4776);
     GradientDrawable pressed = backgroundDrawable(PRIMARY_BLUE, 12, PRIMARY_CYAN, 2, density);
     StateListDrawable states = new StateListDrawable();
     states.addState(new int[]{android.R.attr.state_pressed}, pressed);
@@ -131,8 +132,10 @@ public final class KantaTheme {
     b.setText(label); b.setTextColor(TEXT_PRIMARY); b.setTextSize(14);
     b.setGravity(Gravity.CENTER);
     b.setPadding((int)(16*density),(int)(12*density),(int)(16*density),(int)(12*density));
-    GradientDrawable normal = backgroundDrawable(SURFACE_ELEVATED, 12, BORDER, 1, density);
-    GradientDrawable pressed = backgroundDrawable(SURFACE, 12, PRIMARY_CYAN, 1, density);
+    // Match the Imports source cards: cool blue divider outline, restrained fill, and a
+    // stronger cyan outline only while pressed.
+    GradientDrawable normal = backgroundDrawable(SURFACE_ELEVATED, 14, 0xFF2B4776, 1, density);
+    GradientDrawable pressed = backgroundDrawable(SURFACE, 14, PRIMARY_CYAN, 2, density);
     StateListDrawable states = new StateListDrawable();
     states.addState(new int[]{android.R.attr.state_pressed}, pressed);
     states.addState(new int[]{}, normal);

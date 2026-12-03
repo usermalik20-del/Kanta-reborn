@@ -181,7 +181,7 @@ public final class MenuSurface {
     // button height on dense displays); 14dp keeps a clean rounded rectangle.
     int radius = primary ? 14 : 12;
     GradientDrawable normal = primary ? primarySurface(context, radius, 0)
-        : shape(context, KantaTheme.SURFACE_ELEVATED, radius, KantaTheme.BORDER);
+        : shape(context, KantaTheme.SURFACE_ELEVATED, radius, 0xFF2B4776);
     StateListDrawable states = new StateListDrawable();
     states.addState(new int[]{-android.R.attr.state_enabled},
         shape(context, KantaTheme.SURFACE_ELEVATED, radius, KantaTheme.BORDER));

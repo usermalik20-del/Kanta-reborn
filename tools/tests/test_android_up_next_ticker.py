@@ -56,7 +56,9 @@ class UpNextTickerTests(unittest.TestCase):
         primary = (JAVA / 'stage/StagePresenterImpl.java').read_text()
         self.assertLess(primary.index('addView(upNextTicker,'), primary.index('addView(countdownStage,'))
         fullscreen = (JAVA / 'StageSurface.java').read_text()
-        self.assertIn('standby && upNextTicker.getVisibility() != VISIBLE', fullscreen)
+        self.assertIn('boolean standby = session.current == null && !session.isPlaying();', fullscreen)
+        self.assertNotIn('standby && upNextTicker.getVisibility() != VISIBLE', fullscreen)
+        self.assertNotIn('standbyPrompt', fullscreen)
 
     def test_runtime_checks_ticker_updates_and_lifecycle(self):
         source = (ROOT / 'apps/android/app/src/androidTest/java/ph/kanta/reborn/RuntimeChecks.java').read_text()

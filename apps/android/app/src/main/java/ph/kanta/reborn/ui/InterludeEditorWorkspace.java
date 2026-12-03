@@ -2,7 +2,6 @@ package ph.kanta.reborn.ui;
 
 import android.content.Context;
 import android.widget.Button;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
@@ -65,31 +64,37 @@ public final class InterludeEditorWorkspace extends LinearLayout {
     previewParams.setMargins(dp(16), dp(2), dp(16), dp(6));
     addView(preview, previewParams);
 
-    HorizontalScrollView railScroll = new HorizontalScrollView(context);
-    railScroll.setTag("kanta.interlude.panel.rail");
-    railScroll.setHorizontalScrollBarEnabled(false);
+    // Keep every Interlude editor panel reachable without a sideways swipe. Two equal
+    // rows also keep the Mini Stage preview and the selected panel visually connected.
     LinearLayout rail = new LinearLayout(context);
-    rail.setOrientation(HORIZONTAL);
+    rail.setTag("kanta.interlude.panel.rail");
+    rail.setOrientation(VERTICAL);
     rail.setPadding(dp(12), 0, dp(12), dp(6));
-    for (String[] item : PANELS) {
-      String key = item[0];
-      Button button = KantaTheme.secondaryButton(context, item[1], view -> {
-        if (!key.equals(this.selectedPanel)) listener.onPanelSelected(key);
-      });
-      boolean selected = key.equals(selectedPanel);
-      button.setTag("kanta.interlude.panel." + key);
-      button.setSelected(selected);
-      button.setAllCaps(false);
-      button.setTextSize(12);
-      button.setMinHeight(dp(48));
-      button.setContentDescription(item[1] + (selected ? ", selected" : ""));
-      if (selected) button.setTextColor(KantaTheme.PRIMARY_CYAN);
-      LayoutParams buttonParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-      buttonParams.setMargins(dp(3), 0, dp(3), 0);
-      rail.addView(button, buttonParams);
+    for (int index = 0; index < PANELS.length; index += 4) {
+      LinearLayout line = new LinearLayout(context);
+      line.setOrientation(HORIZONTAL);
+      line.setWeightSum(4f);
+      for (int offset = 0; offset < 4 && index + offset < PANELS.length; offset++) {
+        String key = PANELS[index + offset][0];
+        String label = PANELS[index + offset][1];
+        Button button = KantaTheme.secondaryButton(context, label, view -> {
+          if (!key.equals(this.selectedPanel)) listener.onPanelSelected(key);
+        });
+        boolean selected = key.equals(selectedPanel);
+        button.setTag("kanta.interlude.panel." + key);
+        button.setSelected(selected);
+        button.setAllCaps(false);
+        button.setTextSize(12);
+        button.setMinHeight(dp(44));
+        button.setContentDescription(label + (selected ? ", selected" : ""));
+        if (selected) button.setTextColor(KantaTheme.PRIMARY_CYAN);
+        LayoutParams buttonParams = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+        buttonParams.setMargins(dp(3), dp(2), dp(3), dp(2));
+        line.addView(button, buttonParams);
+      }
+      rail.addView(line, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
-    railScroll.addView(rail);
-    addView(railScroll, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    addView(rail, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
     ScrollView panelScroll = new ScrollView(context);
     panelScroll.setTag("kanta.interlude.panel.scroll");
