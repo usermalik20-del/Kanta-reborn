@@ -1,3 +1,42 @@
+## 2026-12-04 — Duet Mode, sticker countdown, per-score sounds, BGM swap, score BGP
+
+One batch covering five Android changes:
+
+1. **Duet Mode** (`core/DuetTag.java`, `core/DuetState.java`, `stage/DuetRenderer.java`,
+   `MidiLyrics.Cue`, `duet_focus` setting). `{duet:ROLE;cue=TYPE;dur=MS;group=ID;lane=X}`
+   tags parse into `singerRole` (S1/S2/BOTH), `cueType` (SOLO/HANDOFF/OVERLAP),
+   `partGroupId`, `laneHint`. Untagged cues keep legacy ping-pong; inside a duet file,
+   untagged cues alternate S1/S2 by position. `DuetState` resolves active + 800 ms
+   get-ready cues per frame; HANDOFF holds the outgoing line until activation; OVERLAP
+   keeps both lines until explicit `dur` expires; BOTH renders unified. `DuetRenderer`
+   draws stacked role lanes with focus dimming; `lyric.duetFocus` (ALL/S1_FOCUS/S2_FOCUS)
+   persists and only changes emphasis, never timing.
+2. **Sticker countdown** (`CountdownStage` rewritten + `drawable-nodpi/countdown_s1..s5.png`,
+   `countdown_go.png`). Each second pops its owner-supplied die-cut sticker (1 ASTIG, 2
+   SULT, 3 CHAROT, 4 PETMALU, 5 LODS, GO burst); art decodes on a daemon thread with a
+   text fallback; counts above five and reduced-motion stay text/static. PiP cue shares
+   the view via the unchanged public API.
+3. **Per-score sounds** (`PartyAudio.loadScoreTracks`, `SessionController.playTierSound`).
+   `party/score-{100,90,80,65,50}.mp3` (named by the band's minimum presented score)
+   replace the single 12 s `score-celebration.mp3`. Reveal priority: custom tier sound
+   > per-score track > built-in party cue; exactly one plays after the drum roll; the
+   score-audio claim holds BGM and auto-advance for the full probed track duration.
+4. **BGM swap**: `interlude/standby-loop.mp3` is now the owner's "Welcome to Kanta"
+   track (same file name and copy path; `BundledInterlude.TITLE` updated; licenses
+   refreshed, old provenance retained).
+5. **Score BGP** (`ScoreOverlay` + `drawable-nodpi/score_bg_{100,90,80,65,50}.webp`).
+   The score reveal shows the band's die-cut celebration sticker whole (`FIT_CENTER`,
+   never cover-cropped) behind the floating score, with a soft centre radial spotlight
+   (`focusGlow`) for row readability — no full-screen scrim. A user-set custom tier
+   image overrides the built-in through the same decode path. Off-main decode with a
+   generation guard; bitmaps recycled on dismiss; non-reportable results show no art.
+
+Regression coverage: `DuetRegressionTests` (coreRegression), `test_android_countdown_stickers.py`,
+`test_android_score_audio_interlude.py`, `test_android_score_background.py`, plus re-pinned
+`test_stage_style_upgrade.py`, `test_interlude_timer_g4.py`, `test_android_score_presets.py`,
+`test_lyric_ping_pong_and_visual_fixes.py`. Local gates at push time: 451 Python tests,
+73,417 core regression checks, Java/instrumentation compile, lint debt 0.
+
 ## 2026-12-03 — Interlude panel grid, universal button outlines and fullscreen cleanup
 
 The Interlude Editor panel selector below the Mini Stage now uses two fixed rows instead of horizontal scrolling. Shared primary/secondary/menu buttons use the Imports-style blue divider outline, with the existing pressed-state emphasis retained. Fullscreen no longer mounts the redundant “Reserve a song to begin” standby TextView; the fullscreen presence overlay and normal Stage standby behavior remain intact. Local contracts, Android compilation, core regression and lint pass; emulator and physical-device visual acceptance remain pending.

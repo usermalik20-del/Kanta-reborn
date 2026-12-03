@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * The bundled standby interlude: a composed welcome track followed by the KANTA branding line.
+ * The bundled standby interlude: the owner-supplied "Welcome to Kanta" welcome track.
  *
  * <p>It is the default between-song music, so the empty stage greets the room with sound without
  * the user importing anything. A user-imported track (the "loop song") overrides it. The asset is
@@ -18,7 +18,7 @@ import java.io.InputStream;
 public final class BundledInterlude {
 
   public static final String ID = "standby_welcome";
-  public static final String TITLE = "Standby welcome";
+  public static final String TITLE = "Welcome to Kanta";
   /** Relative to the assets root. */
   public static final String ASSET_PATH = "interlude/standby-loop.mp3";
 

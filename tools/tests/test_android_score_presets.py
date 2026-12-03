@@ -45,7 +45,7 @@ def test_custom_score_sound_replaces_only_tier_cue():
     presenter = read("stage/StagePresenterImpl.java")
     session = read("SessionController.java")
     assert "boolean customSound = session.playScorePresetSound(result.tier);" in presenter
-    assert "if (!customSound && (!applausePlayed" in presenter
+    assert "if (!customSound && !tierSound && (!applausePlayed" in presenter
     assert "getScorePresetSound(tier.name())" in session
     assert "MediaPlayer.create(context, android.net.Uri.parse(raw))" in session
     # Shared party-pad slots remain the fallback path; custom score sounds do not reassign them.

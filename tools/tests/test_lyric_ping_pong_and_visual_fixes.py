@@ -114,10 +114,18 @@ class DeviceVisualFixContractTests(unittest.TestCase):
         picker = activity.split('if (request == INTERLUDE_IMAGE && data.getData() != null)', 1)[1]
         self.assertIn('if (ok) render();', picker)
 
-    def test_countdown_badge_is_opaque(self):
+    def test_countdown_uses_sticker_art_with_text_fallback(self):
+        # The previous ghosting bug (interlude text showing through the badge) is
+        # resolved structurally: each step is an opaque sticker cutout with its own
+        # white outline, drawn over the stage, with a plain text fallback.
         countdown = src('stage/CountdownStage.java')
-        self.assertIn('badgePaint.setColor(0xFF0A0614);', countdown)
-        self.assertNotIn('badgePaint.setColor(0xF00A0614);', countdown)
+        self.assertIn('R.drawable.countdown_go', countdown)
+        self.assertIn('R.drawable.countdown_s1', countdown)
+        self.assertIn('R.drawable.countdown_s5', countdown)
+        self.assertIn('BitmapFactory.decodeResource', countdown)
+        self.assertIn('private int artIndexForStep(int step)', countdown)
+        # No translucent badge circle left behind.
+        self.assertNotIn('badgePaint', countdown)
 
     def test_score_card_excludes_the_standby_presence(self):
         presenter = src('stage/StagePresenterImpl.java')

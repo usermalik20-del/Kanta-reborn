@@ -1,52 +1,72 @@
 package ph.kanta.reborn.stage;
 
 import ph.kanta.reborn.stage.StagePresenter.CountdownListener;
+import ph.kanta.reborn.R;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
- * Compact countdown: "Ready ⏱️" -> 1 -> 2 -> ... -> N -> "Kanta 🎤".
+ * Sticker countdown: a Filipino sticker burst per second (1 ASTIG!, 2 SULT!, 3 CHAROT!,
+ * 4 PETMALU!, 5 LODS!) followed by the SUGOD! GO! burst.
  *
- * <p>Completion requests playback; the final cue stays visible until the owner dismisses it on
- * start acknowledgement, failure, or cancellation.
+ * <p>Replaces the previous numeric-ring badge. The artwork is decoded off the main thread
+ * on first use; until a step's bitmap is ready (or for counts above five, which have no art)
+ * the step falls back to a plain text glyph so the countdown never shows an empty stage.
+ *
+ * <p>Completion requests playback; the final cue stays visible until the owner dismisses it
+ * on start acknowledgement, failure, or cancellation.
  */
 public final class CountdownStage extends View {
 
+  /** Square window size for the window-hosted (PiP) cue; the embedded stage uses full layers. */
   public static final int BADGE_SIZE_DP = 152;
-  private static final int RING_STROKE_DP = 3;
+
+  /** Sticker art per countdown second, 5 down to 1. Index 0 is the GO burst. */
+  private static final int[] ART_FOR_SECOND = {
+      R.drawable.countdown_go,
+      R.drawable.countdown_s1,
+      R.drawable.countdown_s2,
+      R.drawable.countdown_s3,
+      R.drawable.countdown_s4,
+      R.drawable.countdown_s5
+  };
+
+  private static final String[] STEP_DESCRIPTIONS = {
+      "Go, sugod", "1, astig", "2, sult", "3, charot", "4, petmalu", "5, lods"
+  };
+
   private static final int STEP_DURATION_MS = 800;
   private static final int REDUCED_STEP_MS = 500;
-  private static final int ORBIT_DOTS = 12;
 
-  private final RectF ring = new RectF();
-  private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Paint ringTrackPaint;
-  private final Paint ringProgressPaint;
-  private final Paint textPaint;
-  private final Paint subTextPaint;
-  private final Paint glowPaint;
-  private final Paint dotPaint;
-  private final int ringStrokePx;
+  private final Paint fallbackTextPaint;
+  private final Paint confettiPaint;
+  private final Paint artPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
   private final Typeface numberTypeface = Typeface.create("sans-serif-black", Typeface.BOLD);
-  private final Typeface labelTypeface = Typeface.DEFAULT;
+
+  /** Off-main decode pipeline. Lazily created; the view outlives any single countdown. */
+  private volatile ExecutorService decodeExecutor;
+  /** Decoded art keyed by ART_FOR_SECOND index; null slot = not decoded yet. */
+  private final Bitmap[] art = new Bitmap[ART_FOR_SECOND.length];
 
   private ValueAnimator currentAnimator;
   private CountdownListener listener;
   private boolean reducedMotion = false;
   private boolean running = false;
-  /** The vocal-countdown visual can be switched off from the lyrics editor; the
+  /** The sticker countdown can be switched off from the lyrics editor; the
    *  countdown itself (animator and listener) always keeps running. */
   private boolean visualsEnabled = true;
 
@@ -57,7 +77,7 @@ public final class CountdownStage extends View {
   }
 
   private int maxSeconds = 4;
-  private int currentStep = 0; // counts down: maxSeconds..1, then 0 = "Go"
+  private int currentStep = 0; // counts down: maxSeconds..1, then 0 = "Go", -1 = final hold
   private float stepProgress = 0f;
 
   private final Runnable reducedStep =
@@ -65,7 +85,7 @@ public final class CountdownStage extends View {
         @Override
         public void run() {
           if (!running) return;
-          currentStep--; // count down
+          currentStep--;
           stepProgress = 0f;
           scheduleStep();
         }
@@ -78,37 +98,15 @@ public final class CountdownStage extends View {
   public CountdownStage(Context context, AttributeSet attrs) {
     super(context, attrs);
     setWillNotDraw(false);
-
-    float density = context.getResources().getDisplayMetrics().density;
-    ringStrokePx = (int) (RING_STROKE_DP * density);
-
-    ringTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    ringTrackPaint.setStyle(Paint.Style.STROKE);
-    ringTrackPaint.setStrokeWidth(ringStrokePx);
-    ringTrackPaint.setColor(0x4D1A1A1A);
-    ringTrackPaint.setStrokeCap(Paint.Cap.ROUND);
-
-    ringProgressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    ringProgressPaint.setStyle(Paint.Style.STROKE);
-    ringProgressPaint.setStrokeWidth(ringStrokePx);
-    ringProgressPaint.setStrokeCap(Paint.Cap.ROUND);
-
-    textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    textPaint.setTextAlign(Paint.Align.CENTER);
-    textPaint.setFakeBoldText(true);
-
-    subTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    subTextPaint.setTextSize(20 * density);
-    subTextPaint.setColor(0xFFE9FFFF);
-    subTextPaint.setTextAlign(Paint.Align.CENTER);
-
-    glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    glowPaint.setStyle(Paint.Style.FILL);
-
-    dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    dotPaint.setStyle(Paint.Style.FILL);
-
     reducedMotion = isReducedMotionEnabled(context);
+
+    fallbackTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    fallbackTextPaint.setTextAlign(Paint.Align.CENTER);
+    fallbackTextPaint.setFakeBoldText(true);
+    fallbackTextPaint.setColor(0xFFFFFFFF);
+
+    confettiPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    confettiPaint.setStyle(Paint.Style.FILL);
   }
 
   private boolean isReducedMotionEnabled(Context context) {
@@ -120,18 +118,67 @@ public final class CountdownStage extends View {
     return scale == 0f;
   }
 
+  private int artIndexForStep(int step) {
+    if (step >= 1 && step <= ART_FOR_SECOND.length - 1) return step; // s1..s5
+    if (step == 0 || step < 0) return 0;                              // go burst
+    return -1;                                                         // above five: text fallback
+  }
+
+  private void decodeArt(final int index) {
+    if (index < 0 || art[index] != null) return;
+    ExecutorService executor = decodeExecutor;
+    if (executor == null) {
+      synchronized (this) {
+        if (decodeExecutor == null) {
+          decodeExecutor = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "kanta-countdown-decode");
+            thread.setDaemon(true);
+            return thread;
+          });
+          executor = decodeExecutor;
+        }
+      }
+    }
+    executor.execute(
+        () -> {
+          Bitmap decoded =
+              BitmapFactory.decodeResource(
+                  getResources(), ART_FOR_SECOND[index], new BitmapFactory.Options());
+          if (decoded == null) return;
+          boolean install = false;
+          synchronized (this) {
+            if (art[index] == null) {
+              art[index] = decoded;
+              install = true;
+            }
+          }
+          if (install && isAttachedToWindow()) {
+            post(this::invalidate);
+          } else if (!install) {
+            decoded.recycle();
+          }
+        });
+  }
+
   /** Starts the countdown. A non-positive request falls back to the KANTA default of four. */
   public void start(int countdownSeconds, CountdownListener listener) {
     cancel();
     this.listener = listener;
     this.maxSeconds =
         countdownSeconds <= 0 ? 4 : Math.min(9, Math.max(1, countdownSeconds));
-    this.currentStep = this.maxSeconds; // start counting down from maxSeconds
+    this.currentStep = this.maxSeconds;
     this.stepProgress = 0f;
     this.running = true;
     setVisibility(VISIBLE);
+    for (int index = 0; index < ART_FOR_SECOND.length; index++) decodeArt(index);
+    updateDescription();
     invalidate();
     scheduleStep();
+  }
+
+  private void updateDescription() {
+    int index = artIndexForStep(currentStep);
+    setContentDescription(index >= 0 ? STEP_DESCRIPTIONS[index] : String.valueOf(currentStep));
   }
 
   private void scheduleStep() {
@@ -144,6 +191,7 @@ public final class CountdownStage extends View {
       // Contract keeps "remaining" semantics: countdown ticks report remaining seconds.
       listener.onTick(currentStep);
     }
+    updateDescription();
     if (reducedMotion) {
       invalidate();
       postDelayed(reducedStep, REDUCED_STEP_MS);
@@ -168,7 +216,7 @@ public final class CountdownStage extends View {
           public void onAnimationEnd(Animator animation) {
             if (!running) return;
             currentAnimator = null;
-            currentStep--; // count down
+            currentStep--;
             stepProgress = 0f;
             scheduleStep();
           }
@@ -178,43 +226,13 @@ public final class CountdownStage extends View {
 
   private void finish() {
     running = false;
-    currentStep = -1; // final "Go" step
+    currentStep = -1; // final "Go" hold
     stepProgress = 1f;
+    updateDescription();
     invalidate();
     CountdownListener finished = listener;
     listener = null;
     if (finished != null) finished.onComplete();
-  }
-
-  @Override
-  protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-    super.onSizeChanged(w, h, oldw, oldh);
-    if (w <= 0 || h <= 0) return;
-    float cx = w / 2f, cy = h / 2f;
-    float density = getResources().getDisplayMetrics().density;
-    float radius = Math.min(46f * density, Math.min(w, h) * 0.30f);
-    // Fully opaque: at 0xF0 the pre-song interlude text ghosted through the
-    // badge, reading as doubled, broken lettering behind the number.
-    badgePaint.setColor(0xFF0A0614);
-    ring.set(cx - radius, cy - radius, cx + radius, cy + radius);
-    glowPaint.setShader(
-        new LinearGradient(
-            ring.left,
-            ring.top,
-            ring.right,
-            ring.bottom,
-            new int[] {0x55A24BFF, 0x3300F0FF},
-            null,
-            Shader.TileMode.CLAMP));
-    ringProgressPaint.setShader(
-        new LinearGradient(
-            ring.left,
-            ring.top,
-            ring.right,
-            ring.bottom,
-            new int[] {0xFFFF3D8B, 0xFFA24BFF, 0xFF00F0FF},
-            null,
-            Shader.TileMode.CLAMP));
   }
 
   @Override
@@ -228,76 +246,60 @@ public final class CountdownStage extends View {
 
     float cx = w / 2f;
     float cy = h / 2f;
-    float radius = ring.width() / 2f;
-    float scale = radius / 46f;
-    float total = maxSeconds + 1f;
-    // overall goes from 0 to 1 as we count down from maxSeconds to 0
-    float overall = 1f - Math.max(0f, Math.min(1f, (currentStep + 1f - stepProgress) / total));
-    float pop = reducedMotion ? 1f : 0.62f + 0.38f * stepProgress;
-    boolean finalStep = currentStep < 0;
+    int index = artIndexForStep(currentStep);
 
-    canvas.drawCircle(cx, cy, radius * 1.49f, badgePaint);
-    canvas.drawCircle(cx, cy, radius * 1.12f, glowPaint);
-
-    canvas.drawArc(ring, 0f, 360f, false, ringTrackPaint);
-
-    canvas.drawArc(ring, -90f, overall * 360f, false, ringProgressPaint);
-
-    if (!reducedMotion) {
-      drawOrbitDots(canvas, cx, cy, radius, overall, scale);
-      if (finalStep && running) drawConfetti(canvas, cx, cy, radius, stepProgress, scale);
+    Bitmap bitmap = index >= 0 ? art[index] : null;
+    if (bitmap != null) {
+      float size = Math.min(w, h) * 0.78f;
+      float scale = size / bitmap.getWidth();
+      // Pop-in: the burst lands at 118% and settles to 100% over the first half of the step.
+      float settle = reducedMotion ? 1f : Math.min(1f, stepProgress / 0.5f);
+      float eased = settle * settle * (3f - 2f * settle);
+      float pop = 1.18f - 0.18f * eased;
+      float tilt = reducedMotion ? 0f : (1f - eased) * -4f;
+      if (index == 0) {
+        // The GO burst overshoots slightly for a stronger finish.
+        pop = 0.85f + 0.23f * eased;
+        tilt = (1f - eased) * 3f;
+      }
+      canvas.save();
+      canvas.translate(cx, cy);
+      canvas.rotate(tilt);
+      canvas.scale(pop, pop);
+      canvas.drawBitmap(bitmap, -bitmap.getWidth() * scale / 2f, -bitmap.getHeight() * scale / 2f,
+          artPaint);
+      canvas.restore();
+      if (index == 0 && !reducedMotion) {
+        drawConfetti(canvas, cx, cy, Math.min(w, h) * 0.40f, stepProgress);
+      }
+      return;
     }
 
+    // Fallback: no art for this step yet (first decode) or a count above five.
     String label;
-    String sub;
     int color;
     if (currentStep > 0) {
       label = String.valueOf(currentStep);
-      sub = "GET READY";
       color = 0xFFFFFFFF;
     } else if (currentStep == 0) {
       label = "Go";
-      sub = "SING!";
       color = 0xFF00F0FF;
     } else {
       label = "Kanta \uD83C\uDFA4";
-      sub = "";
       color = 0xFF00F0FF;
     }
-
-    boolean glyphLabel = currentStep <= 0;
-    textPaint.setTypeface(glyphLabel ? labelTypeface : numberTypeface);
-    textPaint.setTextSize((glyphLabel ? 20f : 37f) * scale);
-    textPaint.setColor(color);
-    subTextPaint.setTextSize(9f * scale);
-    subTextPaint.setColor(finalStep ? 0xFF00F0FF : 0xFFE9FFFF);
-
-    Paint.FontMetrics metrics = textPaint.getFontMetrics();
+    float density = getResources().getDisplayMetrics().density;
+    fallbackTextPaint.setTypeface(numberTypeface);
+    fallbackTextPaint.setTextSize(64f * density);
+    fallbackTextPaint.setColor(color);
+    Paint.FontMetrics metrics = fallbackTextPaint.getFontMetrics();
     float baseline = cy - (metrics.ascent + metrics.descent) / 2f;
-
-    canvas.save();
-    canvas.translate(cx, baseline);
-    canvas.scale(pop, pop);
-    canvas.drawText(label, 0f, 0f, textPaint);
-    canvas.drawText(sub, 0f, 19f * scale, subTextPaint);
-    canvas.restore();
+    canvas.drawText(label, cx, baseline, fallbackTextPaint);
   }
 
-  private void drawOrbitDots(
-      Canvas canvas, float cx, float cy, float radius, float overall, float density) {
-    dotPaint.setColor(0x99FFFFFF);
-    for (int i = 0; i < ORBIT_DOTS; i++) {
-      double angle = overall * Math.PI * 2 + i * (Math.PI * 2 / ORBIT_DOTS);
-      float sx = cx + (float) Math.cos(angle) * radius * 1.35f;
-      float sy = cy + (float) Math.sin(angle) * radius * 1.35f;
-      float r = (2.5f + 2.5f * stepProgress) * density;
-      canvas.drawCircle(sx, sy, r, dotPaint);
-    }
-  }
-
-  private void drawConfetti(
-      Canvas canvas, float cx, float cy, float radius, float progress, float density) {
+  private void drawConfetti(Canvas canvas, float cx, float cy, float radius, float progress) {
     int[] colors = {0xFFFF3D8B, 0xFF00F0FF, 0xFFFFD24A, 0xFFA24BFF};
+    float density = getResources().getDisplayMetrics().density;
     float eased = (float) Math.sin(progress * Math.PI / 2f);
     for (int i = 0; i < 24; i++) {
       double angle = i * (Math.PI * 2 / 24);
@@ -306,8 +308,8 @@ public final class CountdownStage extends View {
       float y = cy + (float) Math.sin(angle) * distance;
       int alpha = (int) (235 * (1f - progress));
       int color = colors[i % colors.length];
-      dotPaint.setColor((alpha << 24) | (color & 0x00FFFFFF));
-      canvas.drawCircle(x, y, (2.5f + 2.5f * (1f - progress)) * density, dotPaint);
+      confettiPaint.setColor((alpha << 24) | (color & 0x00FFFFFF));
+      canvas.drawCircle(x, y, (2.5f + 2.5f * (1f - progress)) * density, confettiPaint);
     }
   }
 

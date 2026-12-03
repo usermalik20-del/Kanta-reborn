@@ -1,5 +1,7 @@
-score-celebration.mp3 (score-celebration chime): owner-supplied recording processed with Voicemod,
-licensed by the KANTA owner for this repository and all public KANTA downloads.
+Per-score reveal tracks — score-100.mp3, score-90.mp3, score-80.mp3, score-65.mp3,
+score-50.mp3 (one per result band, named by the band's minimum presented score):
+owner-supplied recordings, licensed by the KANTA owner for this repository and
+all public KANTA downloads.
 
 Party sound sources — all source pages identify CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/

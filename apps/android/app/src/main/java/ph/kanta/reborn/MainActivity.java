@@ -2832,6 +2832,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           refreshVisualsPreview();
         }));
 
+    target.addView(sectionHeader(getString(R.string.duet_focus_heading)));
+    target.addView(pillGroup("kanta.lyrics.duetFocus",
+        new String[] {getString(R.string.duet_focus_all), getString(R.string.duet_focus_s1),
+            getString(R.string.duet_focus_s2)}, session.duetFocus().ordinal(), index -> {
+          session.setDuetFocus(ph.kanta.reborn.core.DuetTag.Focus.values()[index]);
+          refreshVisualsPreview();
+        }));
     target.addView(sectionHeader(getString(R.string.lyrics_layout_heading)));
     target.addView(text(getString(R.string.lyrics_alignment), 15, KantaTheme.TEXT_PRIMARY));
     String alignment = session.lyricAlignment();
@@ -3623,6 +3630,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (session.lyricAllCaps() && !nextLine.isEmpty())
       nextLine = nextLine.toUpperCase(java.util.Locale.ROOT);
     preview.setLyricLines(currentLine, nextLine, fonts.typeface(), session.lyricScale);
+    long lyricPosition = session.lyricPositionMs();
+    preview.setDuetState(ph.kanta.reborn.core.DuetState.resolve(session.lyrics, lyricPosition),
+        lyricPosition, session.duetFocus());
   }
 
   private String sampleLyricLine() {

@@ -34,9 +34,24 @@ public final class ScoreOverlay extends FrameLayout {
 
   private final int rowGapPx;
 
+  /**
+   * Score background (BGP): the owner-supplied artwork for the finished score's band, or the
+   * user's custom tier image when one is set. Decodes off the main thread; the generation
+   * guard drops stale results after a quick re-show or dismiss.
+   */
+  private android.widget.ImageView backgroundView;
+  private View focusGlow;
+  private Bitmap backgroundBitmap;
+  private int backgroundGeneration;
+  private final java.util.concurrent.Executor backgroundDecode =
+      java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "kanta-score-background");
+        thread.setDaemon(true);
+        return thread;
+      });
+
   private TextView scoreValueView;
   private TextView tierLabelView;
-  private android.widget.ImageView presetImageView;
   private LinearLayout breakdownContainer;
   private final SettingsStore presetSettings;
   private TextView closeButton;
@@ -68,10 +83,36 @@ public final class ScoreOverlay extends FrameLayout {
 
   private void initViews(Context context) {
     float density = context.getResources().getDisplayMetrics().density;
+    // Score BGP: the owner-supplied band artwork is a transparent die-cut sticker, so it is
+    // shown whole (FIT_CENTER) over the stage — a cover crop would clip the wavy border. The
+    // sticker's white outline plus the score text's shadows keep the rows readable; no scrim,
+    // which would darken the entire stage.
+    backgroundView = new android.widget.ImageView(context);
+    backgroundView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+    backgroundView.setVisibility(GONE);
+    addView(backgroundView, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
+    // The score block floats over the band artwork. The artwork is busy and bright at its
+    // centre (the singer), so a soft radial spotlight — dark only at the centre where the
+    // rows sit, fading to transparent — keeps them readable. It avoids the hard band edges a
+    // container-sized panel leaves across the sticker, and unlike a full-screen scrim it does
+    // not flatten the stage or the sticker's outer artwork.
+    focusGlow = new View(context);
+    android.graphics.drawable.GradientDrawable glow =
+        new android.graphics.drawable.GradientDrawable();
+    glow.setColors(new int[] {0x66000000, 0x00000000});
+    glow.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+    glow.setGradientCenter(0.5f, 0.5f);
+    glow.setGradientRadius((int) (340 * density));
+    focusGlow.setBackground(glow);
+    focusGlow.setVisibility(GONE);
+    addView(focusGlow, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
     // No card: the number floats over the stage with a soft shadow, karaoke style.
     LinearLayout container = new LinearLayout(context);
     container.setOrientation(LinearLayout.VERTICAL);
-    container.setPadding((int) (8 * density), (int) (8 * density), (int) (8 * density), (int) (8 * density));
+    container.setPadding(
+        (int) (16 * density), (int) (16 * density), (int) (16 * density), (int) (16 * density));
     container.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
     FrameLayout.LayoutParams containerParams = new FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
@@ -87,12 +128,6 @@ public final class ScoreOverlay extends FrameLayout {
     scoreValueView.setShadowLayer(12 * density, 0f, 6 * density, 0xCC000000);
     scoreValueView.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null);
     container.addView(scoreValueView);
-
-    // Optional user image for this score tier. It remains hidden when the built-in visual is used.
-    presetImageView = new android.widget.ImageView(context);
-    presetImageView.setAdjustViewBounds(true);
-    presetImageView.setMaxHeight((int) (180 * density));
-    container.addView(presetImageView, new LinearLayout.LayoutParams(-1, (int) (120 * density)));
 
     // Tier label
     tierLabelView = new TextView(context);
@@ -163,13 +198,27 @@ public final class ScoreOverlay extends FrameLayout {
         ? (customLabel.isEmpty() ? result.tier.label() : customLabel)
         : getContext().getString(R.string.score_result_unavailable));
     tierLabelView.setTextColor(reportable ? tierColor : 0xFFFFFFFF);
-    String imageUri = presetSettings.getScorePresetImage(presetKey);
-    presetImageView.setVisibility(reportable && !imageUri.isEmpty() ? VISIBLE : GONE);
-    if (reportable && !imageUri.isEmpty()) {
-      try (java.io.InputStream input = getContext().getContentResolver().openInputStream(Uri.parse(imageUri))) {
-        Bitmap image = input == null ? null : BitmapFactory.decodeStream(input);
-        presetImageView.setImageBitmap(image);
-      } catch (Exception ignored) { presetImageView.setVisibility(GONE); }
+    // Score BGP: the user's custom tier image overrides the built-in band artwork. It takes
+    // the full background, so the small inline slot no longer duplicates it.
+    final String imageUri = presetSettings.getScorePresetImage(presetKey);
+    final int generation = ++backgroundGeneration;
+    if (!reportable) {
+      showBackground(null);
+    } else if (imageUri != null && !imageUri.isEmpty()) {
+      backgroundDecode.execute(() -> {
+        Bitmap decoded = decodeBgpFromUri(imageUri);
+        post(() -> {
+          if (generation == backgroundGeneration) showBackground(decoded);
+        });
+      });
+    } else {
+      final int res = backgroundResForTier(result.tier);
+      backgroundDecode.execute(() -> {
+        Bitmap decoded = BitmapFactory.decodeResource(getResources(), res);
+        post(() -> {
+          if (generation == backgroundGeneration) showBackground(decoded);
+        });
+      });
     }
     breakdownContainer.removeAllViews();
     if (reportable) {
@@ -195,6 +244,7 @@ public final class ScoreOverlay extends FrameLayout {
     setAlpha(reducedMotion ? 1f : 0f);
     setScaleX(reducedMotion ? 1f : 0.95f);
     setScaleY(reducedMotion ? 1f : 0.95f);
+    focusGlow.setVisibility(VISIBLE);
     setVisibility(VISIBLE);
     animate().cancel();
     animate()
@@ -307,6 +357,62 @@ public final class ScoreOverlay extends FrameLayout {
     breakdownContainer.addView(row);
   }
 
+  /**
+   * Decodes a user-selected tier image on the decode thread. The result is capped so an
+   * oversized pick can't OOM when stretched full-bleed.
+   */
+  private Bitmap decodeBgpFromUri(String uri) {
+    try (java.io.InputStream input =
+        getContext().getContentResolver().openInputStream(Uri.parse(uri))) {
+      if (input == null) return null;
+      BitmapFactory.Options bounds = new BitmapFactory.Options();
+      bounds.inJustDecodeBounds = true;
+      BitmapFactory.decodeStream(input, null, bounds);
+      int targetPx = Math.max(getWidth(), getHeight());
+      if (targetPx <= 0) targetPx = 1080;
+      int sample = 1;
+      while (Math.max(bounds.outWidth, bounds.outHeight) / sample > targetPx * 2) sample *= 2;
+      try (java.io.InputStream full =
+          getContext().getContentResolver().openInputStream(Uri.parse(uri))) {
+        if (full == null) return null;
+        BitmapFactory.Options scaled = new BitmapFactory.Options();
+        scaled.inSampleSize = sample;
+        return BitmapFactory.decodeStream(full, null, scaled);
+      }
+    } catch (Exception ignored) {
+      return null;
+    }
+  }
+
+  /** Built-in BGP artwork per result band, matched to the owner-supplied score set. */
+  private static int backgroundResForTier(ScoreResultTier tier) {
+    switch (tier) {
+      case EXCELLENT_SINGER: return R.drawable.score_bg_100;
+      case GREAT_SINGER: return R.drawable.score_bg_90;
+      case GOOD_SINGER: return R.drawable.score_bg_80;
+      case RISING_STAR: return R.drawable.score_bg_65;
+      default: return R.drawable.score_bg_50;
+    }
+  }
+
+  /** Applies a decoded BGP (main thread only); the previous bitmap is released. */
+  private void showBackground(Bitmap bitmap) {
+    if (backgroundBitmap != null && backgroundBitmap != bitmap) backgroundBitmap.recycle();
+    backgroundBitmap = bitmap;
+    backgroundView.setVisibility(bitmap == null ? GONE : VISIBLE);
+    if (bitmap != null) backgroundView.setImageBitmap(bitmap);
+  }
+
+  /** Drops any pending decode and clears the BGP. */
+  private void hideBackground() {
+    backgroundGeneration++;
+    if (backgroundBitmap != null) {
+      backgroundBitmap.recycle();
+      backgroundBitmap = null;
+    }
+    backgroundView.setVisibility(GONE);
+  }
+
   private int getTierColor(ScoreResultTier tier) {
     if (tier == null) return 0xFFCCCCCC;
     switch (tier) {
@@ -322,6 +428,7 @@ public final class ScoreOverlay extends FrameLayout {
   public void dismiss() {
     if (!isVisible) return;
     isVisible = false;
+    hideBackground();
     cancelAutoDismiss();
     cancelCounter();
     tierLabelView.animate().cancel();
@@ -346,5 +453,4 @@ public final class ScoreOverlay extends FrameLayout {
         })
         .start();
   }
-
 }

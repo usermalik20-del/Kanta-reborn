@@ -1034,6 +1034,7 @@ public final class CoreRegressionTests {
     checks += MicrophoneInputRegressionTests.run();
     checks += SpectrumRegressionTests.run();
     checks += LrcLyricsRegressionTests.run();
+    checks += DuetRegressionTests.run();
     monitorChecks();
     soundFontStorageChecks();
     midiUnboundedChecks();

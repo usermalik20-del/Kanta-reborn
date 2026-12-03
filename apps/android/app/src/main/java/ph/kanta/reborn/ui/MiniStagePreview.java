@@ -35,6 +35,22 @@ public final class MiniStagePreview extends FrameLayout {
   private final Rect source = new Rect();
   private final RectF target = new RectF();
 
+  private final ph.kanta.reborn.stage.DuetRenderer duetRenderer =
+      new ph.kanta.reborn.stage.DuetRenderer();
+  /** Reused for duet rows so the preview never allocates inside onDraw. */
+  private final android.text.TextPaint duetLyricPaint =
+      new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  private ph.kanta.reborn.core.DuetState duetState;
+  private long lyricPosition;
+  private ph.kanta.reborn.core.DuetTag.Focus duetFocus = ph.kanta.reborn.core.DuetTag.Focus.ALL;
+  public void setDuetState(ph.kanta.reborn.core.DuetState state, long position,
+      ph.kanta.reborn.core.DuetTag.Focus focus) {
+    duetState = state;
+    lyricPosition = position;
+    duetFocus = focus;
+    invalidate();
+  }
+
   private int mode = MODE_LYRICS;
   private String primary = "";
   private String secondary = "";
@@ -154,6 +170,14 @@ public final class MiniStagePreview extends FrameLayout {
       else drawArtwork(canvas, w, h);
       applyStyleTo(primaryPaint, interludeColor, true);
       drawLine(canvas, primary, primaryPaint, w, h * 0.82f, 15 * density * scale, false);
+      return;
+    }
+    if (mode == MODE_LYRICS && duetState != null && duetState.duet) {
+      applyStyleTo(duetLyricPaint, style.activeColor, true);
+      duetLyricPaint.setTextSize(15 * getResources().getDisplayMetrics().scaledDensity * scale);
+      duetRenderer.draw(canvas, duetState, lyricPosition, duetFocus, duetLyricPaint,
+          pad, 28 * density, Math.max(1, (int) (w - 2 * pad)),
+          Math.max(1, (int) (h - 48 * density)), density, style.allCaps, style.alignment);
       return;
     }
     boolean left = "left".equals(style.alignment);

@@ -30,6 +30,13 @@ public final class SettingsStore {
   public static final String KEY_EQ_PRESET = "audio.eq.preset";
   public static final String KEY_EQ_BAND_PREFIX = "audio.eq.band.";
 
+  public ph.kanta.reborn.core.DuetTag.Focus getDuetFocus() {
+    return ph.kanta.reborn.core.DuetTag.Focus.parse(prefs.getString("lyric.duetFocus", "ALL"));
+  }
+  public void setDuetFocus(ph.kanta.reborn.core.DuetTag.Focus focus) {
+    prefs.edit().putString("lyric.duetFocus", focus.name()).apply();
+  }
+
   // Group: lyric
   public static final String KEY_LYRIC_FONT = "lyric.font";
   public static final String KEY_AUTO_LYRICS = "lyric.autoFetch";

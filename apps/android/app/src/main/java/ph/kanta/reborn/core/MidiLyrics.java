@@ -28,6 +28,11 @@ public final class MidiLyrics {
     public final long milliseconds;
     public final String line;
     public final List<Fragment> fragments;
+    public final DuetTag.SingerRole singerRole;
+    public final DuetTag.CueType cueType;
+    public final String partGroupId, laneHint;
+    /** Exclusive end in the source lyric clock; -1 means next cue activation. */
+    public final long endMilliseconds;
 
     /** True when the KAR backslash convention marks this as an echo/backing line. */
     public final boolean echo;
@@ -41,6 +46,16 @@ public final class MidiLyrics {
       int start = 0, end = text.length();
       while (start < end && Character.isWhitespace(text.charAt(start))) start++;
       while (end > start && Character.isWhitespace(text.charAt(end - 1))) end--;
+      DuetTag tag = DuetTag.parse(text.substring(start, end));
+      singerRole = tag == null ? null : tag.singerRole;
+      cueType = tag == null ? DuetTag.CueType.SOLO : tag.cueType;
+      partGroupId = tag == null ? null : tag.partGroupId;
+      laneHint = tag == null ? null : tag.laneHint;
+      endMilliseconds = tag == null || tag.durationMs < 0 ? -1 : ms + tag.durationMs;
+      if (tag != null) {
+        start += tag.prefixLength;
+        while (start < end && Character.isWhitespace(text.charAt(start))) start++;
+      }
       line = text.substring(start, end);
       ArrayList<Fragment> values = new ArrayList<>();
       for (Fragment fragment : source)

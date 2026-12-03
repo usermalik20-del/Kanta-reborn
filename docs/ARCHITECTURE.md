@@ -1,3 +1,22 @@
+## 2026-12-04 — Per-score background (BGP) artwork
+
+The post-song score reveal now shows the band's celebration artwork behind the floating score.
+- **Artwork:** `drawable-nodpi/score_bg_{100,90,80,65,50}.webp` — owner-supplied die-cut celebration stickers (transparent, quality-90 alpha WebP, trimmed) matched to each `ScoreResultTier` (EXCELLENT→100, GREAT→90, GOOD→80, RISING→65, KEEP PRACTICING→50).
+- **Rendering:** shown whole via `FIT_CENTER` — a cover crop would clip the wavy sticker border; the stage remains visible around the sticker.
+- **Override:** A user-set custom tier image (Scoring presets) takes the same decode path and supersedes the built-in art; the former small inline image slot was removed as it duplicated the BGP.
+- **Ownership:** `ScoreOverlay` is the single owner. Decoding runs on a daemon `kanta-score-background` thread with a generation guard (stale decodes dropped on re-show/dismiss); user picks are sample-size capped; bitmaps are recycled on replace and dismiss. Non-reportable results show no artwork.
+- **Readability:** a soft centre radial spotlight (`focusGlow`, dark→transparent) sits between the BGP and the score content. No full-screen scrim — that would flatten the stage and the sticker's outer artwork.
+
+## 2026-12-04 — Duet Mode lyric engine
+
+The Android lyric engine now supports explicit Duet Mode via a backward-compatible prefix tag ` {duet:ROLE;cue=TYPE;dur=MS;group=ID;lane=HINT}`.
+- **Role & Timing:** Supports `S1`, `S2`, and `BOTH`. `SOLO` replaces the current line; `HANDOFF` preserves the outgoing line until the incoming activation; `OVERLAP` extends the outgoing line's life by the specified `dur` (ms).
+- **Resolver:** `DuetState` provides a deterministic projection of active and "get-ready" (800ms) cues. `S1` and `S2` roles are rendered in dedicated lanes (lane 0 and 1) with `BOTH` appearing as a unified line in a separate lane (lane 2).
+- **Visuals:** A new `DuetRenderer` handles the shared compact stacked layout used across `StageView` (fullscreen), `LyricStage` (embedded), and `MiniStagePreview` (editor).
+- **Focus:** A persistent `duetFocus` setting (`ALL`, `S1_FOCUS`, `S2_FOCUS`) allows dimming the non-focused singer without altering timing or layout.
+- **Baseline:** Untagged legacy lyrics preserve the existing ping-pong alternating behavior.
+- **Verification:** Validated via `DuetRegressionTests` pinning tag stripping, fragment offsets, duration-based overlap, and role emphasis. Core regressions pass.
+
 ## 2026-12-03 — Import callback ownership
 
 Terminal import snapshots and Activity callbacks have separate lifetimes. `SessionController.completeImportProgress` retains the source/result snapshot but detaches its Activity listener and the repository dispatcher before notifying the captured callback. This restores cleanup removed by the inline-progress change and prevents duplicate terminal notifications to the same listener. Navigation can still replay the stored outcome to a newly attached listener; Stage ownership is unchanged.

@@ -402,7 +402,10 @@ public final class StagePresenterImpl extends FrameLayout
           if (generation != revealGeneration) return;
           int slot = ScoreRevealPlan.revealSlot(result.tier);
           boolean customSound = session.playScorePresetSound(result.tier);
-          if (!customSound && (!applausePlayed || slot != ph.kanta.reborn.core.PartySounds.APPLAUSE))
+          // Priority: the user's own tier sound, then the owner-supplied per-score track,
+          // then the built-in party cue. Exactly one plays per reveal.
+          boolean tierSound = !customSound && session.playTierSound(result.tier);
+          if (!customSound && !tierSound && (!applausePlayed || slot != ph.kanta.reborn.core.PartySounds.APPLAUSE))
             session.playEffectCue(slot);
           // Deterministic per completion: the same score for the same song always plays the
           // same choreography, so the celebration is reproducible and testable.
@@ -751,6 +754,7 @@ public final class StagePresenterImpl extends FrameLayout
         session.interludeMarqueeSpeed(), session.interludeMarqueeDir(),
         session.lyricSizeScale()));
     interludeVideoHost.sync();
+    lyricStage.setDuetFocus(session.duetFocus());
     lyricStage.setSafeZonePercent(session.safeZonePercent());
     setOledArmed(session.oledShift());
     countdownStage.setVisualsEnabled(session.lyricShowCountdown());

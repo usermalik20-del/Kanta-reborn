@@ -609,6 +609,12 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     settings.setLyricShowTitle(value);
     publish();
   }
+  public synchronized DuetTag.Focus duetFocus() { return settings.getDuetFocus(); }
+  public synchronized void setDuetFocus(DuetTag.Focus focus) {
+    settings.setDuetFocus(focus == null ? DuetTag.Focus.ALL : focus);
+    publish();
+  }
+
   /** Global lyric sync offset in milliseconds (persisted default). */
   public synchronized int lyricSyncOffsetMs() { return settings.getLyricSyncOffsetMs(); }
   public synchronized void setLyricSyncOffsetMs(int ms) {
@@ -783,6 +789,39 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   static final long CELEBRATION_HOLD_MS = 12_000L;
   /** The score song plays its full length before auto-advance may continue; -1 when none. */
   private long celebrationEndsAt = -1;
+  /**
+   * Real playback time until which score audio owns the output; -1 when silent.
+   *
+   * <p>A finished song clears {@code current}, so without this guard the between-song loop
+   * would start immediately and play on top of the score celebration or a custom score
+   * sound. Score audio and the interlude BGM are mutually exclusive.
+   */
+  private long scoreAudioUntil = -1;
+
+  /** True while score audio (celebration, custom tier sound) is still audible. */
+  private boolean scoreAudioPlaying() {
+    return scoreAudioUntil > 0 && SystemClock.elapsedRealtime() < scoreAudioUntil;
+  }
+
+  /**
+   * Claims the audio boundary for score audio and silences the interlude BGM at once.
+   * The interlude decision re-runs when the claim expires, so BGM resumes afterwards.
+   */
+  private void holdScoreAudio(long millis) {
+    if (millis <= 0) return;
+    long until = SystemClock.elapsedRealtime() + millis;
+    if (until > scoreAudioUntil) scoreAudioUntil = until;
+    updateIntermission(); // allowed is now false: stops the loop immediately
+    main.removeCallbacks(resumeInterlude);
+    main.postDelayed(resumeInterlude, millis + 60);
+  }
+
+  /** Re-evaluates the interlude once score audio has finished. */
+  private final Runnable resumeInterlude = () -> {
+    if (scoreAudioPlaying()) return;
+    scoreAudioUntil = -1;
+    publish();
+  };
   private Runnable scheduledMelodyCountdown;
   String loopSongId = "";
   /** Cached copy of the bundled standby interlude; null until prepared on startup. */
@@ -1472,17 +1511,23 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
               }
               padFiles.add(file);
             }
-            File celebration = new File(padRoot, "score-celebration.mp3");
-            try (InputStream input = context.getAssets().open("party/score-celebration.mp3");
-                FileOutputStream output = new FileOutputStream(celebration)) {
-              byte[] buffer = new byte[8192];
-              int count;
-              while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            File[] scoreTracks = new File[5];
+            int[] scoreTrackDurations = new int[5];
+            for (int i = 0; i < TIER_TRACK_ASSETS.length; i++) {
+              File file = new File(padRoot, TIER_TRACK_ASSETS[i]);
+              try (InputStream input = context.getAssets().open("party/" + TIER_TRACK_ASSETS[i]);
+                  FileOutputStream output = new FileOutputStream(file)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+              }
+              scoreTracks[i] = file;
+              scoreTrackDurations[i] = probeDurationMs(file);
             }
             main.post(
                 () -> {
                   party.loadBuiltins(padFiles);
-                  party.loadCelebration(celebration);
+                  party.loadScoreTracks(scoreTracks, scoreTrackDurations);
                   for (int i = 0; i < 8; i++) {
                     final int slot = i;
                     Song clip =
@@ -1698,7 +1743,6 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     MelodyScoreSession.Estimate estimate =
         completed == null ? MelodyScoreSession.Estimate.noSinging() : completed.estimate;
     lastScore = new CompletedScore(playbackIdentity, current.title, singer, estimate);
-    ScoreResultTier completedTier = ScoreResultTier.fromScore(ScoreResultTier.present(estimate.overall));
     if (scoreSink != null) {
       ph.kanta.reborn.score.ScoreSink.CompletedScore sinkScore =
           new ph.kanta.reborn.score.ScoreSink.CompletedScore(
@@ -1706,12 +1750,6 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
               applausePlayed);
       scoreSink.onScoreCompleted(sinkScore);
     }
-    // The user's celebration track layers over the party cues until Stop or focus loss.
-    // When it starts, the score song owns the boundary: nothing may auto-continue until it ends.
-    if (foreground && !auxiliaryInterrupted && !hasScorePresetSound(completedTier)
-        && audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        && party.playCelebration())
-      celebrationEndsAt = SystemClock.elapsedRealtime() + CELEBRATION_HOLD_MS;
     return ScoreResultTier.fromScore(ScoreResultTier.present(estimate.overall));
   }
 
@@ -1857,6 +1895,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
             && current == null
             && !loading
             && countingEntry == null
+            && !scoreAudioPlaying()
             && settings.getInterludeBgm();
     if (allowed && audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
       allowed = false;
@@ -1957,6 +1996,59 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     return tier != null && !settings.getScorePresetSound(tier.name()).isEmpty();
   }
 
+  /** Asset file name per result band, indexed by {@link #scoreTrackIndex}. */
+  private static final String[] TIER_TRACK_ASSETS = {
+      "score-100.mp3", "score-90.mp3", "score-80.mp3", "score-65.mp3", "score-50.mp3"
+  };
+
+  private static int scoreTrackIndex(ph.kanta.reborn.core.score.ScoreResultTier tier) {
+    switch (tier) {
+      case EXCELLENT_SINGER: return 0;
+      case GREAT_SINGER: return 1;
+      case GOOD_SINGER: return 2;
+      case RISING_STAR: return 3;
+      case KEEP_PRACTICING: return 4;
+      default: return -1;
+    }
+  }
+
+  /**
+   * Plays the owner-supplied track for the finished score's band. When it starts, the score
+   * audio owns the boundary: the interlude BGM stays silent and auto-advance waits for it.
+   */
+  public boolean playTierSound(ph.kanta.reborn.core.score.ScoreResultTier tier) {
+    int index = scoreTrackIndex(tier);
+    if (index < 0 || !party.playScoreTrack(index)) return false;
+    int durationMs = party.scoreTrackDurationMs(index);
+    if (durationMs > 0) {
+      holdScoreAudio(durationMs);
+      celebrationEndsAt = SystemClock.elapsedRealtime() + durationMs;
+    }
+    return true;
+  }
+
+  /** A bounded duration probe used on the copy thread; 0 when unreadable. */
+  private static int probeDurationMs(File file) {
+    android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+    String value = null;
+    try {
+      retriever.setDataSource(file.getAbsolutePath());
+      value = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+    } catch (Exception ignored) {
+    } finally {
+      try {
+        retriever.release();
+      } catch (Exception ignored) {
+      }
+    }
+    if (value == null) return 0;
+    try {
+      return (int) Long.parseLong(value);
+    } catch (NumberFormatException unreadable) {
+      return 0;
+    }
+  }
+
   /** Plays a user score-tier sound, returning false so the built-in cue can be used. */
   public boolean playScorePresetSound(ph.kanta.reborn.core.score.ScoreResultTier tier) {
     if (tier == null) return false;
@@ -1967,12 +2059,18 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       scorePresetPlayer = android.media.MediaPlayer.create(context, android.net.Uri.parse(raw));
       if (scorePresetPlayer == null) return false;
       scorePresetPlayer.setOnCompletionListener(player -> { player.release(); if (scorePresetPlayer == player) scorePresetPlayer = null; });
+      int duration = scorePresetPlayer.getDuration();
       scorePresetPlayer.start();
+      long heldMs = duration > 0 ? Math.min(duration, CELEBRATION_HOLD_MS) : 3_000L;
+      holdScoreAudio(heldMs);
+      celebrationEndsAt = SystemClock.elapsedRealtime() + heldMs;
       return true;
     } catch (RuntimeException failure) { if (scorePresetPlayer != null) scorePresetPlayer.release(); scorePresetPlayer = null; return false; }
   }
 
   private void stopScorePresetSound() {
+    main.removeCallbacks(resumeInterlude);
+    scoreAudioUntil = -1;
     if (scorePresetPlayer != null) {
       scorePresetPlayer.stop();
       scorePresetPlayer.release();

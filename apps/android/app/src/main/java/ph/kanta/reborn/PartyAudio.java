@@ -28,7 +28,9 @@ final class PartyAudio {
   private MediaPlayer loop;
   private File loopFile;
   private boolean loopStarted;
-  private int celebrationId, celebrationStream;
+  /** One reveal track per result band, indexed by {@link #scoreTrackIndex}. */
+  private final int[] scoreTrackIds = new int[5];
+  private final int[] scoreTrackDurationMs = new int[5];
   float sfxVolume = .6f, loopVolume = .35f;
 
   PartyAudio(Runnable changed, Consumer<String> failed) {
@@ -111,27 +113,35 @@ final class PartyAudio {
     sfxVolume = Math.max(0, Math.min(1, Float.isFinite(sfx) ? sfx : 0));
     loopVolume = Math.max(0, Math.min(1, Float.isFinite(intermission) ? intermission : 0));
     for (int voice : voices) pads.setVolume(voice, sfxVolume, sfxVolume);
-    if (celebrationStream != 0) pads.setVolume(celebrationStream, sfxVolume, sfxVolume);
     if (loop != null) loop.setVolume(loopVolume, loopVolume);
   }
 
-  /** Loads the optional score celebration into the same pool as the existing party cues. */
-  void loadCelebration(File file) {
-    if (celebrationId != 0) pads.unload(celebrationId);
-    ready.remove(celebrationId);
-    celebrationId = pads.load(file.getAbsolutePath(), 1);
+  /**
+   * Loads one per-score reveal track per result band into the same pool as the party cues.
+   * Files and durations are prepared off the main thread by the caller.
+   */
+  void loadScoreTracks(File[] files, int[] durations) {
+    for (int i = 0; i < scoreTrackIds.length && i < files.length; i++) {
+      if (scoreTrackIds[i] != 0) {
+        pads.unload(scoreTrackIds[i]);
+        ready.remove(scoreTrackIds[i]);
+      }
+      scoreTrackIds[i] = pads.load(files[i].getAbsolutePath(), 1);
+      scoreTrackDurationMs[i] = durations != null && i < durations.length ? durations[i] : 0;
+    }
   }
 
-  boolean playCelebration() {
-    if (celebrationId == 0 || !ready.contains(celebrationId)) return false;
-    stopCelebration();
-    celebrationStream = pads.play(celebrationId, sfxVolume, sfxVolume, 0, 0, 1);
-    return celebrationStream != 0;
+  /** Plays the reveal track for a band index; false stays silent, never an error. */
+  boolean playScoreTrack(int index) {
+    if (index < 0 || index >= scoreTrackIds.length) return false;
+    int id = scoreTrackIds[index];
+    if (id == 0 || !ready.contains(id)) return false;
+    int stream = pads.play(id, sfxVolume, sfxVolume, 0, 0, 1);
+    return stream != 0;
   }
 
-  void stopCelebration() {
-    if (celebrationStream != 0) pads.stop(celebrationStream);
-    celebrationStream = 0;
+  int scoreTrackDurationMs(int index) {
+    return index >= 0 && index < scoreTrackIds.length ? scoreTrackDurationMs[index] : 0;
   }
 
   private boolean welcomeAttempted;
@@ -217,7 +227,6 @@ final class PartyAudio {
   void stopAll() {
     for (int voice : voices) pads.stop(voice);
     voices.clear();
-    stopCelebration();
     stopLoop();
   }
 }

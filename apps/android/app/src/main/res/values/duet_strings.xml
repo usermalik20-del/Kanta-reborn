@@ -1,0 +1,6 @@
+<resources>
+    <string name="duet_focus_heading">Duet focus</string>
+    <string name="duet_focus_all">Everyone</string>
+    <string name="duet_focus_s1">Singer 1</string>
+    <string name="duet_focus_s2">Singer 2</string>
+</resources>

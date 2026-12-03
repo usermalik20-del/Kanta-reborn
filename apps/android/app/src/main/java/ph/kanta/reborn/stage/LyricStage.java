@@ -48,6 +48,9 @@ public final class LyricStage extends View {
   private long countdownFadeDurationMs = 0;
 
   private MidiLyrics.Cue[] cues = EMPTY_CUES;
+  /** Cache identity for the duet projection; null for ordinary ping-pong lyrics. */
+  private MidiLyrics.Cue[] duetCues;
+  private java.util.List<MidiLyrics.Cue> duetList;
   /** Cue start timestamps in the lyric clock; rebuilt with the cues. */
   private int[] cueStarts = new int[0];
   private RenderedPlaybackClock clock;
@@ -58,6 +61,13 @@ public final class LyricStage extends View {
   private int lastBottomIndex = -1;
   private long playedFrames;
   private StageLyricLayout visibleLyrics;
+  private final DuetRenderer duetRenderer = new DuetRenderer();
+  private ph.kanta.reborn.core.DuetTag.Focus duetFocus = ph.kanta.reborn.core.DuetTag.Focus.ALL;
+  public void setDuetFocus(ph.kanta.reborn.core.DuetTag.Focus focus) {
+    if (duetFocus == focus) return;
+    duetFocus = focus;
+    invalidate();
+  }
   private float pitchEnergy = 0f;
   private int safeZonePercent;
   private int safeInset;
@@ -132,6 +142,10 @@ public final class LyricStage extends View {
       starts[i] = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, updated[i].milliseconds));
     }
     this.cueStarts = starts;
+    // Duet resolution reuses one list wrapper; legacy songs keep a null projection.
+    duetCues = updated;
+    duetList = updated.length > 0 ? Arrays.asList(updated) : null;
+    if (duetList == null || !ph.kanta.reborn.core.DuetState.hasDuetCues(duetList)) duetCues = null;
     this.clock = clock;
     visibleLyrics = null;
     invalidate();
@@ -273,6 +287,20 @@ public final class LyricStage extends View {
         header += "\u2026";
       }
       canvas.drawText(header, getWidth() / 2f + burnShiftX, 18 * density + burnShiftY, titlePaint);
+    }
+    // Only songs carrying explicit duet tags take the duet path; legacy lyrics keep
+    // the existing ping-pong slots and pay no extra per-frame work.
+    ph.kanta.reborn.core.DuetState duet = duetCues == cues
+        ? ph.kanta.reborn.core.DuetState.resolve(duetList, position) : null;
+    if (duet != null && duet.duet && !interlude) {
+      activePaint.setTextSize(StageLyricLayout.preferredSize(getResources(), getWidth(), false)
+          * style.lyricSizeScale);
+      duetRenderer.draw(canvas, duet, position, duetFocus, activePaint,
+          20 * density + safeInset, padding + safeInset + 20 * density, width,
+          Math.max(1, height - (int) (20 * density)), density, style.allCaps, style.alignment);
+      ghostLyrics = null;
+      visibleLyrics = null;
+      return;
     }
     int topIndex = slots == null ? -1 : slots.topIndex;
     int bottomIndex = slots == null ? -1 : slots.bottomIndex;

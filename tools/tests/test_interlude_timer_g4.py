@@ -34,11 +34,15 @@ class InterludeTimerG4(unittest.TestCase):
 
     def test_score_song_finishes_before_auto_advance(self):
         session = (JAVA / 'SessionController.java').read_text()
-        # The score-celebration track's audible length defines the boundary hold.
+        # The score audio's length defines the boundary hold; the cap still exists
+        # for the document-backed user tier sound path.
         self.assertIn('static final long CELEBRATION_HOLD_MS = 12_000L;', session)
-        # The hold is armed only when the celebration actually starts.
-        self.assertIn('&& party.playCelebration())', session)
-        self.assertIn('celebrationEndsAt = SystemClock.elapsedRealtime() + CELEBRATION_HOLD_MS;', session)
+        # The hold is armed only when the per-score track actually starts.
+        presenter = (JAVA / 'stage/StagePresenterImpl.java').read_text()
+        self.assertIn('boolean tierSound = !customSound && session.playTierSound(result.tier);', presenter)
+        tier = session.split('public boolean playTierSound(', 1)[1].split('\n  }', 1)[0]
+        self.assertIn('celebrationEndsAt = SystemClock.elapsedRealtime() + durationMs;', tier)
+        self.assertIn('holdScoreAudio(durationMs);', tier)
         # nextIfReserved captures the hold before cancelAutoAdvance() clears the field.
         self.assertIn('long celebrationEnds = celebrationEndsAt;', session)
         self.assertIn(

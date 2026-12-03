@@ -404,15 +404,18 @@ class InterludeFadeAndFixedRowsTests(unittest.TestCase):
         # The celebration no longer stops at the song boundary; only Stop /
         # focus loss / leaving the app silences it.
         session = src('SessionController.java')
-        start_local = session.split('private void startLocal(ReservationQueue.Entry entry', 1)[1]
-        self.assertNotIn('party.stopCelebration()', start_local)
+        start_local = session.split('private void startLocal(ReservationQueue.Entry entry', 1)[1].split('\n  }', 1)[0]
+        # A new start never cuts a running per-score reveal track.
+        self.assertNotIn('party.playScoreTrack(', start_local)
         self.assertIn('runs to natural completion across the song boundary', session)
-        # The uploaded sound is the bundled one (byte-identical, 16.25 s container
-        # with ~12 s of audible content) - it must stay in the party assets.
-        asset = ROOT / 'apps/android/app/src/main/assets/party/score-celebration.mp3'
-        self.assertTrue(asset.exists())
-        self.assertEqual(hashlib.sha256(asset.read_bytes()).hexdigest(),
-                         '3d828f5a127e714b2d79e5feabb93d4034c91cf5af0f54c35896920b5f6fadf1')
+        # One owner-supplied reveal track per result band, named by the band's
+        # minimum presented score; each must be a real MP3 in the party assets.
+        for name in ('score-100.mp3', 'score-90.mp3', 'score-80.mp3', 'score-65.mp3', 'score-50.mp3'):
+            asset = ROOT / 'apps/android/app/src/main/assets/party' / name
+            self.assertTrue(asset.exists(), name)
+            data = asset.read_bytes()
+            self.assertGreater(len(data), 30_000)
+            self.assertTrue(data[:3] == b'ID3' or (data[0] == 0xFF and (data[1] & 0xE0) == 0xE0), name)
 
 if __name__ == '__main__':
     unittest.main()

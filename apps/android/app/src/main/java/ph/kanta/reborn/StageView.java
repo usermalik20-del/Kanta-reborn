@@ -26,6 +26,8 @@ final class StageView extends View {
   private final TextPaint lyricPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
   private final TextPaint wavePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
   private StageLyricLayout visibleLyrics;
+  private final ph.kanta.reborn.stage.DuetRenderer duetRenderer =
+      new ph.kanta.reborn.stage.DuetRenderer();
   private int cachedHeight;
   private boolean cachedEcho;
   private String cachedCurrent = "", cachedNext = "";
@@ -215,7 +217,21 @@ final class StageView extends View {
       int width = getWidth() - dp(36) - 2 * safeInset;
       int padding = Math.min(dp(18), lyricHeight / 10);
       int height = lyricHeight - 2 * padding;
-      if (width > 0) {
+      // Ordinary alternating lyrics keep the existing renderer with no duet work; the
+      // presence check itself is memoised by list identity inside DuetState.
+      DuetState duet = DuetState.hasDuetCues(session.lyrics)
+          ? DuetState.resolve(session.lyrics, position) : null;
+      if (duet != null && duet.duet && !interludeVisible && session.current != null) {
+        lyricPaint.setTextSize(font);
+        lyricPaint.setColor(lineColor);
+        applyOutline(lyricPaint, session.lyricOutline());
+        duetRenderer.draw(canvas, duet, position, session.duetFocus(), lyricPaint,
+            dp(18) + safeInset, contentTop + safeInset + padding, width, height,
+            getResources().getDisplayMetrics().density, session.lyricAllCaps(), align);
+        ghostLyrics = null;
+        visibleLyrics = null;
+        cachedWidth = -1;
+      } else if (width > 0) {
         if (!current.equals(cachedCurrent) || !upcomingLine.equals(cachedNext)
             || echo != cachedEcho || width != cachedWidth || height != cachedHeight
             || font != cachedSize || lineColor != cachedColor
