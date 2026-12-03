@@ -64,7 +64,8 @@ class StagePracticeLaneTests(unittest.TestCase):
             self.assertNotIn('closeButton.setOnClickListener', overlay)
             self.assertNotIn('topMargin = 400', overlay)
         runtime = (ROOT / 'apps/android/app/src/androidTest/java/ph/kanta/reborn/RuntimeChecks.java').read_text()
-        self.assertIn('hostBottom <= lyricBottom', runtime)
+        self.assertIn('hostBottom <= parentBottom', runtime)
+        self.assertIn('parentBottom - hostBottom', runtime)
         self.assertIn('"Practice lane must stay bottom-anchored inside the visible Stage"', runtime)
 
 

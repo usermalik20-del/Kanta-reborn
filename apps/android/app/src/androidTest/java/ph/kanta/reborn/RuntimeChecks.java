@@ -2240,16 +2240,20 @@ public final class RuntimeChecks extends Instrumentation {
       if (host == null || lyrics == null || meter == null || !host.isShown()) return false;
       int[] hostLocation = new int[2];
       int[] lyricLocation = new int[2];
+      int[] parentLocation = new int[2];
       host.getLocationInWindow(hostLocation);
       lyrics.getLocationInWindow(lyricLocation);
+      View parent = (View) host.getParent();
+      parent.getLocationInWindow(parentLocation);
       // Presenter -> workspace -> stageLayers. The compact lane is bottom-anchored
-      // inside that same Stage layer; it does not pretend to sit below the full-size
-      // presenter, whose view intentionally fills the layer behind Stage chrome.
+      // inside that same Stage layer; the presenter intentionally fills that layer behind
+      // the Stage chrome, so its own bottom is not the host's geometry boundary.
       int hostBottom = hostLocation[1] + host.getHeight();
-      int lyricBottom = lyricLocation[1] + lyrics.getHeight();
+      int parentBottom = parentLocation[1] + parent.getHeight();
       return host.getWidth() > 0 && host.getHeight() > 0 && lyrics.getHeight() > 0
           && hostLocation[1] >= lyricLocation[1]
-          && hostBottom <= lyricBottom && lyricBottom - hostBottom <= Math.round(
+          && hostBottom <= parentBottom
+          && parentBottom - hostBottom <= Math.round(
               activity.getResources().getDisplayMetrics().density * 32)
           && meter.getParent() == host
           && host.getParent() == lyrics.getParent().getParent().getParent();
