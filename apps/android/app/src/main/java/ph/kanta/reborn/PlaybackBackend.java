@@ -22,6 +22,18 @@ interface PlaybackBackend {
 
   void release();
 
+  /**
+   * Waits, on the calling (never main) thread, until {@link #release()} has actually freed this
+   * backend's resources; true when that happened within the bound.
+   *
+   * <p>A media backend releases synchronously; a synthesised backend queues the native free on
+   * its own worker, so a handoff that opens the successor's SoundFont bank first would hold two
+   * sample banks at once.
+   */
+  default boolean awaitRelease(long timeoutMillis) {
+    return true;
+  }
+
   long position();
 
   default long duration() { return 0L; }

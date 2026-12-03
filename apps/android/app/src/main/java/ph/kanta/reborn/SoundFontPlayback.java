@@ -19,6 +19,9 @@ final class SoundFontPlayback implements PlaybackBackend {
   private final MidiLyrics.Document document;
   private final RenderedPlaybackClock clock = new RenderedPlaybackClock(RATE);
   private final float[] buffer = new float[FRAMES * 2];
+  /** Counts down when the worker has finished freeing the native bank and the track. */
+  private final java.util.concurrent.CountDownLatch releaseFinished =
+      new java.util.concurrent.CountDownLatch(1);
   private AudioTrack output;
   private long bank, framesWritten, framesRendered;
   private int event, buffered = buffer.length;
@@ -223,11 +226,34 @@ final class SoundFontPlayback implements PlaybackBackend {
   public void release() {
     if (disposed) return;
     disposed = true;
-    worker.execute(
-        () -> {
-          close();
-          worker.shutdown();
-        });
+    try {
+      worker.execute(
+          () -> {
+            try {
+              close();
+            } finally {
+              releaseFinished.countDown();
+            }
+            worker.shutdown();
+          });
+    } catch (RejectedExecutionException alreadyStopped) {
+      // The worker is gone, so nothing of this bank is still resident.
+      releaseFinished.countDown();
+    }
+  }
+
+  /**
+   * Blocks the caller (a handoff thread, never main) until the bank is freed, so the successor's
+   * bank is never opened on top of this one.
+   */
+  @Override
+  public boolean awaitRelease(long timeoutMillis) {
+    try {
+      return releaseFinished.await(timeoutMillis, TimeUnit.MILLISECONDS);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
   }
 
   private void close() {

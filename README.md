@@ -1,3 +1,52 @@
+## 2026-12-04 — One SoundFont bank at a time across a song change
+
+Follow-up to the "Not fixed and still open" note below: the proven two-bank handoff is
+repaired. Java-only — no native, JNI or vendor change (engine pin in `AGENTS.md` untouched).
+
+**Cause.** `SessionController.next()` → `startLocal()` → `prepare()` built the successor
+`SoundFontPlayback` while the current one was still playing, and the backend's constructor
+opens the SoundFont bank (`SoundFontSource.open` → `NativeSoundFont`). The vendored engine
+(`app/src/main/cpp/vendor/tsf.h`, `tsf_load_pcm_samples`) reads the whole `smpl` chunk into one
+allocation at open, so it is neither cheap nor lazy: two full sample banks were resident for the
+entire handoff window (~4.2 GB × 2 on the reporting device, ~1 GB × 2 on the device that
+survived). The outgoing bank was released only after the successor became audible —
+`started()` → `releaseCurrent(true)` — and that free is queued on the outgoing worker.
+
+**Repair.** `prepare()` now calls `releaseForHandoff()` before the successor's bank is opened:
+it releases through the single transport owner (`releaseCurrent()`, equalizer detached because
+the successor has not bound its session yet) and returns the released backend. The successor's
+decode task then waits off the main thread — `PlaybackBackend.awaitRelease(HANDOFF_RELEASE_TIMEOUT_MS)`
+(4 s bound, `SoundFontPlayback` counts a latch down when its worker has actually freed the native
+bank and the track; media backends answer immediately) — before it constructs the successor, so
+the native bank free strictly precedes the next bank open. Nothing about the start path changed:
+the successor still arrives through `ready()` → `showReady()` → `MelodyStartPlan.at(...)` →
+`startReady()`, so a known MIDI intro still plays immediately with the countdown one countdown
+length before the first cue, and an unknown melody still counts first and starts when the count
+ends. Clearing `current`/`lyrics` at the handoff keeps the stage truthful (nothing is audible
+during the load) instead of drawing the outgoing song at position zero; it is the same state the
+auto-advance path already shows and the state `StagePresenceOverlay` documents as "truthful
+empty-playback".
+
+**Behaviour change to expect.** Tapping Next now stops the current song at the tap; the load
+silence is the successor's open time (unchanged work, no double bank), then the countdown plays
+and the new song starts at its first cue exactly as before. Queue, reservation and failure
+semantics are untouched: the reservation is still consumed only in `started()`, `failed()` still
+discards the pending candidate and leaves it in Up Next, the generation fences still discard a
+cancelled load, score celebration audio still runs across the boundary (`scoreAudioUntil` is not
+touched by the handoff), `updateIntermission()` keeps its `current`/`loading`/`countingEntry`/
+score gates, and audio focus is still requested in `startReady()` before the successor starts.
+
+**Contracts.** `tools/tests/test_android_soundfont_handoff.py` pins the ordering (release before
+open, claimed on main but awaited off main, bounded, latch reported by the synthesised backend),
+the emptied stage state, and the preserved queue/failure/countdown/focus/interlude paths. It fails
+against the previous ordering with a message naming the double-bank kill; no existing contract
+pinned the old ordering (the `startLocal`/`prepare`/`started` pins in `test_android_local_audio.py`
+and `test_stage_style_upgrade.py` still hold unchanged).
+
+**Gates.** 466 Python host contracts, 73,417 core regression checks, Android debug + instrumentation Java compilation,
+`coreRegression`, debug lint with zero debt. No emulator and no physical-device re-test of the
+HiDef report: the repair is proven in code and by host contracts, not on a 4.2 GB bank.
+
 ## 2026-12-04 — Countdown stickers visible, App update counter restored, process-exit diagnostics
 
 Follow-up on build 1008 reports.

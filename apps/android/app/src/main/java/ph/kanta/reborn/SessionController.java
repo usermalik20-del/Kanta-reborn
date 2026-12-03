@@ -787,6 +787,12 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   private long interludeTimerEndsAt = -1;
   /** Audible length of the score-celebration track; auto-advance waits until it has played. */
   static final long CELEBRATION_HOLD_MS = 12_000L;
+  /**
+   * How long a song handoff waits for the outgoing playback to free its SoundFont bank before the
+   * successor's bank is opened. The free itself is fast (queued on an idle worker); the bound only
+   * exists so a wedged worker cannot hang the handoff.
+   */
+  static final long HANDOFF_RELEASE_TIMEOUT_MS = 4_000L;
   /** The score song plays its full length before auto-advance may continue; -1 when none. */
   private long celebrationEndsAt = -1;
   /**
@@ -2247,14 +2253,48 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     startLocal(new ReservationQueue.Entry(UUID.randomUUID(), song, singer), false);
   }
 
+  /**
+   * Frees the outgoing song before the successor's SoundFont bank is opened.
+   *
+   * <p>The vendored engine reads a SoundFont's whole sample chunk into one allocation when the
+   * bank opens, so opening the successor while the outgoing bank is still resident holds two
+   * sample banks at once — the OS then kills the app on multi-gigabyte banks (verified on a
+   * Sony SO-51A, Android 12, ~4.2 GB bank; a ~1 GB bank survives). Releasing here keeps one bank
+   * resident. The audible successor still starts exactly where its countdown/first cue says:
+   * nothing below schedules an earlier start, it only frees memory sooner.
+   *
+   * @return the released backend (the caller waits off the main thread for its native free), or
+   *     null when nothing was playing.
+   */
+  private PlaybackBackend releaseForHandoff() {
+    PlaybackBackend outgoing = player;
+    if (outgoing == null && current == null) return null;
+    releaseCurrent();
+    // Nothing is audible for the handoff window, so the stage must not keep showing the outgoing
+    // song at position zero; an empty stage plus the "Opening ..." message is the truthful state.
+    // Score audio (celebration tier sound) is untouched: it is party-owned and gated by
+    // scoreAudioUntil, so it still runs to natural completion across this boundary.
+    current = null;
+    lyrics = Collections.emptyList();
+    return outgoing;
+  }
+
   private void prepare(ReservationQueue.Entry entry, boolean queued, int countdownSeconds) {
     loading = true;
     long token = ++generation;
+    // Claim the outgoing bank before this handoff allocates the successor's: the release is
+    // queued on the outgoing worker, so the memory peak stays at one bank instead of two.
+    final PlaybackBackend outgoing = releaseForHandoff();
     message = "Opening " + entry.song.title;
     publish();
     SoundFontSource selectedBank = selectedSoundFont;
     preparation.execute(
         () -> {
+          // The release above runs on the outgoing worker; wait for the native free here, on a
+          // preparation thread, so the successor's bank is never opened on top of it. Bounded:
+          // a wedged outgoing worker records a breadcrumb and the handoff continues.
+          if (outgoing != null && !outgoing.awaitRelease(HANDOFF_RELEASE_TIMEOUT_MS))
+            diagnostics.record("Handoff release timed out", null);
           try {
             File file = new File(repository.media, entry.song.fileName);
             MidiLyrics.Document midi =
@@ -2978,10 +3018,11 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   /**
-   * Releases the current player. With {@code keepEqualizer} the equalizer stays bound — the
-   * start acknowledgement of a successor song whose session already owns it.
+   * Releases the current player and returns it, or null when nothing was playing. With
+   * {@code keepEqualizer} the equalizer stays bound — the start acknowledgement of a successor
+   * song whose session already owns it.
    */
-  private void releaseCurrent(boolean keepEqualizer) {
+  private PlaybackBackend releaseCurrent(boolean keepEqualizer) {
     resuming = false;
     ++scoreRequest;
     if (score != null) score.cancel();
@@ -2998,11 +3039,13 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
 
     cancelEqualizerRetry();
     if (!keepEqualizer) equalizer.detach();
+    PlaybackBackend released = player;
     if (player != null) {
       player.release();
       player = null;
     }
     playing = false;
+    return released;
   }
 
   /**
