@@ -65,9 +65,29 @@ class StagePracticeLaneTests(unittest.TestCase):
             self.assertNotIn('topMargin = 400', overlay)
         runtime = (ROOT / 'apps/android/app/src/androidTest/java/ph/kanta/reborn/RuntimeChecks.java').read_text()
         self.assertIn('hostBottom <= parentBottom', runtime)
-        self.assertNotIn('hostLocation[1] >= lyricLocation[1]', runtime)
-        self.assertIn('parentBottom - hostBottom', runtime)
-        self.assertIn('"Practice lane must stay bottom-anchored inside the visible Stage"', runtime)
+        self.assertIn('hostLocation[1] >= lyricLocation[1]', runtime)
+        self.assertIn('hostLocation[0] >= lyricLocation[0]', runtime)
+        self.assertIn('hostRight <= lyricLocation[0] + lyrics.getWidth()', runtime)
+        self.assertIn('hostBottom <= lyricLocation[1] + lyrics.getHeight()', runtime)
+        self.assertIn('parentBottom - hostBottom == expectedInset', runtime)
+        self.assertIn('params.bottomMargin == expectedInset', runtime)
+        self.assertIn('Math.max((int) (density * 8), tickerHeight + (int) (density * 10))', runtime)
+        self.assertIn('upNext.getMeasuredHeight()', runtime)
+        self.assertIn('host.getParent() == lyrics.getParent().getParent()', runtime)
+        self.assertNotIn('lyrics.getParent().getParent().getParent()', runtime)
+        self.assertNotIn('density * 32', runtime)
+        self.assertIn('Practice lane must stay bottom-anchored inside the visible Stage', runtime)
+        self.assertIn('geometry.get()', runtime)
+
+    def test_runtime_hierarchy_matches_persistent_layer_assembly(self):
+        activity = (JAVA / 'MainActivity.java').read_text()
+        workspace = (JAVA / 'KantaWorkspace.java').read_text()
+        self.assertIn('workspace.addPersistentLayer(stagePresenter)', activity)
+        self.assertIn('stageLayers.addView(workspace,', activity)
+        self.assertIn('stageLayers.addView(stagePracticeHost,', activity)
+        persistent = workspace.split('public void addPersistentLayer(View persistent)', 1)[1].split(
+            '/**', 1)[0]
+        self.assertIn('addView(persistent, 0, params)', persistent)
 
 
 if __name__ == '__main__':

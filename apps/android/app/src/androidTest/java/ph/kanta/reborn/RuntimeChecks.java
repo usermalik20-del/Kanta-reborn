@@ -2233,30 +2233,58 @@ public final class RuntimeChecks extends Instrumentation {
           && guide != null && guide.getVisibility() == View.VISIBLE
           && decor.findViewWithTag("kanta.stage.pitch-game.start") == null;
     }, "Pitch guide did not enable directly from the Stage control");
-    await(() -> {
-      View host = decor.findViewWithTag("kanta.stage.practice.host");
-      View lyrics = decor.findViewWithTag("kanta.stage.primary");
-      View meter = decor.findViewWithTag("kanta.stage.pitch-game");
-      if (host == null || lyrics == null || meter == null || !host.isShown()) return false;
-      int[] hostLocation = new int[2];
-      int[] lyricLocation = new int[2];
-      int[] parentLocation = new int[2];
-      host.getLocationInWindow(hostLocation);
-      lyrics.getLocationInWindow(lyricLocation);
-      View parent = (View) host.getParent();
-      parent.getLocationInWindow(parentLocation);
-      // Presenter -> workspace -> stageLayers. The compact lane is bottom-anchored
-      // inside that same Stage layer; the presenter intentionally fills that layer behind
-      // the Stage chrome, so its own bottom is not the host's geometry boundary.
-      int hostBottom = hostLocation[1] + host.getHeight();
-      int parentBottom = parentLocation[1] + parent.getHeight();
-      return host.getWidth() > 0 && host.getHeight() > 0 && lyrics.getHeight() > 0
-          && hostBottom <= parentBottom
-          && parentBottom - hostBottom <= Math.round(
-              activity.getResources().getDisplayMetrics().density * 32)
-          && meter.getParent() == host
-          && host.getParent() == lyrics.getParent().getParent().getParent();
-    }, "Practice lane must stay bottom-anchored inside the visible Stage");
+    AtomicReference<String> geometry = new AtomicReference<>("Practice views not laid out");
+    try {
+      await(() -> {
+        View host = decor.findViewWithTag("kanta.stage.practice.host");
+        View lyrics = decor.findViewWithTag("kanta.stage.primary");
+        View meter = decor.findViewWithTag("kanta.stage.pitch-game");
+        View upNext = decor.findViewWithTag("kanta.stage.up-next");
+        if (host == null || lyrics == null || meter == null || upNext == null
+            || !(host.getParent() instanceof View) || lyrics.getParent() == null
+            || !(host.getLayoutParams() instanceof android.widget.FrameLayout.LayoutParams)) {
+          geometry.set("Missing practice host, presenter, meter, ticker or layout parent");
+          return false;
+        }
+        int[] hostLocation = new int[2];
+        int[] lyricLocation = new int[2];
+        int[] parentLocation = new int[2];
+        host.getLocationInWindow(hostLocation);
+        lyrics.getLocationInWindow(lyricLocation);
+        View parent = (View) host.getParent();
+        parent.getLocationInWindow(parentLocation);
+        // addPersistentLayer adds the presenter directly to workspace, which is a
+        // direct child of stageLayers. The lane is its sibling, above the measured ticker.
+        boolean hierarchy = host.getParent() == lyrics.getParent().getParent();
+        android.widget.FrameLayout.LayoutParams params =
+            (android.widget.FrameLayout.LayoutParams) host.getLayoutParams();
+        float density = activity.getResources().getDisplayMetrics().density;
+        int tickerHeight = upNext.getVisibility() == View.VISIBLE ? upNext.getMeasuredHeight() : 0;
+        int expectedInset = Math.max((int) (density * 8), tickerHeight + (int) (density * 10));
+        int hostBottom = hostLocation[1] + host.getHeight();
+        int hostRight = hostLocation[0] + host.getWidth();
+        int parentBottom = parentLocation[1] + parent.getHeight();
+        geometry.set("host=" + hostLocation[0] + "," + hostLocation[1] + ".." + hostRight + "," + hostBottom
+            + " presenter=" + lyricLocation[0] + "," + lyricLocation[1] + "/"
+            + lyrics.getWidth() + "x" + lyrics.getHeight() + " parentBottom=" + parentBottom
+            + " tickerHeight=" + tickerHeight + " expectedInset=" + expectedInset
+            + " bottomMargin=" + params.bottomMargin + " hierarchy=" + hierarchy
+            + " shown=" + host.isShown() + "/" + lyrics.isShown());
+        return host.isShown() && lyrics.isShown()
+            && host.getWidth() > 0 && host.getHeight() > 0 && lyrics.getHeight() > 0
+            && hostLocation[1] >= lyricLocation[1]
+            && hostLocation[0] >= lyricLocation[0]
+            && hostRight <= lyricLocation[0] + lyrics.getWidth()
+            && hostBottom <= lyricLocation[1] + lyrics.getHeight()
+            && hostBottom <= parentBottom
+            && parentBottom - hostBottom == expectedInset
+            && params.bottomMargin == expectedInset
+            && (params.gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.BOTTOM
+            && meter.getParent() == host && hierarchy;
+      }, "Practice lane must stay bottom-anchored inside the visible Stage");
+    } catch (AssertionError failure) {
+      throw new AssertionError(failure.getMessage() + ": " + geometry.get(), failure);
+    }
     check(state(() -> {
       View guide = decor.findViewWithTag("kanta.stage.pitch-guide");
       return guide != null && guide.getWidth() > 0 && guide.getHeight() > 0;

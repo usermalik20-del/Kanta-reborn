@@ -2,13 +2,11 @@
 
 The Interlude Editor panel selector below the Mini Stage now uses two fixed rows instead of horizontal scrolling. Shared primary/secondary/menu buttons use the Imports-style blue divider outline, with the existing pressed-state emphasis retained. Fullscreen no longer mounts the redundant “Reserve a song to begin” standby TextView; the fullscreen presence overlay and normal Stage standby behavior remain intact. Local contracts, Android compilation, core regression and lint pass; emulator and physical-device visual acceptance remain pending.
 
-## 2026-12-03 — Remove CI-only cross-view Stage coordinate assumption
+## 2026-12-03 — Practice-lane runtime contract correction
 
-The emulator continued rejecting the practice-lane runtime check because the persistent presenter and the `stageLayers` parent do not provide a stable cross-view top coordinate in the CI compositor. The check now relies on stable hierarchy ownership, visible nonzero bounds and bottom containment within the actual Stage parent; it no longer compares the practice host top against the presenter top. Local contracts, Android compilation, core regression and lint pass; exact-head emulator validation remains pending.
+Run `47111431051` at `2e3a282` failed `openStagePracticeShortcut` with “Practice lane must stay bottom-anchored inside the visible Stage”. The old assertion expected three presenter-parent hops, but `KantaWorkspace.addPersistentLayer` adds the presenter directly: presenter → workspace → stageLayers (two hops). Its fixed 32dp maximum gap also contradicted `updateStagePracticeInsets`, which uses `max(8dp, visible ticker measured height + 10dp)`. No log evidence supported the earlier compositor/top-coordinate explanation; it is withdrawn.
 
-## 2026-12-03 — CI practice-lane geometry assertion correction
-
-The Android emulator runtime check now measures the practice host against its actual `stageLayers` parent bottom, not the full-size persistent presenter bottom. The presenter intentionally fills the Stage layer behind the bottom-anchored transparent practice lane, so comparing the host to the presenter bottom rejected the implemented hierarchy. Local contracts, Android instrumentation compilation, core regression and lint pass; exact-head emulator validation is pending for this correction.
+The runtime check now verifies the actual ownership, all four containment edges against the presenter, bottom gravity and exact measured ticker inset, with bounds/margin/hierarchy diagnostics on failure. Production layout is unchanged. `test_android_stage_practice_lane.py` pins both the assembly and runtime contract; the updated guard fails against the previous assertion. Full Python contracts, Android main/test compilation, core regression and zero-debt debug lint pass locally. Exact-head emulator acceptance must be checked separately; local compilation is not device validation.
 
 ## 2026-12-03 — Score presentation presets and song-aware pitch guidance
 
