@@ -31,6 +31,16 @@ public final class KantaMicVoiceScreen extends LinearLayout {
   private final Listener listener;
   private final boolean menuSurface;
   private TextView micStatus, monitorStatus, levelLabel, gainValue, scoreStatus;
+  private final LinearLayout[] sections = new LinearLayout[5];
+  private final Button[] sectionButtons = new Button[5];
+  private LinearLayout content;
+  private int selectedSection;
+  private boolean capturingInput;
+  private LinearLayout levelBars;
+  private boolean scoringEnabled;
+  private boolean monitorReady;
+  private TextView effectStatus;
+  private static final String[] SECTION_NAMES = {"Input", "Hear", "Effects", "Scoring", "Advanced"};
   private Button micToggle, monitorToggle, scoringToggle;
   private SeekBar gainSlider, inputGainSlider, inputGateSlider;
   private TextView inputRoute, inputGainLabel, inputGateLabel, clipIndicator;
@@ -75,11 +85,31 @@ public final class KantaMicVoiceScreen extends LinearLayout {
 
     android.widget.ScrollView scroll = new android.widget.ScrollView(context);
     scroll.setFillViewport(false);
-    LinearLayout content = new LinearLayout(context);
+    content = new LinearLayout(context);
     content.setOrientation(VERTICAL);
     content.setPadding(dp(16), dp(4), dp(16), dp(24));
     scroll.addView(content);
     addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+
+    // Keep the fixed header and scroll child: the host app attaches Advanced controls here.
+    LinearLayout navigation = new LinearLayout(context);
+    navigation.setOrientation(VERTICAL);
+    for (int row = 0; row < 3; row++) {
+      LinearLayout line = new LinearLayout(context);
+      for (int column = 0; column < 2; column++) {
+        int index = row * 2 + column;
+        if (index >= SECTION_NAMES.length) continue;
+        Button button = actionButton(SECTION_NAMES[index]);
+        button.setTag("kanta.voice.section." + SECTION_NAMES[index].toLowerCase(java.util.Locale.ROOT));
+        button.setOnClickListener(v -> showSection(index));
+        sectionButtons[index] = button;
+        LinearLayout.LayoutParams params = new LayoutParams(0, dp(48), 1);
+        params.setMargins(dp(2), dp(2), dp(2), dp(2));
+        line.addView(button, params);
+      }
+      navigation.addView(line);
+    }
+    content.addView(navigation);
 
     LinearLayout micCard = card();
     LinearLayout micHeader = new LinearLayout(context);
@@ -108,6 +138,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
       meter.addView(bar, p);
     }
     meter.setTag("kanta.mic.level-meter");
+    levelBars = meter;
     LinearLayout meterRow = new LinearLayout(context);
     meterRow.setGravity(Gravity.CENTER_VERTICAL);
     meterRow.addView(meter, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
@@ -115,6 +146,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     clipIndicator.setPadding(dp(8), 0, 0, 0);
     clipIndicator.setTag("kanta.mic.clip");
     clipIndicator.setContentDescription("Microphone not clipping");
+    clipIndicator.setVisibility(GONE);
     meterRow.addView(clipIndicator);
     micCard.addView(meterRow);
     inputRoute = bodyText("Selected: Automatic");
@@ -154,7 +186,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
         + "from the mic. Nothing is saved or uploaded.");
     inputNote.setTextSize(12);
     micCard.addView(inputNote);
-    addViewCard(content, micCard);
+    addSection(0, micCard);
 
     LinearLayout monitorCard = card();
     TextView monitorTitle = sectionTitle("Hear My Voice", R.drawable.kanta_submenu_waveform);
@@ -189,34 +221,6 @@ public final class KantaMicVoiceScreen extends LinearLayout {
       }
     });
     monitorCard.addView(gainSlider);
-    TextView fxTitle = bodyText("Voice Sound");
-    fxTitle.setPadding(0, dp(10), 0, dp(6));
-    monitorCard.addView(fxTitle);
-    // Ten presets do not fit one phone row; three per line stays readable at 12sp.
-    LinearLayout modes = null;
-    for (int i = 0; i < MODES.length; i++) {
-      if (i % 3 == 0) {
-        modes = new LinearLayout(context);
-        modes.setGravity(Gravity.CENTER_VERTICAL);
-        monitorCard.addView(modes);
-      }
-      final String name = MODES[i].label();
-      final String displayName = voiceSoundName(name);
-      Button chip = actionButton(displayName);
-      chip.setTextSize(12);
-      chip.setTag(
-          "kanta.monitor.mode."
-              + name.toLowerCase(java.util.Locale.ROOT).replace(' ', '-'));
-      chip.setOnClickListener(v -> {
-        if (listener != null) listener.onMonitorModeSelected(name);
-        selectMode(name);
-      });
-      modeButtons[i] = chip;
-      LinearLayout.LayoutParams p = new LayoutParams(0, menuSurface ? LayoutParams.WRAP_CONTENT : dp(44), 1);
-      p.leftMargin = dp(3);
-      p.rightMargin = dp(3);
-      modes.addView(chip, p);
-    }
     TextView monitorNote = bodyText(
         "Connect wired headphones, USB headphones, or headphones plugged into an audio "
             + "interface. Wear them and start at a low volume. Do not connect speakers to the "
@@ -227,7 +231,39 @@ public final class KantaMicVoiceScreen extends LinearLayout {
             + "during songs. Phone and Bluetooth speakers are not supported.");
     monitorNote.setTextSize(12);
     monitorCard.addView(monitorNote);
-    addViewCard(content, monitorCard);
+    addSection(1, monitorCard);
+
+    LinearLayout effectsCard = card();
+    effectsCard.addView(sectionTitle("Voice Effects", R.drawable.kanta_submenu_waveform));
+    effectsCard.addView(bodyText("Choose a sound for headphone voice playback. This does not change song scoring."));
+    effectStatus = bodyText("Choose an effect. Voice playback is off.");
+    effectStatus.setTag("kanta.monitor.effect-status");
+    effectsCard.addView(effectStatus);
+    // Ten engine presets; keep their unique names and selection identity.
+    LinearLayout modes = null;
+    for (int i = 0; i < MODES.length; i++) {
+      if (i % 2 == 0) {
+        modes = new LinearLayout(context);
+        modes.setGravity(Gravity.CENTER_VERTICAL);
+        effectsCard.addView(modes);
+      }
+      final String name = MODES[i].label();
+      Button chip = actionButton(name);
+      chip.setTextSize(12);
+      chip.setContentDescription(name + " voice effect. " + effectDescription(MODES[i]));
+      chip.setTag(
+          "kanta.monitor.mode."
+              + name.toLowerCase(java.util.Locale.ROOT).replace(' ', '-'));
+      chip.setOnClickListener(v -> {
+        if (listener != null) listener.onMonitorModeSelected(name);
+      });
+      modeButtons[i] = chip;
+      LinearLayout.LayoutParams p = new LayoutParams(0, dp(56), 1);
+      p.leftMargin = dp(3);
+      p.rightMargin = dp(3);
+      modes.addView(chip, p);
+    }
+    addSection(2, effectsCard);
 
     LinearLayout scoringCard = card();
     TextView scoringTitle = sectionTitle("Song Scoring", R.drawable.kanta_submenu_score);
@@ -240,8 +276,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     if (menuSurface) MenuSurface.setLeadingIcon(scoringToggle, R.drawable.kanta_submenu_score);
     scoringToggle.setTag("kanta.score.toggle");
     scoringToggle.setOnClickListener(v -> {
-      boolean enabled = scoringToggle.getText().toString().startsWith("Enable");
-      if (listener != null) listener.onScoringToggle(enabled);
+      if (listener != null) listener.onScoringToggle(!scoringEnabled);
     });
     scoringCard.addView(scoringToggle);
     TextView note = bodyText(
@@ -249,21 +284,49 @@ public final class KantaMicVoiceScreen extends LinearLayout {
             + "microphone input. No example scores are displayed.");
     note.setTextSize(12);
     scoringCard.addView(note);
-    addViewCard(content, scoringCard);
+    addSection(3, scoringCard);
+    showSection(0);
   }
 
-  private String voiceSoundName(String engineName) {
-    if (engineName == null) return "Natural";
-    String key = engineName.toUpperCase(java.util.Locale.ROOT);
-    if ("DRY".equals(key)) return "Natural";
-    if ("SMALL_ROOM".equals(key)) return "Studio";
-    if ("ROOM".equals(key)) return "Big Room";
-    if ("STUDIO".equals(key)) return "Studio";
-    if ("CONCERT_HALL".equals(key) || "HALL".equals(key)) return "Hall";
-    if ("CATHEDRAL".equals(key)) return "Echo";
-    if ("PLATE_REVERB".equals(key) || "SLAP_ECHO".equals(key)) return "More Echo";
-    if ("WARM_TAPE".equals(key)) return "Warm";
-    return engineName;
+  private String effectDescription(ph.kanta.reborn.core.VocalMonitorEffects.Mode mode) {
+    switch (mode) {
+      case DRY: return "No added effect";
+      case SMALL_ROOM: return "Subtle small-room reverb";
+      case ROOM: return "Room reverb";
+      case STUDIO: return "Studio ambience";
+      case CONCERT_HALL: return "Large hall reverb";
+      case HALL: return "Hall reverb";
+      case CATHEDRAL: return "Long room reverb";
+      case PLATE_REVERB: return "Plate reverb";
+      case SLAP_ECHO: return "Short repeating echo";
+      case WARM_TAPE: return "Warm tape sound";
+      default: return "Voice effect";
+    }
+  }
+
+  private void addSection(int index, LinearLayout section) {
+    sections[index] = section;
+    addViewCard(content, section);
+  }
+
+  private void showSection(int index) {
+    selectedSection = index;
+    for (int i = 0; i < sections.length; i++) {
+      if (sections[i] != null) sections[i].setVisibility(i == index ? VISIBLE : GONE);
+      sectionButtons[i].setSelected(i == index);
+      sectionButtons[i].setContentDescription(SECTION_NAMES[i] + (i == index ? ", selected" : ", open section"));
+    }
+    ((android.widget.ScrollView) getChildAt(1)).smoothScrollTo(0, 0);
+  }
+
+  /** Adds host-owned controls to the real Advanced tab, preserving one-section visibility. */
+  public LinearLayout advancedSection() {
+    if (sections[4] == null) {
+      LinearLayout advanced = card();
+      advanced.addView(sectionTitle("Advanced voice settings", R.drawable.kanta_submenu_mic));
+      addSection(4, advanced);
+    }
+    return sections[4];
   }
 
   private TextView sectionTitle(String title, int icon) {
@@ -293,7 +356,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     button.setTypeface(null, Typeface.BOLD);
     button.setTextColor(KantaTheme.TEXT_PRIMARY);
     button.setBackgroundResource(R.drawable.kanta_button_secondary);
-    button.setMinHeight(dp(44));
+    button.setMinHeight(dp(48));
     if (menuSurface) MenuSurface.actionStyle(button, false);
     return button;
   }
@@ -324,6 +387,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     if (!String.valueOf(inputGateLabel.getText()).equals(gateText)) inputGateLabel.setText(gateText);
     if (!inputGainSlider.isPressed()) inputGainSlider.setProgress(gainDb + 12);
     if (!inputGateSlider.isPressed()) inputGateSlider.setProgress(gateDb == -80 ? 0 : gateDb + 61);
+    clipIndicator.setVisibility(clipping && capturingInput ? VISIBLE : GONE);
     if (clipLit != clipping) {
       clipLit = clipping;
       clipIndicator.setTextColor(clipping ? 0xFFFF5252 : KantaTheme.TEXT_SECONDARY);
@@ -344,20 +408,23 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     String toggle = enabled ? "Turn off" : "Turn on";
     if (!String.valueOf(micToggle.getText()).equals(toggle)) micToggle.setText(toggle);
     micToggle.setEnabled(!permissionPending);
+    capturingInput = capturing;
+    if (!capturing) {
+      clipIndicator.setVisibility(GONE);
+      updateLevelBars(0);
+    }
   }
 
   public void setInputLevel(float rms, String message) {
-    inputLevel = Float.isFinite(rms) ? Math.max(0f, Math.min(1f, rms * 8f)) : 0f;
+    inputLevel = capturingInput && Float.isFinite(rms) ? Math.max(0f, Math.min(1f, rms * 8f)) : 0f;
     if (levelLabel != null && !String.valueOf(levelLabel.getText()).equals(message)) {
       levelLabel.setText(message);
     }
-    if (getChildCount() < 2) return;
-    android.view.ViewGroup scrollContent = (android.view.ViewGroup) ((android.widget.ScrollView) getChildAt(1)).getChildAt(0);
-    if (scrollContent == null) return;
-    android.view.View meter = scrollContent.findViewWithTag("kanta.mic.level-meter");
-    if (!(meter instanceof LinearLayout)) return;
-    LinearLayout bars = (LinearLayout) meter;
-    int active = Math.round(inputLevel * bars.getChildCount());
+    updateLevelBars(Math.round(inputLevel * levelBars.getChildCount()));
+  }
+
+  private void updateLevelBars(int active) {
+    LinearLayout bars = levelBars;
     if (active == lastActiveBars) return;
     lastActiveBars = active;
     for (int i = 0; i < bars.getChildCount(); i++) {
@@ -386,7 +453,17 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     }
     String gainText = progress + "%";
     if (gainValue != null && !String.valueOf(gainValue.getText()).equals(gainText)) gainValue.setText(gainText);
+    monitorReady = enabled && ready && audible;
     selectMode(mode);
+    String effectMessage;
+    if (mode == null) {
+      effectMessage = enabled ? "No voice effect is selected." : "Choose an effect. Voice playback is off.";
+    } else if (monitorReady) {
+      effectMessage = "Voice playback is on · " + mode.replace('_', ' ');
+    } else {
+      effectMessage = "Effect selected; voice playback is not audible. Check Hear My Voice.";
+    }
+    effectStatus.setText(effectMessage);
   }
 
   private void selectMode(String mode) {
@@ -396,10 +473,10 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     for (int i = 0; i < modeButtons.length; i++) {
       if (modeButtons[i] == null) continue;
       boolean active = MODES[i].name().equals(selected);
-      if (menuSurface) {
-        modeButtons[i].setSelected(active);
-        continue;
-      }
+      modeButtons[i].setSelected(active);
+      modeButtons[i].setContentDescription(MODES[i].label() + " voice effect, "
+          + (active ? "selected" : "not selected") + ". " + effectDescription(MODES[i]));
+      if (menuSurface) continue;
       modeButtons[i].setTextColor(active ? KantaTheme.PRIMARY_CYAN : KantaTheme.TEXT_SECONDARY);
       modeButtons[i].setBackground(KantaTheme.backgroundDrawable(
           active ? KantaTheme.SURFACE_ELEVATED : KantaTheme.SURFACE, 10,
@@ -409,6 +486,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
 
   public void setScoreState(boolean enabled, String message) {
     if (scoreStatus == null) return;
+    scoringEnabled = enabled;
     String status = message == null ? "Scoring status unavailable" : message;
     if (!String.valueOf(scoreStatus.getText()).equals(status)) scoreStatus.setText(status);
     String toggle = enabled ? "Turn off song scoring" : "Enable song scoring";

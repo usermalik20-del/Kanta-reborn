@@ -1,3 +1,7 @@
+## 2026-12-03 — Performance Stage and inline operation candidate
+
+The Android candidate replaces the detached practice utility with a measured under-lyrics lane inside the persistent Stage. Reserve list, Browser remote and Stop party audio are absent from the general Stage Controls tray while their dedicated destinations remain. Voice & Scoring uses focused Input, Hear, Effects, Scoring and Advanced sections, and score presentation distinguishes reportable measured results from insufficient input. Imports use source-attached progress snapshots with cancellation and terminal outcomes instead of an app-owned progress dialog. Python contracts and Android Java/instrumentation compilation pass; emulator, physical-device audio, visual and APK publication acceptance are not claimed.
+
 ## Android preview website content
 
 Removed storefront claims for Android starters, bundled SoundFonts and the old header control deck. Documented the current Imports, Stage, SoundFonts, Songbook, Voice & Scoring and Browser Remote paths.

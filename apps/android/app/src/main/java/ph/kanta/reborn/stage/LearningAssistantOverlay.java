@@ -3,11 +3,8 @@ package ph.kanta.reborn.stage;
 import android.content.Context;
 import android.graphics.Color;
 import android.util.AttributeSet;
-import android.view.Gravity;
-import android.view.View;
 import android.widget.FrameLayout;
 import java.util.Locale;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import ph.kanta.reborn.core.AudioService;
@@ -33,7 +30,6 @@ public class LearningAssistantOverlay extends FrameLayout {
     private TextView summaryTextView;
     private TextView exerciseTextView;
     private TextView progressTextView;
-    private View closeButton;
 
     private LearningAssistant learningAssistant;
     private AchievementSystem achievementSystem;
@@ -69,105 +65,37 @@ public class LearningAssistantOverlay extends FrameLayout {
     }
 
     private void init(Context context) {
-        setBackgroundColor(Color.parseColor("#CC1A1A2E"));
-        setPadding(24, 24, 24, 24);
-
-        ScrollView scrollView = new ScrollView(context);
-        FrameLayout.LayoutParams scrollParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-        addView(scrollView, scrollParams);
-
-        FrameLayout content = new FrameLayout(context);
-        FrameLayout.LayoutParams contentParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        scrollView.addView(content, contentParams);
-
-        // Advice section
-        TextView adviceLabel = new TextView(context);
-        adviceLabel.setText(ph.kanta.reborn.R.string.label_voice_coach);
-        adviceLabel.setTextColor(Color.parseColor("#00E676"));
-        adviceLabel.setTextSize(20);
-        adviceLabel.setGravity(Gravity.START);
-        FrameLayout.LayoutParams adviceLabelParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        adviceLabelParams.topMargin = 0;
-        adviceLabelParams.leftMargin = 0;
-        content.addView(adviceLabel, adviceLabelParams);
-
+        int inset = (int) (8 * getResources().getDisplayMetrics().density + .5f);
+        setBackgroundColor(Color.parseColor("#D6101B2D"));
+        setPadding(inset, inset / 2, inset, inset / 2);
+        android.widget.LinearLayout content = new android.widget.LinearLayout(context);
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        addView(content, new FrameLayout.LayoutParams(-1, -1));
         adviceTextView = new TextView(context);
         adviceTextView.setText(ph.kanta.reborn.R.string.label_start_singing_for_personalized_guidance);
         adviceTextView.setTextColor(Color.WHITE);
-        adviceTextView.setTextSize(16);
-        adviceTextView.setLineSpacing(8, 1.2f);
-        FrameLayout.LayoutParams adviceParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        adviceParams.topMargin = 32;
-        content.addView(adviceTextView, adviceParams);
-
-        // Progress section
-        TextView progressLabel = new TextView(context);
-        progressLabel.setText(ph.kanta.reborn.R.string.label_session_progress);
-        progressLabel.setTextColor(Color.parseColor("#FFD600"));
-        progressLabel.setTextSize(18);
-        FrameLayout.LayoutParams progressLabelParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        progressLabelParams.topMargin = 200;
-        content.addView(progressLabel, progressLabelParams);
-
+        adviceTextView.setTextSize(15);
+        adviceTextView.setMaxLines(3);
+        content.addView(adviceTextView, new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
         progressTextView = new TextView(context);
         progressTextView.setText(ph.kanta.reborn.R.string.label_no_data_yet);
-        progressTextView.setTextColor(Color.parseColor("#BBBBBB"));
-        progressTextView.setTextSize(14);
-        FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        progressParams.topMargin = 232;
-        content.addView(progressTextView, progressParams);
-
-        // Exercise recommendation
-        TextView exerciseLabel = new TextView(context);
-        exerciseLabel.setText(ph.kanta.reborn.R.string.label_recommended_exercise);
-        exerciseLabel.setTextColor(Color.parseColor("#4ECDC4"));
-        exerciseLabel.setTextSize(18);
-        FrameLayout.LayoutParams exerciseLabelParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        exerciseLabelParams.topMargin = 300;
-        content.addView(exerciseLabel, exerciseLabelParams);
-
+        progressTextView.setTextColor(Color.parseColor("#D0D9EF"));
+        progressTextView.setTextSize(12);
+        progressTextView.setMaxLines(1);
+        content.addView(progressTextView);
         exerciseTextView = new TextView(context);
         exerciseTextView.setText(ph.kanta.reborn.R.string.label_will_appear_after_singing);
-        exerciseTextView.setTextColor(Color.parseColor("#BBBBBB"));
-        exerciseTextView.setTextSize(14);
-        FrameLayout.LayoutParams exerciseParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        exerciseParams.topMargin = 332;
-        content.addView(exerciseTextView, exerciseParams);
-
-        // Summary section
-        TextView summaryLabel = new TextView(context);
-        summaryLabel.setText(ph.kanta.reborn.R.string.label_performance_summary);
-        summaryLabel.setTextColor(Color.parseColor("#FF6B9D"));
-        summaryLabel.setTextSize(18);
-        FrameLayout.LayoutParams summaryLabelParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        summaryLabelParams.topMargin = 400;
-        content.addView(summaryLabel, summaryLabelParams);
-
+        exerciseTextView.setTextColor(Color.parseColor("#F7C968"));
+        exerciseTextView.setTextSize(12);
+        exerciseTextView.setMaxLines(2);
+        content.addView(exerciseTextView);
         summaryTextView = new TextView(context);
         summaryTextView.setText(ph.kanta.reborn.R.string.label_summary_will_appear_after_session);
-        summaryTextView.setTextColor(Color.parseColor("#BBBBBB"));
-        summaryTextView.setTextSize(14);
-        FrameLayout.LayoutParams summaryParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        summaryParams.topMargin = 432;
-        content.addView(summaryTextView, summaryParams);
-
-        // Close button
-        closeButton = new View(context);
-        FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-        closeButton.setOnClickListener(v -> dismiss());
-        addView(closeButton, closeParams);
-
+        summaryTextView.setTextColor(Color.parseColor("#9BA4D4"));
+        summaryTextView.setTextSize(12);
+        summaryTextView.setMaxLines(2);
+        content.addView(summaryTextView);
+        setTag("kanta.stage.voice-coach");
         setVisibility(GONE);
     }
 

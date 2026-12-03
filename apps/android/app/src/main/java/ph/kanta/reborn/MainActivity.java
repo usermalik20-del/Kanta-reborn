@@ -30,7 +30,6 @@ import ph.kanta.reborn.score.ScoreSink;
 import ph.kanta.reborn.stage.StagePresenter;
 import ph.kanta.reborn.stage.StagePresenterImpl;
 import ph.kanta.reborn.core.update.UpdateManifest;
-import ph.kanta.reborn.core.update.UpdatePolicy;
 import ph.kanta.reborn.update.AppUpdateManager;
 import ph.kanta.reborn.update.UpdatePackageInspector;
 import ph.kanta.reborn.pdf.PdfSongbooks;
@@ -38,6 +37,8 @@ import ph.kanta.reborn.settings.SettingsStore;
 import ph.kanta.reborn.ui.KantaTheme;
 import ph.kanta.reborn.ui.MenuSurface;
 import ph.kanta.reborn.ui.KantaVisualsScreen;
+import ph.kanta.reborn.ui.ImportProgressPanel;
+import ph.kanta.reborn.ui.InterludeEditorWorkspace;
 import ph.kanta.reborn.ui.MiniStagePreview;
 import ph.kanta.reborn.ui.components.KantaProgressBar;
 
@@ -78,6 +79,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private SettingsBackupActions settingsBackup;
   private LinearLayout root, body, stagePane, navigationTabs;
   private NestedScrollView pageScroll;
+  private LinearLayout editorHost;
+  private String interludeEditorPanel = InterludeEditorWorkspace.MESSAGE;
   private View appHeader;
     private boolean intermissionMessageFocused;
     private boolean draggingVisualsControl;
@@ -110,15 +113,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private int queueLimit = 20;
   private final Handler handler = new Handler(Looper.getMainLooper());
 
-  private android.app.ProgressDialog importProgressDialog;
+  private final ImportProgressPanel importProgress = new ImportProgressPanel();
   private final ExecutorService searchWorker = Executors.newSingleThreadExecutor();
   private AppUpdateManager updateManager;
   private AlertDialog updateDialog;
   private boolean updateBusy;
   private String updateStatusText;
   private TextView updateStatus;
+  private TextView updateAvailableVersion;
   private ProgressBar updateProgress;
-  private Button updateInstallButton;
+  private Button updateDownloadButton, updateInstallButton;
+  private UpdateManifest.AndroidBuild updateAvailableBuild;
   private File updateReadyApk;
   private int workspaceSearchGeneration = 0;
   private int referenceSearchGeneration = 0;
@@ -130,6 +135,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private ph.kanta.reborn.ui.HomeScreen lastHomeScreen;
   private View stageBrand, menuBrand;
   private StageControlsPanel embeddedControls, fullscreenControls;
+  private LinearLayout stagePracticeHost;
+  private FrameLayout stageLayers;
+  private String renderedPracticeAccessory;
   private Dialog startupDialog;
   private KantaProgressBar startupProgress;
   private TextView startupStatus;
@@ -239,6 +247,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       int restoredIntermissionTab = saved.getInt("intermissionSelectedTab", KantaVisualsScreen.LYRICS);
       intermissionSelectedTab = restoredIntermissionTab == KantaVisualsScreen.INTERLUDE
           ? restoredIntermissionTab : KantaVisualsScreen.LYRICS;
+      interludeEditorPanel = saved.getString("interludeEditorPanel", InterludeEditorWorkspace.MESSAGE);
       tab = resolvePageRoute(tab);
       ArrayList<String> parents = saved.getStringArrayList("navigationParents");
       restorePageParents(tab, parents, navigationParents);
@@ -279,6 +288,29 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   protected void onStart() {
     super.onStart();
     session.hostVisible(true);
+    if (session.importProgressOrigin() != null && session.importProgressActive()) {
+      importProgress.begin(session.importProgressOrigin());
+      importProgress.progress(session.importProgressTotal(), session.importProgressCopied(),
+          session.importProgressStatus());
+      if (session.importProgressCancelling()) importProgress.cancelling();
+    } else if (session.importProgressOrigin() != null) {
+      importProgress.begin(session.importProgressOrigin());
+      importProgress.complete(session.importProgressSuccess(), session.importProgressResult());
+    }
+    session.setImportProgressListener(new LibraryRepository.ImportProgressListener() {
+      @Override public void onProgress(long total, long copied, String status) {
+        importProgress.progress(total, copied, status);
+        handler.post(MainActivity.this::render);
+      }
+      @Override public void onComplete(boolean success, String message) {
+        importProgress.complete(success, message);
+        handler.post(MainActivity.this::render);
+        if (!success && session.drainLegacyManualKeyOffer()
+            && session.pendingLegacyIndexUri() != null && session.pendingLegacyBlobUri() != null) {
+          offerManualLegacyKey();
+        }
+      }
+    });
     session.setCountdownHost(this::showCountdown);
     // listen() renders synchronously and creates the primary stage on first launch.
     session.listen(this::render);
@@ -328,6 +360,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (microphoneInputDialog != null) microphoneInputDialog.dismiss();
     camera.stop();
     session.listen(null);
+    session.setImportProgressListener(null);
     session.setCountdownHost(null);
     session.hostVisible(false);
     if (stagePresenter != null) stagePresenter.setVisualActive(false);
@@ -502,6 +535,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     out.putString("tab", tab);
     out.putInt("visualsSelectedTab", visualsSelectedTab);
     out.putInt("intermissionSelectedTab", intermissionSelectedTab);
+    out.putString("interludeEditorPanel", interludeEditorPanel);
     out.putStringArrayList("navigationParents", new ArrayList<>(navigationParents));
     out.putString("menuDestination", menuDestination);
     out.putStringArrayList("menuParents", new ArrayList<>(menuParents));
@@ -691,9 +725,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       }
     }
     // Refresh the Home queue without losing the user's in-progress keypad entry.
-    if ("Home".equals(tab) && lowerUtilityAccessory == null
+    if ("Home".equals(tab) && (lowerUtilityAccessory == null || isPracticeAccessory(lowerUtilityAccessory))
         && homeScreen != null && homeScreen.getParent() == body) {
-      // Lookup is refreshed above without replacing the keypad.
+      // Lookup is refreshed above without replacing the keypad. Practice owns a
+      // separate measured lane, so reconcile it only when the accessory changes;
+      // never rebuild the live overlay on every session publication.
+      if (isPracticeAccessory(lowerUtilityAccessory)
+          && !java.util.Objects.equals(renderedPracticeAccessory, lowerUtilityAccessory)) {
+        renderStagePractice();
+      } else if (!isPracticeAccessory(lowerUtilityAccessory) && renderedPracticeAccessory != null) {
+        renderStagePractice();
+      }
       if (stagePresenter != null) stagePresenter.refresh();
       return;
     }
@@ -722,7 +764,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // the IME session mid-word, so while that field holds focus refresh only the
     // live stage preview.
     boolean editorPageLive = (MENU_INTERMISSION.equals(tab)
-            && body.findViewWithTag("kanta.screen.intermission-editors") != null)
+            && ((editorHost != null && editorHost.findViewWithTag("kanta.screen.interlude-workspace") != null)
+                || body.findViewWithTag("kanta.screen.intermission-editors") != null))
         || (MENU_STAGE_VISUAL.equals(tab)
             && body.findViewWithTag("kanta.screen.visuals") != null);
     if (editorPageLive && lowerUtilityAccessory == null
@@ -750,6 +793,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     partyPadReset.clear();
     body.removeAllViews();
     body.setBackground(usesMenuSurface() ? MenuSurface.background() : null);
+    if (editorHost != null) {
+      editorHost.removeAllViews();
+      boolean pinnedInterlude = MENU_INTERMISSION.equals(tab) && lowerUtilityAccessory == null;
+      editorHost.setVisibility(pinnedInterlude ? View.VISIBLE : View.GONE);
+      if (pageScroll != null) pageScroll.setVisibility(pinnedInterlude ? View.GONE : View.VISIBLE);
+    }
     intermissionState = null;
     micVoiceScreen = null;
     micCorrection = null;
@@ -759,9 +808,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (homeScreen != null) homeScreen.detachSearchDock();
     homeScreen = null;
     nowPlayingScreen = null;
+    renderStagePractice();
     renderLowerUtility();
     refreshLowerUtilityState();
-    if (lowerUtilityAccessory == null) renderPanel();
+    if (lowerUtilityAccessory == null || isPracticeAccessory(lowerUtilityAccessory)) renderPanel();
     if (stagePresenter != null) stagePresenter.refresh();
   }
 
@@ -845,8 +895,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     main.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
     root.addView(main, new LinearLayout.LayoutParams(-1, 0, 1));
     stagePane = column();
-    // The workspace now owns only the persistent presenter. Utility actions are
-    // routed to the lower panel, never layered over this surface.
+    // The workspace owns the persistent presenter; the practice lane reserves Stage space.
     workspace = new KantaWorkspace(this, null);
     workspace.setListener(
         new KantaWorkspace.Listener() {
@@ -882,11 +931,20 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     workspace.addPersistentLayer(stagePresenter);
     // Register as ScoreSink
     session.setScoreSink(stagePresenter);
-    FrameLayout stageLayers = new FrameLayout(this);
+    stageLayers = new FrameLayout(this);
     stageLayers.addView(workspace, new FrameLayout.LayoutParams(-1, -1));
+    stagePracticeHost = column();
+    stagePracticeHost.setTag("kanta.stage.practice.host");
+    stagePracticeHost.setVisibility(View.GONE);
+    stagePracticeHost.setPadding(dp(8), dp(6), dp(8), dp(6));
+    stagePracticeHost.setBackground(KantaTheme.backgroundDrawable(0xB3101B2D, 12,
+        KantaTheme.BORDER, 1, getResources().getDisplayMetrics().density));
     stageAdjustments = makeStageAdjustments("kanta.stage.adjustments");
     stagePane.addView(stageAdjustments, new LinearLayout.LayoutParams(-1, -2));
     stagePane.addView(stageLayers, new LinearLayout.LayoutParams(-1, 0, 1));
+    FrameLayout.LayoutParams practiceParams = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+    practiceParams.setMargins(dp(8), 0, dp(8), dp(8));
+    stageLayers.addView(stagePracticeHost, practiceParams);
     embeddedControls = makeStageControls(false);
     addStageChrome(stageLayers);
     // Portrait: the expanded controls sit between the Stage and the utility scroll (a sibling
@@ -895,11 +953,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // Split the available main area instead of reserving a fixed landscape height;
     // compact displays must leave usable space for the lower utility destination.
     stagePane.setMinimumHeight(dp(140));
-    // Give the backdrop the larger landscape pane while keeping the keypad reachable.
-    // The Stage owns 60% of the split in both orientations.
+    // The practice lane is a translucent bottom overlay inside the Stage; it does not
+    // change the lyric surface's measured height. Landscape keeps the existing split.
+    boolean practiceOpen = isPracticeAccessory(lowerUtilityAccessory);
     LinearLayout.LayoutParams stageParams = landscape
         ? new LinearLayout.LayoutParams(0, -1, .60f)
-        : new LinearLayout.LayoutParams(-1, 0, .60f);
+        : new LinearLayout.LayoutParams(-1, 0, practiceOpen ? .76f : .60f);
     main.addView(stagePane, stageParams);
     if (!landscape) {
       main.addView(embeddedControls, new LinearLayout.LayoutParams(-1, -2));
@@ -925,13 +984,22 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout.LayoutParams contentParams = landscape
         ? new LinearLayout.LayoutParams(0, -1, .40f)
         : new LinearLayout.LayoutParams(-1, 0, .40f);
+    editorHost = column();
+    editorHost.setTag("kanta.editor.fixed-host");
+    editorHost.setVisibility(View.GONE);
     if (landscape) {
       LinearLayout utilityPane = column();
       utilityPane.addView(embeddedControls, new LinearLayout.LayoutParams(-1, -2));
-      utilityPane.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+      FrameLayout utilityContent = new FrameLayout(this);
+      utilityContent.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+      utilityContent.addView(editorHost, new FrameLayout.LayoutParams(-1, -1));
+      utilityPane.addView(utilityContent, new LinearLayout.LayoutParams(-1, 0, 1));
       main.addView(utilityPane, contentParams);
     } else {
-      main.addView(scroll, contentParams);
+      FrameLayout utilityContent = new FrameLayout(this);
+      utilityContent.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+      utilityContent.addView(editorHost, new FrameLayout.LayoutParams(-1, -1));
+      main.addView(utilityContent, contentParams);
     }
     // Bottom navigation is one continuous floating dock with text labels,
     // muted when inactive, cyan + a subtle glow pill when the destination is active.
@@ -1071,6 +1139,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     timerParams.setMarginEnd(dp(12));
     timerParams.bottomMargin = dp(12);
     stageLayers.addView(stagePlaybackTime, timerParams);
+    View upNext = stagePresenter.findViewWithTag("kanta.stage.up-next");
+    if (upNext != null) {
+      upNext.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+          updateStagePlaybackTimeInsets(upNext));
+      upNext.post(() -> updateStagePlaybackTimeInsets(upNext));
+    }
     refreshStagePlaybackTime();
   }
 
@@ -1229,19 +1303,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             showPitchSettings();
           });
     }
-    LinearLayout shortcuts = row();
-    panel.addView(shortcuts);
-    if (!full) {
-      addStageControl(shortcuts, result, "queue", R.string.stage_reserve_list,
-          R.drawable.kanta_stage_action_queue, () -> openPage("Queue"));
-      addStageControl(shortcuts, result, "browser-remote", R.string.browser_remote_title,
-          R.drawable.kanta_stage_action_remote, () -> {
-            setStageControlsExpanded(result, false);
-            openBrowserRemote();
-          });
-    }
-    addStageControl(shortcuts, result, "stop-party", R.string.stage_stop_party_audio,
-        R.drawable.kanta_stage_action_stop_audio, session::stopParty);
     return result;
   }
 
@@ -1450,18 +1511,23 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   };
 
-  /** Route practice beneath the visible Stage; keep other utilities unchanged. */
+  /** Practice stays in the Stage lane; other utility destinations keep their route. */
   private void presentAccessory(String accessoryId) {
     if (accessoryId == null) return;
-    boolean practice = KantaWorkspace.ACCESSORY_PITCH_GAME.equals(accessoryId)
-        || KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT.equals(accessoryId);
+    boolean practice = isPracticeAccessory(accessoryId);
     if (practice && !"Home".equals(tab)) selectMainMenu("Home");
+    if (accessoryId.equals(lowerUtilityAccessory)) {
+      dismissAccessory();
+      return;
+    }
     stopPractice();
     if (workspace != null && workspace.activeAccessory() != null) workspace.deactivateAccessory();
     if (KantaWorkspace.ACCESSORY_VISUALS.equals(accessoryId)) {
       visualsSelectedTab = KantaVisualsScreen.BACKGROUND;
     }
     lowerUtilityAccessory = accessoryId;
+    if (practice) setStageControlsExpanded(embeddedControls, false);
+    updatePracticeStageWeight();
     render();
   }
 
@@ -1478,6 +1544,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     workspaceSearchGeneration++;
     stopPractice();
     lowerUtilityAccessory = null;
+    updatePracticeStageWeight();
     if (workspace != null) workspace.deactivateAccessory();
     render();
   }
@@ -1532,9 +1599,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     title.setTypeface(null, android.graphics.Typeface.BOLD);
     title.setGravity(android.view.Gravity.CENTER);
     content.addView(title);
+    content.addView(text("These settings change how practice reads your voice; they do not change the song. "
+        + "Start with Normal sensitivity and a comfortable target note. Sing one steady note "
+        + "about an arm's length from the microphone, then adjust one setting at a time. "
+        + "The live meter shows your detected note, distance from the target, and accuracy.",
+        14, KantaTheme.TEXT_SECONDARY));
+    content.addView(text("Quick start", 16, Color.WHITE));
+    content.addView(text("Beginner is more forgiving. Normal is recommended. Pro reacts more strictly "
+        + "to small pitch differences once the meter feels stable.", 12, KantaTheme.TEXT_PERIWINKLE));
 
     // Sensitivity
-    TextView sensLabel = text("Voice Coach Sensitivity", 16, Color.WHITE);
+    TextView sensLabel = text("How strict should feedback be?", 16, Color.WHITE);
     sensLabel.setPadding(0, dp(16), 0, dp(4));
     content.addView(sensLabel);
 
@@ -1587,11 +1662,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     content.addView(presets);
 
     // Target Pitch
-    TextView targetLabel = text("Default Target Pitch", 16, Color.WHITE);
+    TextView targetLabel = text("Which note should practice target?", 16, Color.WHITE);
     targetLabel.setPadding(0, dp(16), 0, dp(4));
     content.addView(targetLabel);
 
-    TextView targetDesc = text("Used when no song is playing or as manual override.", 12, 0xFFAFB8D0);
+    TextView targetDesc = text("Choose a comfortable note for Pitch Practice. This is used when "
+        + "practice starts without a song target; it does not transpose playback. Use Custom Hz "
+        + "only when you know the frequency you want.", 12, KantaTheme.TEXT_PERIWINKLE);
     content.addView(targetDesc);
 
     final String[] notes = {"C4", "C#4", "D4", "D#4", "E4", "F4", "F#4", "G4", "G#4", "A4", "A#4", "B4",
@@ -1693,12 +1770,68 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     nextButton.setEnabled(session.ready && !session.loading);
   }
 
-  /** Lower utility strip; deliberately outside the persistent stage row. */
+  private static boolean isPracticeAccessory(String accessory) {
+    return KantaWorkspace.ACCESSORY_PITCH_GAME.equals(accessory)
+        || KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT.equals(accessory);
+  }
+
+  private void updatePracticeStageWeight() {
+    if (stagePane == null || isLandscape()) return;
+    LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) stagePane.getLayoutParams();
+    if (params == null) return;
+    float weight = .60f;
+    if (params.weight != weight) {
+      params.weight = weight;
+      stagePane.setLayoutParams(params);
+    }
+  }
+
+  /** Mount the single live feedback lane inside the Stage, below the lyrics viewport. */
+  private void renderStagePractice() {
+    if (stagePracticeHost == null || stagePresenter == null) return;
+    stagePracticeHost.removeAllViews();
+    if (!isPracticeAccessory(lowerUtilityAccessory)) {
+      stagePracticeHost.setVisibility(View.GONE);
+      renderedPracticeAccessory = null;
+      return;
+    }
+    renderedPracticeAccessory = lowerUtilityAccessory;
+    boolean pitch = KantaWorkspace.ACCESSORY_PITCH_GAME.equals(lowerUtilityAccessory);
+    LinearLayout actions = row();
+    actions.setGravity(Gravity.CENTER_VERTICAL);
+    TextView title = text(pitch ? "Pitch Practice · target note" : "Voice Coach · live guidance",
+        13, KantaTheme.TEXT_PRIMARY);
+    title.setMaxLines(1);
+    actions.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+    Button start = button(pitch ? "Start practice" : "Start coach",
+        pitch ? stagePresenter::startPitchPractice : stagePresenter::startVoiceCoach);
+    start.setTag(pitch ? "kanta.stage.pitch-game.start" : "kanta.stage.voice-coach.start");
+    actions.addView(start);
+    Button close = button("Close practice", this::dismissAccessory);
+    close.setTag("kanta.practice.close");
+    actions.addView(close);
+    actions.setBackgroundColor(0x66101B2D);
+    stagePracticeHost.addView(actions);
+    if (pitch) {
+      ph.kanta.reborn.stage.PitchGameOverlay overlay = stagePresenter.detachPitchGameOverlay();
+      overlay.showPanel();
+      stagePracticeHost.addView(overlay, new LinearLayout.LayoutParams(-1, dp(isLandscape() ? 68 : 94)));
+    } else {
+      ph.kanta.reborn.stage.LearningAssistantOverlay overlay =
+          stagePresenter.detachLearningAssistantOverlay();
+      overlay.showPanel();
+      stagePracticeHost.addView(overlay, new LinearLayout.LayoutParams(-1, dp(isLandscape() ? 68 : 94)));
+    }
+    stagePracticeHost.setVisibility(View.VISIBLE);
+  }
+
+  /** Lower utility strip remains separate from the live Stage. */
   private void renderLowerUtility() {
     nowPlaying = null;
     playButton = null;
     nextButton = null;
-    if (lowerUtilityAccessory != null && !KantaWorkspace.ACCESSORY_VISUALS.equals(lowerUtilityAccessory)) {
+    if (lowerUtilityAccessory != null && !KantaWorkspace.ACCESSORY_VISUALS.equals(lowerUtilityAccessory)
+        && !isPracticeAccessory(lowerUtilityAccessory)) {
       Button close = button("Close practice", this::dismissAccessory);
       close.setTag("kanta.practice.close");
       body.addView(close);
@@ -1708,20 +1841,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       queueAccessory(body);
     } else if (KantaWorkspace.ACCESSORY_VISUALS.equals(lowerUtilityAccessory)) {
       visualsScreen();
-    } else if (KantaWorkspace.ACCESSORY_PITCH_GAME.equals(lowerUtilityAccessory)) {
-      body.addView(text("Pitch Practice", 18, ACCENT));
-      android.widget.Button start = button("Start pitch practice", () -> stagePresenter.startPitchPractice());
-      start.setTag("kanta.stage.pitch-game.start");
-      body.addView(start);
-      ph.kanta.reborn.stage.PitchGameOverlay overlay = stagePresenter.detachPitchGameOverlay();
-      overlay.showPanel();
-      body.addView(overlay, new LinearLayout.LayoutParams(-1, dp(300)));
-    } else if (KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT.equals(lowerUtilityAccessory)) {
-      body.addView(text("Voice Coach", 18, ACCENT));
-      body.addView(button("Start voice coach", () -> stagePresenter.startVoiceCoach()));
-      ph.kanta.reborn.stage.LearningAssistantOverlay overlay = stagePresenter.detachLearningAssistantOverlay();
-      overlay.showPanel();
-      body.addView(overlay, new LinearLayout.LayoutParams(-1, dp(300)));
     }
   }
 
@@ -1840,33 +1959,54 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         || MENU_HELP.equals(destination);
   }
 
+  private void styleImportSource(Button button, String tag, int accent) {
+    button.setTag(tag);
+    button.setAllCaps(false);
+    button.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+    button.setTextSize(15);
+    button.setMinHeight(dp(58));
+    button.setMinimumHeight(dp(58));
+    button.setPaddingRelative(dp(14), dp(6), dp(14), dp(6));
+    button.setCompoundDrawablePadding(dp(12));
+    button.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(accent));
+    button.setTextColor(Color.WHITE);
+    button.setContentDescription(button.getText().toString().replace('\n', ' '));
+    button.setBackground(KantaTheme.backgroundDrawable(KantaTheme.SURFACE_ELEVATED, 14,
+        accent, 1, getResources().getDisplayMetrics().density));
+  }
+
   private void importsPage() {
     LinearLayout actions = MenuSurface.section(body, getString(R.string.nav_imports));
     actions.setTag("kanta.imports.page");
-    Button folder = menuAction("+ Import Folder", R.drawable.kanta_submenu_folder_plus,
+    actions.addView(MenuSurface.detail(this, "Choose one source. Each option keeps its own progress and result here."));
+    Button folder = menuAction("Folder\nScan a music folder", R.drawable.kanta_submenu_folder_plus,
         () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
             IMPORT_SOURCE_FOLDER), true);
-    folder.setTag("kanta.imports.folder");
+    styleImportSource(folder, "kanta.imports.folder", KantaTheme.ACCENT_GOLD);
     folder.setEnabled(session.canRemoveLibraryContent());
     actions.addView(folder);
-    Button files = menuAction("+ Import Files", R.drawable.kanta_submenu_add_list,
+    syncImportProgressPanel();
+    importProgress.addTo(this, actions, ImportProgressPanel.FOLDER, this::cancelInlineImport);
+    Button files = menuAction("Files\nChoose MIDI, KAR or MP3", R.drawable.kanta_submenu_add_list,
         () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
             IMPORT_SOURCE_FILES), true);
-    files.setTag("kanta.imports.files");
+    styleImportSource(files, "kanta.imports.files", KantaTheme.PRIMARY_CYAN);
     files.setEnabled(session.canRemoveLibraryContent());
     actions.addView(files);
-    Button shubidx = menuAction("+ Import Shub+Idx", R.drawable.kanta_submenu_add_list,
+    importProgress.addTo(this, actions, ImportProgressPanel.FILES, this::cancelInlineImport);
+    Button shubidx = menuAction("Shub+Idx\nLink a community library", R.drawable.kanta_submenu_add_list,
         () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
             IMPORT_SOURCE_SHUBIDX), true);
-    shubidx.setTag("kanta.imports.shubidx");
+    styleImportSource(shubidx, "kanta.imports.shubidx", KantaTheme.PRIMARY_PURPLE);
     shubidx.setEnabled(session.canRemoveLibraryContent());
     actions.addView(shubidx);
+    importProgress.addTo(this, actions, ImportProgressPanel.SHUBIDX, this::cancelInlineImport);
     actions.addView(MenuSurface.detail(this, "MIDI, KAR and MP3 · Shub+Idx community packages read in place · one loaded album at a time."));
     actions.addView(MenuSurface.detail(this, session.message));
     // Playlists moved here from the old Presets page: the Imports tab now owns
@@ -2024,7 +2164,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private void navigateBack() {
-    if (controlsOpen(embeddedControls)) {
+    if (isPracticeAccessory(lowerUtilityAccessory)) {
+      dismissAccessory();
+    } else if (controlsOpen(embeddedControls)) {
       setStageControlsExpanded(embeddedControls, false);
     } else if (lowerUtilityAccessory != null
         || (workspace != null && workspace.activeAccessory() != null)) {
@@ -2085,6 +2227,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     stopPractice();
     lowerUtilityAccessory = null;
+    updatePracticeStageWeight();
     if (workspace != null && workspace.activeAccessory() != null) workspace.deactivateAccessory();
     tab = destination;
     if (changed && outgoing != null) outgoing.scrollTo(0, 0);
@@ -2265,7 +2408,34 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     body.addView(screen, new LinearLayout.LayoutParams(-1, -2));
   }
 
-  /** Intermission hosts the lyrics and interlude editors with the shared Stage preview. */
+  /** Fixed Interlude-first editor: one preview, compact rail, one visible panel. */
+  private void interludeEditorWorkspace() {
+    if (editorHost == null) return;
+    InterludeEditorWorkspace screen = new InterludeEditorWorkspace(this, interludeEditorPanel,
+        new InterludeEditorWorkspace.Listener() {
+          @Override public void onBack() { navigateBack(); }
+          @Override public void onPanelSelected(String panel) {
+            interludeEditorPanel = panel;
+            render();
+          }
+          @Override public void buildPanel(String panel, LinearLayout target) {
+            if (InterludeEditorWorkspace.LYRICS.equals(panel)) addLyricsVisualControls(target);
+            else if (InterludeEditorWorkspace.MUSIC.equals(panel)) addInterludeMusicControls(target);
+            else {
+              if (InterludeEditorWorkspace.TYPE.equals(panel)) addThemePresetBar(target);
+              addInterludeVisualControls(target, panel);
+            }
+          }
+          @Override public void onPreviewReady(MiniStagePreview preview) {
+            visualsPreview = preview;
+            intermissionSelectedTab = KantaVisualsScreen.INTERLUDE;
+            refreshVisualsPreview();
+          }
+        });
+    editorHost.addView(screen, new LinearLayout.LayoutParams(-1, -1));
+  }
+
+  /** Legacy combined editors remain available to source-compatible callers. */
   private void intermissionEditors() {
     KantaVisualsScreen screen = new KantaVisualsScreen(this, new KantaVisualsScreen.Listener() {
       @Override public void onBack() { navigateBack(); }
@@ -2289,8 +2459,59 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     body.addView(screen, new LinearLayout.LayoutParams(-1, -2));
   }
 
+  private void addInterludeMusicControls(LinearLayout target) {
+    addInterludeVisualControls(target, InterludeEditorWorkspace.MUSIC);
+    target.addView(sectionHeader(getString(R.string.intermission_music_heading)));
+    intermissionState = text("", 15, ACCENT);
+    intermissionState.setTag("kanta.intermissions.status");
+    target.addView(intermissionState);
+    refreshIntermissionState();
+    Button guide = menuAction(getString(R.string.intermission_guide_button),
+        R.drawable.kanta_submenu_lyrics, this::showIntermissionGuide);
+    guide.setTag("kanta.intermissions.guide");
+    target.addView(guide);
+    target.addView(menuButton(getString(session.loopEnabled ? R.string.intermission_turn_off
+        : R.string.intermission_turn_on), session::toggleIntermission));
+    if (!session.loopSongId.isEmpty()) {
+      target.addView(menuButton(getString(R.string.intermission_use_bundled), session::useBundledInterlude));
+    }
+    volumeControl(target, getString(R.string.intermission_music_volume), session.party.loopVolume,
+        value -> session.partyVolumes(session.party.sfxVolume, value));
+    Button add = menuAction(getString(R.string.intermission_add_music),
+        R.drawable.kanta_submenu_add_list, () -> chooseMusic(true));
+    add.setTag("kanta.intermissions.add");
+    add.setEnabled(session.ready && session.canRemoveLibraryContent());
+    target.addView(add);
+    List<Song> tracks = new ArrayList<>();
+    for (Song song : session.songs) if (!song.starter && SessionController.isAudio(song)) tracks.add(song);
+    if (tracks.isEmpty()) {
+      target.addView(text(getString(R.string.intermission_tracks_empty), 14, KantaTheme.TEXT_SECONDARY));
+    } else {
+      addCompactMediaList(target, "kanta.intermissions.tracks", tracks.size(), position -> {
+        Song track = tracks.get(position);
+        boolean active = track.id.equals(session.loopSongId);
+        String format = track.fileName.endsWith(".wav") ? "WAV" : "MP3";
+        View item = compactMediaRow(track.title, format, null, active,
+            !active && session.canRemoveLibraryContent(), () -> session.chooseIntermission(track),
+            session.canRemoveLibraryContent(), () -> {
+              if (active || Arrays.asList(session.customPads).contains(track.id)) {
+                showRemovalResult(getString(R.string.intermission_remove_blocked));
+                return;
+              }
+              confirmImportedRemoval(getString(R.string.media_library_remove_confirm, track.title),
+                  getString(R.string.library_controls_song_remove_details),
+                  () -> session.deleteSong(track.id, this::showRemovalResult));
+            });
+        item.setTag("kanta.intermissions.track." + track.id);
+        return item;
+      });
+    }
+  }
+
   /** Horizontal preset bar above the intermission editors: save current + chips. */
-  private void addThemePresetBar() {
+  private void addThemePresetBar() { addThemePresetBar(body); }
+
+  private void addThemePresetBar(LinearLayout host) {
     HorizontalScrollView presetScroll = new HorizontalScrollView(this);
     presetScroll.setTag("kanta.themes.bar");
     presetScroll.setHorizontalScrollBarEnabled(false);
@@ -2319,7 +2540,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       presetRow.addView(chip, themeChipParams());
     }
     presetScroll.addView(presetRow);
-    body.addView(presetScroll, new LinearLayout.LayoutParams(-1, -2));
+    host.addView(presetScroll, new LinearLayout.LayoutParams(-1, -2));
   }
 
   private LinearLayout.LayoutParams themeChipParams() {
@@ -2929,6 +3150,46 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       }
     }
     target.addView(grid);
+    if (!customs.isEmpty()) {
+      Button manage = KantaTheme.secondaryButton(this, "Manage saved messages", v -> manageQuickMessages(customs));
+      manage.setTag("kanta.interlude.preset.manage");
+      manage.setAllCaps(false);
+      manage.setContentDescription("Rename or delete saved quick messages");
+      target.addView(manage, new LinearLayout.LayoutParams(-1, -2));
+    }
+  }
+
+  private void manageQuickMessages(final java.util.List<String> customs) {
+    String[] labels = new String[customs.size()];
+    for (int i = 0; i < customs.size(); i++) labels[i] = customs.get(i);
+    new AlertDialog.Builder(this)
+        .setTitle("Saved quick messages")
+        .setItems(labels, (dialog, which) -> {
+          final int index = which;
+          new AlertDialog.Builder(this)
+              .setTitle(customs.get(index))
+              .setItems(new String[] {getString(R.string.interlude_message_rename),
+                  getString(R.string.interlude_message_delete)}, (choice, action) -> {
+                    if (action == 0) {
+                      EditText input = new EditText(this);
+                      input.setSingleLine(true);
+                      input.setText(customs.get(index));
+                      new AlertDialog.Builder(this).setTitle("Rename saved message")
+                          .setView(input).setPositiveButton(android.R.string.ok, (d, w) -> {
+                            String value = input.getText().toString().trim();
+                            if (!value.isEmpty()) {
+                              customs.set(index, value);
+                              session.setInterludeQuickMessagesRaw(quickMessagesRaw(customs));
+                              render();
+                            }
+                          }).setNegativeButton(android.R.string.cancel, null).show();
+                    } else {
+                      customs.remove(index);
+                      session.setInterludeQuickMessagesRaw(quickMessagesRaw(customs));
+                      render();
+                    }
+                  }).setNegativeButton(android.R.string.cancel, null).show();
+        }).setNegativeButton(android.R.string.cancel, null).show();
   }
 
   private Button quickMessageChip(String label, android.view.View.OnClickListener click) {
@@ -3014,7 +3275,19 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     render();
   }
 
+  private LinearLayout interludePanelTarget(LinearLayout root, String selected, String panel) {
+    LinearLayout group = column();
+    group.setTag("kanta.interlude.controls." + panel);
+    if (selected == null || panel.equals(selected)) root.addView(group, new LinearLayout.LayoutParams(-1, -2));
+    return group;
+  }
+
   private void addInterludeVisualControls(LinearLayout target) {
+    addInterludeVisualControls(target, null);
+  }
+
+  private void addInterludeVisualControls(LinearLayout root, String selectedPanel) {
+    LinearLayout target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.MESSAGE);
     target.addView(sectionHeader(getString(R.string.interlude_heading)));
     target.addView(text(getString(R.string.interlude_intro), 14, KantaTheme.TEXT_SECONDARY));
     target.addView(text(getString(R.string.interlude_message), 15, KantaTheme.TEXT_PRIMARY));
@@ -3044,8 +3317,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     target.addView(text(getString(R.string.interlude_presets), 15, KantaTheme.TEXT_PRIMARY));
     addQuickMessageChips(target, message);
 
-    // Keep image and video controls beside the message, above the long styling
-    // section so they are discoverable without scrolling past every setting.
+    // Media remains adjacent in the compact rail, without co-mounting the long
+    // typography and overlay forms.
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.MEDIA);
     target.addView(sectionHeader("Image & video"));
     if (session.interludeImage() != null) {
       TextView imageSet = text(getString(R.string.visuals_interlude_image_set), 15, KantaTheme.TEXT_PRIMARY);
@@ -3111,6 +3385,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
 
 
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.TYPE);
+    target.addView(sectionHeader("Message style"));
     target.addView(text(getString(R.string.interlude_font), 15, KantaTheme.TEXT_PRIMARY));
     Button font = actionButton(getString(R.string.interlude_font_button),
         R.drawable.kanta_submenu_lyrics, () -> chooseLyricFont());
@@ -3123,6 +3399,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       refreshVisualsPreview();
     });
 
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.MOTION);
+    target.addView(sectionHeader("Message motion"));
     target.addView(text(getString(R.string.interlude_animation), 15, KantaTheme.TEXT_PRIMARY));
     String animation = session.interludeAnimation();
     target.addView(pillGroup("kanta.interlude.animation",
@@ -3151,6 +3429,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           refreshVisualsPreview();
         }));
 
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.TYPE);
     target.addView(text(getString(R.string.interlude_size), 15, KantaTheme.TEXT_PRIMARY));
     TextView sizeLabel = text(interludeSizeLabel(session.interludeTextSizeSp()), 15, KantaTheme.TEXT_PRIMARY);
     sizeLabel.setTag("kanta.visuals.interlude.size");
@@ -3185,6 +3464,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       refreshVisualsPreview();
     }));
     target.addView(shadow);
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.OVERLAYS);
     target.addView(sectionHeader(getString(R.string.lyrics_overlays_heading)));
     target.addView(styleToggle("kanta.interlude.up_next", getString(R.string.interlude_show_up_next),
         session.interludeShowUpNext(), (button, checked) -> {
@@ -3243,6 +3523,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       target.addView(sensSeek);
     }
     // Ambient interlude audio (Batch G)
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.MUSIC);
     target.addView(sectionHeader(getString(R.string.party_audio_heading)));
     target.addView(styleToggle("kanta.interlude.bgm", getString(R.string.interlude_bgm),
         session.interludeBgmEnabled(), (button, checked) -> session.setInterludeBgm(checked)));
@@ -3251,6 +3532,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     target.addView(text(getString(R.string.interlude_bgm_help), 14, KantaTheme.TEXT_SECONDARY));
 
     // Interlude timer (G4): auto-start the next reserved song after a visible countdown.
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.TIMER);
     target.addView(sectionHeader(getString(R.string.interlude_timer_heading)));
     int timerSeconds = session.interludeTimerSeconds();
     target.addView(pillGroup("kanta.interlude.timer",
@@ -3283,7 +3565,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     int tab = MENU_INTERMISSION.equals(this.tab) ? intermissionSelectedTab : visualsSelectedTab;
     ph.kanta.reborn.font.FontStore fonts = ph.kanta.reborn.font.FontStore.getInstance(this);
     if (tab == KantaVisualsScreen.INTERLUDE) {
-      preview.setPlaceholder("");
+      boolean hasImage = session.interludeImage() != null;
+      boolean hasVideo = session.interludeVideoFile() != null;
+      preview.setPlaceholder(hasImage ? "Interlude image preview" : hasVideo
+          ? "Interlude video selected · live motion appears on Stage" : "Interlude preview");
       preview.setBackground(previewBackgroundBitmap(tab));
       preview.setInterlude(session.resolvedInterludeText(), session.interludeImage(), fonts.typeface(),
           session.interludeTextColor(), session.interludeAnimation(),
@@ -3581,15 +3866,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   /** Adds the settings-only controls to the same scrolling page as the shortcut. */
   private void addMicVoiceOptions() {
-    // KantaMicVoiceScreen has a fixed header followed by its scrollable card column.
-    ScrollView scroll = (ScrollView) micVoiceScreen.getChildAt(1);
-    LinearLayout content = (LinearLayout) scroll.getChildAt(0);
-    LinearLayout options = column();
-    float density = getResources().getDisplayMetrics().density;
-    options.setBackground(KantaTheme.backgroundDrawable(
-        KantaTheme.SURFACE_ELEVATED, 16, KantaTheme.BORDER, 1, density));
-    options.setPadding(dp(16), dp(14), dp(16), dp(14));
-    options.addView(KantaTheme.titleText(this, "Advanced voice settings", 16));
+    // KantaMicVoiceScreen owns section visibility; host controls belong to its
+    // actual Advanced section rather than being appended below every tab.
+    LinearLayout options = micVoiceScreen.advancedSection();
 
     // Music volume (moved from the removed Sound & Mix section)
     options.addView(KantaTheme.titleText(this, "Music volume", 16));
@@ -3657,7 +3936,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     addEqualizerSection(options);
     options.addView(text("Pitch practice and Voice coach are in Stage Controls, beside the live lyrics.",
         13, KantaTheme.TEXT_SECONDARY));
-    content.addView(options, new LinearLayout.LayoutParams(-1, -2));
   }
 
   /**
@@ -4361,6 +4639,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         () -> chooseSoundFontFile());
     sfImport.setEnabled(session.ready && !session.importing);
     soundFonts.addView(sfImport);
+    importProgress.addTo(this, soundFonts, ImportProgressPanel.SOUNDFONT, this::cancelInlineImport);
     soundFonts.addView(menuAction("Download FluidR3 GM (~148 MB)", R.drawable.kanta_submenu_download, () -> downloadFluidR3GM()));
     soundFonts.addView(menuAction("Download MuseScore General (~216 MB)", R.drawable.kanta_submenu_download, () -> downloadMuseScoreGeneral()));
     soundFonts.addView(menuAction("Download SGM-v2.01 Yamaha Grand (~528 MB)", R.drawable.kanta_submenu_download, () -> downloadSGMv201()));
@@ -5002,9 +5281,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private void loop() {
-    // Keep the selected lyric/interlude editor reachable on entry; long track
-    // lists must not bury its image and video actions below the fold.
-    intermissionEditors();
+    // MENU_INTERMISSION owns a sibling fixed host instead of the global pageScroll.
+    // The preview and rail stay put; only the selected panel scrolls.
+    interludeEditorWorkspace();
+    if (editorHost != null) return;
     LinearLayout music = MenuSurface.section(body, getString(R.string.intermission_music_heading));
     intermissionState = text("", 15, ACCENT);
     intermissionState.setTag("kanta.intermissions.status");
@@ -5226,7 +5506,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private void submitLegacyPair(Uri index, Uri blob,
       java.util.List<ph.kanta.reborn.core.legacy.LegacyImportKey> credentials) {
     if (session.importLegacyPair(index, blob, credentials)) {
-      showImportProgress();
+      beginImportProgress(ImportProgressPanel.SHUBIDX);
       attachImportProgressListener();
     } else {
       Toast.makeText(this, "Import could not start. Please try again.", Toast.LENGTH_LONG).show();
@@ -5359,6 +5639,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     String signedPitch = pitch > 0 ? "+" + pitch : Integer.toString(pitch);
     String values = getString(R.string.stage_adjustment_readout, signedPitch, session.effectiveTempo());
     if (!values.contentEquals(label.getText())) label.setText(values);
+  }
+
+  private void updateStagePlaybackTimeInsets(View upNext) {
+    if (stagePlaybackTime == null || upNext == null || upNext.getVisibility() != View.VISIBLE) return;
+    FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) stagePlaybackTime.getLayoutParams();
+    int gap = dp(8);
+    int tickerHeight = upNext.getMeasuredHeight();
+    if (params.bottomMargin != tickerHeight + gap) {
+      params.bottomMargin = tickerHeight + gap;
+      stagePlaybackTime.setLayoutParams(params);
+    }
   }
 
   private void refreshStagePlaybackTime() {
@@ -5675,21 +5966,22 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       if (!session.canRemoveLibraryContent()) return;
       List<Uri> files = pickedDocuments(data, 1000);
       if (files.isEmpty()) return;
-      showImportProgress();
+      beginImportProgress(request == IMPORT_SOURCE_FOLDER
+          ? ImportProgressPanel.FOLDER : ImportProgressPanel.FILES);
       attachImportProgressListener();
       session.importMusicSource(files, request == IMPORT_SOURCE_FOLDER ? data.getData() : null);
       return;
     }
     if (request == IMPORT_SOURCE_SHUBIDX && data.getData() != null) {
       if (!session.canRemoveLibraryContent()) return;
-      showImportProgress();
+      beginImportProgress(ImportProgressPanel.SHUBIDX);
       attachImportProgressListener();
       session.importShubIdxSource(data.getData());
       return;
     }
     if (request == IMPORT_SOURCE_SOUNDFONT && data.getData() != null) {
       if (!session.canRemoveLibraryContent()) return;
-      showImportProgress();
+      beginImportProgress(ImportProgressPanel.SOUNDFONT);
       attachImportProgressListener();
       session.importSoundFontFile(data.getData());
       return;
@@ -5718,7 +6010,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (request == MUSIC) {
       List<Uri> uris = pickedDocuments(data, 1000);
       if (uris.isEmpty() || !session.canRemoveLibraryContent()) return;
-      showImportProgress();
+      beginImportProgress(ImportProgressPanel.FILES);
       attachImportProgressListener();
       session.importSongs(uris);
     }
@@ -5791,49 +6083,45 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   }
 
-  /** Shows the import progress dialog. Imports run off the main thread and are cancellable:
-   * the dialog Cancel action and Presets "Cancel import" both signal the running batch. */
-  private void showImportProgress() {
-    if (importProgressDialog == null) {
-      importProgressDialog = new android.app.ProgressDialog(this);
-      importProgressDialog.setTitle("Importing");
-      importProgressDialog.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
-      importProgressDialog.setMax(100);
-      importProgressDialog.setCancelable(true);
-      importProgressDialog.setOnCancelListener(dialog -> session.cancelImports());
-    }
-    importProgressDialog.setProgress(0);
-    importProgressDialog.setIndeterminate(true);
-    importProgressDialog.setMessage("Preparing\u2026");
-    importProgressDialog.show();
+  /** Starts source-attached progress; render() keeps it visible during navigation. */
+  private void beginImportProgress(String origin) {
+    session.beginImportProgress(origin);
+    importProgress.begin(origin);
+    render();
   }
 
-  /**
-   * Moves the import dialog. A provider that will not report a size gives total 0, and then only
-   * the message can progress, so the bar stays indeterminate rather than sitting at zero.
-   */
-  private void updateImportProgress(long total, long copied, String status) {
-    if (importProgressDialog == null || !importProgressDialog.isShowing()) return;
-    if (status != null) importProgressDialog.setMessage(status);
-    if (total > 0) {
-      importProgressDialog.setIndeterminate(false);
-      importProgressDialog.setProgress((int) Math.max(0, Math.min(100, copied * 100 / total)));
+  private void cancelInlineImport() {
+    session.cancelImports();
+    syncImportProgressPanel();
+    render();
+  }
+
+  private void syncImportProgressPanel() {
+    String origin = session.importProgressOrigin();
+    if (origin == null) return;
+    if (session.importProgressActive()) {
+      if (!origin.equals(importProgress.source())) importProgress.begin(origin);
+      importProgress.progress(session.importProgressTotal(), session.importProgressCopied(),
+          session.importProgressStatus());
+      if (session.importProgressCancelling()) importProgress.cancelling();
     } else {
-      importProgressDialog.setIndeterminate(true);
+      if (!origin.equals(importProgress.source())) importProgress.begin(origin);
+      importProgress.complete(session.importProgressSuccess(), session.importProgressResult());
     }
   }
 
-  /** Dismisses the import dialog and reports the outcome the repository returned. */
   private void attachImportProgressListener() {
     session.setImportProgressListener(new LibraryRepository.ImportProgressListener() {
       @Override
       public void onProgress(long total, long copied, String status) {
-        updateImportProgress(total, copied, status);
+        importProgress.progress(total, copied, status);
+        handler.post(MainActivity.this::render);
       }
 
       @Override
       public void onComplete(boolean success, String message) {
-        hideImportProgress(message);
+        importProgress.complete(success, message);
+        render();
         if (!success && session.drainLegacyManualKeyOffer()
             && session.pendingLegacyIndexUri() != null && session.pendingLegacyBlobUri() != null) {
           offerManualLegacyKey();
@@ -5852,19 +6140,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 session.pendingLegacyIndexUri(), session.pendingLegacyBlobUri()))
         .setNegativeButton("Cancel", null)
         .show());
-  }
-
-  private void dismissImportProgress() {
-    android.app.ProgressDialog dialog = importProgressDialog;
-    importProgressDialog = null;
-    if (dialog != null && dialog.isShowing()) dialog.dismiss();
-  }
-
-  private void hideImportProgress(String message) {
-    if (importProgressDialog != null && importProgressDialog.isShowing())
-      importProgressDialog.dismiss();
-    if (message != null && !message.isEmpty())
-      Toast.makeText(this, message, Toast.LENGTH_LONG).show();
   }
 
   private void libraryNoticesPage() {
@@ -5931,38 +6206,27 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     TextView heading = text("App update", 20, ACCENT);
     heading.setTypeface(null, android.graphics.Typeface.BOLD);
     content.addView(heading);
-    content.addView(
-        text(
-            "Installed " + installedVersionText() + "\nFeed: " + UpdatePolicy.FEED_URL,
-            12, 0xFFAFB8D0));
-    updateStatus =
-        text(
-            updateStatusText == null
-                ? "Choose \"Check for updates\" to fetch the update feed."
-                : updateStatusText,
-            13, Color.WHITE);
+    content.addView(text(getString(R.string.updater_current_version, installedVersionText()), 12, 0xFFAFB8D0));
+    updateAvailableVersion = text(
+        getString(R.string.updater_available_version, availableVersionText()), 12, 0xFFAFB8D0);
+    content.addView(updateAvailableVersion);
+    updateStatus = text(
+        updateStatusText == null ? "" : updateStatusText, 13, Color.WHITE);
     content.addView(updateStatus);
     updateProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
     updateProgress.setMax(1);
-    // The default horizontal bar renders grey; match the app's accent instead.
     updateProgress.getProgressDrawable().setTintList(
         android.content.res.ColorStateList.valueOf(KantaTheme.PRIMARY_CYAN));
     updateProgress.setVisibility(updateBusy ? View.VISIBLE : View.GONE);
     content.addView(updateProgress);
-    Button check = button("Check for updates", () -> checkForUpdate());
-    updateInstallButton = button("Install update", () -> installReadyUpdate());
+    Button check = button("Check for updates", this::checkForUpdate);
+    updateDownloadButton = button("Download", this::downloadAvailableUpdate);
+    updateDownloadButton.setEnabled(updateAvailableBuild != null && !updateBusy);
+    updateInstallButton = button("Install", this::installReadyUpdate);
     updateInstallButton.setEnabled(updateReadyApk != null);
     content.addView(check);
+    content.addView(updateDownloadButton);
     content.addView(updateInstallButton);
-    content.addView(
-        KantaTheme.secondaryButton(this, "Close",
-            new android.view.View.OnClickListener() {
-              @Override
-              public void onClick(android.view.View v) {
-                if (updateDialog != null) updateDialog.dismiss();
-              }
-            }),
-        new LinearLayout.LayoutParams(-1, -2));
     updateDialog = new AlertDialog.Builder(this).setView(content).create();
     if (updateDialog.getWindow() != null) {
       updateDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
@@ -5976,14 +6240,24 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     try {
       android.content.pm.PackageInfo info =
           getPackageManager().getPackageInfo(getPackageName(), 0);
-      return info.versionName
-          + " (code "
-          + UpdatePackageInspector.installedVersionCode(
-              getPackageManager(), getPackageName())
-          + ")";
+      return "Version " + info.versionName;
     } catch (Exception unavailable) {
-      return "(unknown)";
+      return "Version unavailable";
     }
+  }
+
+  private String availableVersionText() {
+    return updateAvailableBuild == null
+        ? "Not checked yet"
+        : "Version " + updateAvailableBuild.versionName();
+  }
+
+  private void refreshUpdateControls() {
+    if (updateAvailableVersion != null) updateAvailableVersion.setText(
+        getString(R.string.updater_available_version, availableVersionText()));
+    if (updateDownloadButton != null) updateDownloadButton.setEnabled(
+        updateAvailableBuild != null && !updateBusy);
+    if (updateInstallButton != null) updateInstallButton.setEnabled(updateReadyApk != null);
   }
 
   private void checkForUpdate() {
@@ -5991,12 +6265,26 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       return;
     }
     updateBusy = true;
+    updateAvailableBuild = null;
     updateReadyApk = null;
-    updateStatusText = "Checking the update feed…";
+    updateStatusText = "Checking for updates…";
     if (updateStatus != null) updateStatus.setText(updateStatusText);
     if (updateProgress != null) updateProgress.setVisibility(View.VISIBLE);
+    refreshUpdateControls();
     updateManager.checkForUpdate(
         new AppUpdateManager.Listener() {
+          @Override
+          public void onAvailable(UpdateManifest.AndroidBuild build) {
+            handler.post(() -> {
+              updateBusy = false;
+              updateAvailableBuild = build;
+              updateStatusText = "Update available.";
+              if (updateProgress != null) updateProgress.setVisibility(View.GONE);
+              if (updateStatus != null) updateStatus.setText(updateStatusText);
+              refreshUpdateControls();
+            });
+          }
+
           @Override
           public void onState(AppUpdateManager.State state, String detail) {
             handler.post(
@@ -6032,6 +6320,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                     updateProgress.setVisibility(updateBusy ? View.VISIBLE : View.GONE);
                   }
                   if (updateStatus != null) updateStatus.setText(updateStatusText);
+                  refreshUpdateControls();
                 });
           }
 
@@ -6066,10 +6355,53 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                       "Update ready: " + build.versionName() + " (code " + build.versionCode() + ")";
                   if (updateProgress != null) updateProgress.setVisibility(View.GONE);
                   if (updateStatus != null) updateStatus.setText(updateStatusText);
-                  if (updateInstallButton != null) updateInstallButton.setEnabled(true);
+                  refreshUpdateControls();
                 });
           }
         });
+  }
+
+  private void downloadAvailableUpdate() {
+    if (updateManager == null || updateAvailableBuild == null || updateBusy) return;
+    updateBusy = true;
+    updateStatusText = "Downloading update…";
+    if (updateStatus != null) updateStatus.setText(updateStatusText);
+    if (updateProgress != null) updateProgress.setVisibility(View.VISIBLE);
+    refreshUpdateControls();
+    updateManager.downloadAvailableUpdate(new AppUpdateManager.Listener() {
+      @Override public void onAvailable(UpdateManifest.AndroidBuild build) { }
+      @Override public void onState(AppUpdateManager.State state, String detail) {
+        handler.post(() -> {
+          updateBusy = state == AppUpdateManager.State.DOWNLOADING
+              || state == AppUpdateManager.State.VERIFYING;
+          if (state == AppUpdateManager.State.VERIFYING) updateStatusText = "Verifying the download…";
+          else if (state == AppUpdateManager.State.CANCELLED) updateStatusText = "Download cancelled.";
+          else if (state == AppUpdateManager.State.FAILED)
+            updateStatusText = "Download failed: " + (detail == null ? "unknown reason" : detail);
+          if (updateProgress != null) updateProgress.setVisibility(updateBusy ? View.VISIBLE : View.GONE);
+          if (updateStatus != null) updateStatus.setText(updateStatusText);
+          refreshUpdateControls();
+        });
+      }
+      @Override public void onProgress(long bytes, long total) {
+        handler.post(() -> {
+          if (updateProgress == null) return;
+          int max = (int) Math.min(Math.max(total, 1), 1_000_000);
+          updateProgress.setMax(max);
+          updateProgress.setProgress((int) Math.min(bytes, max));
+        });
+      }
+      @Override public void onReady(UpdateManifest.AndroidBuild build, File apk) {
+        handler.post(() -> {
+          updateBusy = false;
+          updateReadyApk = apk;
+          updateStatusText = "Download verified. Ready to install.";
+          if (updateProgress != null) updateProgress.setVisibility(View.GONE);
+          if (updateStatus != null) updateStatus.setText(updateStatusText);
+          refreshUpdateControls();
+        });
+      }
+    });
   }
 
   private void installReadyUpdate() {

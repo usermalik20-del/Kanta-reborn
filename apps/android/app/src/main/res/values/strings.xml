@@ -15,13 +15,11 @@
     <string name="label_add_songs_to_queue">+ Add Songs to Queue</string>
     <string name="label_no_songs_found">No songs found</string>
     <string name="label_section">Section</string>
-    <string name="label_voice_coach">🤖 Voice Coach</string>
+    <string name="updater_current_version">Current version\n%1$s</string>
+    <string name="updater_available_version">Available version\n%1$s</string>
     <string name="label_start_singing_for_personalized_guidance">Start singing for personalized guidance…</string>
-    <string name="label_session_progress">📊 Session Progress</string>
     <string name="label_no_data_yet">No data yet</string>
-    <string name="label_recommended_exercise">🎵 Recommended Exercise</string>
     <string name="label_will_appear_after_singing">Will appear after singing…</string>
-    <string name="label_performance_summary">📈 Performance Summary</string>
     <string name="label_summary_will_appear_after_session">Summary will appear after session…</string>
     <string name="label_pitch_detection_needs_a_microphone_source">Pitch detection needs a microphone source.</string>
     <string name="label_listening_i_ll_analyze_your_pitch_in_real_time">🎤 Listening… I\'ll analyze your pitch in real-time!</string>

@@ -1,3 +1,7 @@
+## 2026-12-03 — Android performance Stage and inline import feedback
+
+The Android preview now keeps Pitch Practice and Voice Coach in a measured lane below the live lyrics, removes Reserve list, Browser remote and Stop party audio from the general Stage Controls tray while retaining their dedicated destinations, and separates Voice & Scoring into focused Input, monitoring, effects, scoring and advanced sections. Import progress is attached to the originating Imports option with real determinate/indeterminate state and cancellation rather than an app-owned modal progress dialog. These changes are a source/build-validated candidate; physical-device visual and audio acceptance remain separate.
+
 ## 2026-11-30 — KANTA 989 SoundFont engine pin
 
 The vendored TinySoundFont header moved to fork release `kanta-vendor-99ef916`: SF2 banks now keep their native 16-bit samples (about half the sample RAM of the previous float path, byte-exact rendering), the engine bounds sample-tail reads, and controller reset centers pitch bend and releases pedal-held notes. KANTA’s wrapper, validation and import rules are unchanged. The Android download page, the guide and the feature comparison now state the 16-bit sample memory saving, so the site matches the APK.

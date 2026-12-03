@@ -5,7 +5,6 @@
     <string name="stage_stop">Stop</string>
     <string name="stage_restart">Restart</string>
     <string name="stage_playlist">Playlist</string>
-    <string name="stage_reserve_list">Reserve list</string>
     <string name="stage_exit_fullscreen">Exit fullscreen stage</string>
     <string name="stage_reserve_match">Reserve matching song</string>
     <string name="stage_next_song">Play the next reserved song</string>
@@ -19,6 +18,12 @@
     <string name="stage_voice_coach">Voice coach</string>
     <string name="stage_pitch_settings">Pitch settings</string>
     <string name="stage_control_state">%1$s · %2$s</string>
+    <string name="score_result_estimate_note">Presented score (minimum 50); pitch and coverage are estimates.</string>
+    <string name="score_result_unavailable_note">Try singing with the microphone on during a supported song.</string>
+    <string name="score_result_unavailable">Not enough stable voice input for a score</string>
+    <string name="score_result_pitch_accuracy">Pitch accuracy</string>
+    <string name="score_result_melody_coverage">Melody coverage</string>
+    <string name="score_result_dismiss">Dismiss song score result</string>
     <string name="stage_state_on">On</string>
     <string name="stage_state_off">Off</string>
     <string name="mic_last_song">Last song · %1$s\n%2$s</string>

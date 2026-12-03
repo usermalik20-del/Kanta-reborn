@@ -1,3 +1,7 @@
+## 2026-12-03 — Performance Stage, scoring presentation and inline imports
+
+New source contracts cover the measured Stage practice lane, removal of the three general Stage shortcuts, focused Voice & Scoring sections, honest score-result states and source-attached import progress. The local suite passes these contracts and Android Java plus instrumentation compilation. The runtime walk now routes queue browsing through the Up Next dock and checks the practice lane after layout. No emulator or physical-device visual/audio acceptance is claimed by these local checks; microphone route, scoring eligibility, rotation and cancellation-return behavior still require runtime verification.
+
 ## Android preview website content
 
 Check Android copy against the linked release source. The site verification suite covers page and link contracts; Android runtime acceptance is documented separately by the Android download’s validation run.

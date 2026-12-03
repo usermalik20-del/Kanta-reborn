@@ -786,16 +786,19 @@ public final class RuntimeChecks extends Instrumentation {
       runOnMainSync(() -> {
         check(activity.getWindow().getDecorView().findViewWithTag("kanta.party-pad.trigger.0") == null,
             "Intermission still hosts Party Pads");
-        check(activity.getWindow().getDecorView().findViewWithTag("kanta.screen.intermission-editors") != null,
-            "Intermission does not host the lyrics and interlude editors");
-        check(activity.getWindow().getDecorView().findViewWithTag("kanta.visuals.tab.lyrics") != null
-                && activity.getWindow().getDecorView().findViewWithTag("kanta.visuals.tab.interlude") != null,
-            "Intermission editor tabs missing");
-        activity.getWindow().getDecorView().findViewWithTag("kanta.visuals.tab.interlude").performClick();
         View decor = activity.getWindow().getDecorView();
+        check(decor.findViewWithTag("kanta.screen.interlude-workspace") != null,
+            "Intermission does not host the pinned Interlude workspace");
+        check(decor.findViewWithTag("kanta.interlude.preview.pinned") != null
+                && decor.findViewWithTag("kanta.interlude.panel.rail") != null,
+            "Interlude preview or explicit panel rail missing");
+        decor.findViewWithTag("kanta.interlude.panel.media").performClick();
+        decor = activity.getWindow().getDecorView();
         check(decor.findViewWithTag("kanta.visuals.interlude.image.add") != null
                 && decor.findViewWithTag("kanta.visuals.interlude.video.add") != null,
-            "Interlude editor did not mount both image and video import controls");
+            "Interlude Media panel did not mount both image and video import controls");
+        decor.findViewWithTag("kanta.interlude.panel.message").performClick();
+        decor = activity.getWindow().getDecorView();
         View chips = decor.findViewWithTag("kanta.interlude.preset.add");
         check(chips != null && chips.getParent() instanceof ViewGroup
                 && ((ViewGroup) chips.getParent()).getChildAt(0) != chips,
@@ -2192,18 +2195,15 @@ public final class RuntimeChecks extends Instrumentation {
     return view.getGlobalVisibleRect(bounds) && bounds.width() > 0 && bounds.height() > 0;
   }
 
-  /** Navigation must project the same mounted, visible presenter above every utility panel. */
+  /** Queue browsing remains available through the Up Next navigation dock. */
   private void openStageQueueShortcut() {
     View decor = activity.getWindow().getDecorView();
-    decor.findViewWithTag("kanta.nav.Home").performClick();
-    View anchor = decor.findViewWithTag("kanta.stage.controls");
-    check(anchor != null && anchor.performClick(), "Stage Controls did not open");
-    View panel = decor.findViewWithTag("kanta.stage.controls.panel");
-    check(panel != null && panel.getVisibility() == View.VISIBLE, "Inline Stage Controls panel missing");
-    android.widget.Button action = panel.findViewWithTag("kanta.stage.control.queue");
-    checkStageTextButton(action, R.string.stage_reserve_list);
-    check(action.performClick(), "Stage Controls action failed");
-    check(panel.getVisibility() != View.VISIBLE, "Stage Controls stayed above the reserve list");
+    View home = decor.findViewWithTag("kanta.nav.Home");
+    check(home != null && home.performClick(), "Home navigation did not open");
+    View queue = decor.findViewWithTag("kanta.nav.Queue");
+    check(queue != null && queue.performClick(), "Up Next dock did not open the queue");
+    check(decor.findViewWithTag("kanta.stage.control.queue") == null,
+        "Reserve list shortcut must not remain in Stage Controls");
   }
 
   private void openStagePracticeShortcut() {
@@ -2231,6 +2231,21 @@ public final class RuntimeChecks extends Instrumentation {
           && decor.findViewWithTag("kanta.stage.pitch-game.start") != null
           && decor.findViewWithTag("kanta.practice.close") != null;
     }, "Pitch practice did not open below the visible Stage");
+    await(() -> {
+      View host = decor.findViewWithTag("kanta.stage.practice.host");
+      View lyrics = decor.findViewWithTag("kanta.stage.primary");
+      View meter = decor.findViewWithTag("kanta.stage.pitch-game");
+      if (host == null || lyrics == null || meter == null || !host.isShown()) return false;
+      int[] hostLocation = new int[2];
+      int[] lyricLocation = new int[2];
+      host.getLocationInWindow(hostLocation);
+      lyrics.getLocationInWindow(lyricLocation);
+      // Presenter -> workspace -> stageLayers -> stagePane, which also owns the lane.
+      return host.getWidth() > 0 && host.getHeight() > 0 && lyrics.getHeight() > 0
+          && hostLocation[1] >= lyricLocation[1] + lyrics.getHeight()
+          && meter.getParent() == host
+          && host.getParent() == lyrics.getParent().getParent().getParent();
+    }, "Practice lane must reserve space inside Stage below lyrics");
     check(state(() -> decor.findViewWithTag("kanta.stage.pitch-game.start") != null
             && decor.findViewWithTag("kanta.practice.close") != null),
         "Pitch practice pane did not mount its start and close controls");
@@ -2276,9 +2291,13 @@ public final class RuntimeChecks extends Instrumentation {
         check(false, "Stage Controls did not expose pad " + slot);
       }
     }
-    for (String control : new String[]{"mic", "monitor", "scoring", "stop-party"}) {
+    for (String control : new String[]{"mic", "monitor", "scoring"}) {
       check(panel.findViewWithTag(prefix + "control." + control) != null,
           "Stage Controls is missing the labeled " + control + " control");
+    }
+    for (String removed : new String[]{"queue", "browser-remote", "stop-party"}) {
+      check(panel.findViewWithTag(prefix + "control." + removed) == null,
+          "Stage Controls still contains the " + removed + " shortcut");
     }
     android.graphics.drawable.GradientDrawable background =
         (android.graphics.drawable.GradientDrawable) panel.getBackground();

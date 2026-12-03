@@ -41,11 +41,14 @@ public final class AppUpdateManager {
 
   /** Observable stages of the update flow. */
   public enum State {
-    IDLE, CHECKING, DOWNLOADING, VERIFYING, READY, CANCELLED, FAILED
+    IDLE, CHECKING, AVAILABLE, DOWNLOADING, VERIFYING, READY, CANCELLED, FAILED
   }
 
   /** Progress and stage notifications; each method may be called from any thread. */
   public interface Listener {
+    /** An eligible feed entry is available; the UI decides whether to download it. */
+    void onAvailable(UpdateManifest.AndroidBuild build);
+
     /** Stage transitions; {@code detail} is a short human-readable failure text on FAILED. */
     void onState(State state, String detail);
 
@@ -62,6 +65,7 @@ public final class AppUpdateManager {
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private final AtomicBoolean cancelled = new AtomicBoolean(false);
   private volatile boolean active;
+  private volatile UpdateManifest.AndroidBuild availableBuild;
 
   public AppUpdateManager(File stagingDir, long installedVersionCode, int platformApiLevel) {
     this.stagingDir = stagingDir;
@@ -72,14 +76,20 @@ public final class AppUpdateManager {
     }
   }
 
-  /** Starts a background check; the eligible result is delivered via {@code onReady}. */
+  /** Checks the feed and reports only a policy-eligible build; it never downloads the APK. */
   public void checkForUpdate(Listener listener) {
-    if (active) {
-      return;
-    }
+    if (active) return;
     active = true;
     cancelled.set(false);
     worker.execute(() -> runCheck(listener));
+  }
+
+  /** Downloads the build returned by the most recent successful check. */
+  public void downloadAvailableUpdate(Listener listener) {
+    if (active) return;
+    active = true;
+    cancelled.set(false);
+    worker.execute(() -> runDownload(listener));
   }
 
   /** Cancels an in-flight fetch; any retained partial file stays for resume. */
@@ -101,14 +111,19 @@ public final class AppUpdateManager {
       UpdateDecision.Reason reason =
           UpdateDecision.decide(build, installedVersionCode, platformApiLevel, stagedSha);
       if (reason == UpdateDecision.Reason.APPLY) {
-        deliver(build, stagedSha, listener);
+        availableBuild = build;
+        listener.onState(State.AVAILABLE, null);
+        listener.onAvailable(build);
       } else if (reason == UpdateDecision.Reason.DIGEST_MISMATCH) {
         deleteStaged(build.apkSha256());
+        availableBuild = null;
         listener.onState(State.FAILED, "staged update failed its SHA-256 check");
       } else if (reason == UpdateDecision.Reason.NOTHING_PUBLISHED
           || reason == UpdateDecision.Reason.OLDER_OR_SAME_VERSION_PUBLISHED) {
+        availableBuild = null;
         listener.onState(State.IDLE, reason.name());
       } else {
+        availableBuild = null;
         listener.onState(State.FAILED, reason.name());
       }
     } catch (Exception failure) {
@@ -121,6 +136,30 @@ public final class AppUpdateManager {
                 ? failure.getClass().getSimpleName()
                 : failure.getMessage());
       }
+    } finally {
+      active = false;
+    }
+  }
+
+  private void runDownload(Listener listener) {
+    try {
+      UpdateManifest.AndroidBuild build = availableBuild;
+      if (build == null) {
+        listener.onState(State.FAILED, "check for updates first");
+        return;
+      }
+      String stagedSha = stagedDigest(build.apkSha256());
+      if (UpdateDecision.decide(build, installedVersionCode, platformApiLevel, stagedSha)
+          != UpdateDecision.Reason.APPLY) {
+        availableBuild = null;
+        listener.onState(State.FAILED, "available update is no longer eligible");
+        return;
+      }
+      deliver(build, stagedSha, listener);
+    } catch (Exception failure) {
+      if (cancelled.get() || worker.isShutdown()) listener.onState(State.CANCELLED, null);
+      else listener.onState(State.FAILED, failure.getMessage() == null
+          ? failure.getClass().getSimpleName() : failure.getMessage());
     } finally {
       active = false;
     }
@@ -149,7 +188,9 @@ public final class AppUpdateManager {
       return;
     }
     listener.onReady(build, verified);
-  }private UpdateManifest fetchFeed() throws IOException, UpdateManifest.Malformed {
+  }
+
+  private UpdateManifest fetchFeed() throws IOException, UpdateManifest.Malformed {
     HttpURLConnection connection =
         (HttpURLConnection) new URL(UpdatePolicy.FEED_URL).openConnection();
     try {

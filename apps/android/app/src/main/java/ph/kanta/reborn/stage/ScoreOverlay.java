@@ -10,16 +10,16 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import ph.kanta.reborn.core.Song;
 import ph.kanta.reborn.core.score.ScoreResultTier;
 import ph.kanta.reborn.core.score.ScoreRevealPlan;
+import ph.kanta.reborn.R;
 import java.util.Locale;
 
 /**
  * Post-song score breakdown overlay.
  *
  * <p>Per the KANTA design system (ScoreOverlay behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
- * Shows overall score, tier, and breakdown (pitch, timing, bonus).
+ * Shows the presented score and measured pitch/coverage only when input is reportable.
  */
 public final class ScoreOverlay extends FrameLayout {
 
@@ -107,7 +107,10 @@ public final class ScoreOverlay extends FrameLayout {
     closeButton.setText(ph.kanta.reborn.R.string.label_dismiss);
     closeButton.setTextSize(13);
     closeButton.setTextColor(0xFFCCCCCC);
-    closeButton.setPadding(0, (int)(16 * context.getResources().getDisplayMetrics().density), 0, 0);
+    closeButton.setMinHeight((int) (48 * density));
+    closeButton.setPadding((int) (16 * density), (int) (12 * density),
+        (int) (16 * density), (int) (12 * density));
+    closeButton.setContentDescription(context.getString(R.string.score_result_dismiss));
     closeButton.setGravity(android.view.Gravity.CENTER);
     closeButton.setOnClickListener(v -> dismiss());
     container.addView(closeButton);
@@ -122,6 +125,9 @@ public final class ScoreOverlay extends FrameLayout {
    * @param celebrationMillis how long the celebration for this score runs
    */
   public void show(StagePresenter.ScoreResult result, long celebrationMillis, Runnable onDismiss) {
+    animate().cancel();
+    tierLabelView.animate().cancel();
+    cancelCounter();
     this.onDismiss = onDismiss;
     this.isVisible = true;
     cancelAutoDismiss();
@@ -131,51 +137,76 @@ public final class ScoreOverlay extends FrameLayout {
     autoDismissHandler.postDelayed(autoDismiss, minVisible + AUTO_DISMISS_BUFFER_MS);
 
     final int target = result.overallScore;
-    final int floor = ScoreResultTier.FLOOR;
     final int tierColor = getTierColor(result.tier);
-    tierLabelView.setText(result.tier.label());
-    tierLabelView.setTextColor(tierColor);
-
-    // Build breakdown rows. Pitch and timing stay the raw measurement, so the floor placed on
-    // the headline number never inflates what the microphone actually heard.
+    // ScoreSink maps matchedSlots into bonusScore and coverage (0..100) * 100
+    // into timingScore. These are NOT bonus/timing scores. The source's reportability
+    // requires >=20 matched slots and >=10% coverage; use exactly those mapped units.
+    // The presenter does not carry the original reportable flag, so this cannot replace
+    // source-side eligibility or prevent its already-triggered sound effects.
+    boolean reportable = result.bonusScore >= 20 && result.timingScore >= 10 * 100;
+    tierLabelView.setText(reportable ? result.tier.label() : getContext().getString(R.string.score_result_unavailable));
+    tierLabelView.setTextColor(reportable ? tierColor : 0xFFFFFFFF);
     breakdownContainer.removeAllViews();
-    addBreakdownRow("Pitch", result.pitchScore, tierColor);
-    addBreakdownRow("Timing", result.timingScore, tierColor);
-    addBreakdownRow("Bonus", result.bonusScore, 0xFFFFB03A);
+    if (reportable) {
+      addBreakdownRow(getContext().getString(R.string.score_result_pitch_accuracy),
+          Math.round(result.pitchScore / 100f), tierColor, "%");
+      addBreakdownRow(getContext().getString(R.string.score_result_melody_coverage),
+          Math.round(result.timingScore / 100f), tierColor, "%");
+      TextView explanation = new TextView(getContext());
+      explanation.setText(R.string.score_result_estimate_note);
+      explanation.setTextColor(0xFFE8E8E8);
+      explanation.setTextSize(14);
+      breakdownContainer.addView(explanation);
+    } else {
+      TextView explanation = new TextView(getContext());
+      explanation.setText(R.string.score_result_unavailable_note);
+      explanation.setTextColor(0xFFE8E8E8);
+      explanation.setTextSize(14);
+      breakdownContainer.addView(explanation);
+    }
+    scoreValueView.setVisibility(reportable ? VISIBLE : GONE);
 
     // Animate in
-    setAlpha(0f);
-    setScaleX(0.95f);
-    setScaleY(0.95f);
+    setAlpha(reducedMotion ? 1f : 0f);
+    setScaleX(reducedMotion ? 1f : 0.95f);
+    setScaleY(reducedMotion ? 1f : 0.95f);
     setVisibility(VISIBLE);
+    animate().cancel();
     animate()
         .alpha(1f)
         .scaleX(1f)
         .scaleY(1f)
-        .setDuration(ANIM_DURATION_MS)
+        .setDuration(reducedMotion ? 0 : ANIM_DURATION_MS)
         .setListener(null)
         .start();
 
     cancelCounter();
+    if (!reportable) {
+      scoreValueView.setText("");
+      tierLabelView.setAlpha(1f);
+      return;
+    }
     if (reducedMotion) {
       // Honour "Reduce Motion": show the finished state without the count-up.
       scoreValueView.setText(String.format(Locale.getDefault(), "%d", target));
       tierLabelView.setAlpha(1f);
       return;
     }
-    scoreValueView.setText(String.format(Locale.getDefault(), "%d", floor));
+    scoreValueView.setText(String.format(Locale.getDefault(), "%d", ScoreResultTier.FLOOR));
     tierLabelView.setAlpha(0f);
     counter = ValueAnimator.ofFloat(0f, 1f);
     counter.setDuration(ScoreRevealPlan.COUNT_UP_MILLIS);
-    counter.addUpdateListener(
-        animation -> {
-          int value = ScoreRevealPlan.value(floor, target, (float) animation.getAnimatedValue());
-          scoreValueView.setText(String.format(Locale.getDefault(), "%d", value));
-        });
+    counter.addUpdateListener(animation -> {
+      if (counter != animation || !isVisible) return;
+      float fraction = (float) animation.getAnimatedValue();
+      int value = ScoreRevealPlan.value(ScoreResultTier.FLOOR, target, fraction);
+      scoreValueView.setText(String.format(Locale.getDefault(), "%d", value));
+    });
     counter.addListener(
         new AnimatorListenerAdapter() {
           @Override
           public void onAnimationEnd(Animator animation) {
+            if (counter != animation || !isVisible) return;
             counter = null;
             scoreValueView.setText(String.format(Locale.getDefault(), "%d", target));
             tierLabelView
@@ -217,7 +248,7 @@ public final class ScoreOverlay extends FrameLayout {
     return scale == 0f;
   }
 
-  private void addBreakdownRow(String label, int value, int color) {
+  private void addBreakdownRow(String label, int value, int color, String unit) {
     Context ctx = getContext();
     float density = ctx.getResources().getDisplayMetrics().density;
 
@@ -235,7 +266,7 @@ public final class ScoreOverlay extends FrameLayout {
         0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
     TextView valueView = new TextView(ctx);
-    valueView.setText(String.format(Locale.getDefault(), "%d", value));
+    valueView.setText(String.format(Locale.getDefault(), "%d%s", value, unit));
     valueView.setTextSize(16);
     valueView.setTextColor(color);
     valueView.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -268,6 +299,13 @@ public final class ScoreOverlay extends FrameLayout {
     isVisible = false;
     cancelAutoDismiss();
     cancelCounter();
+    tierLabelView.animate().cancel();
+    animate().cancel();
+    if (reducedMotion) {
+      setVisibility(GONE);
+      if (onDismiss != null) onDismiss.run();
+      return;
+    }
 
     animate()
         .alpha(0f)

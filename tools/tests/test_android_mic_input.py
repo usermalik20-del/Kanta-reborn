@@ -21,7 +21,7 @@ class MicrophoneInputTests(unittest.TestCase):
             result = subprocess.run(['java', '-cp', output,
                                      'ph.kanta.reborn.core.MicrophoneInputRegressionTests'],
                                     check=True, capture_output=True, text=True)
-            self.assertIn('30 checks passed', result.stdout)
+            self.assertIn('31 checks passed', result.stdout)
 
     def test_capture_verifies_before_consumers_and_gate_stays_monitor_only(self):
         source = (JAVA / 'MicrophoneInput.java').read_text()

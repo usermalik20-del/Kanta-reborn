@@ -20,14 +20,10 @@ import ph.kanta.reborn.settings.SettingsStore;
  */
 public class PitchGameOverlay extends FrameLayout {
 
-    private static final int OVERLAY_WIDTH = 800;
-    private static final int OVERLAY_HEIGHT = 400;
-
     private PitchMeterView pitchMeterView;
     private TextView scoreTextView;
     private TextView streakTextView;
     private TextView statusTextView;
-    private View closeButton;
 
     private KaraokeGameManager gameManager;
     private AudioService audioService;
@@ -61,61 +57,38 @@ public class PitchGameOverlay extends FrameLayout {
     }
 
     private void init(Context context) {
-        setBackgroundColor(Color.parseColor("#CC000000"));
-        setPadding(32, 32, 32, 32);
+        float density = getResources().getDisplayMetrics().density;
+        int inset = (int) (8 * density + .5f);
+        setBackgroundColor(Color.parseColor("#D6101B2D"));
+        setPadding(inset, inset / 2, inset, inset / 2);
 
-        // Create pitch meter view
+        android.widget.LinearLayout content = new android.widget.LinearLayout(context);
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        addView(content, new FrameLayout.LayoutParams(-1, -1));
         pitchMeterView = new PitchMeterView(context);
-        FrameLayout.LayoutParams meterParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, 200);
-        meterParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        meterParams.topMargin = 20;
-        addView(pitchMeterView, meterParams);
+        content.addView(pitchMeterView, new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
 
-        // Score display
+        android.widget.LinearLayout readouts = new android.widget.LinearLayout(context);
+        readouts.setGravity(Gravity.CENTER_VERTICAL);
+        content.addView(readouts, new android.widget.LinearLayout.LayoutParams(-1, -2));
         scoreTextView = new TextView(context);
         scoreTextView.setText(ph.kanta.reborn.R.string.label_score_0);
         scoreTextView.setTextColor(Color.WHITE);
-        scoreTextView.setTextSize(24);
-        scoreTextView.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams scoreParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        scoreParams.gravity = Gravity.TOP | Gravity.START;
-        scoreParams.topMargin = 240;
-        scoreParams.setMarginStart(20);
-        addView(scoreTextView, scoreParams);
-
-        // Streak display
+        scoreTextView.setTextSize(13);
+        readouts.addView(scoreTextView);
         streakTextView = new TextView(context);
         streakTextView.setText(ph.kanta.reborn.R.string.label_streak_0);
         streakTextView.setTextColor(Color.parseColor("#FFD600"));
-        streakTextView.setTextSize(20);
-        streakTextView.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams streakParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        streakParams.gravity = Gravity.TOP | Gravity.END;
-        streakParams.topMargin = 240;
-        streakParams.setMarginEnd(20);
-        addView(streakTextView, streakParams);
-
-        // Status text
+        streakTextView.setTextSize(13);
+        streakTextView.setPadding(inset, 0, 0, 0);
+        readouts.addView(streakTextView);
         statusTextView = new TextView(context);
         statusTextView.setText(ph.kanta.reborn.R.string.label_tap_to_start_pitch_practice);
-        statusTextView.setTextColor(Color.parseColor("#BBBBBB"));
-        statusTextView.setTextSize(16);
-        statusTextView.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        statusParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        statusParams.bottomMargin = 20;
-        addView(statusTextView, statusParams);
-
-        // Close button area (tap outside to dismiss)
-        closeButton = new View(context);
-        FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-        closeButton.setOnClickListener(v -> dismiss());
-        addView(closeButton, closeParams);
+        statusTextView.setTextColor(Color.WHITE);
+        statusTextView.setTextSize(13);
+        statusTextView.setMaxLines(2);
+        statusTextView.setGravity(Gravity.CENTER_VERTICAL);
+        content.addView(statusTextView, new android.widget.LinearLayout.LayoutParams(-1, -2));
 
         setTag("kanta.stage.pitch-game");
         setVisibility(GONE);
@@ -240,6 +213,9 @@ public class PitchGameOverlay extends FrameLayout {
         isVisible = true;
         setVisibility(VISIBLE);
         statusTextView.setText(ph.kanta.reborn.R.string.label_listening_sing_the_target_note);
+        // Make the compact Stage lane useful before the first detector sample:
+        // the meter remains visible and explicitly reports that it is waiting.
+        pitchMeterView.setContentDescription("Pitch practice meter. Listening for your voice.");
 
         if (listener != null) listener.onGameStarted();
     }

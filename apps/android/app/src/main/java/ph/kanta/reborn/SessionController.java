@@ -64,6 +64,14 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   private boolean savingSet = false;
   private LibraryRepository repository;
   private LibraryRepository.ImportProgressListener importProgressListener;
+  private String importProgressOrigin;
+  private long importProgressTotal;
+  private long importProgressCopied;
+  private String importProgressStatus;
+  private boolean importProgressActive;
+  private boolean importProgressCancelling;
+  private boolean importProgressSuccess;
+  private String importProgressResult;
   private volatile boolean legacyManualKeyOffer;
   private final LibraryRepository.ImportProgressListener importProgressDispatcher =
       new LibraryRepository.ImportProgressListener() {
@@ -71,8 +79,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
         public void onProgress(long total, long copied, String status) {
           main.post(
               () -> {
-                LibraryRepository.ImportProgressListener current = importProgressListener;
-                if (current != null) current.onProgress(total, copied, status);
+                recordImportProgress(total, copied, status);
               });
         }
 
@@ -3314,17 +3321,56 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     if (repository != null)
       repository.setImportProgressListener(
           listener == null ? null : importProgressDispatcher);
+    if (listener != null && importProgressOrigin != null) {
+      if (importProgressActive) {
+        listener.onProgress(importProgressTotal, importProgressCopied, importProgressStatus);
+      } else {
+        listener.onComplete(importProgressSuccess, importProgressResult);
+      }
+    }
+  }
+
+  void beginImportProgress(String origin) {
+    importProgressOrigin = origin;
+    importProgressTotal = 0;
+    importProgressCopied = 0;
+    importProgressStatus = "Preparing import…";
+    importProgressActive = true;
+    importProgressCancelling = false;
+    importProgressSuccess = false;
+    importProgressResult = null;
+  }
+
+  String importProgressOrigin() { return importProgressOrigin; }
+  boolean importProgressActive() { return importProgressActive; }
+  boolean importProgressCancelling() { return importProgressCancelling; }
+  long importProgressTotal() { return importProgressTotal; }
+  long importProgressCopied() { return importProgressCopied; }
+  String importProgressStatus() { return importProgressStatus; }
+  boolean importProgressSuccess() { return importProgressSuccess; }
+  String importProgressResult() { return importProgressResult; }
+
+  private void recordImportProgress(long total, long copied, String status) {
+    importProgressTotal = Math.max(0, total);
+    importProgressCopied = Math.max(0, copied);
+    if (status != null && !status.isEmpty()) importProgressStatus = status;
+    LibraryRepository.ImportProgressListener listener = importProgressListener;
+    if (listener != null) listener.onProgress(importProgressTotal, importProgressCopied, importProgressStatus);
   }
 
   private void completeImportProgress(boolean success, String message) {
+    importProgressActive = false;
+    importProgressCancelling = false;
+    importProgressSuccess = success;
+    importProgressResult = message;
     LibraryRepository.ImportProgressListener listener = importProgressListener;
-    importProgressListener = null;
-    if (repository != null) repository.setImportProgressListener(null);
     if (listener != null) listener.onComplete(success, message);
   }
 
   void cancelImports() {
+    importProgressCancelling = true;
     importCancelled.set(true);
+    recordImportProgress(importProgressTotal, importProgressCopied, "Cancelling import…");
   }
 
   void importFolder(Uri tree) {

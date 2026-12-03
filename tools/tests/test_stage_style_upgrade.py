@@ -168,8 +168,9 @@ class LyricsStyleContractTests(unittest.TestCase):
 class InterludeStyleContractTests(unittest.TestCase):
     def test_live_message_and_presets(self):
         activity = src('MainActivity.java')
-        controls = activity.split('private void addInterludeVisualControls(', 1)[1].split(
-            '\n  }', 1)[0]
+        controls = activity.split(
+            'private void addInterludeVisualControls(LinearLayout root, String selectedPanel)', 1
+        )[1].split('\n  private String interludeSizeLabel', 1)[0]
         for marker in (
             'addTextChangedListener',
             'session.setInterludeText(edited.toString())',
@@ -199,8 +200,9 @@ class InterludeStyleContractTests(unittest.TestCase):
 
     def test_animation_and_image_controls(self):
         activity = src('MainActivity.java')
-        controls = activity.split('private void addInterludeVisualControls(', 1)[1].split(
-            '\n  }', 1)[0]
+        controls = activity.split(
+            'private void addInterludeVisualControls(LinearLayout root, String selectedPanel)', 1
+        )[1].split('\n  private String interludeSizeLabel', 1)[0]
         for marker in (
             'kanta.interlude.color',
             'kanta.interlude.animation',

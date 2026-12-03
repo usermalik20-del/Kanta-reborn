@@ -293,7 +293,7 @@ final class MicrophoneInput {
         if (routeState == ph.kanta.reborn.core.InputRouteGuard.State.REJECTED) {
           run.capturing = false;
           run.reading = null;
-          fail(run, "Microphone route changed or could not be verified. Choose the input again.");
+          fail(run, "Microphone route was lost for too long. Reconnect the microphone or choose Automatic, then try again.");
           return;
         }
         if (routeState == ph.kanta.reborn.core.InputRouteGuard.State.WAITING) {
@@ -311,7 +311,8 @@ final class MicrophoneInput {
           lastConfig = now;
         }
         if (count == 0) {
-          if (now - lastData > 5000) throw new IllegalStateException();
+          if (now - lastData > 5000)
+            throw new IllegalStateException("No microphone samples arrived for five seconds");
           SystemClock.sleep(4);
           continue;
         }

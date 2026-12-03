@@ -94,7 +94,8 @@ public final class MicrophoneInputRegressionTests {
     check(route.observe(7, 1601) == InputRouteGuard.State.REJECTED, "late success rejected after deadline");
     route = new InputRouteGuard(0, 0);
     check(route.observe(9, 1) == InputRouteGuard.State.VERIFIED, "automatic input also verifies actual route");
-    check(route.observe(0, 2) == InputRouteGuard.State.REJECTED, "null live route stops automatic input");
+    check(route.observe(0, 2) == InputRouteGuard.State.VERIFIED, "brief null route is recoverable");
+    check(route.observe(0, 3203) == InputRouteGuard.State.REJECTED, "prolonged null route stops automatic input");
     return checks;
   }
   public static void main(String[] args) {

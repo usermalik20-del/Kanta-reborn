@@ -140,6 +140,12 @@ public class PitchMeterView extends View {
         float dt = (now - lastAnimationTime) / 1000f;
         lastAnimationTime = now;
         animatedAccuracy += (accuracy - animatedAccuracy) * Math.min(dt * 8f, 1f);
+        // updatePitch() supplies real samples, while this frame loop animates the
+        // indicator smoothly toward the latest accuracy instead of stopping after
+        // the first invalidation.
+        if (Math.abs(accuracy - animatedAccuracy) > 0.002f) {
+            postInvalidateOnAnimation();
+        }
 
         // Draw background
         canvas.drawRect(0, 0, width, height, backgroundPaint);
@@ -239,8 +245,14 @@ public class PitchMeterView extends View {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int width = MeasureSpec.getSize(widthMeasureSpec);
-        int height = MeasureSpec.getSize(heightMeasureSpec);
-        setMeasuredDimension(Math.max(width, METER_WIDTH), Math.max(height, METER_HEIGHT));
+        int widthMode = MeasureSpec.getMode(widthMeasureSpec);
+        int heightMode = MeasureSpec.getMode(heightMeasureSpec);
+        int widthSize = MeasureSpec.getSize(widthMeasureSpec);
+        int heightSize = MeasureSpec.getSize(heightMeasureSpec);
+        int width = widthMode == MeasureSpec.UNSPECIFIED ? METER_WIDTH : widthSize;
+        int height = heightMode == MeasureSpec.UNSPECIFIED ? METER_HEIGHT : heightSize;
+        if (widthMode == MeasureSpec.AT_MOST) width = Math.min(METER_WIDTH, widthSize);
+        if (heightMode == MeasureSpec.AT_MOST) height = Math.min(METER_HEIGHT, heightSize);
+        setMeasuredDimension(Math.max(1, width), Math.max(1, height));
     }
 }

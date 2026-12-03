@@ -1,3 +1,7 @@
+## 2026-12-03 — Performance Stage and inline operation ownership
+
+Android presentation now mounts one measured practice lane inside the persistent Stage, below the lyric presenter and outside the lyric surface itself. MainActivity remains composition-only: SessionController owns playback, microphone capture, scoring and import operations; PitchGameOverlay/LearningAssistantOverlay render existing detector state; ImportProgressPanel renders a source-keyed snapshot and sends cancellation back to SessionController. A source operation retains its terminal outcome when the user navigates back to Imports. No second queue, capture owner, fake score or modal import owner was added. Runtime geometry, stale-panel removal, scoring-state presentation and source progress contracts were added; device audio and visual acceptance remain required.
+
 ## Android preview website content
 
 Android website descriptions follow public app entry points and distinguish local copies, linked files, private PDF generation, encrypted song lists and opt-in network calls.

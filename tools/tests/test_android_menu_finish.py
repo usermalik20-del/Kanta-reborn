@@ -75,7 +75,7 @@ class MenuFinishTest(unittest.TestCase):
         self.assertNotIn('session.triggerPad(', intermission)
         controls = activity.split('private StageControlsPanel makeStageControls(', 1)[1].split('private Button addStageControl(', 1)[0]
         self.assertIn('partyPadTrigger(slot, result.tagPrefix + ".pad.")', controls)
-        self.assertIn('session::stopParty', controls)
+        self.assertNotIn('session::stopParty', controls)
         self.assertIn('case "party-pads":\n        openPage(MENU_PARTY_PADS);', activity)
         pads = activity.split('private void partyPadsPage()', 1)[1].split('private void refreshPartyPadControls()', 1)[0]
         for call in ('session.triggerPad(slot)', 'session.assignPad(slot, song)', 'session.resetPad(slot)',
