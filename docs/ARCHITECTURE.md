@@ -1,3 +1,7 @@
+## 2026-12-03 — Import callback ownership
+
+Terminal import snapshots and Activity callbacks have separate lifetimes. `SessionController.completeImportProgress` retains the source/result snapshot but detaches its Activity listener and the repository dispatcher before notifying the captured callback. This restores cleanup removed by the inline-progress change and prevents duplicate terminal notifications to the same listener. Navigation can still replay the stored outcome to a newly attached listener; Stage ownership is unchanged.
+
 ## 2026-12-03 — Interlude panel grid, universal button outlines and fullscreen cleanup
 
 The Interlude Editor panel selector below the Mini Stage now uses two fixed rows instead of horizontal scrolling. Shared primary/secondary/menu buttons use the Imports-style blue divider outline, with the existing pressed-state emphasis retained. Fullscreen no longer mounts the redundant “Reserve a song to begin” standby TextView; the fullscreen presence overlay and normal Stage standby behavior remain intact. Local contracts, Android compilation, core regression and lint pass; emulator and physical-device visual acceptance remain pending.

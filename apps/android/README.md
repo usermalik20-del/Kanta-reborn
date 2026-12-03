@@ -1,3 +1,7 @@
+## 2026-12-03 — Import completion listener cleanup
+
+Run `47122528731` at `29b5e7b` passed the Stage checks and failed `RuntimeChecks.java:867`: “Completed import retained its Activity-scoped progress listener”. The inline snapshot change had removed terminal listener cleanup. `completeImportProgress` now clears the controller listener and repository dispatcher before invoking the captured callback, retaining the source/result snapshot for navigation. Stage geometry and runtime assertions are unchanged. The executable host regression fails on the old methods with the same assertion; 433 Python tests, Android main/test compilation, 73,365 core checks and zero-debt debug lint pass locally. Exact-head emulator acceptance remains a separate CI gate.
+
 ## 2026-12-03 — Interlude panel grid, universal button outlines and fullscreen cleanup
 
 The Interlude Editor panel selector below the Mini Stage now uses two fixed rows instead of horizontal scrolling. Shared primary/secondary/menu buttons use the Imports-style blue divider outline, with the existing pressed-state emphasis retained. Fullscreen no longer mounts the redundant “Reserve a song to begin” standby TextView; the fullscreen presence overlay and normal Stage standby behavior remain intact. Local contracts, Android compilation, core regression and lint pass; emulator and physical-device visual acceptance remain pending.

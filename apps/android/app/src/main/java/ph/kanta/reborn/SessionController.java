@@ -3435,6 +3435,8 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     importProgressSuccess = success;
     importProgressResult = message;
     LibraryRepository.ImportProgressListener listener = importProgressListener;
+    importProgressListener = null;
+    if (repository != null) repository.setImportProgressListener(null);
     if (listener != null) listener.onComplete(success, message);
   }
 

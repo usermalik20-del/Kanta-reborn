@@ -12,7 +12,7 @@ Android now exposes the five built-in score bands in Voice & Scoring → Scoring
 
 ## 2026-12-03 — Android performance Stage and inline import feedback
 
-The Android preview now keeps Pitch Practice and Voice Coach in a measured lane below the live lyrics, removes Reserve list, Browser remote and Stop party audio from the general Stage Controls tray while retaining their dedicated destinations, and separates Voice & Scoring into focused Input, monitoring, effects, scoring and advanced sections. Import progress is attached to the originating Imports option with real determinate/indeterminate state and cancellation rather than an app-owned modal progress dialog. These changes are a source/build-validated candidate; physical-device visual and audio acceptance remain separate.
+The Android preview now keeps Pitch Practice and Voice Coach in a measured lane below the live lyrics, removes Reserve list, Browser remote and Stop party audio from the general Stage Controls tray while retaining their dedicated destinations, and separates Voice & Scoring into focused Input, monitoring, effects, scoring and advanced sections. Import progress is attached to the originating Imports option with real determinate/indeterminate state and cancellation rather than an app-owned modal progress dialog. Finished imports release their progress listener while keeping the result available when you return to Imports. These changes are a source/build-validated candidate; physical-device visual and audio acceptance remain separate.
 
 ## 2026-11-30 — KANTA 989 SoundFont engine pin
 

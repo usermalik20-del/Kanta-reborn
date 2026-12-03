@@ -1,3 +1,7 @@
+## 2026-12-03 — Import listener lifecycle regression
+
+Run `47122528731` failed `RuntimeChecks.java:867` on retained import listeners, not Stage geometry. `test_android_import_listener_lifecycle.py` compiles and executes the actual controller progress methods with a minimal repository double: success/failure detach before notification, repeated completion does not notify the retired listener, snapshots replay on navigation, and the next import detaches too. Before repair it failed with the same “Completed import retained its Activity-scoped progress listener” assertion. Existing emulator success and folder-failure cleanup assertions remain unchanged. Local gates: 433 Python tests; wrapper main/test Java compilation; 73,365 core checks; debug lint with zero findings. Host execution does not replace exact-head emulator or physical-device acceptance.
+
 ## 2026-12-03 — Interlude panel grid, universal button outlines and fullscreen cleanup
 
 The Interlude Editor panel selector below the Mini Stage now uses two fixed rows instead of horizontal scrolling. Shared primary/secondary/menu buttons use the Imports-style blue divider outline, with the existing pressed-state emphasis retained. Fullscreen no longer mounts the redundant “Reserve a song to begin” standby TextView; the fullscreen presence overlay and normal Stage standby behavior remain intact. Local contracts, Android compilation, core regression and lint pass; emulator and physical-device visual acceptance remain pending.

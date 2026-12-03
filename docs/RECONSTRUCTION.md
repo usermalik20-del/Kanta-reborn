@@ -1,3 +1,7 @@
+## 2026-12-03 — Import cleanup CI repair
+
+The exact `29b5e7b` Android run `47122528731` reached import completion and failed the retained-listener assertion at `RuntimeChecks.java:867`. Restored the two cleanup statements removed from `SessionController.completeImportProgress` by the inline snapshot change, without discarding its retained result. An executable host regression reproduces the old failure and covers failure completion, repeat notification, snapshot replay and a subsequent import. All 433 Python tests and required local Android compilation/core/lint gates pass. No Stage assertions, layout, signing or publishing configuration changed; hosted emulator acceptance is separately required.
+
 ## 2026-12-03 — Interlude panel grid, universal button outlines and fullscreen cleanup
 
 The Interlude Editor panel selector below the Mini Stage now uses two fixed rows instead of horizontal scrolling. Shared primary/secondary/menu buttons use the Imports-style blue divider outline, with the existing pressed-state emphasis retained. Fullscreen no longer mounts the redundant “Reserve a song to begin” standby TextView; the fullscreen presence overlay and normal Stage standby behavior remain intact. Local contracts, Android compilation, core regression and lint pass; emulator and physical-device visual acceptance remain pending.
