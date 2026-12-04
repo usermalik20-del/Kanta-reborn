@@ -48,7 +48,9 @@ class AndroidBackNavigationTests(unittest.TestCase):
                          'Menu dock did not resume Settings',
                          'Stage & Visual did not return to Menu',
                          'Predictive back did not dismiss the lower utility panel and restore Stage',
-                         'Stage logo still opens the removed deck'):
+                         'Stage logo is not the clickable stage-browser launcher',
+                         'Stage logo did not open the embedded stage browser',
+                         'Stage browser did not close from the logo toggle'):
             self.assertIn(expected, runtime)
 
 

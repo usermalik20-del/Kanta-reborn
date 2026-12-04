@@ -12,8 +12,10 @@ Two features and one removal:
    (button, backgrounding, rotation) detaches then destroys the WebView and never auto-resumes
    a song. Security: `http`/`https` only, no file/content access, `MIXED_CONTENT_NEVER_ALLOW`,
    no JavaScript bridge, web-contents debugging off. The ad filter is a bounded host blocklist
-   (exact or dot-suffix) — it does not guarantee ad-free playback. Owner doc:
-   [docs/BROWSER_OVERLAY.md](docs/BROWSER_OVERLAY.md).
+   (exact or dot-suffix) — it does not guarantee ad-free playback. `RuntimeChecks` adds CI
+   emulator runtime acceptance: the logo opens the embedded `kanta.stage.browser` view
+   (session goes browser-active) and toggles it closed again (view detached, flag cleared).
+   Owner doc: [docs/BROWSER_OVERLAY.md](docs/BROWSER_OVERLAY.md).
 
 2. **Stage control state indicators** — every stateful Stage Control (Microphone, Monitor,
    Scoring, Pitch Guide, Voice Coach) now shows its real state with a red/green status dot and

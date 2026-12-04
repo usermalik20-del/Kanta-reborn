@@ -2398,9 +2398,12 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
 - **Stage browser**: `tools/tests/test_android_stage_browser.py` pins the ownership fences
   (transport/reservation/BGM/remote), the close-before-destroy ordering, the never-resume
   behaviour and the WebView security boundary, and executes the production `BrowserFilter`
-  via a Java test (URL policy + exact/dot-suffix host matching, negation-proven). No
-  emulator/device acceptance exists for the browser yet — this is host-contract evidence
-  only. `tools/tests/test_android_stage_control_state.py` executes `setStageControlState`
+  via a Java test (URL policy + exact/dot-suffix host matching, negation-proven).
+  `RuntimeChecks` now adds CI **emulator runtime acceptance** for the browser: it asserts the
+  Kanta logo is the clickable launcher, opens the embedded `kanta.stage.browser` view
+  (session goes `stageBrowserActive`), and toggles it closed again (view detached, flag
+  cleared). Physical-device acceptance on a phone remains untested.
+  `tools/tests/test_android_stage_control_state.py` executes `setStageControlState`
   and `refreshStageControls` against host UI doubles: red/green status dot, selected-state
   glow background, practice state from the real overlay getters, and no visible On/Off
   caption (state kept in the content description).

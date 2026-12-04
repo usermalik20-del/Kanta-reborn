@@ -60,5 +60,9 @@ guarantee ad-free YouTube. It is a lightweight filter, not a full ad-blocking en
 ## Validation status
 
 Host contracts (`tools/tests/test_android_stage_browser.py`) pin the ownership fences, the close
-ordering and the URL/filter policy, and execute `BrowserFilter` against a Java test. There is **no
-emulator/runtime acceptance** for the browser yet, and it has not been verified on a physical device.
+ordering and the URL/filter policy, and execute `BrowserFilter` against a Java test.
+`RuntimeChecks` adds CI **emulator runtime acceptance**: it asserts the Kanta logo is the
+clickable launcher, opens the embedded `kanta.stage.browser` view (session goes
+`stageBrowserActive`), and toggles it closed again (view detached, flag cleared).
+Physical-device acceptance on a phone is still untested, and the web page itself is not
+automated — only the mount/ownership/close behaviour is.

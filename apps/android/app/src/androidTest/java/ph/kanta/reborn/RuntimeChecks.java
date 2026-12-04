@@ -411,10 +411,26 @@ public final class RuntimeChecks extends Instrumentation {
             || !insets.isVisible(android.view.WindowInsets.Type.ime());
       }, "Home inline keyboard unexpectedly opened the system IME");
       capture("home_dashboard.png");
+      // The Kanta logo is the stage-browser launcher: it is clickable, opens the embedded
+      // WebView in the stage area, and toggles it closed again. (It is no longer an inert
+      // view left over from the removed deck.)
+      check(state(() -> {
+        View logo = activity.getWindow().getDecorView().findViewWithTag("kanta.header.logo");
+        return logo != null && logo.isClickable();
+      }), "Stage logo is not the clickable stage-browser launcher");
+      runOnMainSync(() -> activity.getWindow().getDecorView()
+          .findViewWithTag("kanta.header.logo").performClick());
+      await(() -> session.isStageBrowserActive()
+          && activity.getWindow().getDecorView().findViewWithTag("kanta.stage.browser") != null,
+          "Stage logo did not open the embedded stage browser");
+      capture("stage_browser.png");
       runOnMainSync(() -> {
         View logo = activity.getWindow().getDecorView().findViewWithTag("kanta.header.logo");
-        check(logo != null && !logo.isClickable(), "Stage logo still opens the removed deck");
+        if (logo != null) logo.performClick();
       });
+      await(() -> !session.isStageBrowserActive()
+          && activity.getWindow().getDecorView().findViewWithTag("kanta.stage.browser") == null,
+          "Stage browser did not close from the logo toggle");
       runOnMainSync(() -> {
         View decor = activity.getWindow().getDecorView();
         decor.findViewWithTag("kanta.nav.More").performClick();

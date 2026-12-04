@@ -38,6 +38,8 @@ public final class StageBrowser extends FrameLayout {
 
     public StageBrowser(Context context) {
         super(context);
+        // Stable tag so runtime checks and future callers can find the mounted browser.
+        setTag("kanta.stage.browser");
 
 
         LinearLayout root = new LinearLayout(context);
