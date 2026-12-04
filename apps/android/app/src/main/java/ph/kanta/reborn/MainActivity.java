@@ -9,6 +9,8 @@ import android.content.*;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.*;
@@ -98,6 +100,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private Button playButton, nextButton;
   private final Map<String, Button> navigationButtons = new HashMap<>();
   private Dialog fullscreen, companionDialog, browserRemoteDialog;
+  private ph.kanta.reborn.ui.StageBrowser browserOverlay;
   private TextView fullscreenTime;
   private TextView stagePlaybackTime, stageAdjustments, fullscreenAdjustments;
   private Button fullscreenPlayButton, fullscreenNextButton, fullscreenRestartButton;
@@ -335,6 +338,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   @Override
   protected void onStop() {
+    closeBrowser();
     // Some platforms deliver onStop for a Picture-in-Picture transition. The PiP
     // window must keep playing and stay lit, so the shutdown path is skipped while
     // the PiP surface is active; onStart restores everything on the way back.
@@ -379,7 +383,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   public void onUserLeaveHint() {
     // Leaving the app while a song is in progress must not stop the stage:
     // enter Picture-in-Picture so playback continues.
-    if (stagePane != null && session.current != null
+    if (!isBrowserActive() && stagePane != null && session.current != null
         && (session.isPlaying() || session.position() > 0)) {
       // The fullscreen Stage is a separate dialog window and would stay pinned
       // over the PiP surface; fall back to the embedded Stage before leaving.
@@ -391,7 +395,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private void enterStagePip() {
-    if (isInPictureInPictureMode() || stagePane == null) return;
+    if (isBrowserActive() || isInPictureInPictureMode() || stagePane == null) return;
     int[] location = new int[2];
     stagePane.getLocationInWindow(location);
     android.graphics.Rect source = new android.graphics.Rect(
@@ -472,6 +476,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   @Override
   protected void onDestroy() {
+    closeBrowser();
     stopPractice();
     settingsBackup.close();
     pdfSongbooks.close();
@@ -486,6 +491,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   @Override
   public void onConfigurationChanged(android.content.res.Configuration newConfig) {
     super.onConfigurationChanged(newConfig);
+    closeBrowser();
     int newOrient = newConfig.orientation;
     boolean cameraWasOnPrimaryStage =
         camera != null && stagePresenter != null && camera.ownsSurface(stagePresenter);
@@ -642,7 +648,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private void playWithCountdown() {
-    session.toggle();
+    if (!isBrowserActive()) session.toggle();
   }
 
   private Runnable showCountdown(int seconds, Runnable complete) {
@@ -869,6 +875,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     mark.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
     mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     menuBrand = mark;
+    mark.setOnClickListener(v -> toggleBrowser());
     header.addView(mark, new LinearLayout.LayoutParams(dp(40), dp(40)));
     LinearLayout brandBlock = column();
     brandBlock.setPadding(dp(10), 0, 0, 0);
@@ -1068,6 +1075,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     mark.setPadding(dp(8), dp(8), dp(8), dp(8));
     stageBrand = mark;
+    mark.setOnClickListener(v -> toggleBrowser());
     LinearLayout stageIdentity = column();
     stageIdentity.setGravity(Gravity.CENTER_HORIZONTAL);
     stageIdentity.addView(mark, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -1103,7 +1111,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     barParams.setMargins(dp(2), 0, dp(8), 0);
     stageTimerPill.addView(stageTimerBar, barParams);
     Button startNow = KantaTheme.secondaryButton(this, getString(R.string.stage_timer_start_now),
-        v -> session.startNextNow());
+        v -> { if (!isBrowserActive()) session.startNextNow(); });
     startNow.setTag("kanta.stage.timer.start");
     startNow.setAllCaps(false);
     startNow.setTextSize(12);
@@ -1215,7 +1223,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private final class StageControlsPanel extends ScrollView {
     final List<Button> pads = new ArrayList<>();
     final String tagPrefix;
-    Button anchor, microphone, monitor, scoring;
+    Button anchor, microphone, monitor, scoring, pitchPractice, voiceCoach;
     int maxHeight = Integer.MAX_VALUE;
 
     StageControlsPanel(boolean full) {
@@ -1288,9 +1296,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (!full) {
       LinearLayout practiceActions = row();
       panel.addView(practiceActions);
-      addStageControl(practiceActions, result, "pitch-practice", R.string.stage_pitch_practice,
+      result.pitchPractice = addStageControl(practiceActions, result, "pitch-practice", R.string.stage_pitch_practice,
           R.drawable.kanta_submenu_score, () -> presentAccessory(KantaWorkspace.ACCESSORY_PITCH_GAME));
-      addStageControl(practiceActions, result, "voice-coach", R.string.stage_voice_coach,
+      result.voiceCoach = addStageControl(practiceActions, result, "voice-coach", R.string.stage_voice_coach,
           R.drawable.kanta_stage_action_mic,
           () -> presentAccessory(KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT));
       addStageControl(practiceActions, result, "pitch-settings", R.string.stage_pitch_settings,
@@ -1387,20 +1395,37 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     setStageControlState(panel.microphone, R.string.stage_mic, session.microphone.capturing());
     setStageControlState(panel.monitor, R.string.stage_monitor, session.monitor.audible());
     setStageControlState(panel.scoring, R.string.stage_scoring, session.scoringEnabled);
+    setStageControlState(panel.pitchPractice, R.string.stage_pitch_practice,
+        stagePresenter != null && stagePresenter.isPitchPracticeActive());
+    setStageControlState(panel.voiceCoach, R.string.stage_voice_coach,
+        stagePresenter != null && stagePresenter.isVoiceCoachActive());
     for (int slot = 0; slot < panel.pads.size(); slot++) {
       refreshPartyPadTrigger(panel.pads.get(slot), slot, false);
     }
   }
 
   private void setStageControlState(Button button, int label, boolean on) {
-    String state = getString(R.string.stage_control_state, getString(label),
-        getString(on ? R.string.stage_state_on : R.string.stage_state_off));
-    if (state.contentEquals(button.getContentDescription() == null ? "" : button.getContentDescription())) return;
-    button.setContentDescription(state);
+    if (button == null) return;
+    String labelText = getString(label);
+    // The On/Off state stays in the accessible name only: the visible label is the
+    // control name plus its status dot, so the row never shows an On/Off caption.
+    button.setContentDescription(getString(R.string.stage_control_state, labelText,
+        getString(on ? R.string.stage_state_on : R.string.stage_state_off)));
     button.setSelected(on);
+
+    float density = getResources().getDisplayMetrics().density;
+    GradientDrawable normal = KantaTheme.backgroundDrawable(KantaTheme.SURFACE_ELEVATED, 14, 0xFF2B4776, 1, density);
+    GradientDrawable pressed = KantaTheme.backgroundDrawable(KantaTheme.SURFACE, 14, KantaTheme.PRIMARY_CYAN, 2, density);
+    GradientDrawable selected = KantaTheme.backgroundDrawable(KantaTheme.SURFACE_ELEVATED, 14, KantaTheme.PRIMARY_CYAN, 2, density);
+    StateListDrawable states = new StateListDrawable();
+    states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+    states.addState(new int[]{android.R.attr.state_selected}, selected);
+    states.addState(new int[]{}, normal);
+    button.setBackground(states);
+
     android.graphics.drawable.GradientDrawable dot = stageStatusDot(on);
     dot.setBounds(0, 0, dp(8), dp(8));
-    SpannableString caption = new SpannableString(state + " \uFFFC");
+    SpannableString caption = new SpannableString(labelText + " \uFFFC");
     caption.setSpan(new android.text.style.ImageSpan(dot, android.text.style.DynamicDrawableSpan.ALIGN_BASELINE),
         caption.length() - 1, caption.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     button.setText(caption);
@@ -1751,8 +1776,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             ? "Ready for your next song"
             : session.current.title + (session.singer.isEmpty() ? "" : " · " + session.singer));
     playButton.setText(session.playing ? "Pause" : "Play");
-    playButton.setEnabled(session.ready && !session.loading);
-    nextButton.setEnabled(session.ready && !session.loading);
+    playButton.setEnabled(!isBrowserActive() && session.ready && !session.loading);
+    nextButton.setEnabled(!isBrowserActive() && session.ready && !session.loading);
   }
 
   private static boolean isPracticeAccessory(String accessory) {
@@ -2076,7 +2101,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
               track.code + "  " + track.title + "  [" + session.songFormat(track) + "]"),
               new LinearLayout.LayoutParams(0, -2, 1));
           Button reserve = button(getString(R.string.stage_reserve),
-              () -> session.reserve(track, session.singer));
+              () -> {
+                if (isBrowserActive()) {
+                  Toast.makeText(this, "Close the browser to reserve songs.", Toast.LENGTH_SHORT).show();
+                  return;
+                }
+                session.reserve(track, session.singer);
+              });
           reserve.setTag("kanta.imports.reserve-track." + track.id);
           reserve.setEnabled(session.ready);
           line.addView(reserve);
@@ -2271,9 +2302,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     nowPlayingScreen=new ph.kanta.reborn.ui.KantaNowPlayingScreen(this,new ph.kanta.reborn.ui.KantaNowPlayingScreen.Listener(){
       @Override public void onBack(){navigateBack();}
       @Override public void onFullscreen(){fullscreen();}
-      @Override public void onPlayPause(){session.toggle();}
-      @Override public void onPrevious(){ session.restartCurrent(); }
-      @Override public void onNext(){session.next();}
+      @Override public void onPlayPause(){ if (!isBrowserActive()) session.toggle(); }
+      @Override public void onPrevious(){ if (!isBrowserActive()) session.restartCurrent(); }
+      @Override public void onNext(){ if (!isBrowserActive()) session.next(); }
       @Override public void onShuffle(){}
       @Override public void onRepeat(){}
       @Override public void onKeyDown(){session.controls(session.volume,session.tempo,Math.max(-12,session.pitch-1));}
@@ -2306,7 +2337,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     nowPlayingScreen.setPlaying(session.playing);
     nowPlayingScreen.setKey(session.effectivePitch());
     nowPlayingScreen.setTempo(session.effectiveTempo());
-    nowPlayingScreen.setTransportCapabilities(session.queue.peek()!=null);
+    nowPlayingScreen.setTransportCapabilities(!isBrowserActive() && session.queue.peek()!=null);
+    for (String tag : new String[] {"kanta.transport.play-pause", "kanta.now-playing.fullscreen"}) {
+      View control = nowPlayingScreen.findViewWithTag(tag);
+      if (control != null) {
+        control.setEnabled(!isBrowserActive());
+        control.setAlpha(isBrowserActive() ? 0.45f : 1f);
+      }
+    }
     java.util.List<ph.kanta.reborn.core.MidiLyrics.Cue> cues=session.lyrics;
     if(current==null)nowPlayingScreen.setLyrics("","No song is playing","Reserve a song to begin","");
     else if(cues==null||cues.isEmpty())nowPlayingScreen.setLyrics("","No timed lyrics available","","");
@@ -4200,6 +4238,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 render();
               }
               @Override public void onItemClicked(int position) {
+                if (isBrowserActive()) {
+                  Toast.makeText(MainActivity.this, "Close the browser to play from Up Next.", Toast.LENGTH_SHORT).show();
+                  return;
+                }
                 java.util.List<ReservationQueue.Entry> current = session.queue.snapshot();
                 if (position < 0 || position >= current.size()) return;
                 ReservationQueue.Entry selected = current.get(position);
@@ -4256,11 +4298,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
               @Override public void onQueue() { openPage("Queue"); }
               @Override public void onVisuals() { openPage(MENU_STAGE_VISUAL); }
               @Override public void onMicVoice() { openPage(MENU_VOICE_SCORING); }
-              @Override public void onNextSong() { session.next(); }
+              @Override public void onNextSong() { if (!isBrowserActive()) session.next(); }
               @Override public void onPauseResumeSong() {
-                if (session.ready && session.foreground && !session.loading) playWithCountdown();
+                if (!isBrowserActive() && session.ready && session.foreground && !session.loading) playWithCountdown();
               }
               @Override public void onStopSong() {
+                if (isBrowserActive()) return;
                 homeSubmitGeneration++;
                 session.stop();
               }
@@ -4296,7 +4339,16 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     final ph.kanta.reborn.ui.HomeScreen target = homeScreen;
     if (home && target != null) {
       target.setPauseResumeState(
-          session.ready && session.foreground && !session.loading, session.playing, session.player != null);
+          !isBrowserActive() && session.ready && session.foreground && !session.loading,
+          session.playing, session.player != null);
+      for (String tag : new String[] {"kanta.stage.song-action.submit",
+          "kanta.stage.song-action.next", "kanta.stage.song-action.stop", "kanta.stage.fullscreen"}) {
+        View control = target.findViewWithTag(tag);
+        if (control != null) {
+          control.setEnabled(!isBrowserActive());
+          control.setAlpha(isBrowserActive() ? 0.45f : 1f);
+        }
+      }
     }
     final long lookupGeneration =
         home && target != null ? target.activeSongLookupGeneration() : 0;
@@ -4361,6 +4413,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private void reserveFromSearch(Song song) {
+    if (isBrowserActive()) return;
     session.reserve(song, singer);
     Toast.makeText(this, session.message, Toast.LENGTH_SHORT).show();
   }
@@ -4384,6 +4437,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             || !entered.equals(source.getSearchText())) return;
         if (match != null && library == session.songs) {
           int previousCount = session.queue.snapshot().size();
+          if (isBrowserActive()) return;
           session.reserve(match, singer);
           Toast.makeText(this, session.message, Toast.LENGTH_SHORT).show();
           if (session.queue.snapshot().size() > previousCount) source.clearSearchText();
@@ -4525,8 +4579,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         R.drawable.kanta_menu_party_pads);
     addMenuRow(core, "voice-scoring", getString(R.string.menu_voice_scoring), getString(R.string.menu_voice_summary),
         R.drawable.kanta_menu_music_mic);
-    addMenuRow(core, "display", "Fullscreen stage", "Present the stage on a TV or fill the room",
-        R.drawable.kanta_menu_fullscreen);
     addMenuRow(core, "settings", getString(R.string.menu_settings), getString(R.string.menu_settings_summary),
         R.drawable.kanta_menu_gear);
     LinearLayout remotes = MenuSurface.section(body, getString(R.string.menu_remotes));
@@ -5657,6 +5709,42 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     return bar;
   }
 
+  private boolean isBrowserActive() {
+    return browserOverlay != null;
+  }
+
+  private void closeBrowser() {
+    ph.kanta.reborn.ui.StageBrowser browser = browserOverlay;
+    if (browser == null) return;
+    browserOverlay = null;
+    if (browser.getParent() instanceof android.view.ViewGroup) {
+      ((android.view.ViewGroup) browser.getParent()).removeView(browser);
+    }
+    browser.release();
+    session.setStageBrowserActive(false);
+  }
+
+  void toggleBrowser() {
+    if (isBrowserActive()) {
+      closeBrowser();
+      return;
+    }
+    if (stageLayers == null) return;
+    closeFullscreen();
+    session.setStageBrowserActive(true);
+    try {
+      ph.kanta.reborn.ui.StageBrowser browser = new ph.kanta.reborn.ui.StageBrowser(this);
+      browserOverlay = browser;
+      browser.setOnCloseListener(this::closeBrowser);
+      stageLayers.addView(browser, new FrameLayout.LayoutParams(-1, -1));
+      session.publish();
+      handler.post(this::render);
+    } catch (RuntimeException failure) {
+      closeBrowser();
+      Toast.makeText(this, "The browser could not open on this device.", Toast.LENGTH_LONG).show();
+    }
+  }
+
   void closeFullscreen() {
     if (fullscreen != null) fullscreen.dismiss();
   }
@@ -5745,6 +5833,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   void fullscreen() {
+    if (isBrowserActive()) {
+      Toast.makeText(this, "Fullscreen is unavailable in the stage browser.", Toast.LENGTH_SHORT).show();
+      return;
+    }
     if (fullscreen != null && fullscreen.isShowing()) return;
     if (homeScreen != null) homeScreen.setFullscreenLandscape(isLandscape());
     setStageControlsExpanded(embeddedControls, false);

@@ -69,6 +69,7 @@ final class BrowserCompanion {
       try{
         JSONObject value;
         if(request.action.equals("stop")){
+          if(session.isStageBrowserActive())throw new IOException("Close the stage browser to use local playback.");
           session.stop();value=session.companion.apply(new CompanionProtocol.Request(request.id,"snapshot","",""));
         }else value=session.companion.apply(request);
         value.put("version",1);value.put("source","local");

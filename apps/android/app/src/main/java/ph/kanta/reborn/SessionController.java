@@ -574,6 +574,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
 
   /** Manual override: skip the interlude timer (or the wait) and start the next reserved song. */
   public synchronized void startNextNow() {
+    if (stageBrowserActive) return;
     if (!foreground || loading || current != null || queue.peek() == null) return;
     next();
   }
@@ -780,6 +781,24 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   String microphoneNotice, monitorNotice;
   public final android.content.SharedPreferences options;
   boolean foreground, loopEnabled = true, auxiliaryInterrupted, assigningPad;
+  private boolean stageBrowserActive;
+
+  boolean isStageBrowserActive() { return stageBrowserActive; }
+
+  /** The embedded browser owns playback until explicitly closed; closing never resumes a song. */
+  void setStageBrowserActive(boolean active) {
+    if (stageBrowserActive == active) return;
+    stageBrowserActive = active;
+    if (active) {
+      cancelAutoAdvance();
+      discardPendingStart();
+      pause();
+      stopScorePresetSound();
+      party.stopAll();
+    }
+    publish();
+  }
+
   private boolean hostLoopStateSaved, loopEnabledBeforeHidden = true;
   private Runnable autoAdvance;
   private UUID autoAdvanceEntryId;
@@ -903,6 +922,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   private void startLocal(ReservationQueue.Entry entry, boolean queued) {
+    if (stageBrowserActive) return;
     if (switchingSource || !songs.contains(entry.song)) return;
     cancelAutoAdvance();
     // The score celebration runs to natural completion across the song boundary;
@@ -1896,6 +1916,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
             .orElse(null);
     boolean allowed =
         foreground
+            && !stageBrowserActive
             && loopEnabled
             && !auxiliaryInterrupted
             && current == null
@@ -2232,6 +2253,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   void next() {
+    if (stageBrowserActive) return;
     cancelAutoAdvance();
     if (loading || !ready) return;
     if (removingSong != null || removingBank) {
@@ -2248,6 +2270,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   void playSearchResult(Song song, String singer) {
+    if (stageBrowserActive) return;
     if (loading || !ready || !foreground || removingSong != null || removingBank
         || !songs.contains(song)) return;
     startLocal(new ReservationQueue.Entry(UUID.randomUUID(), song, singer), false);
@@ -2329,7 +2352,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
 
                         private boolean stillPending(PlaybackBackend candidate) {
                           if (token != generation || pending != candidate) return false;
-                          if (foreground && (!queued || queue.peek() == entry)) return true;
+                          if (foreground && !stageBrowserActive && (!queued || queue.peek() == entry)) return true;
                           discardPendingStart();
                           publish();
                           return false;
@@ -2597,6 +2620,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   private void nextIfReserved(ScoreResultTier tier) {
+    if (stageBrowserActive) return;
     ReservationQueue.Entry entry = queue.peek();
     if (entry == null) {
       message = "Set finished. Save your played songs as Favorites in the Imports tab.";
@@ -2682,11 +2706,13 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   void seekTo(long milliseconds) {
+    if (stageBrowserActive) return;
     if (player != null) player.seekTo(milliseconds);
   }
 
   /** Restarts the current song from the top (transport Previous). */
   void restartCurrent() {
+    if (stageBrowserActive) return;
     cancelAutoAdvance();
     if (player == null || current == null) return;
     seekTo(0);
@@ -2695,6 +2721,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   void toggle() {
+    if (stageBrowserActive) return;
     cancelAutoAdvance();
     if (!foreground || loading || countingEntry != null) return;
     if (player == null) {
@@ -2977,6 +3004,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   private String playJson() {
+    if (stageBrowserActive) return smartError("Close the stage browser to use local playback.");
     try {
       if (player == null) {
         next();
@@ -2993,6 +3021,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   private String pauseJson() {
+    if (stageBrowserActive) return smartError("Use the website’s playback controls in the stage browser.");
     try {
       pause();
       org.json.JSONObject response = new org.json.JSONObject();
@@ -3005,6 +3034,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   private String nextJson() {
+    if (stageBrowserActive) return smartError("Close the stage browser to use local playback.");
     try {
       next();
     } catch (Exception e) {

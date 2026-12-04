@@ -421,11 +421,11 @@ public final class RuntimeChecks extends Instrumentation {
         // K-Book and Up Next are direct dock destinations, not duplicate Menu rows.
         for (String removed : new String[]{"sing-menu", "performance-menu", "experience-menu",
             "find-song", "key-tempo", "background", "party", "stage", "visual", "voice", "scoring",
-            "import-pdf", "queue", "backup", "app-update", "legal", "help"}) {
+            "import-pdf", "queue", "backup", "app-update", "legal", "help", "display"}) {
           check(decor.findViewWithTag("kanta.group." + removed) == null, "Redundant Menu row: " + removed);
         }
         String[] ordered = {"my-songs", "stage-visual", "intermission", "party-pads", "voice-scoring",
-            "display", "settings", "browser-remote"};
+            "settings", "browser-remote"};
         for (String action : ordered) checkIconTile(decor.findViewWithTag("kanta.group." + action), action);
         checkIconBack(decor.findViewWithTag("kanta.group.back"), "Menu");
       });
@@ -435,7 +435,7 @@ public final class RuntimeChecks extends Instrumentation {
         View decor = activity.getWindow().getDecorView();
         int lastTop = Integer.MIN_VALUE;
         for (String action : new String[]{"my-songs", "stage-visual", "intermission", "party-pads", "voice-scoring",
-            "display", "settings", "browser-remote"}) {
+            "settings", "browser-remote"}) {
           int[] location = new int[2];
           decor.findViewWithTag("kanta.group." + action).getLocationInWindow(location);
           check(location[1] > lastTop, "Menu order is wrong at " + action);

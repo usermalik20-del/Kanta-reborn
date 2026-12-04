@@ -77,7 +77,7 @@ class StageUxArcTests(unittest.TestCase):
         self.assertNotIn('ACCESSORY_MORE', workspace)
         # ...and each hidden feature now lives where it belongs.
         self.assertIn('"Queue".equals(name) ? R.string.nav_up_next', activity)
-        self.assertIn('addMenuRow(core, "display", "Fullscreen stage"', activity)
+        self.assertNotIn('addMenuRow(core, "display", "Fullscreen stage"', activity)
         practice = activity.split('private StageControlsPanel makeStageControls(', 1)[1].split(
             'private Button addStageControl(', 1)[0]
         for action in ('pitch-practice', 'voice-coach', 'pitch-settings'):

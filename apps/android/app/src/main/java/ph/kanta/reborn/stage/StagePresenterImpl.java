@@ -178,7 +178,7 @@ public final class StagePresenterImpl extends FrameLayout
     upNextTicker.addOnLayoutChangeListener((v, l, t, right, bottom, oldL, oldT, oldR, oldB) -> updateTickerInsets());
     float density = getResources().getDisplayMetrics().density;
     int badgePx = Math.round(CountdownStage.BADGE_SIZE_DP * density);
-    addView(countdownStage, new LayoutParams(badgePx, badgePx, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+    addView(countdownStage, new LayoutParams(badgePx, badgePx, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
     addView(scoreOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     addView(celebration, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     addView(adjustmentOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -293,6 +293,15 @@ public final class StagePresenterImpl extends FrameLayout
     long minutes = seconds / 60;
     seconds = seconds % 60;
     return String.format(java.util.Locale.ROOT, "%d:%02d", minutes, seconds);
+  }
+
+  /** Overlay isVisible() tracks enable/dismiss, not Android View visibility. */
+  public boolean isPitchPracticeActive() {
+    return pitchGameOverlay != null && pitchGameOverlay.isVisible();
+  }
+
+  public boolean isVoiceCoachActive() {
+    return learningAssistantOverlay != null && learningAssistantOverlay.isVisible();
   }
 
   @Override

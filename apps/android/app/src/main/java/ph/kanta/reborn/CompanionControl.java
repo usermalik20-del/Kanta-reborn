@@ -176,6 +176,9 @@ final class CompanionControl {
   }
   JSONObject apply(CompanionProtocol.Request request,Search search)throws Exception {
     if(!session.foreground||!session.ready)throw new IOException("Host unavailable");
+    if(session.isStageBrowserActive() && ("play".equals(request.action)
+        || "pause".equals(request.action) || "next".equals(request.action)))
+      throw new IOException("Close the stage browser to use local playback.");
     switch(request.action){
       case "reserve": {
         Song selected=session.songs.stream().filter(s->s.id.equals(request.argument)).findFirst().orElse(null);

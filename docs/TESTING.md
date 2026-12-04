@@ -1,8 +1,36 @@
-## 2026-12-04 — Countdown badge placement and bottom lyrics overlap
+## 2026-12-04 — Stage browser, control state indicators, and Fullscreen menu row
+
+Two features and one removal:
+
+1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a WebView
+   that fills the Stage area inside the existing stage layers (embedded, not a dialog), so the
+   shared stage chrome stays visible. It lands on the Sing King Karaoke channel
+   (`https://m.youtube.com/@singkingkaraoke`) with an address bar for other sites. While open,
+   KANTA playback is fully fenced (`SessionController.stageBrowserActive`): no local transport,
+   reservations, BGM or remote command can start or change a song, a prepared/countdown song
+   cannot start, and the transport buttons show disabled with an in-browser notice. Closing
+   (button, backgrounding, rotation) detaches then destroys the WebView and never auto-resumes
+   a song. Security: `http`/`https` only, no file/content access, `MIXED_CONTENT_NEVER_ALLOW`,
+   no JavaScript bridge, web-contents debugging off. The ad filter is a bounded host blocklist
+   (exact or dot-suffix) — it does not guarantee ad-free playback. Owner doc:
+   [docs/BROWSER_OVERLAY.md](docs/BROWSER_OVERLAY.md).
+
+2. **Stage control state indicators** — every stateful Stage Control (Microphone, Monitor,
+   Scoring, Pitch Guide, Voice Coach) now shows its real state with a red/green status dot and
+   a glowing enabled outline (`state_selected` cyan-stroke background); the "On/Off" caption is
+   removed from the visible label and kept only in the accessible name. Pitch Guide and Voice
+   Coach state is read from the actual overlay visibility (`StagePresenterImpl.isPitchPracticeActive`
+   / `isVoiceCoachActive`), not a cached flag, so the indicators update live.
+
+3. **"Fullscreen stage" removed from the Menu** — the row is gone (and its now-unused
+   `kanta_menu_fullscreen.xml` vector deleted); Fullscreen remains reachable from the Stage's
+   own transport button. `RuntimeChecks` and `test_android_menu_finish.py` pin the removal.
+
+## ## 2026-12-04 — Countdown badge placement and bottom lyrics overlap
 
 Two layout fixes following on-device feedback:
 
-1. **Countdown badge repositioned.** `CountdownStage` is no longer a full-screen `MATCH_PARENT` overlay that blocked the upcoming lyrics. It is now a compact square badge (`BADGE_SIZE_DP` = 152dp) anchored to the bottom-centre of the stage (`Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL`), above the Up Next ticker. `startCountdown()` still calls `bringToFront()` and `dismissFinalCue()`, so the badge pops in and clears exactly as before.
+1. **Countdown badge repositioned.** `CountdownStage` is no longer a full-screen `MATCH_PARENT` overlay that blocked the upcoming lyrics. It is now a compact square badge (`BADGE_SIZE_DP` = 152dp) anchored to the top-centre of the stage (`Gravity.TOP | Gravity.CENTER_HORIZONTAL`), well clear of the lyrics at the bottom. `startCountdown()` still calls `bringToFront()` and `dismissFinalCue()`, so the badge pops in and clears exactly as before.
 2. **Bottom lyric placement no longer overlaps the Up Next boundary.** `LyricStage` now accepts a `bottomInset` (pushed from `StagePresenterImpl.updateTickerInsets()` using the measured Up Next ticker height) and subtracts it from the bottom-anchored lyric origin. Bottom-aligned lyrics therefore sit above the ticker instead of under it. The default lyric alignment also flips to **"bottom"** (`KEY_LYRIC_ALIGNMENT` default "center"→"bottom" in `SettingsStore`), so out-of-the-box lyrics are anchored to the bottom and stay clear of the ticker.
 
 Users who prefer centre or left can still choose it from the Lyrics tab. No lyrics are cut off: the padding + `bottomInset` keeps the baseline clear of the ticker.
@@ -2329,7 +2357,7 @@ A product-requested UX pass over the Stage and the Menu/Imports surfaces. Key ch
 - The Stage search keypad now defaults to the **number keypad** (the singer workflow types keypad codes); the user's toggle choice is persisted (`ui.keypad.numbers` in `SettingsStore`) so re-renders keep it instead of snapping back to letters.
 - The **Default Library is removable** like any album: `LibraryRepository` persists a `defaultLibraryRemoved` flag (its card stays gone across restarts), its guard now allows removal, and removal of the active album falls back to the first remaining album (or an empty catalog). The Imports page gives the Default Library card a **Remove album** button with explicit "this removes every song in your Default Library" copy. The persisted library metadata cap was raised from 16 to 64 MiB so large imported catalogs keep working.
 - **Menu/Imports sections fold**: every `MenuSurface.section` heading is now a tap target that collapses/expands its card (chevron + accessible label; folds are session-scoped), so sections stop taking space while they are not in use. This applies to More, Control, Imports, Intermission, Party Pads, PDF songbooks and legal/help documents at once.
-- The **long-press "utility" popup on the More tab is removed**; its hidden features moved to where they belong: Up Next and Fullscreen stage rows in the Menu, and Pitch practice / Voice coach / Voice coach settings in a Practice section on the Voice & Scoring page. The now-orphaned `controlsAccessory` lower-utility page and `ACCESSORY_MORE` identity were deleted.
+- The **long-press "utility" popup on the More tab is removed**; its hidden features moved to where they belong: Up Next row in the Menu, and Pitch practice / Voice coach / Voice coach settings in a Practice section on the Voice & Scoring page. The now-orphaned `controlsAccessory` lower-utility page and `ACCESSORY_MORE` identity were deleted.
 - **Equalizer preset survival**: the media-equalizer re-attach retry window grew from ~6 s to ~48 s (120 × 400 ms), so a preset chosen on one song is applied to the next song's late-binding session instead of silently reverting to off. `RuntimeChecks` now selects Vocal clarity mid-song and asserts the preset and its highlight survive the natural song transition (plus re-attach where the device exposed an equalizer).
 - **Website look on Menu/Imports**: `MenuSurface` section titles render bold with the Kanta wordmark gradient (pink → gold → cyan), row subtitles use the site's periwinkle tone, section cards use the edge-lit card, primary actions (the three Imports CTAs, PDF add-book, dialog primary buttons) use the site's warm-gold CTA, and album track-count badges are gold. Tokens live in `KantaTheme` (`BRAND_PINK`, `ACCENT_GOLD`, `TEXT_PERIWINKLE`, `gradientTitle`).
 - New contract file `tools/tests/test_android_stage_ux_arc.py` pins all of the above; `test_android_music_sources.py`, `test_android_home_layout.py` and `test_android_menu_finish.py` were extended for the changed pins.
@@ -2366,3 +2394,13 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
 ## 2026-12-03 — Practice lane emulator geometry
 
 `RuntimeChecks.openStagePracticeShortcut` requires a measured, visible host inside the presenter bounds, aligned to the bottom within 32dp, with the meter parented by that host and both views sharing the expected Stage layer.
+
+- **Stage browser**: `tools/tests/test_android_stage_browser.py` pins the ownership fences
+  (transport/reservation/BGM/remote), the close-before-destroy ordering, the never-resume
+  behaviour and the WebView security boundary, and executes the production `BrowserFilter`
+  via a Java test (URL policy + exact/dot-suffix host matching, negation-proven). No
+  emulator/device acceptance exists for the browser yet — this is host-contract evidence
+  only. `tools/tests/test_android_stage_control_state.py` executes `setStageControlState`
+  and `refreshStageControls` against host UI doubles: red/green status dot, selected-state
+  glow background, practice state from the real overlay getters, and no visible On/Off
+  caption (state kept in the content description).

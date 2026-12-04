@@ -5,6 +5,11 @@
     <string name="browser_remote_title">Browser Remote</string>
     <string name="browser_remote_summary">Host a local HTTPS remote or connect in KANTA</string>
     <string name="browser_remote_warning">Standard browsers do not trust KANTA’s self-signed local HTTPS certificate by default. Do not bypass certificate warnings. In KANTA, scan the host’s pairing QR or enter its address and certificate fingerprint.</string>
+    <string name="stage_browser_go">Go</string>
+    <string name="stage_browser_close">Close</string>
+    <string name="stage_browser_limitations">Use the website’s playback controls. KANTA transport and fullscreen are unavailable here. The host filter blocks only some ad requests.</string>
+    <string name="stage_browser_address_hint">Enter website address</string>
+    <string name="stage_browser_invalid_url">Enter an HTTP or HTTPS website address</string>
     <string name="browser_remote_host_title">Host on this device</string>
     <string name="browser_remote_start_host">Start HTTPS hosting</string>
     <string name="browser_remote_stop_host">Stop hosting / revoke all guests</string>
