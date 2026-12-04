@@ -1,3 +1,12 @@
+## 2026-12-04 — Countdown badge placement and bottom lyrics overlap
+
+Two layout fixes following on-device feedback:
+
+1. **Countdown badge repositioned.** `CountdownStage` is no longer a full-screen `MATCH_PARENT` overlay that blocked the upcoming lyrics. It is now a compact square badge (`BADGE_SIZE_DP` = 152dp) anchored to the bottom-centre of the stage (`Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL`), above the Up Next ticker. `startCountdown()` still calls `bringToFront()` and `dismissFinalCue()`, so the badge pops in and clears exactly as before.
+2. **Bottom lyric placement no longer overlaps the Up Next boundary.** `LyricStage` now accepts a `bottomInset` (pushed from `StagePresenterImpl.updateTickerInsets()` using the measured Up Next ticker height) and subtracts it from the bottom-anchored lyric origin. Bottom-aligned lyrics therefore sit above the ticker instead of under it. The default lyric alignment also flips to **"bottom"** (`KEY_LYRIC_ALIGNMENT` default "center"→"bottom" in `SettingsStore`), so out-of-the-box lyrics are anchored to the bottom and stay clear of the ticker.
+
+Users who prefer centre or left can still choose it from the Lyrics tab. No lyrics are cut off: the padding + `bottomInset` keeps the baseline clear of the ticker.
+
 ## 2026-12-04 — Daily CI removal
 
 Removed `.github/workflows/daily-ci.yml`. The workflow was no longer required. A final attempted run (`47221507223`) failed due to transient Maven Central 429 (Too Many Requests) errors during the Android build phase, which was confirmed as an infrastructure issue rather than a code regression.

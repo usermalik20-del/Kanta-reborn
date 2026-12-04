@@ -258,7 +258,7 @@ public final class SettingsStore {
   }
 
   /** center | bottom | left. */
-  public String getLyricAlignment() { return prefs.getString(KEY_LYRIC_ALIGNMENT, "center"); }
+  public String getLyricAlignment() { return prefs.getString(KEY_LYRIC_ALIGNMENT, "bottom"); }
   public void setLyricAlignment(String v) {
     prefs.edit().putString(KEY_LYRIC_ALIGNMENT, v == null ? "center" : v).apply();
   }

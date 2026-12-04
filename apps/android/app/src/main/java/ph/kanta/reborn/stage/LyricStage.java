@@ -71,7 +71,14 @@ public final class LyricStage extends View {
   private float pitchEnergy = 0f;
   private int safeZonePercent;
   private int safeInset;
+  private int bottomInset;
   private int burnShiftX, burnShiftY;
+
+  public void setBottomInset(int inset) {
+    if (this.bottomInset == inset) return;
+    this.bottomInset = inset;
+    invalidate();
+  }
 
   public LyricStage(Context context) {
     this(context, null);
@@ -372,7 +379,7 @@ public final class LyricStage extends View {
     // measured height, so a short line never drags the rows it replaces.
     float refHeight = activePaint.getTextSize() * 2.4f + 16 * density;
     float y = "bottom".equals(style.alignment)
-        ? padding + Math.max(0, height - visibleLyrics.height())
+        ? padding + Math.max(0, height - visibleLyrics.height() - bottomInset)
         : padding + Math.max(0, height - refHeight) / 2f;
     lastX = x;
     lastY = y;

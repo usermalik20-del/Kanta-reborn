@@ -176,7 +176,9 @@ public final class StagePresenterImpl extends FrameLayout
     tickerParams.gravity = android.view.Gravity.BOTTOM;
     addView(upNextTicker, tickerParams);
     upNextTicker.addOnLayoutChangeListener((v, l, t, right, bottom, oldL, oldT, oldR, oldB) -> updateTickerInsets());
-    addView(countdownStage, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    float density = getResources().getDisplayMetrics().density;
+    int badgePx = Math.round(CountdownStage.BADGE_SIZE_DP * density);
+    addView(countdownStage, new LayoutParams(badgePx, badgePx, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
     addView(scoreOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     addView(celebration, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     addView(adjustmentOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -797,6 +799,7 @@ public final class StagePresenterImpl extends FrameLayout
       params.bottomMargin = inset;
       lyricStage.setLayoutParams(params);
     }
+    lyricStage.setBottomInset(inset);
   }
 
   /** Standby presence view; the runtime check proves it is above live video. */
