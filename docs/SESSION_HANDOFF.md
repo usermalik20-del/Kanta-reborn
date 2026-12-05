@@ -1,7 +1,7 @@
 # Session Handoff
 
-Updated: 2026-12-06 07:05 PH (UTC+08:00)
-Source revision: 704bcef44eafc78b58654f752c46830d2fae610c
+Updated: 2026-12-06 07:22 PH (UTC+08:00)
+Source revision: c5b7d90
 Branch: main
 
 ## Current objective
@@ -51,11 +51,9 @@ documentation change.
 ## Working-tree and revision state
 
 - Branch: `main`.
-- Source revision: `704bcef44eafc78b58654f752c46830d2fae610c` — the last pushed and
-  published commit.
-- Working tree is **not** clean: `M docs/ENGINEERING_ARCHITECTURE_CONTRACT.md`,
-  `M AGENTS.md` and `?? docs/SESSION_HANDOFF.md`. These handoff-system doc edits are
-  intentionally uncommitted pending owner review; no other paths are modified.
+- Source revision: `c5b7d90` (HEAD, `origin/main`) — the handoff-system documentation
+  commit.
+- Working tree is **clean**.
 
 ## Files changed
 
@@ -75,16 +73,16 @@ Committed in `704bcef4`:
 - `docs/TESTING.md`
 - `tools/tests/test_android_idle_stage.py`
 
-Uncommitted (pending owner review):
+Committed in `c5b7d90` (handoff system):
 
-- `docs/SESSION_HANDOFF.md` (new)
-- `docs/ENGINEERING_ARCHITECTURE_CONTRACT.md`
-- `AGENTS.md`
+- `AGENTS.md` — points to the architecture contract session-handoff rule
+- `docs/ENGINEERING_ARCHITECTURE_CONTRACT.md` — mandatory read at session start,
+  mandatory update/replace at session end
+- `docs/SESSION_HANDOFF.md` — new compact current-state handoff file
 
 ## Validation evidence
 
-- `git status --short` → `M docs/ENGINEERING_ARCHITECTURE_CONTRACT.md`,
-  `M AGENTS.md`, `?? docs/SESSION_HANDOFF.md`; nothing else.
+- `git status --short` → clean.
 - `git diff --check` → PASS (no whitespace errors).
 - `python3 -m pytest tools/tests/test_android_idle_stage.py -q` → `4 passed`.
 - `python3 tools/check-documentation-sync.py HEAD^ HEAD` → `Documentation sync: PASS.`
@@ -96,6 +94,7 @@ Uncommitted (pending owner review):
 - `curl https://kanta-public.vercel.app/updates.json` → `formatVersion` 2,
   `channel` `stable-reconstruction`, `versionCode` 1024, `versionName`
   `1.0.0.1024-preview`, `sourceCommit` `704bcef44...`, three ABI entries.
+- Handoff system committed as `c5b7d90` and pushed to `origin/main`.
 
 ## Blockers and unverified areas
 
@@ -104,9 +103,7 @@ Uncommitted (pending owner review):
   not Android text rendering or layout.
 - The strongest runtime evidence is the CI emulator runtime walk (x86_64/swiftshader),
   not an owner device.
-- The handoff-system doc edits remain uncommitted by owner request.
 
 ## Exact next action
 
-Owner review of the handoff-system documentation changes (`AGENTS.md`,
-`docs/ENGINEERING_ARCHITECTURE_CONTRACT.md`, `docs/SESSION_HANDOFF.md`).
+None — the handoff system is live and the idle-stage device verification is complete.
