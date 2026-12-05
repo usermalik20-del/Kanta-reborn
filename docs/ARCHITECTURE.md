@@ -6,7 +6,7 @@ Two features and one removal:
    surface while the KANTA dock remains available. It lands on Sing King Karaoke
    (`https://m.youtube.com/@singkingkaraoke`) with a modern address toolbar. A persistent
    nonprivate Gecko profile retains site storage/cookies and the last validated URL across
-   browser close, rotation and app restart when the website permits it. Web fullscreen hides
+   browser close, rotation and app restart when the website permits it. Close and rotation restore the app's pre-browser per-child content visibility exactly (the collapsed Stage Controls tray returns to GONE instead of being forced visible, which would otherwise crash the next navigation on its unbound anchor). Web fullscreen hides
    browser chrome and system bars. KANTA playback remains fully fenced while browsing.
    A bundled KANTA-owned WebExtension provides YouTube-lite host blocking by default; it uses
    static APK rules and no remote code. This is a lite blocker, not a permanent ad-free promise.

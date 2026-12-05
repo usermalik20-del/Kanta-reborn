@@ -46,6 +46,7 @@ public final class StageBrowser extends FrameLayout {
     private final GeckoView geckoView;
     private GeckoSession geckoSession;
     private final LinearLayout toolbar;
+    private final TextView errorView;
     private String lastLoadedUrl;
     private Runnable closeCallback;
     private boolean released;
@@ -115,6 +116,20 @@ public final class StageBrowser extends FrameLayout {
         toolbar.addView(close);
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
 
+        errorView = new TextView(context);
+        errorView.setText("Browser content crashed. Tap to reload.");
+        errorView.setTextColor(Color.WHITE);
+        errorView.setTextSize(14);
+        errorView.setGravity(Gravity.CENTER);
+        errorView.setBackgroundColor(Color.rgb(18, 24, 32));
+        errorView.setPadding(dp(24), dp(24), dp(24), dp(24));
+        errorView.setVisibility(View.GONE);
+        errorView.setOnClickListener(v -> {
+            errorView.setVisibility(View.GONE);
+            geckoSession.reload();
+        });
+        root.addView(errorView, new LinearLayout.LayoutParams(-1, 0, 1));
+
         geckoView = new GeckoView(context);
         geckoView.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW);
         geckoSession = new GeckoSession(new GeckoSessionSettings.Builder()
@@ -135,9 +150,23 @@ public final class StageBrowser extends FrameLayout {
     private static synchronized void ensureRuntime(Context context) {
         if (runtime != null) return;
         runtime = GeckoRuntime.create(context.getApplicationContext());
+        if (isAndroidEmulator()) {
+            // CI runs the x86_64 emulator with SwiftShader; hardware compositing is
+            // unreliable there, so force the same software path Mozilla's own
+            // emulator CI uses. Physical devices keep hardware acceleration.
+            runtime.getSettings().addPref(new RuntimeSettings.Pref<>("gfx.webrender.software", true));
+            runtime.getSettings().addPref(new RuntimeSettings.Pref<>("layers.acceleration.disabled", true));
+        }
         extensionThread = new HandlerThread("kanta-gecko-extension");
         extensionThread.start();
         extensionHandler = new Handler(extensionThread.getLooper());
+    }
+
+    private static boolean isAndroidEmulator() {
+        String hardware = android.os.Build.HARDWARE;
+        String fingerprint = android.os.Build.FINGERPRINT;
+        return (hardware != null && (hardware.equals("goldfish") || hardware.equals("ranchu")))
+                || (fingerprint != null && fingerprint.startsWith("generic"));
     }
 
     private void installFilterThenLoad() {

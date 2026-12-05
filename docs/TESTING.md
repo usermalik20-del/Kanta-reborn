@@ -9,8 +9,13 @@ Two features and one removal:
    KANTA playback is fully fenced (`SessionController.stageBrowserActive`): no local transport,
    reservations, BGM or remote command can start or change a song, a prepared/countdown song
    cannot start, and the transport buttons show disabled with an in-browser notice. Closing
-   (button, backgrounding, rotation) detaches then destroys the GeckoView and never auto-resumes
-   a song. Security: `http`/`https` only, no file/content access, `MIXED_CONTENT_NEVER_ALLOW`,
+   destroys the Gecko session. Backgrounding suspends the live session (`setSessionActive(false)`;
+   media pauses, in-memory page state retained) and resumes on return; rotation detaches then
+   re-attaches the same session. It never auto-resumes a song. Close and rotation restore the
+   app's pre-browser per-child content visibility exactly (the collapsed Stage Controls tray
+   returns to GONE, never forced visible — a visible tray with an unbound anchor crashes the next
+   navigation); the emulator runtime walk opens/closes the browser then navigates a menu to
+   exercise that restore. Security: `http`/`https` only, no file/content access, `MIXED_CONTENT_NEVER_ALLOW`,
    no JavaScript bridge, web-contents debugging off. The ad filter is a bounded host blocklist
    (exact or dot-suffix) — it does not guarantee ad-free playback. Owner doc:
    [docs/BROWSER_OVERLAY.md](docs/BROWSER_OVERLAY.md).

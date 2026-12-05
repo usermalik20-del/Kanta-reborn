@@ -102,6 +102,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private Dialog fullscreen, companionDialog, browserRemoteDialog;
   private ph.kanta.reborn.ui.StageBrowser browserOverlay;
   private ph.kanta.reborn.ui.StageBrowser retainedBrowser;
+  // Real visibility of each mainContent child captured when the browser first mounts, so
+  // closeBrowser restores the app to exactly that state. Null while no browser is open. Kept
+  // stable across rotation re-mounts so the original app state (not the hidden state) is restored.
+  private int[] browserHiddenVisibilities;
   private TextView fullscreenTime;
   private TextView stagePlaybackTime, stageAdjustments, fullscreenAdjustments;
   private Button fullscreenPlayButton, fullscreenNextButton, fullscreenRestartButton;
@@ -481,6 +485,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   @Override
   protected void onDestroy() {
     closeBrowser();
+    if (retainedBrowser != null) {
+      retainedBrowser.release();
+      retainedBrowser = null;
+    }
     stopPractice();
     settingsBackup.close();
     pdfSongbooks.close();
@@ -501,6 +509,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       ((ViewGroup) browserToRestore.getParent()).removeView(browserToRestore);
     }
     browserOverlay = null;
+    // Track the detached session so onDestroy can release it if destroy lands before the
+    // posted re-attach (mountBrowser clears this once it becomes browserOverlay again).
+    retainedBrowser = browserToRestore;
     int newOrient = newConfig.orientation;
     boolean cameraWasOnPrimaryStage =
         camera != null && stagePresenter != null && camera.ownsSurface(stagePresenter);
@@ -5730,11 +5741,21 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (browser == null || mainContent == null) return;
     closeFullscreen();
     browserOverlay = browser;
+    retainedBrowser = null;
     browser.setOnCloseListener(this::closeBrowser);
     if (browser.getParent() instanceof ViewGroup) {
       ((ViewGroup) browser.getParent()).removeView(browser);
     }
-    for (int i = 0; i < mainContent.getChildCount(); i++) {
+    // Capture the app's real child visibility right before hiding it, so closeBrowser restores
+    // the app to exactly this state. At mount time the children are always in their correct
+    // state — the normal app state on first open, or the freshly-rendered state after a rotation
+    // rebuild. This preserves per-widget state, most importantly that embeddedControls stays GONE
+    // until the user expands it (forcing it VISIBLE would leave it visible with an unbound anchor
+    // and crash the next setStageControlsExpanded).
+    int childCount = mainContent.getChildCount();
+    browserHiddenVisibilities = new int[childCount];
+    for (int i = 0; i < childCount; i++) {
+      browserHiddenVisibilities[i] = mainContent.getChildAt(i).getVisibility();
       mainContent.getChildAt(i).setVisibility(View.GONE);
     }
     mainContent.addView(browser, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -5754,8 +5775,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     browser.release();
     session.setStageBrowserActive(false);
     if (appHeader != null) appHeader.setVisibility(View.VISIBLE);
-    for (int i = 0; i < mainContent.getChildCount(); i++) {
-      mainContent.getChildAt(i).setVisibility(View.VISIBLE);
+    // Restore each child to the visibility it actually had before the browser opened. Never
+    // force VISIBLE: embeddedControls must return to GONE (its state while the user has not
+    // expanded it), otherwise it is left visible with an unbound anchor and the next
+    // setStageControlsExpanded dereferences a null anchor.
+    if (browserHiddenVisibilities != null) {
+      for (int i = 0; i < browserHiddenVisibilities.length && i < mainContent.getChildCount(); i++) {
+        mainContent.getChildAt(i).setVisibility(browserHiddenVisibilities[i]);
+      }
+      browserHiddenVisibilities = null;
     }
     if (navigationTabs != null) navigationTabs.setVisibility(View.VISIBLE);
     updatePrimaryStageVisibility();
