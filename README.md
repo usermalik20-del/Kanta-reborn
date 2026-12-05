@@ -2,6 +2,8 @@
 
 Two features and one removal:
 
+The ABI release publisher is idempotent: a retry of the same source-SHA tag verifies existing immutable APK digests instead of attempting to recreate the GitHub release.
+
 The browser fills the available content area in portrait and landscape while keeping the KANTA dock available.
 
 The browser uses Gecko’s default rendering configuration; browser startup and recovery remain subject to device testing.

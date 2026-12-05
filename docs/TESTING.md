@@ -2,6 +2,8 @@
 
 Two features and one removal:
 
+CI publication repair (2026-12-05): retries of the same source-SHA release tag now skip `gh release create` when the immutable release already exists, then verify each ABI asset digest. This prevents a first attempt that uploaded assets before a later contract failure from making the retry fail with HTTP 422 tag-already-exists.
+
 Landscape browser hotfix (2026-12-05): mountBrowser uses MATCH_PARENT for both dimensions, not portrait-only height-zero weight. The horizontal landscape parent otherwise leaves the browser at zero height. test_browser_landscape_bounds.py fails against the old mount and passes with the fix. Host suite (485 tests), debug/instrumentation compilation and debug lint passed; physical-device landscape acceptance remains pending.
 
 CI repair (2026-12-05): removed inaccessible Gecko RuntimeSettings.Pref/addPref calls. The pinned engine uses its public runtime creation API without speculative emulator rendering overrides. Crash recovery text is localized; runtime failures retain a bounded logcat excerpt. Java compilation and host tests do not establish emulator acceptance.

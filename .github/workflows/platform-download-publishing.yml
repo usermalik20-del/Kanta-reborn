@@ -96,7 +96,11 @@ jobs:
             --metadata verified-downloads/android/apk-metadata.json \
             --output "$notes_file"
           chmod 600 "$notes_file"
-          gh release create "$tag" --title "KANTA Android ${SOURCE_SHA:0:8}" --notes-file "$notes_file" --repo "${GITHUB_REPOSITORY}" --target "${SOURCE_SHA}"
+          if gh release view "$tag" --repo "${GITHUB_REPOSITORY}" --json tagName >/dev/null 2>&1; then
+            echo "Release ${tag} already exists; verifying assets only (no recreation)"
+          else
+            gh release create "$tag" --title "KANTA Android ${SOURCE_SHA:0:8}" --notes-file "$notes_file" --repo "${GITHUB_REPOSITORY}" --target "${SOURCE_SHA}"
+          fi
           for abi in arm64-v8a armeabi-v7a x86_64; do
             apk="verified-downloads/android/app-${abi}-release.apk"
             digest="$(sha256sum "$apk" | cut -d' ' -f1)"
