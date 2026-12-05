@@ -15,8 +15,8 @@ public final class UpdatePolicy {
   /** Pinned feed location on the project's public site. */
   public static final String FEED_URL = "https://kanta-public.vercel.app/updates.json";
 
-  /** Upper sanity bound for a KANTA APK (the published APK is far below this). */
-  public static final long MAX_APK_BYTES = 256L * 1024 * 1024;
+  /** Hard bound for an ABI-specific APK including the bundled Gecko runtime. */
+  public static final long MAX_APK_BYTES = 400L * 1024 * 1024;
 
   /** Upper bound for the whole feed document. */
   public static final int MAX_FEED_BYTES = 256 * 1024;

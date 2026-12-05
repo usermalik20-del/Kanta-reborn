@@ -10,13 +10,22 @@ from pathlib import Path
 import plistlib
 import re
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from android_release_artifacts import ABIS, release_name, native_abi, MAX_APK_BYTES
+
 REPO = os.environ.get("GITHUB_REPOSITORY", "usermalik20-del/Kanta-reborn")
-LIMIT = 512 * 1024 * 1024
+# Bounded aggregate cap for the Android reconstruction artifact. It now carries the
+# universal debug runtime APK plus the three owner-signed Gecko ABI release APKs
+# (each independently bounded to MAX_APK_BYTES by the updater contract) plus the
+# instrumentation APK and lint/log reports. 2 GiB is a deliberate ceiling, not
+# "unbounded"; per-APK bounds and digest checks still apply to every member.
+LIMIT = 2 * 1024 * 1024 * 1024
 SOURCE_WAIT_SECONDS = 2700
 # Peer release gates share this exact SHA; poll conservatively to limit API traffic.
 POLL_INTERVAL_SECONDS = 15
@@ -223,6 +232,29 @@ def validate_ipa(data, info, checksum, expected):
             raise ValueError("Unexpected device app")
         if not any(name.endswith("THIRD_PARTY_AUDIO_NOTICES.txt") for name in names):
             raise ValueError("Required software notices missing")
+
+
+def android_application_bytes(source: dict) -> dict[str, bytes]:
+    """Extract standalone ABI APKs; never label a universal APK as a split."""
+    artifact = source["artifact"]
+    data = api("actions/artifacts/" + str(artifact["id"]) + "/zip", binary=True)
+    digest = artifact.get("digest", "")
+    if not digest.startswith("sha256:") or digest[7:] != hashlib.sha256(data).hexdigest():
+        raise ValueError("Downloaded artifact digest missing or mismatched")
+    result = {}
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if sum(entry.file_size for entry in archive.infolist()) > LIMIT or archive.testzip() is not None:
+            raise ValueError("Corrupt or oversized artifact archive")
+        for abi in ABIS:
+            application = one(archive, "/outputs/apk/release/" + release_name(abi))
+            if not 1 <= len(application) <= 400 * 1024 * 1024:
+                raise ValueError("APK size outside Gecko bound")
+            with tempfile.TemporaryDirectory() as directory:
+                temporary = Path(directory) / release_name(abi)
+                temporary.write_bytes(application)
+                native_abi(temporary, abi)
+            result[abi] = application
+    return result
 
 
 def application_bytes(platform: str, source: dict) -> bytes:

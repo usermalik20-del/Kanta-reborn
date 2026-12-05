@@ -15,7 +15,7 @@ public final class UpdateDecision {
   public enum Reason {
     /** Freshly parsed feed with a matching signature; safe to apply. */
     APPLY,
-    /** The feed has no usable {@code android} entry. */
+    /** No artifact matches the device's externally supplied ABI preferences. */
     NOTHING_PUBLISHED,
     /** Installed platform is older than the published build requires. */
     DEVICE_TOO_OLD,
@@ -33,7 +33,7 @@ public final class UpdateDecision {
    * Decides whether {@code published} is an actionable replacement for the
    * installed app described by {@code installedVersionCode}.
    *
-   * @param published the validated feed entry; nullable means "no entry"
+   * @param published the validated, ABI-selected artifact; null means no compatible artifact
    * @param installedVersionCode installed app version code
    * @param installedMinSdk supported platform API level (usually 26)
    * @param stagedSha256 SHA-256 of the already-staged APK, or null when the

@@ -18,7 +18,7 @@ public final class UpdateManifest {
   /** Feed shape tag this parser understands. */
   public static final String FORMAT = "kanta-update-feed";
   /** Feed shape version within the format tag. */
-  public static final int FORMAT_VERSION = 1;
+  public static final int FORMAT_VERSION = 2;
   /** Channel name the stock app polls. */
   public static final String CHANNEL_STABLE = "stable-reconstruction";
   /** Minimum API level the Android build claims. */
@@ -28,10 +28,11 @@ public final class UpdateManifest {
   private final String channel;
   private final String publishedAt;
   private final String sourceCommit;
-  private final AndroidBuild android;
+  private final List<AndroidBuild> android;
 
   private UpdateManifest(
-      String format, String channel, String publishedAt, String sourceCommit, AndroidBuild android) {
+      String format, String channel, String publishedAt, String sourceCommit,
+      List<AndroidBuild> android) {
     this.format = format;
     this.channel = channel;
     this.publishedAt = publishedAt;
@@ -52,17 +53,30 @@ public final class UpdateManifest {
     return publishedAt;
   }
 
-  /** Full lowercase hex SHA-256 (Git commit) the Android APK was built from. */
+  /** Full lowercase 40-hex Git commit shared by every artifact in this release. */
   public String sourceCommit() {
     return sourceCommit;
   }
 
-  public AndroidBuild android() {
+  /** Immutable ABI-specific artifacts; never implicitly chooses a package. */
+  public List<AndroidBuild> android() {
     return android;
   }
 
-  /** Build requirements for the one Android package this feed publishes. */
+  /** Returns the first published ABI in caller preference order, or null. */
+  public AndroidBuild selectAndroid(String... supportedAbis) {
+    if (supportedAbis == null) return null;
+    for (String abi : supportedAbis) {
+      for (AndroidBuild artifact : android) {
+        if (artifact.abi().equals(abi)) return artifact;
+      }
+    }
+    return null;
+  }
+
+  /** Build requirements for one ABI-specific Android package. */
   public static final class AndroidBuild {
+    private final String abi;
     private final long versionCode;
     private final String versionName;
     private final int minSdk;
@@ -74,6 +88,7 @@ public final class UpdateManifest {
     private final boolean mandatory;
 
     private AndroidBuild(
+        String abi,
         long versionCode,
         String versionName,
         int minSdk,
@@ -83,6 +98,7 @@ public final class UpdateManifest {
         String signingCertSha256,
         String notes,
         boolean mandatory) {
+      this.abi = abi;
       this.versionCode = versionCode;
       this.versionName = versionName;
       this.minSdk = minSdk;
@@ -94,7 +110,12 @@ public final class UpdateManifest {
       this.mandatory = mandatory;
     }
 
-    /** Monotonic build counter from the Android manifest (human readable suffix). */
+    /** Android native ABI contained in this APK. */
+    public String abi() {
+      return abi;
+    }
+
+    /** Monotonic build counter shared by all artifacts in this release. */
     public long versionCode() {
       return versionCode;
     }
@@ -123,12 +144,12 @@ public final class UpdateManifest {
       return apkSha256;
     }
 
-    /** Optional lowercase hex SHA-256 of the APK signing certificate. */
+    /** Required lowercase hex SHA-256 of the APK signing certificate. */
     public String signingCertSha256() {
       return signingCertSha256;
     }
 
-    /** Optional human release notes; never rendered, only displayed as-is. */
+    /** Human release notes (may be empty); displayed as-is, never interpreted. */
     public String notes() {
       return notes;
     }
@@ -194,21 +215,47 @@ public final class UpdateManifest {
       throw new Malformed("sourceCommit must be a lowercase 40-hex SHA");
     }
     Object rawAndroid = feed.get("android");
-    if (!(rawAndroid instanceof Map)) {
-      throw new Malformed("android build entry is required and must be an object");
+    if (!(rawAndroid instanceof List)) {
+      throw new Malformed("android must be a non-empty artifacts list");
     }
-    @SuppressWarnings("unchecked")
-    Map<String, Object> android = (Map<String, Object>) rawAndroid;
-    AndroidBuild build = parseAndroid(android);
-    return new UpdateManifest(format, channel, publishedAt, sourceCommit, build);
+    List<?> entries = (List<?>) rawAndroid;
+    if (entries.isEmpty() || entries.size() > 3) {
+      throw new Malformed("android must contain 1..3 ABI artifacts");
+    }
+    java.util.ArrayList<AndroidBuild> artifacts = new java.util.ArrayList<>();
+    java.util.HashSet<String> abis = new java.util.HashSet<>();
+    for (Object entry : entries) {
+      if (!(entry instanceof Map)) {
+        throw new Malformed("android artifact must be an object");
+      }
+      @SuppressWarnings("unchecked")
+      AndroidBuild artifact = parseAndroid((Map<String, Object>) entry);
+      if (!abis.add(artifact.abi())) {
+        throw new Malformed("duplicate android ABI: " + artifact.abi());
+      }
+      if (!artifacts.isEmpty()) {
+        AndroidBuild first = artifacts.get(0);
+        if (first.versionCode() != artifact.versionCode()
+            || !first.versionName().equals(artifact.versionName())) {
+          throw new Malformed("android artifacts must share the same release version");
+        }
+      }
+      artifacts.add(artifact);
+    }
+    // sourceCommit is root-only: every artifact belongs to this one source revision.
+    return new UpdateManifest(format, channel, publishedAt, sourceCommit, List.copyOf(artifacts));
   }
 
   private static AndroidBuild parseAndroid(Map<String, Object> android) throws Malformed {
     requireOnly(
         android,
-        List.of("versionCode", "versionName", "minSdk", "apkUrl", "apkBytes", "apkSha256",
+        List.of("abi", "versionCode", "versionName", "minSdk", "apkUrl", "apkBytes", "apkSha256",
             "signingCertSha256", "notes", "mandatory"),
         "android build entry");
+    String abi = requireString(android, "abi");
+    if (!List.of("arm64-v8a", "armeabi-v7a", "x86_64").contains(abi)) {
+      throw new Malformed("unsupported android ABI: " + abi);
+    }
     long versionCode = requireLong(android, "versionCode");
     if (versionCode < 1) {
       throw new Malformed("versionCode must be a positive integer");
@@ -233,17 +280,17 @@ public final class UpdateManifest {
     if (!apkSha256.matches("[0-9a-f]{64}")) {
       throw new Malformed("apkSha256 must be a lowercase 64-hex SHA-256");
     }
-    String signingCertSha256 = optionalString(android, "signingCertSha256");
-    if (signingCertSha256 != null && !signingCertSha256.matches("[0-9a-f]{64}")) {
+    String signingCertSha256 = requireString(android, "signingCertSha256");
+    if (!signingCertSha256.matches("[0-9a-f]{64}")) {
       throw new Malformed("signingCertSha256 must be a lowercase 64-hex SHA-256");
     }
     String notes = optionalString(android, "notes");
-    if (notes != null && notes.length() > 1024) {
-      throw new Malformed("notes must be 1024 characters or fewer");
+    if (notes == null || notes.length() > 1024) {
+      throw new Malformed("notes must be a string of 1024 characters or fewer");
     }
     boolean mandatory = requireBoolean(android, "mandatory");
     return new AndroidBuild(
-        versionCode, versionName, minSdk, apkUrl, apkBytes, apkSha256,
+        abi, versionCode, versionName, minSdk, apkUrl, apkBytes, apkSha256,
         signingCertSha256, notes, mandatory);
   }
 

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 2,
+  "name": "KANTA YouTube Lite Filter",
+  "version": "1.0.0",
+  "description": "Built-in KANTA request filter for common YouTube advertising and tracking hosts.",
+  "browser_specific_settings": {
+    "gecko": { "id": "kanta-youtube-lite-filter@kanta.local", "strict_min_version": "78.0" }
+  },
+  "permissions": ["webRequest", "webRequestBlocking", "<all_urls>"],
+  "background": { "scripts": ["background.js"] }
+}

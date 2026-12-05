@@ -29,7 +29,11 @@ def verify_elf(data, machine):
     if not loads:
         raise ValueError('No PT_LOAD segments')
 
-def verify_archive(path):
+def verify_archive(path, expected_abis=None):
+    required = set(ABIS) if expected_abis is None else set(expected_abis)
+    unknown = required - set(ABIS)
+    if unknown:
+        raise ValueError(f'Unsupported expected ABI(s): {sorted(unknown)}')
     seen = set()
     libraries = 0
     with zipfile.ZipFile(path) as archive:
@@ -55,17 +59,19 @@ def verify_archive(path):
                 raise ValueError(f'{entry.filename}: {error}') from error
             seen.add(parts[1])
             libraries += 1
-    if seen != set(ABIS):
-        raise ValueError(f'Missing required 64-bit ABI libraries: {set(ABIS) - seen}')
+    if seen != required:
+        raise ValueError(f'Missing required 64-bit ABI libraries: {required - seen}')
     print(f'{path}: {libraries} 64-bit native libraries have 16 KB ELF alignment')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--abi', action='append', dest='expected_abis', choices=sorted(ABIS),
+                        help='Expected ABI in each archive; defaults to all 64-bit ABIs')
     parser.add_argument('archives', nargs='+', type=Path)
     args = parser.parse_args()
     try:
         for archive in args.archives:
-            verify_archive(archive)
+            verify_archive(archive, args.expected_abis)
         return 0
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         print(error, file=sys.stderr)

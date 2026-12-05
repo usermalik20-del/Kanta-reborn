@@ -2,19 +2,14 @@
 
 Two features and one removal:
 
-1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a WebView
-   that fills the Stage area inside the existing stage layers (embedded, not a dialog), so the
-   shared stage chrome stays visible. It lands on the Sing King Karaoke channel
-   (`https://m.youtube.com/@singkingkaraoke`) with an address bar for other sites. While open,
-   KANTA playback is fully fenced (`SessionController.stageBrowserActive`): no local transport,
-   reservations, BGM or remote command can start or change a song, a prepared/countdown song
-   cannot start, and the transport buttons show disabled with an in-browser notice. Closing
-   (button, backgrounding, rotation) detaches then destroys the WebView and never auto-resumes
-   a song. Security: `http`/`https` only, no file/content access, `MIXED_CONTENT_NEVER_ALLOW`,
-   no JavaScript bridge, web-contents debugging off. The ad filter is a bounded host blocklist
-   (exact or dot-suffix) — it does not guarantee ad-free playback. `RuntimeChecks` adds CI
-   emulator runtime acceptance: the logo opens the embedded `kanta.stage.browser` view
-   (session goes browser-active) and toggles it closed again (view detached, flag cleared).
+1. **Stage browser** — tapping the KANTA logo opens a GeckoView browser across the app content
+   surface while the KANTA dock remains available. It lands on Sing King Karaoke
+   (`https://m.youtube.com/@singkingkaraoke`) with a modern address toolbar. A persistent
+   nonprivate Gecko profile retains site storage/cookies and the last validated URL across
+   browser close, rotation and app restart when the website permits it. Web fullscreen hides
+   browser chrome and system bars. KANTA playback remains fully fenced while browsing.
+   A bundled KANTA-owned WebExtension provides YouTube-lite host blocking by default; it uses
+   static APK rules and no remote code. This is a lite blocker, not a permanent ad-free promise.
    Owner doc: [docs/BROWSER_OVERLAY.md](docs/BROWSER_OVERLAY.md).
 
 2. **Stage control state indicators** — every stateful Stage Control (Microphone, Monitor,
@@ -802,7 +797,7 @@ preview release from sharing one version.
 - `apps/android/app/build.gradle` no longer freezes `versionName` at `0.10.0-reconstruction`.
   `versionCode` keeps the CI allocation (bounded `kantaVersionCode`, workflow run number) and
   `versionName` is now derived from the same allocation:
-  `<kantaVersionBase>.<versionCode>-preview` (base stays on the current line, default `0.10.0`), with
+  `<kantaVersionBase>.<versionCode>-preview` (base stays on the current line, default `1.0.0`), with
   `-PkantaVersionName` available to pin an exact name. Shape stays inside the published
   `[A-Za-z0-9.+-]{1,64}` rule enforced by `UpdateManifest` and `tools/prepare-update-feed.py`.
 - Result: every published preview now has a distinct `versionName` and therefore a distinct
@@ -1357,11 +1352,15 @@ My Set exposes `Import legacy idx + blob`: choose the paired index, then the blo
 
 ## Android OTA self-update (branch feat/android-ota-update)
 
-The Android app includes a framework-free OTA update subsystem:
+The Android app includes a framework-free OTA update subsystem. **Gecko baseline (formatVersion 2):** the root `android` field is now a non-empty list of at most three artifacts, uniquely keyed by `abi` (`arm64-v8a`, `armeabi-v7a`, `x86_64`). Every artifact requires `abi`, `versionCode`, `versionName`, `minSdk`, `apkUrl`, `apkBytes`, `apkSha256`, `signingCertSha256`, `notes` (may be empty), and `mandatory`; unknown fields and v1 feeds are rejected. All artifacts share versionCode/versionName and the root-only sourceCommit. The Android layer selects by `Build.SUPPORTED_ABIS` preference order; no match means no update, never a cross-ABI fallback. The hard APK cap is 400 MiB for bundled Gecko. Downloads check remaining disk space and restart byte accounting at zero when HTTP 200 ignores Range.
 
-- **Core contract** (`ph.kanta.reborn.core.update`, pure JDK, compiled by `compileCoreRegression`/`coreRegression`; no Android imports): `UpdateJson` (strict bounded JSON: rejects duplicate keys, raw control chars, unpaired surrogates, leading zeros, over-nesting; max 256 KiB feed), `UpdateManifest` (validates feed shape "kanta-update-feed" version 1, channel "stable-reconstruction", publishedAt ISO-8601 UTC, sourceCommit 40-hex SHA, and android build requirements: versionCode >= 1, versionName shape, minSdk must be at least 26, apkUrl policy, apkBytes 1..256 MiB, apkSha256 64-hex, optional signingCertSha256 64-hex, notes <= 1024 chars, mandatory boolean), `UpdatePolicy` (pinned feed URL `https://kanta-public.vercel.app/updates.json`; HTTPS-only durable-artifact host allowlist: `https://github.com/usermalik20-del/Kanta-reborn/releases/download/<tag>/<file>` canonical URLs plus redirect targets `release-assets.githubusercontent.com` and `objects.githubusercontent.com`; refuses GitHub Actions artifact URLs, http, userinfo, query/fragment on the canonical host; path case-sensitive), `UpdateDigest` (SHA-256 hex + ".part" staging file naming), `UpdateDecision` (pure decision matrix: `NOTHING_PUBLISHED`, `DEVICE_TOO_OLD`, `ARTIFACT_NOT_DURABLE`, `OLDER_OR_SAME_VERSION_PUBLISHED`, `DIGEST_MISMATCH`, `DOWNLOAD_REFUSED`, `APPLY`).
+The v2 publisher requires `build-info.json` to contain root `platform: android`, `source`, and an `artifacts` list; each artifact supplies `abi`, `source`, `file`, `sha256`, and `bytes`. `apk-metadata.json` must contain an `artifacts` list with each artifact's `abi`, `source`, `versionCode`, `versionName`, `minSdk`, and `signerSha256`, extracted from that exact APK. Missing ABI evidence is a publication refusal, not inferred or duplicated metadata. The existing public v1 feed and single-APK CI evidence need a deliberate release migration before publication; the generator will not invent verified split artifacts or silently overwrite an existing v1 feed.
 
-- **App layer** (`ph.kanta.reborn.update`): `AppUpdateManager` (single-worker executor; feed check via `HttpURLConnection` with strict UTF-8 decode; resumable Range download into app-private `files/update/` staging dir reusing `.part` files with HTTP 200/206/416 handling and 256 MiB ceiling; SHA-256 verification; atomic rename to `kanta-update-<sha12>.apk`; `cancel()` and `close()`; Listener protocol `onState`/`onProgress`/`onReady`) and `UpdatePackageInspector` (installed `versionCode` via `androidx.core` `PackageInfoCompat`, optional signing-cert SHA-256 extraction, `canRequestPackageInstalls()`, `ACTION_MANAGE_UNKNOWN_APP_SOURCES` intent, `FileProvider`-based `ACTION_VIEW` install intent).
+Historical subsystem details (superseded by v2 above where noted):
+
+- **Core contract** (`ph.kanta.reborn.core.update`, pure JDK, compiled by `compileCoreRegression`/`coreRegression`; no Android imports): `UpdateJson` (strict bounded JSON: rejects duplicate keys, raw control chars, unpaired surrogates, leading zeros, over-nesting; max 256 KiB feed), `UpdateManifest` (validates "kanta-update-feed" version 2 only, channel "stable-reconstruction", publishedAt ISO-8601 UTC, root sourceCommit 40-hex SHA, and a 1..3 artifact `android` list keyed by supported `abi`; every artifact requires versionCode >= 1, versionName shape, minSdk >= 26, apkUrl policy, apkBytes 1..400 MiB, apkSha256 64-hex, required signingCertSha256 64-hex, bounded string notes, and mandatory boolean, with shared release version across artifacts), `UpdatePolicy` (pinned feed URL `https://kanta-public.vercel.app/updates.json`; HTTPS-only durable-artifact host allowlist: `https://github.com/usermalik20-del/Kanta-reborn/releases/download/<tag>/<file>` canonical URLs plus redirect targets `release-assets.githubusercontent.com` and `objects.githubusercontent.com`; refuses GitHub Actions artifact URLs, http, userinfo, query/fragment on the canonical host; path case-sensitive), `UpdateDigest` (SHA-256 hex + ".part" staging file naming), `UpdateDecision` (pure decision matrix: `NOTHING_PUBLISHED`, `DEVICE_TOO_OLD`, `ARTIFACT_NOT_DURABLE`, `OLDER_OR_SAME_VERSION_PUBLISHED`, `DIGEST_MISMATCH`, `DOWNLOAD_REFUSED`, `APPLY`).
+
+- **App layer** (`ph.kanta.reborn.update`): `AppUpdateManager` (single-worker executor; feed check via `HttpURLConnection` with strict UTF-8 decode; resumable Range download into app-private `files/update/` staging dir reusing `.part` files with HTTP 200/206/416 handling and 400 MiB Gecko ceiling; SHA-256 verification; atomic rename to `kanta-update-<sha12>.apk`; `cancel()` and `close()`; Listener protocol `onState`/`onProgress`/`onReady`) and `UpdatePackageInspector` (installed `versionCode` via `androidx.core` `PackageInfoCompat`, optional signing-cert SHA-256 extraction, `canRequestPackageInstalls()`, `ACTION_MANAGE_UNKNOWN_APP_SOURCES` intent, `FileProvider`-based `ACTION_VIEW` install intent).
 
 - **AndroidManifest.xml**: added `android.permission.REQUEST_INSTALL_PACKAGES` and a non-exported `androidx.core.content.FileProvider` (authority `${applicationId}.fileprovider`, `grantUriPermissions`, service `res/xml/update_paths.xml` exposing only `files-path update/`).
 
@@ -1369,16 +1368,16 @@ The Android app includes a framework-free OTA update subsystem:
 
 - **MainActivity**: new Controls > "App update" entry (`controlsAccessory`) opening a programmatic dialog (check button, status text, horizontal progress bar, install button); manager created lazily with installed version code and platform API level; `onStop` cancels in-flight work, `onDestroy` closes worker; diagnostics report gained an "update" line with last status.
 
-- **Feed generation** (`tools/prepare-update-feed.py`): generates `apps/web/updates.json` from `apps/web/downloads.json` (published android source SHA), `verified-downloads/android/build-info.json` (APK file name, 64-hex sha256, bytes) and `git show <source>:apps/android/app/build.gradle` (versionCode, versionName, minSdk); deterministic durable `apkUrl` `v<version>-preview-<sha8>/KANTA-Android-preview-<sha8>.apk`; refuses (`FeedError`) and never writes on any missing/malformed input; prints refusal to stderr and exits 1.
+- **Feed generation** (`tools/prepare-update-feed.py`): generates a `formatVersion` 2 `apps/web/updates.json` from `apps/web/downloads.json` (published android source SHA), `verified-downloads/android/build-info.json` (three `abi`/`source`/`file`/`sha256`/`bytes` records), and per-ABI `apk-metadata.json` identity (`versionCode`, `versionName`, `minSdk`, `signerSha256`). Each durable `apkUrl` is `v<version>-preview-<sha8>/app-<abi>-release.apk`. Missing evidence, duplicate ABIs, mixed release identities, oversized APKs, and the current v1 feed are `FeedError` refusals; the tool never writes on refusal, prints the refusal to stderr, and exits 1.
 
 - **Tests**: `tools/tests/test_android_update_contract.py` (9 unittest cases: schema, deterministic URL, URL policy mirror, source selection, malformed-input refusal, build identity, atomic write, no-write-on-refusal). JVM suite `apps/android/app/src/test/java/ph/kanta/reborn/core/update/UpdateContractRegressionTests.java` registered in `CoreRegressionTests` (runs in `coreRegression` task).
 
-- **CI integration** (`.github/workflows/platform-download-publishing.yml`): new Android-only step "Ensure a durable release asset for this Android build" creates (or `--clobber` updates) a GitHub Release tag `v<versionName-without-suffix>-preview-<sha8>` with the built APK as its asset; the existing publish step also runs `tools/prepare-update-feed.py` for Android and stages `apps/web/updates.json` into the downloads commit.
+- **CI integration** (`.github/workflows/android-validation.yml` builds with `-PkantaAbiSplits=true`; `.github/workflows/platform-download-publishing.yml`): the publisher verifies all three owner-signed standalone splits, creates release tag `v<version>-preview-<sha8>`, and uploads each `app-<abi>-release.apk` immutably, refusing a different existing digest. It then runs `tools/prepare-update-feed.py` for Android and stages `apps/web/updates.json` into the downloads commit.
 
 - **Privacy**: "Optional Android self-update" disclosure added to all four privacy files (`apps/android/app/src/main/assets/privacy.txt`, `apps/web/privacy.html`, `apps/ios/PRIVACY.md`, `apps/ios/PublicSite/privacy.html`).
 
 **Honesty notes:**
-- The feed is **live**: `apps/web/updates.json` now points to release `v0.10.0.947-preview-bac94877`, source `bac94877`, and is served through the `vercel.json` routing table; the app reads it from Controls → App update. The published APK SHA-256 is `428ca3afa96251f18f41ab7c40e0a4d1f434a41d1a81338bcf7ba9b1166a39e4`.
+- The feed endpoint is served through `vercel.json` and is read from Controls → App update, but the currently checked-in `apps/web/updates.json` is legacy single-APK v1 and is **invalid for the new ABI-aware parser**. It will be replaced only after a three-ABI signed build produces complete, verified artifact evidence; the v2 migration remains open.
 - `signingCertSha256` is emitted from `apksigner` metadata for the exact signed APK and is checked against the app manifest contract; the published certificate fingerprint is `04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc`.
 - Local Gradle builds and physical-device instrumentation were also exercised during the 2026-11-25 repair loop. Hosted Android validation remains the release gate; full physical-device acceptance and update-install flow remain open.
 - The GitHub Release asset creation makes every post-merge Android build a public release asset automatically; this is a publication side effect, not a release claim.

@@ -2,19 +2,14 @@
 
 Two features and one removal:
 
-1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a WebView
-   that fills the Stage area inside the existing stage layers (embedded, not a dialog), so the
-   shared stage chrome stays visible. It lands on the Sing King Karaoke channel
-   (`https://m.youtube.com/@singkingkaraoke`) with an address bar for other sites. While open,
-   KANTA playback is fully fenced (`SessionController.stageBrowserActive`): no local transport,
-   reservations, BGM or remote command can start or change a song, a prepared/countdown song
-   cannot start, and the transport buttons show disabled with an in-browser notice. Closing
-   (button, backgrounding, rotation) detaches then destroys the WebView and never auto-resumes
-   a song. Security: `http`/`https` only, no file/content access, `MIXED_CONTENT_NEVER_ALLOW`,
-   no JavaScript bridge, web-contents debugging off. The ad filter is a bounded host blocklist
-   (exact or dot-suffix) — it does not guarantee ad-free playback. `RuntimeChecks` adds CI
-   emulator runtime acceptance: the logo opens the embedded `kanta.stage.browser` view
-   (session goes browser-active) and toggles it closed again (view detached, flag cleared).
+1. **Stage browser** — tapping the KANTA logo opens a GeckoView browser across the app content
+   surface while the KANTA dock remains available. It lands on Sing King Karaoke
+   (`https://m.youtube.com/@singkingkaraoke`) with a modern address toolbar. A persistent
+   nonprivate Gecko profile retains site storage/cookies and the last validated URL across
+   browser close, rotation and app restart when the website permits it. Web fullscreen hides
+   browser chrome and system bars. KANTA playback remains fully fenced while browsing.
+   A bundled KANTA-owned WebExtension provides YouTube-lite host blocking by default; it uses
+   static APK rules and no remote code. This is a lite blocker, not a permanent ad-free promise.
    Owner doc: [docs/BROWSER_OVERLAY.md](docs/BROWSER_OVERLAY.md).
 
 2. **Stage control state indicators** — every stateful Stage Control (Microphone, Monitor,

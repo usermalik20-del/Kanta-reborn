@@ -35,7 +35,9 @@ REPOSITORY = "usermalik20-del/Kanta-reborn"
 RELEASES = "https://github.com/" + REPOSITORY + "/releases/download/"
 CHANNEL = "stable-reconstruction"
 FORMAT = "kanta-update-feed"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+SUPPORTED_ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
+MAX_APK_BYTES = 400 * 1024 * 1024
 ANDROID_MIN_SDK = 26
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -72,10 +74,18 @@ def published_android_source(downloads: dict) -> str:
     return candidate
 
 
-def build_identity(source_sha: str, root: Path = ROOT) -> dict:
+def build_identity(source_sha: str, root: Path = ROOT, abi: str | None = None) -> dict:
     """Read identity extracted from the exact APK, never Gradle source."""
     metadata = load_json(root / "verified-downloads/android/apk-metadata.json")
-    if metadata.get("source") not in (None, source_sha):
+    if abi is not None:
+        entries = metadata.get("artifacts")
+        if not isinstance(entries, list):
+            raise FeedError("verified APK metadata requires ABI artifacts")
+        matches = [entry for entry in entries if isinstance(entry, dict) and entry.get("abi") == abi]
+        if len(matches) != 1:
+            raise FeedError("missing or duplicate verified metadata for ABI " + abi)
+        metadata = matches[0]
+    if metadata.get("source") != source_sha:
         raise FeedError("APK metadata source does not match published source")
     required = ("versionCode", "versionName", "minSdk", "signerSha256")
     if any(key not in metadata for key in required):
@@ -134,54 +144,88 @@ def render_feed(downloads: dict, build_info: dict, source_sha: str,
         root = ROOT
     if build_info.get("platform") != "android":
         raise FeedError("build-info.json is not an android build")
-    file_name = build_info.get("file")
-    if not isinstance(file_name, str):
-        raise FeedError("build-info.json has no apk file name")
-    apk_sha256 = build_info.get("sha256")
-    if not isinstance(apk_sha256, str) or not HEX64.fullmatch(apk_sha256):
-        raise FeedError("build-info.json has no lowercase 64-hex apk SHA-256")
-    apk_bytes = build_info.get("bytes")
-    if not isinstance(apk_bytes, int) or apk_bytes < 1 or apk_bytes > 256 * 1024 * 1024:
-        raise FeedError("build-info.json apk bytes out of range")
-    identity = build_identity(source_sha, root)
+    if (not isinstance(source_sha, str) or not HEX40.fullmatch(source_sha)
+            or build_info.get("source") != source_sha):
+        raise FeedError("build-info source does not match published source")
+    entries = build_info.get("artifacts")
+    if not isinstance(entries, list) or not 1 <= len(entries) <= len(SUPPORTED_ABIS):
+        raise FeedError("build-info.json requires 1..3 ABI artifacts")
+    artifacts = []
+    seen = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise FeedError("build-info artifact must be an object")
+        abi = entry.get("abi")
+        if not isinstance(abi, str) or abi not in SUPPORTED_ABIS or abi in seen:
+            raise FeedError("unsupported or duplicate ABI")
+        seen.add(abi)
+        if entry.get("source") != source_sha:
+            raise FeedError("artifact source does not match published source")
+        file_name = entry.get("file")
+        if not isinstance(file_name, str) or not re.fullmatch(r"[A-Za-z0-9._+-]+\.apk", file_name):
+            raise FeedError("artifact has no safe APK file name")
+        apk_sha256 = entry.get("sha256")
+        if not isinstance(apk_sha256, str) or not HEX64.fullmatch(apk_sha256):
+            raise FeedError("artifact has no lowercase 64-hex apk SHA-256")
+        apk_bytes = entry.get("bytes")
+        if type(apk_bytes) is not int or not 1 <= apk_bytes <= MAX_APK_BYTES:
+            raise FeedError("artifact apk bytes out of range")
+        identity = build_identity(source_sha, root, abi)
+        if artifacts and (identity["versionCode"], identity["versionName"]) != (
+                artifacts[0]["versionCode"], artifacts[0]["versionName"]):
+            raise FeedError("ABI artifacts must share the same release version")
+        apk_url = release_apk_url(source_sha, identity["versionName"], file_name)
+        if not is_accepted_apk_url(apk_url):
+            raise FeedError("derived apkUrl fails the app URL policy")
+        artifacts.append({
+            "abi": abi, "versionCode": identity["versionCode"],
+            "versionName": identity["versionName"], "minSdk": identity["minSdk"],
+            "apkUrl": apk_url, "apkBytes": apk_bytes, "apkSha256": apk_sha256,
+            "signingCertSha256": identity["signerSha256"],
+            "notes": "KANTA built from " + source_sha[:8], "mandatory": False,
+        })
     previous_path = root / "apps/web/updates.json"
     if previous_path.is_file():
         previous = load_json(previous_path)
         previous_android = previous.get("android")
-        if not isinstance(previous_android, dict):
-            raise FeedError("existing update feed has no android entry")
-        old_code = previous_android.get("versionCode")
-        if not isinstance(old_code, int) or identity["versionCode"] <= old_code:
-            raise FeedError("versionCode must increase strictly over the published feed")
-        old_source = previous.get("sourceCommit")
-        if not isinstance(old_source, str) or not HEX40.fullmatch(old_source):
-            raise FeedError("existing feed has no valid sourceCommit")
-        try:
-            ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", old_source, source_sha], cwd=root, check=False)
-        except OSError as failure:
-            raise FeedError("cannot verify update source ancestry") from failure
-        if ancestry.returncode != 0:
-            raise FeedError("update source is not a descendant of the published source")
-    apk_url = release_apk_url(source_sha, identity["versionName"], file_name)
-    if not is_accepted_apk_url(apk_url):
-        raise FeedError("derived apkUrl fails the app's own URL policy: " + apk_url)
+        previous_is_v1 = previous.get("formatVersion") == 1 and isinstance(previous_android, dict) and isinstance(previous_android.get("versionCode"), int)
+        if previous.get("formatVersion") != FORMAT_VERSION and not previous_is_v1:
+            raise FeedError("existing update feed is neither v1-legacy nor v2; refusing to publish")
+        if previous_is_v1:
+            # One-time new-baseline migration (owner-approved 2026-12-05): the next
+            # GeckoView build starts the v2 updater line, so legacy v1 clients are
+            # intentionally not required to understand the feed. The migration is
+            # still bounded: the baseline version must strictly exceed the last v1
+            # versionCode and the signer gate in verify-ota-publication.py enforces
+            # owner-key continuity against the pinned v1 APK.
+            old_code = previous_android["versionCode"]
+            if type(old_code) is not int or artifacts[0]["versionCode"] <= old_code:
+                raise FeedError("baseline v2 versionCode must increase strictly over the last v1 versionCode")
+        else:
+            if not isinstance(previous_android, list) or not previous_android:
+                raise FeedError("existing v2 update feed has no artifacts")
+            old_codes = [entry.get("versionCode") for entry in previous_android if isinstance(entry, dict)]
+            if len(old_codes) != len(previous_android) or any(type(code) is not int for code in old_codes):
+                raise FeedError("existing update feed has invalid version codes")
+            old_code = max(old_codes)
+            if artifacts[0]["versionCode"] <= old_code:
+                raise FeedError("versionCode must increase strictly over the published feed")
+            old_source = previous.get("sourceCommit")
+            if not isinstance(old_source, str) or not HEX40.fullmatch(old_source):
+                raise FeedError("existing feed has no valid sourceCommit")
+            try:
+                ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", old_source, source_sha], cwd=root, check=False)
+            except OSError as failure:
+                raise FeedError("cannot verify update source ancestry") from failure
+            if ancestry.returncode != 0:
+                raise FeedError("update source is not a descendant of the published source")
     feed = {
         "format": FORMAT,
         "formatVersion": FORMAT_VERSION,
         "channel": CHANNEL,
         "publishedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sourceCommit": source_sha,
-        "android": {
-            "versionCode": identity["versionCode"],
-            "versionName": identity["versionName"],
-            "minSdk": identity["minSdk"],
-            "signingCertSha256": identity["signerSha256"],
-            "apkUrl": apk_url,
-            "apkBytes": apk_bytes,
-            "apkSha256": apk_sha256,
-            "notes": "KANTA preview built from " + source_sha[:8],
-            "mandatory": False,
-        },
+        "android": artifacts,
     }
     return feed
 

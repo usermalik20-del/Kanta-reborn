@@ -32,6 +32,14 @@ class AndroidUpdaterUiContractTests(unittest.TestCase):
         self.assertIn("public void downloadAvailableUpdate(Listener listener)", manager)
         self.assertIn("listener.onAvailable(build);", manager)
 
+    def test_abi_selection_space_and_resume_are_android_owned(self):
+        manager = MANAGER.read_text(encoding="utf-8")
+        self.assertIn("manifest.selectAndroid(android.os.Build.SUPPORTED_ABIS)", manager)
+        self.assertIn("build == null ? null : stagedDigest(build.apkSha256())", manager)
+        self.assertIn("stagingDir.getUsableSpace() < build.apkBytes() - existing", manager)
+        self.assertIn("long written = resume ? existing : 0;", manager)
+        self.assertIn("availableBuild = null;\n    try {", manager)
+
 
 if __name__ == "__main__":
     unittest.main()

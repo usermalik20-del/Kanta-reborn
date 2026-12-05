@@ -99,14 +99,22 @@ def change_summary(repo,head,previous,token):
                 direct.append(safe_inline(subject) or "[commit subject omitted]")
     return prior,previous,sorted(prs.values(),key=lambda p:(p.get("merged_at",""),p["number"])),direct
 
-def render_notes(repo,source,source_run,publisher_run,meta,apk_name,previous,previous_sha,prs,commits):
-    version,code,min_sdk=meta.get("versionName"),meta.get("versionCode"),meta.get("minSdk")
-    digest,size,signer=meta.get("apkSha256"),meta.get("apkBytes"),meta.get("signerSha256")
-    if (not isinstance(version,str) or not isinstance(code,int) or isinstance(code,bool) or not isinstance(min_sdk,int) or not isinstance(size,int) or size<1 or not isinstance(digest,str) or not re.fullmatch(r"[0-9a-f]{64}",digest) or not isinstance(signer,str) or not re.fullmatch(r"[0-9a-f]{64}",signer)):
+def render_notes(repo,source,source_run,publisher_run,meta,previous,previous_sha,prs,commits):
+    entries=meta.get("artifacts")
+    if not isinstance(entries,list) or len(entries)!=3 or {x.get("abi") for x in entries if isinstance(x,dict)}!={"arm64-v8a","armeabi-v7a","x86_64"} or any(not re.fullmatch(r"[A-Za-z0-9._+-]+\.apk",x.get("file","")) for x in entries):
+        raise NotesError("release notes require three verified ABI artifacts")
+    if len({(x.get("versionName"),x.get("versionCode"),x.get("minSdk"),x.get("signerSha256")) for x in entries})!=1:
+        raise NotesError("ABI APK metadata differs")
+    if any(not isinstance(x.get("apkSha256"),str) or not re.fullmatch(r"[0-9a-f]{64}",x["apkSha256"]) or type(x.get("apkBytes")) is not int or x["apkBytes"]<1 for x in entries):
         raise NotesError("verified APK metadata is incomplete")
+    meta=entries[0]
+    version,code,min_sdk,signer=meta["versionName"],meta["versionCode"],meta["minSdk"],meta["signerSha256"]
     tag="v"+version.split("-")[0]+"-preview-"+source[:8]
     prev=(f"`{previous['tag_name']}` (`{previous_sha[:8]}`)" if previous and previous_sha else "No earlier Android preview release with a valid source tag was found.")
-    out=[f"# KANTA Android preview {version}","","Verified owner-signed Android preview from the exact merged `main` source. This is not a Google Play release.","","## Build details","","| Field | Value |","| --- | --- |",f"| Release tag | `{tag}` |",f"| Source | [`{source}`](https://github.com/{repo}/commit/{source}) |",f"| Previous Android preview | {prev} |",f"| Android validation | [Run #{source_run['run_number']}](https://github.com/{repo}/actions/runs/{source_run['id']}) — success |",f"| Publisher | [Run #{publisher_run}](https://github.com/{repo}/actions/runs/{publisher_run}) |",f"| Version code / min SDK | `{code}` / `{min_sdk}` |",f"| APK | `{apk_name}` — {size:,} bytes |",f"| APK SHA-256 | `{digest}` |",f"| Signing certificate SHA-256 | `{signer}` |","","## What changed since the previous Android preview",""]
+    apk_rows="".join(f"| `{x['abi']}` | `{x['file']}` — {x['apkBytes']:,} bytes | `{x['apkSha256']}` |" for x in entries)
+    download_links=" ".join(f"[`{x['abi']}`](https://github.com/{repo}/releases/download/{tag}/{x['file']})" for x in entries)
+    out=[f"# KANTA Android release {version}","","Verified owner-signed Android release from the exact merged `main` source. This is not a Google Play release.","","## Build details","","| Field | Value |","| --- | --- |",f"| Release tag | `{tag}` |",f"| Source | [`{source}`](https://github.com/{repo}/commit/{source}) |",f"| Previous Android preview | {prev} |",f"| Android validation | [Run #{source_run['run_number']}](https://github.com/{repo}/actions/runs/{source_run['id']}) — success |",f"| Publisher | [Run #{publisher_run}](https://github.com/{repo}/actions/runs/{publisher_run}) |",f"| Version code / min SDK | `{code}` / `{min_sdk}` |","","| ABI | APK | SHA-256 |","| --- | --- | --- |",apk_rows,f"| Signing certificate SHA-256 (all ABIs) | `{signer}` |",""]
+    out.extend(["## What changed since the previous Android preview",""])
     if prs:
         for pr in prs:
             n=pr["number"]; title=safe_inline(pr.get("title") or f"Pull request #{n}") or "[title omitted]"
@@ -120,20 +128,21 @@ def render_notes(repo,source,source_run,publisher_run,meta,apk_name,previous,pre
     out.extend(["## Installation and compatibility",""])
     if meta.get("signerTransition") is True:out.append("This build starts a **new signing identity**. Earlier APKs cannot update in place; uninstall the old preview and install this build. Uninstalling may erase app-private data, so back up or export anything important first.")
     else:out.append("This build uses the same signing identity as the preceding preview; Android can accept it as an in-place update when package/version rules permit.")
-    out.extend(["","## Validation and limits","","- The exact-source Android validation workflow completed successfully; hosted emulator checks are not physical-device acceptance.","- Real-device installation, audio quality and upgrade behavior remain separate acceptance checks.","- This Android-only preview does not change or republish iOS.","","## Download","",f"[Download the Android APK](https://github.com/{repo}/releases/download/{tag}/{apk_name})",""])
+    out.extend(["","## Validation and limits","","- The exact-source Android validation workflow completed successfully; hosted emulator checks are not physical-device acceptance.","- Real-device installation, audio quality and upgrade behavior remain separate acceptance checks.","- This Android-only preview does not change or republish iOS.","","## Download","",f"Download by ABI: {download_links}",""])
     notes="\n".join(out).strip()+"\n"
     if len(notes)>MAX_NOTES:raise NotesError("generated notes exceed maximum body length")
     return notes
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--metadata",type=Path,required=True);p.add_argument("--apk",type=Path,required=True);p.add_argument("--output",type=Path,required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--metadata",type=Path,required=True);p.add_argument("--output",type=Path,required=True);a=p.parse_args()
     repo=os.environ.get("GITHUB_REPOSITORY","");token=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN");source=os.environ.get("SOURCE_SHA","")
     source_run_id=os.environ.get("SOURCE_RUN_ID","");source_run_number=os.environ.get("SOURCE_RUN_NUMBER","");pub=os.environ.get("GITHUB_RUN_ID","")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",repo):raise NotesError("GITHUB_REPOSITORY is missing or malformed")
     if not token or not re.fullmatch(r"[0-9a-f]{40}",source) or not source_run_id.isdigit() or not source_run_number.isdigit() or not pub.isdigit():raise NotesError("release-note API credentials or exact source workflow-run identity are unavailable")
     meta=json.loads(a.metadata.read_text(encoding="utf-8"))
-    if meta.get("source")!=source:raise NotesError("APK metadata source does not match the exact release source")
-    meta["apkBytes"]=a.apk.stat().st_size;meta["apkSha256"]=meta.get("apkSha256") or hashlib.sha256(a.apk.read_bytes()).hexdigest()
+    if isinstance(meta.get("artifacts"),list):
+        if any(x.get("source")!=source for x in meta["artifacts"]):raise NotesError("APK metadata source does not match the exact release source")
+    elif meta.get("source")!=source:raise NotesError("APK metadata source does not match the exact release source")
     runs=api_json(repo,"actions/runs?head_sha="+source+"&per_page=100",token).get("workflow_runs",[])
     sr=next((r for r in runs if str(r.get("id"))==source_run_id),None)
     if (not sr or sr.get("name")!="KANTA Android validation" or sr.get("head_sha")!=source
@@ -142,7 +151,7 @@ def main():
     releases=api_json(repo,"releases?per_page=100",token)
     if not isinstance(releases,list):raise NotesError("GitHub release list response is malformed")
     prior=previous_android_release(releases,source,repo,token); prior_sha,prior,prs,commits=change_summary(repo,source,prior,token)
-    notes=render_notes(repo,source,sr,pub,meta,a.apk.name,prior,prior_sha,prs,commits)
+    notes=render_notes(repo,source,sr,pub,meta,prior,prior_sha,prs,commits)
     a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(notes,encoding="utf-8")
     print("Generated detailed release notes for "+source[:8])
 

@@ -244,3 +244,7 @@ The mirrored privacy copies disclose optional Android LRCLIB metadata requests.
 This does not implement iOS lyric fetching or change iOS runtime/permissions. See
 [LRCLIB candidate boundaries](../../docs/LRCLIB_LYRICS.md). Do not advertise it as
 an iOS feature.
+
+## Android updater v2 wording in mirrored privacy copies (2026-12-05)
+
+The Android self-update disclosure in this mirror was updated for the ABI-aware updater: the feed lists per-ABI APKs and the app selects locally from `Build.SUPPORTED_ABIS` without sending the ABI list or device identifiers. No iOS runtime, permission or behavior changed; do not advertise the updater as an iOS feature.

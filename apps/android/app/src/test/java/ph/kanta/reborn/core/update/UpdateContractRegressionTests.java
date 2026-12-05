@@ -31,7 +31,8 @@ public final class UpdateContractRegressionTests {
   private static String feed(String... overrides) {
     Map<String, String> values = new HashMap<>();
     values.put("format", "\"kanta-update-feed\"");
-    values.put("formatVersion", "1");
+    values.put("formatVersion", "2");
+    values.put("android.abi", "\"arm64-v8a\"");
     values.put("channel", "\"stable-reconstruction\"");
     values.put("publishedAt", "\"2026-11-04T01:23:45Z\"");
     values.put("sourceCommit", "\"" + SOURCE + "\"");
@@ -51,7 +52,7 @@ public final class UpdateContractRegressionTests {
     StringBuilder json = new StringBuilder("{");
     String[] keys = {
       "format", "formatVersion", "channel", "publishedAt", "sourceCommit",
-      "android.versionCode", "android.versionName", "android.minSdk",
+      "android.abi", "android.versionCode", "android.versionName", "android.minSdk",
       "android.apkUrl", "android.apkBytes", "android.apkSha256",
       "android.signingCertSha256", "android.notes", "android.mandatory"
     };
@@ -59,7 +60,7 @@ public final class UpdateContractRegressionTests {
       if (i > 0) json.append(',');
       String flat = keys[i];
       if (flat.startsWith("android.")) {
-        if (flat.equals("android.versionCode")) json.append("\"android\":{");
+        if (flat.equals("android.abi")) json.append("\"android\":[{");
         json.append('"').append(flat.substring("android.".length())).append("\":");
       } else {
         json.append('"').append(flat).append("\":");
@@ -67,7 +68,7 @@ public final class UpdateContractRegressionTests {
       json.append(values.get(flat));
       String next = i + 1 < keys.length ? keys[i + 1] : "";
       if (flat.startsWith("android.") && (!next.startsWith("android.") || next.equals(""))) {
-        json.append('}');
+        json.append("}]");
       }
     }
     return json.append('}').toString();
@@ -134,13 +135,14 @@ public final class UpdateContractRegressionTests {
   private static void manifestChecks() throws Exception {
     UpdateManifest manifest = UpdateManifest.parseText(feed());
     check(manifest.channel().equals("stable-reconstruction"), "manifest channel");
-    check(manifest.android().versionCode() == 11, "manifest versionCode");
-    check(manifest.android().apkBytes() == 52767115, "manifest apkBytes");
-    check(manifest.android().apkSha256().equals(SHA64), "manifest apkSha256");
-    check(!manifest.android().mandatory(), "manifest mandatory flag");
+    check(manifest.selectAndroid("arm64-v8a").versionCode() == 11, "manifest versionCode");
+    check(manifest.selectAndroid("arm64-v8a").apkBytes() == 52767115, "manifest apkBytes");
+    check(manifest.selectAndroid("arm64-v8a").apkSha256().equals(SHA64), "manifest apkSha256");
+    check(!manifest.selectAndroid("arm64-v8a").mandatory(), "manifest mandatory flag");
 
     checkRejectedManifest(feed("format=\"other\""), "foreign format accepted");
-    checkRejectedManifest(feed("formatVersion=2"), "unknown formatVersion accepted");
+    checkRejectedManifest(feed("formatVersion=1"), "legacy formatVersion accepted");
+    checkRejectedManifest(feed("formatVersion=3"), "unknown formatVersion accepted");
     checkRejectedManifest(feed("channel=\"beta\""), "unknown channel accepted");
     checkRejectedManifest(feed("publishedAt=\"2026/11/04\""), "non-ISO publishedAt accepted");
     checkRejectedManifest(feed("sourceCommit=\"ABC\""), "non-hex sourceCommit accepted");
@@ -151,6 +153,59 @@ public final class UpdateContractRegressionTests {
     checkRejectedManifest(feed("android.apkSha256=\"zzz\""), "bad apkSha256 accepted");
     checkRejectedManifest(feed("android.signingCertSha256=\"zzz\""), "bad cert digest accepted");
     checkRejectedManifest(feed("android.mandatory=\"yes\""), "non-boolean mandatory accepted");
+  }
+
+  private static String artifact(String text) {
+    return text.substring(text.indexOf("[{\"abi\"") + 1,
+        text.lastIndexOf(']'));
+  }
+
+  private static String artifacts(String... entries) {
+    return feed().substring(0, feed().indexOf("\"android\":"))
+        + "\"android\":[" + String.join(",", entries) + "]}";
+  }
+
+  private static void abiChecks() throws Exception {
+    String arm64 = artifact(feed());
+    String arm32 = artifact(feed("android.abi=\"armeabi-v7a\""));
+    String x64 = artifact(feed("android.abi=\"x86_64\""));
+    UpdateManifest manifest = UpdateManifest.parseText(artifacts(arm32, x64, arm64));
+    check(manifest.android().size() == 3, "all ABI artifacts retained");
+    check(manifest.selectAndroid("arm64-v8a", "armeabi-v7a").abi().equals("arm64-v8a"),
+        "selection must use device order, not feed order");
+    check(manifest.selectAndroid("unknown", "x86_64").abi().equals("x86_64"),
+        "selection skips unsupported preferences");
+    check(manifest.selectAndroid("x86") == null, "unknown ABI must not fall back");
+    check(manifest.selectAndroid() == null, "empty preferences must not select");
+    check(UpdateManifest.parseText(feed()).selectAndroid("armeabi-v7a") == null,
+        "missing ABI must not select another artifact");
+    check(UpdateDecision.decide(manifest.selectAndroid("x86"), 1, 26, null)
+        == UpdateDecision.Reason.NOTHING_PUBLISHED, "no ABI match must not apply");
+    try {
+      manifest.android().clear();
+      check(false, "artifact list must be immutable");
+    } catch (UnsupportedOperationException expected) {
+      check(true, "immutable artifacts");
+    }
+    checkRejectedManifest(artifacts(), "empty artifacts accepted");
+    checkRejectedManifest(artifacts("null"), "non-object artifact accepted");
+    checkRejectedManifest(artifacts(arm64, arm64), "duplicate ABI accepted");
+    checkRejectedManifest(feed("android.abi=\"x86\""), "unsupported ABI accepted");
+    checkRejectedManifest(feed("android.abi=null"), "missing ABI accepted");
+    checkRejectedManifest(artifacts(arm64, arm32.replace("\"versionCode\":11", "\"versionCode\":12")),
+        "mixed release codes accepted");
+    checkRejectedManifest(artifacts(arm64, arm32.replace("0.11.0-reconstruction", "1.0.0")),
+        "mixed release names accepted");
+    checkRejectedManifest(artifacts(arm64.replace("\"abi\":", "\"sourceCommit\":\"" + SOURCE + "\",\"abi\":")),
+        "per-artifact source override accepted");
+    checkRejectedManifest(feed("android.signingCertSha256=null"), "missing signer accepted");
+    checkRejectedManifest(feed("android.notes=null"), "missing notes accepted");
+    check(UpdatePolicy.MAX_APK_BYTES == 400L * 1024 * 1024, "Gecko size cap drift");
+    check(UpdateManifest.parseText(feed("android.apkBytes=419430400")) != null,
+        "400 MiB boundary rejected");
+    checkRejectedManifest(feed("android.apkBytes=419430401"), "over-cap Gecko APK accepted");
+    checkRejectedManifest(feed().replace("\"android\":[", "\"android\":").replace("]}", "}"),
+        "legacy android object accepted");
   }
 
   private static void checkRejectedManifest(String text, String message) {
@@ -221,19 +276,19 @@ public final class UpdateContractRegressionTests {
   }
 
   private static void decisionChecks() throws Exception {
-    UpdateManifest.AndroidBuild build = UpdateManifest.parseText(feed()).android();
+    UpdateManifest.AndroidBuild build = UpdateManifest.parseText(feed()).selectAndroid("arm64-v8a");
     check(
         UpdateDecision.decide(null, 1, 26, null)
             == UpdateDecision.Reason.NOTHING_PUBLISHED,
         "null entry not refused");
-    UpdateManifest.AndroidBuild oldSdk = UpdateManifest.parseText(feed("android.minSdk=29")).android();
+    UpdateManifest.AndroidBuild oldSdk = UpdateManifest.parseText(feed("android.minSdk=29")).selectAndroid("arm64-v8a");
     check(
         UpdateDecision.decide(oldSdk, 1, 26, null)
             == UpdateDecision.Reason.DEVICE_TOO_OLD,
         "device too old not refused");
     UpdateManifest.AndroidBuild artifact = UpdateManifest.parseText(
             feed("android.apkUrl=\"https://github.com/usermalik20-del/Kanta-reborn/actions/runs/1/artifacts/2\""))
-        .android();
+        .selectAndroid("arm64-v8a");
     check(
         UpdateDecision.decide(artifact, 1, 26, null)
             == UpdateDecision.Reason.ARTIFACT_NOT_DURABLE,
@@ -259,6 +314,7 @@ public final class UpdateContractRegressionTests {
   public static int run() throws Exception {
     jsonChecks();
     manifestChecks();
+    abiChecks();
     policyChecks();
     digestChecks();
     decisionChecks();

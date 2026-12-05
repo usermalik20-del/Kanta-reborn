@@ -111,13 +111,23 @@ def publish():
     if platform == "android":
         import json as _json
         apk_meta_path = ROOT / "verified-downloads" / "android" / "apk-metadata.json"
+        entries = info.get("artifacts")
+        if not isinstance(entries, list) or len(entries) != 3 or {x.get("abi") for x in entries if isinstance(x, dict)} != {"arm64-v8a", "armeabi-v7a", "x86_64"}:
+            raise ValueError("Android publication requires verified arm64-v8a, armeabi-v7a and x86_64 artifacts")
         if apk_meta_path.exists():
             apk_meta = _json.loads(apk_meta_path.read_text())
-            version = apk_meta.get("versionName", "").split("-")[0] if apk_meta.get("versionName") else "unknown"
+            if isinstance(apk_meta.get("artifacts"), list):
+                version = apk_meta["artifacts"][0].get("versionName", "").split("-")[0]
+            else:
+                version = apk_meta.get("versionName", "").split("-")[0]
+            version = version if version else "unknown"
         else:
-            version = "unknown"
+            raise ValueError("Android publication requires verified APK metadata")
         tag = f"v{version}-preview-{source[:8]}"
-        asset_name = f"KANTA-Android-preview-{source[:8]}.apk"
+        selected = next((x for x in entries if x.get("abi") == "arm64-v8a"), None)
+        if not selected:
+            raise ValueError("Android publication requires a verified arm64-v8a APK")
+        asset_name = selected["file"]
         url = f"https://github.com/{REPO}/releases/download/{tag}/{asset_name}"
         release_url = f"https://github.com/{REPO}/releases/tag/{tag}"
         sign_in_required = False
@@ -156,8 +166,8 @@ def publish():
              "retentionDays": days, "signInRequired": sign_in_required,
              "artifactName": "KANTA-" + ("Android-preview-download" if platform == "android" else "iOS-personal-unsigned-download"),
              "signed": info["signed"], "sha256": digest,
-         **({"apkSha256": info["sha256"]} if platform == "android" else {"ipaSha256": info["sha256"]}),
-             "bytes": int(info["bytes"])}
+         **({"apkSha256": selected["sha256"], "apkBytes": selected["bytes"],
+             "abis": sorted(entries, key=lambda x: x["abi"])} if platform == "android" else {"ipaSha256": info["sha256"], "bytes": info["bytes"]})}
     if release_url is not None:
         entry["releaseUrl"] = release_url
     if platform == "ios":
@@ -180,12 +190,29 @@ def publish():
         if platform == "android"
         else "Verified CI artifact · GitHub sign-in required"
     )
-    section = (f'<section class="section" id="download"><h2>{"Android preview download" if platform == "android" else "Unsigned iPhone / iPad package"}</h2>'
+    if platform == "android":
+        split_rows = "".join(
+            f'<li><a href="https://github.com/{REPO}/releases/download/{tag}/{entry["file"]}">'
+            f'{entry["abi"]} APK</a></li>'
+            for entry in entries)
+        android_note = (
+            '<p>Owner-signed Android release; not a Google Play release. '
+            'Choose the APK for one supported device ABI; SHA256.txt covers every artifact.</p>'
+            f'<ul class="download-options">{split_rows}</ul>'
+            f'<p>Artifact ZIP SHA-256: <code>{digest}</code>. arm64-v8a APK SHA-256: <code>{selected["sha256"]}</code>.</p>')
+    else:
+        android_note = (
+            '<p><strong>Separate trusted personal signing is required before installation.</strong> '
+            'This is not a Safari installer, App Store app or TestFlight invitation. iCloud Save is unavailable.</p>'
+            f'<p>Both iPhone and iPad simulator walkthroughs passed on this exact source in '
+            f'<a href="https://github.com/{REPO}/actions/runs/{int(info["walkthroughRun"])}">'
+            f'run #{info["walkthroughRun"]}</a>. Simulator results do not establish physical-device acceptance.</p>'
+            f'<p>Artifact ZIP SHA-256: <code>{digest}</code>. IPA SHA-256: <code>{info["sha256"]}</code>.</p>')
+    section = (f'<section class="section" id="download"><h2>{"Android release download" if platform == "android" else "Unsigned iPhone / iPad package"}</h2>'
       f'<p><a class="button primary" href="{url}">Download {"verified Android bundle" if platform == "android" else "unsigned iOS bundle"} \u2197</a></p>'
       f'<p class="release-note">{access_note}.</p>'
       f'<p>Source <code>{source[:8]}</code> \u00b7 Validated build run <a href="https://github.com/{REPO}/actions/runs/{source_run}">#{source_run}</a>.</p>'
-      + ('<p>Owner-signed Android preview; not a Google Play release. This new signing identity cannot update earlier debug-signed installs in place; reinstall may remove app-private data. SHA256.txt is included in this Android bundle.</p>' if platform == "android" else '<p><strong>Separate trusted personal signing is required before installation.</strong> This is not a Safari installer, App Store app or TestFlight invitation. iCloud Save is unavailable.</p><p>Both iPhone and iPad simulator walkthroughs passed on this exact source in <a href="https://github.com/' + REPO + '/actions/runs/' + str(int(info["walkthroughRun"])) + '">run #' + str(int(info["walkthroughRun"])) + '</a>. Simulator results do not establish physical-device acceptance.</p>')
-      + f'<p>Artifact ZIP SHA-256: <code>{digest}</code>. {"APK SHA-256" if platform == "android" else "IPA SHA-256"}: <code>{info["sha256"]}</code>.</p></section>')
+      + android_note + '</section>')
     import re as regex
     # Match the download section regardless of extra class tokens (e.g. the
     # website redesign's "reveal") and preserve those tokens on rewrite so the

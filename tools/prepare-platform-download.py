@@ -38,17 +38,31 @@ def main():
         expected = {"run": run["id"], "artifact": artifact["id"], "source": source_sha}
         prepare.accepted(run, artifact, expected)
         source = {"run": run, "artifact": artifact, "expected": expected}
-    application = prepare.application_bytes(platform, source)
-    suffix = ".apk" if platform == "android" else ".ipa"
-    name = "KANTA-" + ("Android-preview-" if platform == "android" else "iOS-personal-unsigned-") + source_sha[:8] + suffix
     output = Path("verified-downloads") / platform
     output.mkdir(parents=True, exist_ok=True)
-    (output / name).write_bytes(application)
-    checksum = __import__("hashlib").sha256(application).hexdigest()
-    (output / "SHA256.txt").write_text(checksum + "  " + name + "\n")
     details = {"platform": platform, "source": source_sha, "run": int(run["id"]),
-               "artifact": int(artifact["id"]), "file": name, "sha256": checksum,
-               "bytes": len(application), "signed": "release" if platform == "android" else False}
+               "artifact": int(artifact["id"]), "signed": "release" if platform == "android" else False}
+    if platform == "android":
+        import hashlib
+        applications = prepare.android_application_bytes(source)
+        details["artifacts"] = []
+        checksums = []
+        for abi, application in applications.items():
+            name = prepare.release_name(abi)
+            (output / name).write_bytes(application)
+            checksum = hashlib.sha256(application).hexdigest()
+            checksums.append(checksum + "  " + name)
+            details["artifacts"].append({"abi": abi, "source": source_sha, "file": name,
+                                         "sha256": checksum, "bytes": len(application)})
+        (output / "SHA256.txt").write_text("\n".join(checksums) + "\n")
+        prepare.package_entries(details)
+    else:
+        application = prepare.application_bytes(platform, source)
+        name = "KANTA-iOS-personal-unsigned-" + source_sha[:8] + ".ipa"
+        (output / name).write_bytes(application)
+        checksum = __import__("hashlib").sha256(application).hexdigest()
+        (output / "SHA256.txt").write_text(checksum + "  " + name + "\n")
+        details.update(file=name, sha256=checksum, bytes=len(application))
     if walkthrough:
         details["walkthroughRun"] = int(walkthrough["id"])
     (output / "build-info.json").write_text(json.dumps(details, indent=2) + "\n")

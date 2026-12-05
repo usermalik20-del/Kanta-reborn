@@ -1,68 +1,66 @@
-# Stage browser (embedded)
+# Stage browser (embedded GeckoView)
 
-Tapping the Kanta logo (the app header or the stage header) toggles a WebView browser that
-occupies the **same area as the karaoke stage**, inside the existing stage layers. It is a
-`FrameLayout` view added to `stageLayers` — not a full-screen dialog — so the shared stage
-chrome stays visible. It lands on **Sing King Karaoke** (`https://m.youtube.com/@singkingkaraoke`)
-and has an address bar for other sites.
+Tapping the KANTA logo opens the embedded GeckoView browser. It occupies the full app content
+surface while the KANTA navigation dock remains available. It is not a dialog and it does not
+share the karaoke Stage surface with local transport controls.
 
-Source: `apps/android/app/src/main/java/ph/kanta/reborn/ui/StageBrowser.java` (`StageBrowser`,
-`BrowserFilter`), wired from `MainActivity` (`toggleBrowser`, `closeBrowser`, `isBrowserActive`).
+The default page is Sing King Karaoke:
+`https://m.youtube.com/@singkingkaraoke`
 
-## How it behaves
+Source: `apps/android/app/src/main/java/ph/kanta/reborn/ui/StageBrowser.java`, wired from
+`MainActivity.toggleBrowser`, `mountBrowser`, and `closeBrowser`.
 
-- **Open:** the logo toggles the browser. Opening closes any fullscreen stage first, then marks
-  the session browser-owned.
-- **Close:** the header **Close** button, or leaving the app (onStop/onDestroy/rotation), closes it.
-  Closing **never resumes** a song: a song that was playing stays paused.
-- **Address bar:** accepts `http`/`https` only; other schemes are rejected with a field error.
+## Browser session
 
-## Ownership while the browser is open
+- GeckoView uses a process-scoped `GeckoRuntime` and a nonprivate `GeckoSession`.
+- Gecko profile cookies and site storage are persistent. Google/YouTube login may persist when
+  the website permits embedded Gecko OAuth; KANTA never exports credentials or bypasses OAuth
+  restrictions.
+- The last validated HTTP(S) URL is stored separately and restored on the next browser open.
+- Rotation reparents the same Gecko view/session instead of closing it. Backgrounding marks the
+  session inactive; final activity destruction closes it.
+- Local KANTA playback remains fenced by `SessionController.stageBrowserActive`; closing the
+  browser never auto-resumes a song.
 
-The browser takes ownership of local playback so the two cannot run at once. `SessionController`
-fences every local transport entry point (`next`, `toggle`, `restartCurrent`, `startLocal`,
-`playSearchResult`, `startNextNow`, `nextIfReserved`, `seekTo`) behind `stageBrowserActive`, and the
-delayed-start gate `stillPending()` refuses a prepared/countdown song, so a queued song cannot start
-and its reservation is not consumed. Intermission/BGM is gated too. Opening the browser cancels
-auto-advance, discards a pending start and pauses.
+## Browser UI
 
-- **Unsupported controls are disabled and explained, not silently ignored.** Home/Now-Playing
-  transport, the stage song actions and fullscreen show disabled, and a notice in the browser says
-  the KANTA transport and fullscreen are unavailable there.
-- **Remote/companion:** play/pause/next/stop from the companion are rejected while the browser is open.
+The toolbar uses a KANTA dark surface with a rounded address pill, HTTPS security indicator,
+back/forward controls, reload, and close. Web page fullscreen hides the toolbar and Android
+system bars; the same Gecko session remains active. The KANTA dock remains the app navigation
+surface outside web fullscreen.
 
-## Security posture
+## Navigation and security
 
-- `http`/`https` only (validated with `java.net.URI`; no user-info), applied to address-bar loads,
-  redirects and sub-resource interception.
-- `setAllowFileAccess(false)`, `setAllowContentAccess(false)`, `MIXED_CONTENT_NEVER_ALLOW`,
-  `setWebContentsDebuggingEnabled(false)`, **no** `addJavascriptInterface`, no URL logging.
-- JavaScript is enabled because mobile YouTube requires it. Remote untrusted content is loaded, but
-  there is no JavaScript bridge, so page script has no app-side object to call.
+- Top-level and subframe navigation is restricted to validated HTTP(S) URLs.
+- New browser windows are denied; there is currently one embedded tab.
+- Gecko tracking protection is enabled.
+- File/content access and JavaScript bridges are not exposed by KANTA.
+- Gecko remote debugging is not enabled.
+- Web fullscreen is handled by Gecko `ContentDelegate.onFullScreen`; it is separate from KANTA's
+  karaoke fullscreen dialog.
 
-## Ad filter (limited)
+## Built-in YouTube-lite blocker
 
-Host-based filtering in `shouldInterceptRequest`: a bounded blocklist matched by exact host or
-dot-suffix (`doubleclick.net` and `cdn.doubleclick.net` both match; `notdoubleclick.net` does not).
-It returns an empty response for matches.
+`app/src/main/assets/stage-filter/` is a KANTA-owned WebExtension installed with
+`GeckoRuntime.getWebExtensionController().ensureBuiltIn(...)` before the first external load.
+It is enabled by default and contains a bounded static host filter for common advertising and
+tracking endpoints. It has no remote rule download, `eval`, native messaging, or user-installed
+code path.
 
-**Limits:** no element hiding (CSS injection) and no first-party ad blocking, so it does **not**
-guarantee ad-free YouTube. It is a lightweight filter, not a full ad-blocking engine.
+This is deliberately a **lite** blocker: it reduces common ad/tracker requests but does not
+promise permanent ad-free YouTube playback or first-party ad removal. YouTube changes frequently.
 
-## Not supported (and not claimed)
+## Local playback ownership
 
-- KANTA play/pause/next/fullscreen do **not** drive the web page's media; a WebView cannot control
-  the site's media session, so there is no real shared transport. Use the site's own controls.
-- No browser playback resume after close.
-- System Back navigates KANTA; it does not walk the WebView history — use the Close button.
-- Background/PiP browsing is not supported; the browser closes when the app leaves the foreground.
+While the browser is open, local transport, reservations, BGM/intermission, prepared starts, and
+companion transport commands remain blocked. Closing the browser restores the normal KANTA layout
+but does not start local playback automatically.
 
 ## Validation status
 
-Host contracts (`tools/tests/test_android_stage_browser.py`) pin the ownership fences, the close
-ordering and the URL/filter policy, and execute `BrowserFilter` against a Java test.
-`RuntimeChecks` adds CI **emulator runtime acceptance**: it asserts the Kanta logo is the
-clickable launcher, opens the embedded `kanta.stage.browser` view (session goes
-`stageBrowserActive`), and toggles it closed again (view detached, flag cleared).
-Physical-device acceptance on a phone is still untested, and the web page itself is not
-automated — only the mount/ownership/close behaviour is.
+Host contracts pin Gecko runtime creation, persistent nonprivate session, URL validation,
+fullscreen lifecycle, rotation reparenting, built-in extension installation, static blocker rules,
+local playback fencing, and teardown ordering. ABI debug and release prototypes build on the
+current host; measured release sizes are approximately 182 MiB arm64, 179 MiB armeabi-v7a, and
+187 MiB x86_64. Physical-device browser rendering, Google sign-in persistence, web fullscreen,
+and real YouTube media remain device acceptance items.

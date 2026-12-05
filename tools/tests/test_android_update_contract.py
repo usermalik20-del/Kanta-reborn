@@ -53,6 +53,8 @@ def build_info(**overrides) -> dict:
         "signed": "release",
     }
     info.update(overrides)
+    info["artifacts"] = [{"abi": "arm64-v8a", **{key: info[key]
+        for key in ("source", "file", "sha256", "bytes")}}]
     return info
 
 
@@ -78,6 +80,9 @@ class FeedContractTests(unittest.TestCase):
             "source": self.source_sha, "versionCode": 10,
             "versionName": "0.10.0-reconstruction", "minSdk": 26,
             "signerSha256": "b" * 64,
+            "artifacts": [{"abi": "arm64-v8a", "source": self.source_sha,
+                           "versionCode": 10, "versionName": "0.10.0-reconstruction",
+                           "minSdk": 26, "signerSha256": "b" * 64}],
         }))
 
     def git(self, *args):
@@ -104,11 +109,12 @@ class FeedContractTests(unittest.TestCase):
             self.root,
         )
         self.assertEqual(rendered["format"], "kanta-update-feed")
-        self.assertEqual(rendered["formatVersion"], 1)
+        self.assertEqual(rendered["formatVersion"], 2)
         self.assertEqual(rendered["channel"], "stable-reconstruction")
         self.assertRegex(rendered["publishedAt"], r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
         self.assertEqual(rendered["sourceCommit"], self.source_sha)
-        android = rendered["android"]
+        android = rendered["android"][0]
+        self.assertEqual(android["abi"], "arm64-v8a")
         self.assertEqual(android["versionCode"], 10)
         self.assertEqual(android["versionName"], "0.10.0-reconstruction")
         self.assertEqual(android["minSdk"], 26)
@@ -128,6 +134,32 @@ class FeedContractTests(unittest.TestCase):
                 + ".apk"
             )
         )
+
+    def test_three_abi_artifacts_and_strict_evidence(self):
+        info = build_info(source=self.source_sha)
+        base = info["artifacts"][0]
+        info["artifacts"] = [{**base, "abi": abi, "file": "KANTA-" + abi + ".apk"}
+                             for abi in feed.SUPPORTED_ABIS]
+        path = self.root / "verified-downloads/android/apk-metadata.json"
+        metadata = json.loads(path.read_text())
+        identity = metadata["artifacts"][0]
+        metadata["artifacts"] = [{**identity, "abi": abi} for abi in feed.SUPPORTED_ABIS]
+        path.write_text(json.dumps(metadata))
+        rendered = feed.render_feed(downloads_manifest(), info, self.source_sha, NOW, self.root)
+        self.assertEqual([entry["abi"] for entry in rendered["android"]], list(feed.SUPPORTED_ABIS))
+        self.assertEqual(len({entry["apkUrl"] for entry in rendered["android"]}), 3)
+        for change in ({"abi": "x86"}, {"source": "f" * 40}, {"bytes": True},
+                       {"bytes": 419430401}):
+            bad = {**info, "artifacts": [{**base, **change}]}
+            with self.assertRaises(feed.FeedError):
+                feed.render_feed(downloads_manifest(), bad, self.source_sha, NOW, self.root)
+        with self.assertRaises(feed.FeedError):
+            feed.render_feed(downloads_manifest(), {**info, "artifacts": [base, base]},
+                             self.source_sha, NOW, self.root)
+        metadata["artifacts"][1]["versionCode"] = 11
+        path.write_text(json.dumps(metadata))
+        with self.assertRaises(feed.FeedError):
+            feed.render_feed(downloads_manifest(), info, self.source_sha, NOW, self.root)
 
     def test_release_tag_and_url_are_deterministic(self):
         self.assertEqual(feed.release_tag(SOURCE, "0.10.0-reconstruction"),
@@ -243,7 +275,7 @@ class FeedContractTests(unittest.TestCase):
         self.assertTrue(output.is_file())
         parsed = json.loads(output.read_text(encoding="utf-8"))
         self.assertEqual(parsed["sourceCommit"], self.source_sha)
-        self.assertEqual(parsed["android"]["versionCode"], 10)
+        self.assertEqual(parsed["android"][0]["versionCode"], 10)
 
     def test_refusal_never_writes_feed(self):
         (self.root / "apps/web/downloads.json").write_text(
@@ -259,6 +291,60 @@ class FeedContractTests(unittest.TestCase):
             feed.ROOT = original
         self.assertFalse((self.root / "apps/web/updates.json").exists())
 
+    def _publish(self, previous_feed=None):
+        published = {"android": {"source": self.source_sha, "run": 100},
+                     "platforms": {"android": {"source": self.source_sha, "run": 100}}}
+        (self.root / "apps/web/downloads.json").write_text(json.dumps(published))
+        (self.root / "verified-downloads/android/build-info.json").write_text(
+            json.dumps(build_info(source=self.source_sha)))
+        if previous_feed is not None:
+            (self.root / "apps/web/updates.json").write_text(json.dumps(previous_feed))
+        original = feed.ROOT
+        feed.ROOT = self.root
+        try:
+            feed.main()
+        finally:
+            feed.ROOT = original
+
+    def _legacy_feed(self, old_code):
+        return {
+            "format": "kanta-update-feed", "formatVersion": 1,
+            "channel": "stable-reconstruction",
+            "publishedAt": "2026-12-04T06:00:00Z",
+            "sourceCommit": SOURCE,
+            "android": {"versionCode": old_code, "versionName": "0.10.0-preview",
+                        "minSdk": 26,
+                        "apkUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v0.10.0-preview-" + SOURCE[:8] + "/KANTA-Android-preview-" + SOURCE[:8] + ".apk",
+                        "apkBytes": 52767115, "apkSha256": SHA64,
+                        "signingCertSha256": "b" * 64, "notes": "", "mandatory": False},
+        }
+
+    def test_v1_legacy_feed_migrates_to_v2_baseline(self):
+        self._publish(self._legacy_feed(5))
+        parsed = json.loads((self.root / "apps/web/updates.json").read_text(encoding="utf-8"))
+        self.assertEqual(parsed["formatVersion"], 2)
+        self.assertEqual(parsed["android"][0]["versionCode"], 10)
+
+    def test_v1_legacy_baseline_refused_when_version_not_strictly_higher(self):
+        for old_code in (10, 20):
+            with self.subTest(old_code=old_code):
+                self.root.joinpath("apps/web/updates.json").unlink(missing_ok=True)
+                with self.assertRaises(feed.FeedError):
+                    self._publish(self._legacy_feed(old_code))
+
+    def test_unknown_feed_format_is_refused(self):
+        unknown = {
+            "format": "kanta-update-feed", "formatVersion": 3,
+            "channel": "stable-reconstruction", "publishedAt": "2026-12-04T06:00:00Z",
+            "sourceCommit": SOURCE,
+            "android": [{"abi": "arm64-v8a", "versionCode": 5, "versionName": "0.10.0-preview",
+                         "minSdk": 26, "apkUrl": "https://example.invalid/x.apk",
+                         "apkBytes": 1, "apkSha256": SHA64,
+                         "signingCertSha256": "b" * 64, "notes": "", "mandatory": False}],
+        }
+        self.root.joinpath("apps/web/updates.json").unlink(missing_ok=True)
+        with self.assertRaises(feed.FeedError):
+            self._publish(unknown)
 
 if __name__ == "__main__":
     unittest.main()

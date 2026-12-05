@@ -1,0 +1,3 @@
+KANTA YouTube Lite Filter
+Copyright 2026 KANTA contributors.
+The filter rules and code are KANTA project code. No third-party filter list is bundled.

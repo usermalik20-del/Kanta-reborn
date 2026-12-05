@@ -28,7 +28,19 @@ android {
         applicationId 'ph.kanta.reborn'
         minSdk 26
         targetSdk 36
-        ndk { abiFilters "arm64-v8a", "armeabi-v7a", "x86_64" }
+        // ABI selection is controlled by the release split configuration below.
+        // Gecko release artifacts are standalone, one device ABI per APK. Debug
+        // remains universal for the emulator/runtime harness until that matrix lands.
+        def abiSplitsEnabled = providers.gradleProperty('kantaAbiSplits')
+            .map { it == 'true' }.orElse(false).get()
+        splits {
+            abi {
+                enable abiSplitsEnabled
+                reset()
+                include "arm64-v8a", "armeabi-v7a", "x86_64"
+                universalApk !abiSplitsEnabled
+            }
+        }
         // NDK r27 does not opt into 16 KB ELF alignment by default.
         externalNativeBuild { cmake { arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" } }
         // CI supplies a monotonically allocated value; local builds retain a safe baseline.
@@ -39,11 +51,11 @@ android {
         }.get()
         versionCode kantaVersionCode
         // versionName is derived from the same allocation instead of being a frozen
-        // literal, so no two previews can share one version again. kantaVersionBase stays on
-        // the existing 0.10.0 line until a milestone is actually reached; the build number
+        // literal, so no two previews can share one version again. kantaVersionBase is now
+        // the public 1.0.0 milestone line; the build number
         // advances on every CI release. A release may still pin an exact name with
         // -PkantaVersionName. Shape stays within the published [A-Za-z0-9.+-]{1,64} rule.
-        def kantaVersionBase = providers.gradleProperty('kantaVersionBase').orElse('0.10.0').get()
+        def kantaVersionBase = providers.gradleProperty('kantaVersionBase').orElse('1.0.0').get()
         versionName providers.gradleProperty('kantaVersionName').orElse(
             kantaVersionBase + '.' + kantaVersionCode + '-preview'
         ).get()
@@ -54,6 +66,11 @@ android {
     // bundled lyric font would report "could not be loaded".
     aaptOptions {
         noCompress "ttf"
+    }
+    // GeckoView is native-heavy. Compress JNI libraries in standalone ABI APKs;
+    // the installer extracts them at install time, trading download size for storage.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     signingConfigs {
@@ -136,12 +153,19 @@ dependencies {
     implementation 'com.google.zxing:core:3.5.4'
     implementation 'androidx.recyclerview:recyclerview:1.3.2'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
+    // CameraX exposes ListenableFuture in its public API; Gecko's dependency graph
+    // makes the previously-empty compile stub visible, so provide the real API.
+    implementation 'com.google.guava:guava:33.4.8-android'
     // FileProvider and PackageInfoCompat for the OTA updater's install hand-off.
     implementation 'androidx.core:core:1.13.1'
     // Optional pitch DSP adapter. The AAR declares no permissions and pulls in no Google
-    // Play services, so the APK keeps its exact CAMERA/RECORD_AUDIO/INTERNET permission set.
+    // Play services, so it adds nothing to the app's platform permission set.
     // Same org.tensorflow.lite.Interpreter API, with 16 KB-aligned 64-bit JNI libraries.
     implementation 'com.google.ai.edge.litert:litert:1.4.0'
+    // GeckoView prototype: 153 is the newest stable line whose metadata can be
+    // evaluated with the current compile SDK. Production will advance only after
+    // the CI toolchain provides the required compile SDK for newer Gecko releases.
+    implementation 'org.mozilla.geckoview:geckoview:153.0.20260810162159'
 }
 
 // Keep the exact upstream runtime notices available offline in the app.
@@ -152,10 +176,25 @@ def noticesTask = tasks.register('generateRuntimeNotices') {
     outputs.dir(runtimeNotices)
     doLast {
         def sections = []
+        // GeckoView ships no machine-readable license file inside its AAR. The engine
+        // binary is MPL 2.0, which requires the license text and corresponding source
+        // availability, so record the obligation explicitly in the dependency loop.
+        boolean[] geckoNoticed = [false]
+        def geckoSection = { String coordinate ->
+            sections.add("NOTICE: ${coordinate}\n" +
+                "Licensed under the Mozilla Public License 2.0 (MPL-2.0).\n" +
+                "License text: https://www.mozilla.org/media/MPL/2.0/index.txt\n" +
+                "Corresponding source: Mozilla Central (https://hg.mozilla.org/mozilla-central) and the " +
+                "GeckoView sources (https://github.com/mozilla/geckoview) at the release matching the pinned version.\n")
+            geckoNoticed[0] = true
+        }
         configurations.getByName('releaseRuntimeClasspath').resolvedConfiguration.resolvedArtifacts
             .sort { it.moduleVersion.id.toString() }.each { artifact ->
                 def coordinate = artifact.moduleVersion.id.toString()
                 sections.add("DEPENDENCY: ${coordinate}\n")
+                if (artifact.moduleVersion.id.group == 'org.mozilla.geckoview' && !geckoNoticed[0]) {
+                    geckoSection(coordinate)
+                }
                 new java.util.zip.ZipFile(artifact.file).withCloseable { archive ->
                     archive.entries().toList().sort { it.name }.each { entry ->
                         if (!entry.directory && entry.name ==~ /(?i)(.*\/)?(license[^\/]*|notice[^\/]*|al2\.0)/) {
@@ -205,8 +244,16 @@ gatedVariants.each { variant, reportName ->
                 if (apks.empty) throw new GradleException('No assembled APK for alignment validation')
                 apks.each { apk ->
                     project.exec {
-                        workingDir repositoryRoot
-                        commandLine 'python3', new File(repositoryRoot, 'tools/verify-android-native-alignment.py'), apk
+                        workingDir rootProject.projectDir.parentFile.parentFile
+                        def repo = rootProject.projectDir.parentFile.parentFile
+                        def abi = apk.name.contains('arm64-v8a') ? 'arm64-v8a' : apk.name.contains('x86_64') ? 'x86_64' : null
+                        if (abi != null) {
+                            commandLine 'python3', new File(repo, 'tools/verify-android-native-alignment.py'), '--abi', abi, apk
+                        } else {
+                            // armeabi-v7a has no ELF64/16-KiB gate; its presence is
+                            // validated by the release ABI matrix instead.
+                            commandLine 'python3', '-c', 'print("32-bit ABI alignment gate: not applicable")'
+                        }
                     }
                 }
             }

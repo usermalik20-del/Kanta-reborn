@@ -2,14 +2,14 @@
 
 Two features and one removal:
 
-1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a WebView
+1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a GeckoView
    that fills the Stage area inside the existing stage layers (embedded, not a dialog), so the
    shared stage chrome stays visible. It lands on the Sing King Karaoke channel
    (`https://m.youtube.com/@singkingkaraoke`) with an address bar for other sites. While open,
    KANTA playback is fully fenced (`SessionController.stageBrowserActive`): no local transport,
    reservations, BGM or remote command can start or change a song, a prepared/countdown song
    cannot start, and the transport buttons show disabled with an in-browser notice. Closing
-   (button, backgrounding, rotation) detaches then destroys the WebView and never auto-resumes
+   (button, backgrounding, rotation) detaches then destroys the GeckoView and never auto-resumes
    a song. Security: `http`/`https` only, no file/content access, `MIXED_CONTENT_NEVER_ALLOW`,
    no JavaScript bridge, web-contents debugging off. The ad filter is a bounded host blocklist
    (exact or dot-suffix) — it does not guarantee ad-free playback. Owner doc:
@@ -895,7 +895,7 @@ HomeScreen hides the duplicate Up next queue card in landscape **from constructi
 - `apps/android/app/build.gradle` no longer freezes `versionName` at `0.10.0-reconstruction`.
   `versionCode` keeps the CI allocation (bounded `kantaVersionCode`, workflow run number) and
   `versionName` is now derived from the same allocation:
-  `<kantaVersionBase>.<versionCode>-preview` (base stays on the current line, default `0.10.0`), with
+  `<kantaVersionBase>.<versionCode>-preview` (base stays on the current line, default `1.0.0`), with
   `-PkantaVersionName` available to pin an exact name. Shape stays inside the published
   `[A-Za-z0-9.+-]{1,64}` rule enforced by `UpdateManifest` and `tools/prepare-update-feed.py`.
 - Result: every published preview now has a distinct `versionName` and therefore a distinct
@@ -1287,7 +1287,7 @@ The core logic lives in `ph.kanta.reborn.core.update` and is compiled by the emp
 
 - **`UpdateContractRegressionTests`** (`apps/android/app/src/test/java/ph/kanta/reborn/core/update/UpdateContractRegressionTests.java`), registered in `CoreRegressionTests` and executed by the `coreRegression` task:
   - `UpdateJson` strictness: 256 KiB ceiling, rejects duplicate keys, raw control characters, unpaired surrogates, leading zeros, over-deep nesting.
-  - `UpdateManifest` refusal cases: invalid feed format (must be "kanta-update-feed" version 1), channel (must be "stable-reconstruction"), `publishedAt` not ISO-8601 UTC, `sourceCommit` not 40-hex, `android` entry missing or invalid (`versionCode` < 1, `versionName` shape, `minSdk` ≠ 26, `apkUrl` policy, `apkBytes` 1..256 MiB, `apkSha256` not 64-hex, `notes` > 1024, `mandatory` not boolean).
+  - `UpdateManifest` refusal cases: invalid feed format (must be "kanta-update-feed" version 2), legacy v1 rejection, channel (must be "stable-reconstruction"), `publishedAt` not ISO-8601 UTC, `sourceCommit` not 40-hex, `android` list empty/out of bounds or artifact invalid (`abi` missing or unsupported, duplicate ABI, `versionCode` < 1, `versionName` shape, `minSdk` < 26, mixed release versions, per-artifact source override, `apkUrl` policy, `apkBytes` 1..400 MiB, `apkSha256` not 64-hex, required `signingCertSha256` absent/invalid, `notes` absent/>1024, `mandatory` not boolean, unknown fields).
   - `UpdatePolicy` URL policy: HTTPS-only, durable host allowlist (github.com/usermalik20-del/Kanta-reborn/releases/download/<tag>/<file> plus redirect targets `release-assets.githubusercontent.com` and `objects.githubusercontent.com`); refuses Actions artifact URLs, http, userinfo, query/fragment on canonical; GitHub path case-sensitive.
   - `UpdateDigest` vectors: `"abc"` → `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`; empty → `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`.
   - Staging names (`.part` suffix) and `UpdateDecision` matrix: `NOTHING_PUBLISHED`, `DEVICE_TOO_OLD`, `ARTIFACT_NOT_DURABLE`, `OLDER_OR_SAME_VERSION_PUBLISHED`, `DIGEST_MISMATCH`, `DOWNLOAD_REFUSED`, `APPLY`.
@@ -1296,7 +1296,7 @@ The core logic lives in `ph.kanta.reborn.core.update` and is compiled by the emp
 
 ### Android runtime integration
 
-- **`AppUpdateManager`** (`ph.kanta.reborn.update`): single-worker executor; `HttpURLConnection` feed fetch with strict UTF-8; resumable `Range` download into app-private `files/update/` with `.part` files; HTTP 200/206/416 handling; 256 MiB ceiling; SHA-256 verify; atomic rename to `kanta-update-<sha12>.apk`; `cancel()` and `close()`; `Listener` callbacks `onState`/`onProgress`/`onReady`.
+- **`AppUpdateManager`** (`ph.kanta.reborn.update`): single-worker executor; `HttpURLConnection` feed fetch with strict UTF-8; ABI selection using `Build.SUPPORTED_ABIS`; resumable `Range` download into app-private `files/update/` with `.part` files; HTTP 200/206/416 handling, zero-based accounting when a server ignores `Range`, free-space check, 400 MiB ceiling, SHA-256 verify; atomic rename to `kanta-update-<sha12>.apk`; `cancel()` and `close()`; `Listener` callbacks `onState`/`onProgress`/`onReady`.
 - **`UpdatePackageInspector`**: `PackageInfoCompat` installed `versionCode`, optional signer SHA-256, `canRequestPackageInstalls`, `ACTION_MANAGE_UNKNOWN_APP_SOURCES`, `FileProvider` `ACTION_VIEW` install intent.
 - **`AndroidManifest.xml`**: `android.permission.REQUEST_INSTALL_PACKAGES`; non-exported `androidx.core.content.FileProvider` (authority `${applicationId}.fileprovider`, `grantUriPermissions`, `res/xml/update_paths.xml` exposing only `files-path update/`).
 - **`app/build.gradle`**: `implementation 'androidx.core:core:1.13.1'`.
@@ -1304,15 +1304,15 @@ The core logic lives in `ph.kanta.reborn.core.update` and is compiled by the emp
 
 ### Publisher tooling
 
-- **`tools/prepare-update-feed.py`**: generates `apps/web/updates.json` from `apps/web/downloads.json` (android source SHA) + `verified-downloads/android/build-info.json` (file name, sha256, bytes) + `git show <source>:apps/android/app/build.gradle` (`versionCode`/`versionName`/`minSdk`); durable `apkUrl` `v<version>-preview-<sha8>/KANTA-Android-preview-<sha8>.apk`; `FeedError` refusal, never writes on refusal, exit 1. The identity now comes from the exact APK (`verified-downloads/android/apk-metadata.json`), and incomplete or out-of-range metadata — including a missing, boolean or below-minimum `minSdk` — is refused with `FeedError` before any comparison, so malformed metadata cannot raise a bare `TypeError`.
+- **`tools/prepare-update-feed.py`**: generates a `formatVersion` 2 `apps/web/updates.json` from `apps/web/downloads.json` (android source SHA) + `verified-downloads/android/build-info.json` (three artifact records: `abi`, `source`, `file`, `sha256`, `bytes`) + per-ABI identity from `verified-downloads/android/apk-metadata.json` (`abi`, `source`, `versionCode`, `versionName`, `minSdk`, `signerSha256`). Each durable `apkUrl` is `v<version>-preview-<sha8>/app-<abi>-release.apk`; mixed version codes/names, duplicate ABIs, missing evidence, oversized APKs, unsupported ABIs, and an existing v1 feed are refused with `FeedError` before writing. `tools/verify-ota-publication.py` validates all three APKs, their exact source, version, signer continuity and one shared signing identity before the publisher uploads them as immutable release assets.
 - **`tools/verify-android-runtime-package.py`**: permission assertion is now the exact set `{CAMERA, RECORD_AUDIO, INTERNET, REQUEST_INSTALL_PACKAGES}`.
 - **`apps/web/vercel.json`**: static route `^/updates\.json$` → `/updates.json`, `Cache-Control: public, max-age=0, must-revalidate`, before page rewrites.
-- **`.github/workflows/platform-download-publishing.yml`**: Android-only step creating/updating (`--clobber`) GitHub Release tag `v<version>-preview-<sha8>` with the APK as durable asset; Android runs `tools/prepare-update-feed.py` and stages `apps/web/updates.json` into the downloads commit.
+- **`.github/workflows/platform-download-publishing.yml`**: verifies the three owner-signed split APKs, creates release tag `v<version>-preview-<sha8>`, uploads each `app-<abi>-release.apk` immutably, runs `tools/prepare-update-feed.py` and stages `apps/web/updates.json` into the downloads commit. The separate `tools/prepare-verified-downloads.py` local/manual path still uses the legacy universal-APK mode and does not produce v2 publication evidence.
 
 ### Explicit non-claims
 
-- **Feed state**: `apps/web/updates.json` holds the newest published Android build (current entry: release `v0.10.0-preview-1f49555c`, source `1f49555c`); the publisher regenerates it after every successful Android build on `main` and the endpoint is served through the `vercel.json` routing table.
-- **`signingCertSha256`** supported by the contract but NOT yet published by feed tooling.
+- **Feed state**: `apps/web/updates.json` still holds the legacy single-APK v1 entry (release `v0.10.0-preview-1f49555c`, source `1f49555c`); the v2 publisher deliberately refuses to overwrite it until a successful three-ABI signed build has produced complete artifact evidence and a verified v2 migration. It is not a valid feed for the new ABI-aware parser.
+- **`signingCertSha256`** is required by the v2 contract; the new tooling computes it from every exact signed APK, but no v2 feed has been published yet because the live feed and build evidence still predate the migration.
 - **No local JVM/Gradle build, APK, emulator, runtime or physical-device acceptance ran** (JVM cannot start on this iSH emulator: `getcpu(2)` unsupported). Java correctness is guarded by CI only (`coreRegression` + `android-validation` + `android` runtime checks).
 - The GitHub Release asset creation makes every post-merge Android build a public release asset automatically.
 - Update is user-initiated, off by default, HTTPS-only, SHA-256 verified, app-private staging, install needs separate "Install unknown apps" permission.
@@ -2395,14 +2395,12 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
 
 `RuntimeChecks.openStagePracticeShortcut` requires a measured, visible host inside the presenter bounds, aligned to the bottom within 32dp, with the meter parented by that host and both views sharing the expected Stage layer.
 
-- **Stage browser**: `tools/tests/test_android_stage_browser.py` pins the ownership fences
-  (transport/reservation/BGM/remote), the close-before-destroy ordering, the never-resume
-  behaviour and the WebView security boundary, and executes the production `BrowserFilter`
-  via a Java test (URL policy + exact/dot-suffix host matching, negation-proven).
-  `RuntimeChecks` now adds CI **emulator runtime acceptance** for the browser: it asserts the
-  Kanta logo is the clickable launcher, opens the embedded `kanta.stage.browser` view
-  (session goes `stageBrowserActive`), and toggles it closed again (view detached, flag
-  cleared). Physical-device acceptance on a phone remains untested.
+- **Stage browser**: `tools/tests/test_android_stage_browser.py` pins GeckoRuntime/session
+  creation, persistent nonprivate storage, URL and subframe navigation policy, fullscreen and
+  rotation lifecycle, built-in extension installation, static blocker rules, playback fences,
+  and teardown ordering. ABI debug/release prototypes build with 16-KiB alignment; physical
+  browser rendering, Google sign-in persistence, fullscreen and real YouTube media remain
+  device acceptance items.
   `tools/tests/test_android_stage_control_state.py` executes `setStageControlState`
   and `refreshStageControls` against host UI doubles: red/green status dot, selected-state
   glow background, practice state from the real overlay getters, and no visible On/Off

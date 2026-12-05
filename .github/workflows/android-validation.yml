@@ -168,7 +168,7 @@ jobs:
           chmod 600 "${key_path}"
           export KANTA_ANDROID_SIGNING_STORE_FILE="${key_path}"
           export KANTA_ANDROID_SIGNING_PASSWORD="${KANTA_SIGNING_PASSWORD}"
-          ./gradlew --no-daemon -PkantaVersionCode=${{ github.run_number }} :app:assembleRelease 2>&1 | tee -a build.log
+          ./gradlew --no-daemon -PkantaVersionCode=${{ github.run_number }} -PkantaAbiSplits=true :app:assembleRelease 2>&1 | tee -a build.log
       - name: Generate Android DEX hardening candidate with BLA
         if: steps.release-source.outputs.trusted_main == 'true' && github.event_name != 'pull_request' && inputs.daily_health != true
         continue-on-error: true

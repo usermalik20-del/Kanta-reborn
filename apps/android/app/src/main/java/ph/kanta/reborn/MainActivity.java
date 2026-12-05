@@ -82,7 +82,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private SessionController session;
   private SettingsBackupActions settingsBackup;
-  private LinearLayout root, body, stagePane, navigationTabs;
+  private LinearLayout root, body, stagePane, navigationTabs, mainContent;
   private NestedScrollView pageScroll;
   private LinearLayout editorHost;
   private String interludeEditorPanel = InterludeEditorWorkspace.MESSAGE;
@@ -101,6 +101,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private final Map<String, Button> navigationButtons = new HashMap<>();
   private Dialog fullscreen, companionDialog, browserRemoteDialog;
   private ph.kanta.reborn.ui.StageBrowser browserOverlay;
+  private ph.kanta.reborn.ui.StageBrowser retainedBrowser;
   private TextView fullscreenTime;
   private TextView stagePlaybackTime, stageAdjustments, fullscreenAdjustments;
   private Button fullscreenPlayButton, fullscreenNextButton, fullscreenRestartButton;
@@ -293,6 +294,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   @Override
   protected void onStart() {
     super.onStart();
+    if (browserOverlay != null) browserOverlay.setSessionActive(true);
     session.hostVisible(true);
     if (session.importProgressOrigin() != null && session.importProgressActive()) {
       importProgress.begin(session.importProgressOrigin());
@@ -338,7 +340,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   @Override
   protected void onStop() {
-    closeBrowser();
+    if (browserOverlay != null && !isChangingConfigurations()) {
+      browserOverlay.setSessionActive(false);
+    }
     // Some platforms deliver onStop for a Picture-in-Picture transition. The PiP
     // window must keep playing and stay lit, so the shutdown path is skipped while
     // the PiP surface is active; onStart restores everything on the way back.
@@ -491,7 +495,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   @Override
   public void onConfigurationChanged(android.content.res.Configuration newConfig) {
     super.onConfigurationChanged(newConfig);
-    closeBrowser();
+    boolean browserWasActive = browserOverlay != null;
+    ph.kanta.reborn.ui.StageBrowser browserToRestore = browserOverlay;
+    if (browserToRestore != null && browserToRestore.getParent() instanceof ViewGroup) {
+      ((ViewGroup) browserToRestore.getParent()).removeView(browserToRestore);
+    }
+    browserOverlay = null;
     int newOrient = newConfig.orientation;
     boolean cameraWasOnPrimaryStage =
         camera != null && stagePresenter != null && camera.ownsSurface(stagePresenter);
@@ -532,6 +541,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // Handset/tablet changes re-lay out the presented accessory so it stays a
     // bottom sheet on a handset and an anchored panel on a large screen.
     if (workspace != null) workspace.requestLayout();
+    if (browserWasActive && browserToRestore != null) {
+      handler.post(() -> mountBrowser(browserToRestore));
+    }
   }
 
   @Override
@@ -896,6 +908,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     root.addView(header);
     LinearLayout main = new LinearLayout(this);
+    mainContent = main;
     // Portrait: stage on top, utilities below.
     // Landscape: stage on the left, utilities on the right (wider stage area).
     main.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
@@ -5713,6 +5726,24 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     return browserOverlay != null;
   }
 
+  private void mountBrowser(ph.kanta.reborn.ui.StageBrowser browser) {
+    if (browser == null || mainContent == null) return;
+    closeFullscreen();
+    browserOverlay = browser;
+    browser.setOnCloseListener(this::closeBrowser);
+    if (browser.getParent() instanceof ViewGroup) {
+      ((ViewGroup) browser.getParent()).removeView(browser);
+    }
+    for (int i = 0; i < mainContent.getChildCount(); i++) {
+      mainContent.getChildAt(i).setVisibility(View.GONE);
+    }
+    mainContent.addView(browser, new LinearLayout.LayoutParams(-1, 0, 1));
+    if (appHeader != null) appHeader.setVisibility(View.GONE);
+    if (navigationTabs != null) navigationTabs.setVisibility(View.VISIBLE);
+    session.setStageBrowserActive(true);
+    session.publish();
+  }
+
   private void closeBrowser() {
     ph.kanta.reborn.ui.StageBrowser browser = browserOverlay;
     if (browser == null) return;
@@ -5722,6 +5753,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     browser.release();
     session.setStageBrowserActive(false);
+    if (appHeader != null) appHeader.setVisibility(View.VISIBLE);
+    for (int i = 0; i < mainContent.getChildCount(); i++) {
+      mainContent.getChildAt(i).setVisibility(View.VISIBLE);
+    }
+    if (navigationTabs != null) navigationTabs.setVisibility(View.VISIBLE);
+    updatePrimaryStageVisibility();
+    handler.post(this::render);
   }
 
   void toggleBrowser() {
@@ -5729,16 +5767,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       closeBrowser();
       return;
     }
-    if (stageLayers == null) return;
+    if (mainContent == null) return;
     closeFullscreen();
-    session.setStageBrowserActive(true);
     try {
-      ph.kanta.reborn.ui.StageBrowser browser = new ph.kanta.reborn.ui.StageBrowser(this);
-      browserOverlay = browser;
-      browser.setOnCloseListener(this::closeBrowser);
-      stageLayers.addView(browser, new FrameLayout.LayoutParams(-1, -1));
-      session.publish();
-      handler.post(this::render);
+      mountBrowser(new ph.kanta.reborn.ui.StageBrowser(this));
     } catch (RuntimeException failure) {
       closeBrowser();
       Toast.makeText(this, "The browser could not open on this device.", Toast.LENGTH_LONG).show();

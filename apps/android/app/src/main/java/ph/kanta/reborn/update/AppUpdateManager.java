@@ -1,5 +1,6 @@
 package ph.kanta.reborn.update;
 
+import android.annotation.SuppressLint;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -104,10 +105,11 @@ public final class AppUpdateManager {
 
   /** Runnable after any check; delivers the final outcome to the listener. */
   private void runCheck(Listener listener) {
+    availableBuild = null;
     try {
       UpdateManifest manifest = fetchFeed();
-      UpdateManifest.AndroidBuild build = manifest.android();
-      String stagedSha = stagedDigest(build.apkSha256());
+      UpdateManifest.AndroidBuild build = manifest.selectAndroid(android.os.Build.SUPPORTED_ABIS);
+      String stagedSha = build == null ? null : stagedDigest(build.apkSha256());
       UpdateDecision.Reason reason =
           UpdateDecision.decide(build, installedVersionCode, platformApiLevel, stagedSha);
       if (reason == UpdateDecision.Reason.APPLY) {
@@ -236,6 +238,7 @@ public final class AppUpdateManager {
    * from scratch when the server ignores the Range request (HTTP 200) or
    * refuses it (416); a stale larger-than-target partial is discarded first.
    */
+  @SuppressLint("UsableSpace")
   private File download(UpdateManifest.AndroidBuild build, Listener listener) throws IOException {
     for (int attempt = 0; attempt < 2; attempt++) {
       File partial = stagedFile(build.apkSha256());
@@ -243,6 +246,9 @@ public final class AppUpdateManager {
       if (existing > build.apkBytes()) {
         partial.delete();
         existing = 0;
+      }
+      if (stagingDir.getUsableSpace() < build.apkBytes() - existing) {
+        throw new IOException("not enough free space for the update APK");
       }
       HttpURLConnection connection =
           (HttpURLConnection) new URL(build.apkUrl()).openConnection();
@@ -270,7 +276,7 @@ public final class AppUpdateManager {
         if (total > build.apkBytes()) {
           throw new IOException("APK download is oversized");
         }
-        long written = existing;
+        long written = resume ? existing : 0;
         try (InputStream input = new BufferedInputStream(connection.getInputStream());
             OutputStream output = new FileOutputStream(partial, resume)) {
           byte[] buffer = new byte[STREAM_BUFFER_BYTES];
