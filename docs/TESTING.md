@@ -2,6 +2,8 @@
 
 Two features and one removal:
 
+Landscape browser hotfix (2026-12-05): mountBrowser uses MATCH_PARENT for both dimensions, not portrait-only height-zero weight. The horizontal landscape parent otherwise leaves the browser at zero height. test_browser_landscape_bounds.py fails against the old mount and passes with the fix. Host suite (485 tests), debug/instrumentation compilation and debug lint passed; physical-device landscape acceptance remains pending.
+
 CI repair (2026-12-05): removed inaccessible Gecko RuntimeSettings.Pref/addPref calls. The pinned engine uses its public runtime creation API without speculative emulator rendering overrides. Crash recovery text is localized; runtime failures retain a bounded logcat excerpt. Java compilation and host tests do not establish emulator acceptance.
 
 CI repair (2026-12-05, continued): the runtime runner now gives the x86_64 emulator 4 GiB of guest RAM (was 2 GiB) so the GeckoView engine plus app and system services have headroom on the 16 GiB runner, and it prints a bounded `android-logcat.log` crash excerpt (FATAL / AndroidRuntime / signal / abort markers) when acceptance fails, so the CI log shows the fatal cause without a multi-GB artifact download. Packaging (`prepare-platform-download.py`) binds every three-ABI `build-info.json` through the shared fail-closed `package_entries` contract before writing, so an incomplete or misnamed ABI set can never reach the publisher. None of these changes claim emulator acceptance; that still comes from the exact-head runtime run. `test_android_runtime_runner.py` now pins the 4 GiB `-memory` floor so the Gecko headroom cannot silently regress.

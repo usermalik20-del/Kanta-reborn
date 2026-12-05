@@ -2,6 +2,8 @@
 
 Two features and one removal:
 
+The browser fills the available content area in portrait and landscape while keeping the KANTA dock available.
+
 The browser uses Gecko’s default rendering configuration; browser startup and recovery remain subject to device testing.
 
 1. **Stage browser** — tapping the KANTA logo opens a GeckoView browser across the app content

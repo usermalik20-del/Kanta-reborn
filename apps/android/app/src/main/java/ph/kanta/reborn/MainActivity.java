@@ -5758,7 +5758,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       browserHiddenVisibilities[i] = mainContent.getChildAt(i).getVisibility();
       mainContent.getChildAt(i).setVisibility(View.GONE);
     }
-    mainContent.addView(browser, new LinearLayout.LayoutParams(-1, 0, 1));
+    // All siblings are hidden; fill both axes regardless of the parent's orientation.
+    mainContent.addView(browser, new LinearLayout.LayoutParams(-1, -1));
     if (appHeader != null) appHeader.setVisibility(View.GONE);
     if (navigationTabs != null) navigationTabs.setVisibility(View.VISIBLE);
     session.setStageBrowserActive(true);
