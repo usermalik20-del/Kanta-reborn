@@ -17,7 +17,7 @@ import urllib.request
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from android_release_artifacts import ABIS, release_name, native_abi, MAX_APK_BYTES
+from android_release_artifacts import ABIS, release_name, native_abi, package_entries, MAX_APK_BYTES
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "usermalik20-del/Kanta-reborn")
 # Bounded aggregate cap for the Android reconstruction artifact. It now carries the

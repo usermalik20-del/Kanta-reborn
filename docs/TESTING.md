@@ -4,6 +4,8 @@ Two features and one removal:
 
 CI repair (2026-12-05): removed inaccessible Gecko RuntimeSettings.Pref/addPref calls. The pinned engine uses its public runtime creation API without speculative emulator rendering overrides. Crash recovery text is localized; runtime failures retain a bounded logcat excerpt. Java compilation and host tests do not establish emulator acceptance.
 
+CI repair (2026-12-05, continued): the runtime runner now gives the x86_64 emulator 4 GiB of guest RAM (was 2 GiB) so the GeckoView engine plus app and system services have headroom on the 16 GiB runner, and it prints a bounded `android-logcat.log` crash excerpt (FATAL / AndroidRuntime / signal / abort markers) when acceptance fails, so the CI log shows the fatal cause without a multi-GB artifact download. Packaging (`prepare-platform-download.py`) binds every three-ABI `build-info.json` through the shared fail-closed `package_entries` contract before writing, so an incomplete or misnamed ABI set can never reach the publisher. None of these changes claim emulator acceptance; that still comes from the exact-head runtime run.
+
 1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a GeckoView
    that fills the Stage area inside the existing stage layers (embedded, not a dialog), so the
    shared stage chrome stays visible. It lands on the Sing King Karaoke channel
