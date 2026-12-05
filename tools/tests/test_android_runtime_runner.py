@@ -147,5 +147,13 @@ class AndroidRuntimeRunnerContractTests(unittest.TestCase):
             )
 
 
+    def test_emulator_has_gecko_engine_memory_headroom(self) -> None:
+        source = (ROOT / "run-android-runtime.py").read_text(encoding="utf-8")
+        # The x86_64 CI emulator must give the GeckoView engine real headroom:
+        # the 2 GiB default let the app process OOM during the browser check.
+        self.assertIn('"-memory", "4096"', source)
+        self.assertNotIn('"-memory", "2048"', source)
+
+
 if __name__ == "__main__":
     unittest.main()
