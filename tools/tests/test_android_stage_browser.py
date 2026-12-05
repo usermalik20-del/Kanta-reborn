@@ -56,10 +56,19 @@ def test_gecko_browser_persistent_profile_fullscreen_and_safe_navigation():
         "resource://android/assets/stage-filter/", "setSessionActive",
         "onFullScreen", "exitFullScreen", "releaseSession", "geckoSession.close()",
         "safeRestoredUrl", "state.edit().putString(LAST_URL", "onSubframeLoadRequest",
-        "AllowOrDeny.DENY", "BACKEND_TEXTURE_VIEW"):
+        "AllowOrDeny.DENY", "BACKEND_TEXTURE_VIEW",
+        # Content crashes surface through the delegate and a localized message.
+        "onCrash", "R.string.stage_browser_crashed"):
         assert expected in source, expected
     assert "setAcceptThirdPartyCookies" not in source
     assert "addJavascriptInterface" not in source
+
+def test_runtime_failure_surfaces_logcat_crash_excerpt():
+    runner = (ROOT / "tools/run-android-runtime.py").read_text()
+    assert "android-logcat.log (crash excerpt):" in runner
+    assert 'logcat", "-d' in runner
+    for marker in ("FATAL", "AndroidRuntime", "Fatal signal", "abort message"):
+        assert marker in runner, marker
 
 
 def test_bundled_youtube_filter_is_static_and_scoped():

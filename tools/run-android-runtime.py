@@ -105,6 +105,25 @@ def main() -> int:
         for name in ("emulator.log", "android-runtime.log"):
             path = ROOT / name
             if path.exists(): print(name + ":\n" + "\n".join(path.read_text(errors="replace").splitlines()[-50:]), flush=True)
+        if adb.exists():
+            # The emulator's logcat buffer is still in RAM here (the finally block
+            # persists the full dump afterwards); surface the crash excerpt now so the
+            # CI log shows the fatal signal / Java stack without a 900 MB download.
+            try:
+                logcat = subprocess.run([str(adb), "logcat", "-d"], stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL, text=True, timeout=30).stdout
+                if logcat:
+                    lines = logcat.splitlines()
+                    markers = ("FATAL", "AndroidRuntime", "DEBUG   :", "Fatal signal",
+                               "SIGSEGV", "SIGABRT", "abort message", ">>> ", "E libEGL")
+                    excerpt = []
+                    for i, line in enumerate(lines):
+                        if any(marker in line for marker in markers):
+                            excerpt.extend(lines[max(0, i - 2): i + 6])
+                    print("android-logcat.log (crash excerpt):\n" +
+                          "\n".join(excerpt[-200:] if excerpt else lines[-40:]), flush=True)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
         return 1
     finally:
         if adb.exists():

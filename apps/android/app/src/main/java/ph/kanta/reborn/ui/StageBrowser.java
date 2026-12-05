@@ -117,7 +117,7 @@ public final class StageBrowser extends FrameLayout {
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
 
         errorView = new TextView(context);
-        errorView.setText("Browser content crashed. Tap to reload.");
+        errorView.setText(R.string.stage_browser_crashed);
         errorView.setTextColor(Color.WHITE);
         errorView.setTextSize(14);
         errorView.setGravity(Gravity.CENTER);
@@ -150,23 +150,9 @@ public final class StageBrowser extends FrameLayout {
     private static synchronized void ensureRuntime(Context context) {
         if (runtime != null) return;
         runtime = GeckoRuntime.create(context.getApplicationContext());
-        if (isAndroidEmulator()) {
-            // CI runs the x86_64 emulator with SwiftShader; hardware compositing is
-            // unreliable there, so force the same software path Mozilla's own
-            // emulator CI uses. Physical devices keep hardware acceleration.
-            runtime.getSettings().addPref(new RuntimeSettings.Pref<>("gfx.webrender.software", true));
-            runtime.getSettings().addPref(new RuntimeSettings.Pref<>("layers.acceleration.disabled", true));
-        }
         extensionThread = new HandlerThread("kanta-gecko-extension");
         extensionThread.start();
         extensionHandler = new Handler(extensionThread.getLooper());
-    }
-
-    private static boolean isAndroidEmulator() {
-        String hardware = android.os.Build.HARDWARE;
-        String fingerprint = android.os.Build.FINGERPRINT;
-        return (hardware != null && (hardware.equals("goldfish") || hardware.equals("ranchu")))
-                || (fingerprint != null && fingerprint.startsWith("generic"));
     }
 
     private void installFilterThenLoad() {
@@ -217,6 +203,11 @@ public final class StageBrowser extends FrameLayout {
                         View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
                 else getRootView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            }
+            @Override public void onCrash(GeckoSession session) {
+                // A crashed content process must never leave the stage browser dead:
+                // show the bounded tap-to-reload state instead.
+                post(() -> errorView.setVisibility(View.VISIBLE));
             }
         });
     }

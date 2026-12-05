@@ -2,6 +2,8 @@
 
 Two features and one removal:
 
+CI repair (2026-12-05): removed inaccessible Gecko RuntimeSettings.Pref/addPref calls. The pinned engine uses its public runtime creation API without speculative emulator rendering overrides. Crash recovery text is localized; runtime failures retain a bounded logcat excerpt. Java compilation and host tests do not establish emulator acceptance.
+
 1. **Stage browser** — tapping the KANTA logo opens a GeckoView browser across the app content
    surface while the KANTA dock remains available. It lands on Sing King Karaoke
    (`https://m.youtube.com/@singkingkaraoke`) with a modern address toolbar. A persistent

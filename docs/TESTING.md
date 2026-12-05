@@ -2,6 +2,8 @@
 
 Two features and one removal:
 
+CI repair (2026-12-05): removed inaccessible Gecko RuntimeSettings.Pref/addPref calls. The pinned engine uses its public runtime creation API without speculative emulator rendering overrides. Crash recovery text is localized; runtime failures retain a bounded logcat excerpt. Java compilation and host tests do not establish emulator acceptance.
+
 1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a GeckoView
    that fills the Stage area inside the existing stage layers (embedded, not a dialog), so the
    shared stage chrome stays visible. It lands on the Sing King Karaoke channel

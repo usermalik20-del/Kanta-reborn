@@ -4,6 +4,7 @@
     <string name="android_companion_help">Use the same private Wi-Fi or Ethernet network. Enter the host address and 32-character code in Android Companion. This feature does not use a QR code. Share the code only with someone you trust: it allows song search, reservations, cancellation and playback control. One companion can pair within five minutes and stay connected for ten minutes. Leaving either app ends the connection. An iPhone or iPad can also control an Android host using encrypted companion pairing; iPhone hosting uses a separate feature.</string>
     <string name="browser_remote_title">Browser Remote</string>
     <string name="stage_browser_address_hint">Search or enter address</string>
+    <string name="stage_browser_crashed">Browser content crashed. Tap to reload.</string>
     <string name="browser_remote_summary">Host a local HTTPS remote or connect in KANTA</string>
     <string name="browser_remote_warning">Standard browsers do not trust KANTA’s self-signed local HTTPS certificate by default. Do not bypass certificate warnings. In KANTA, scan the host’s pairing QR or enter its address and certificate fingerprint.</string>
     <string name="browser_remote_host_title">Host on this device</string>

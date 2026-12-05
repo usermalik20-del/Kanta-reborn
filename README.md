@@ -2,6 +2,8 @@
 
 Two features and one removal:
 
+The browser uses Gecko’s default rendering configuration; browser startup and recovery remain subject to device testing.
+
 1. **Stage browser** — tapping the KANTA logo opens a GeckoView browser across the app content
    surface while the KANTA dock remains available. It lands on Sing King Karaoke
    (`https://m.youtube.com/@singkingkaraoke`) with a modern address toolbar. A persistent
