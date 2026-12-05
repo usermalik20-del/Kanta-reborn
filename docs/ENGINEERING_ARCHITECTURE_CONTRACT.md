@@ -4,7 +4,9 @@
 
 ## Mandatory engineering process
 
-Before coding, read `AGENTS.md`, this contract, `docs/ARCHITECTURE.md`, `docs/CODEBASE_CONTEXT_PACKET.md`, and the relevant platform source/architecture. Trace entry point, call sites, actual state owner, async callbacks, presentation lifecycle, persistence and failure paths. Record invariants and test expectations before changing code. Implement at the owning boundary, preserve idempotency and cancellation, update affected documentation in the same PR, and report compilation, unit tests, simulator UI, physical device, signing and deployment separately. Do not add retries/sleeps to mask a lifecycle bug.
+Before coding, read `AGENTS.md`, this contract, `docs/ARCHITECTURE.md`, `docs/CODEBASE_CONTEXT_PACKET.md`, and the relevant platform source/architecture. At the start of every coding session, unconditionally read `docs/SESSION_HANDOFF.md` to recover state, active decisions and unverified blockers; treat it as a starting point, not unquestioned truth, and verify its claims against `git status`, `git history` and the source before relying on them. Trace entry point, call sites, actual state owner, async callbacks, presentation lifecycle, persistence and failure paths. Record invariants and test expectations before changing code. Implement at the owning boundary, preserve idempotency and cancellation, update affected documentation in the same PR, and report compilation, unit tests, simulator UI, physical device, signing and deployment separately. Do not add retries/sleeps to mask a lifecycle bug.
+
+At the end of any substantive session, the agent must update or replace `docs/SESSION_HANDOFF.md` with the latest evidence of work, validation results, and the exact next action. It is a compact, current view that is replaced rather than appended to; historical records (daily memory logs, CI ledgers, `docs/README_HISTORY.md`, dated checkpoints) remain the historical evidence and are preserved unchanged. This file serves as the primary state-transfer mechanism between agent handoffs.
 
 ## Ownership and dependency rules
 
