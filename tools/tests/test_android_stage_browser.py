@@ -57,7 +57,7 @@ def test_gecko_browser_persistent_profile_fullscreen_and_safe_navigation():
         "onFullScreen", "exitFullScreen", "releaseSession", "geckoSession.close()",
         "safeRestoredUrl", "state.edit().putString(LAST_URL", "onSubframeLoadRequest",
         "AllowOrDeny.DENY", "BACKEND_TEXTURE_VIEW",
-        # Content crashes surface through the delegate and a localized message.
+        # Content crashes surface through the public delegate and a localized message.
         "onCrash", "R.string.stage_browser_crashed"):
         assert expected in source, expected
     assert "setAcceptThirdPartyCookies" not in source

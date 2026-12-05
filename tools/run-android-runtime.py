@@ -39,7 +39,10 @@ def main() -> int:
             with (ROOT / "emulator.log").open("wb") as log:
                 emulator = subprocess.Popen([str(sdk / "emulator/emulator"), "-avd", "kanta-test", "-no-window",
                     "-no-audio", "-no-snapshot", "-no-boot-anim", "-gpu", "swiftshader", "-accel", "on",
-                    "-cores", "2", "-memory", "2048", "-camera-front", "emulated", "-camera-back", "emulated"], env=env, stdout=log, stderr=subprocess.STDOUT)
+                    # 4 GiB guest RAM: the GeckoView x86_64 engine (libxul + content
+                    # process) needs real headroom on top of the app and the system,
+                    # and the 2 GiB default let the emulator OOM the app process.
+                    "-cores", "2", "-memory", "4096", "-camera-front", "emulated", "-camera-back", "emulated"], env=env, stdout=log, stderr=subprocess.STDOUT)
                 deadline = time.monotonic() + 600  # 10 minutes for emulator boot
                 booted = False
                 while time.monotonic() < deadline:
