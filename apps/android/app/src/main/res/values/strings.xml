@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KANTA Karaoke</string>
+    <string name="stage_idle_brand">K A N T A</string>
+    <string name="stage_idle_heading">THE STAGE IS YOURS</string>
+    <string name="stage_idle_next">NEXT ON STAGE</string>
+    <string name="stage_idle_play">Press Play when ready</string>
+    <string name="stage_idle_instruction">Enter a song code to begin</string>
+    <string name="stage_idle_explore">or explore K-Book</string>
+    <string name="stage_idle_code">SONG CODE</string>
     <!-- Displayed labels and formatted values (lint hardening). -->
     <string name="label_enter_the_host_s_private_ipv4_address_and_exact_64_char">Enter the host\'s private IPv4 address and exact 64-character certificate fingerprint.</string>
     <string name="label_view_all">View all</string>
@@ -43,8 +50,6 @@
     <string name="label_dismiss">Dismiss</string>
     <string name="label_reserve">Reserve</string>
     <string name="label_queued">Queued</string>
-    <string name="label_enter_a_song_code_to_sing">Enter a song code to sing</string>
-    <string name="label_or_find_a_song_in_sing">or look up the code in your KANTA Songbook</string>
     <string name="label_kanta_connect">Kanta-Connect</string>
     <string name="reserved_song_count">Reserved songs · %1$d</string>
     <string name="home_collection_card">%1$s\n%2$s\n%3$s</string>

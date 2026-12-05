@@ -58,6 +58,10 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     setMinimumHeight((int) (220 * getResources().getDisplayMetrics().density));
   }
 
+  void setEnteredCode(String entry) {
+    presence.setEnteredCode(entry);
+  }
+
   void setFullscreenMode(boolean value) {
     lyrics.setFullscreenMode(value);
   }
@@ -97,6 +101,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     lyrics.refresh();
 
     java.util.List<ph.kanta.reborn.core.ReservationQueue.Entry> next = session.queue.snapshot();
+    presence.bindQueueSnapshot(next);
     if (session.preSongInterludeActive() && !session.interludeShowUpNext())
       next = java.util.Collections.emptyList();
     upNextTicker.updateFromSnapshot(next);

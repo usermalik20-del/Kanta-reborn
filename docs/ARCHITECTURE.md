@@ -1,3 +1,22 @@
+## Idle Stage projection — local candidate
+
+`StagePresenceOverlay` is a read-only shared embedded/fullscreen/external view.
+Each host supplies its existing controller-owned queue snapshot before the
+interlude ticker applies its display filter; only the first reservation's Song
+title/artist are projected, never a second queue or singer substituted for artist.
+Empty snapshots clear stale metadata and hide NEXT ON STAGE/title/artist/Play.
+Home retains entry ownership and secondary surfaces receive that entry without
+changing lookup validation. `000000` is an empty/non-numeric display fallback,
+not a default input or padding rule. Score/performance exclusion is unchanged.
+
+Accessible TextViews form one measured, centered hierarchy over the existing
+background with a dark scrim. Font metrics and host bounds determine stack fit;
+long metadata ellipsizes. The code uses one cached metallic-gold shader and a
+reused matrix updated from the actual font size/baseline after layout, without
+per-frame allocation or animation. The painted line–diamond–line is decorative.
+Texture callbacks still exclusively own live-frame evidence; removing the idle
+equalizer does not fabricate video liveness. No browser, keypad or dock redesign.
+
 ## 2026-12-04 — Stage browser, control state indicators, and Fullscreen menu row
 
 Two features and one removal:

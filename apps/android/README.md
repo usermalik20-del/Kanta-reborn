@@ -1,3 +1,23 @@
+## Idle Stage hierarchy — local candidate
+
+`StagePresenceOverlay` now presents K A N T A / THE STAGE IS YOURS, then the
+controller queue head's title and artist beneath NEXT ON STAGE, with Press Play
+when ready. All four queued-song rows disappear when the queue is empty; an
+unknown artist is omitted. The entry/K-Book hints and SONG CODE remain visible.
+The empty placeholder is exactly `000000`; numeric entry is displayed unchanged,
+not padded or constrained by this view. Digits use a static dark-gold/warm-gold/
+champagne shader with a small shadow, scaled to the measured text baseline.
+A quiet line–diamond–line replaces the equalizer. Cyan/ivory text and a dark
+scrim retain the existing scenic background, with no new media or animation.
+
+Both embedded and fullscreen/external hosts bind the existing unfiltered FIFO
+snapshot before ticker-specific filtering. Secondary stages receive the retained
+Home entry on creation and updates. No queue, accepted-code, transport, keypad,
+dock or browser ownership changes. Measured text-stack fitting supports narrow
+and short hosts; long titles ellipsize. Device visual/large-text acceptance is
+still required; compilation is not that acceptance. See `docs/TESTING.md`.
+This supersedes historical five-zero/equalizer descriptions below.
+
 ## 2026-12-04 — Stage browser, control state indicators, and Fullscreen menu row
 
 Two features and one removal:

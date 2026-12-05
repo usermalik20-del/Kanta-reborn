@@ -1,3 +1,36 @@
+## Idle Stage hierarchy and metallic-gold code — local validation
+
+`tools/tests/test_android_idle_stage.py` pins the selected labels, six-zero
+placeholder, removal of animated bars, gold shader and both hosts' unfiltered
+queue binding. Its JVM harness extracts and executes the production binding
+methods with text-view doubles and the actual Song/ReservationQueue classes:
+null/empty/search fallback; exact numeric/leading-zero entry; real title/artist;
+queue reorder; unknown artist; empty-queue hiding/clearing; no mutation of queue
+or typed entry. The new contracts failed before implementation. Restoring the
+old five-zero constant also failed the executable harness with `Idle binding
+regression`; restoring the implementation passed all four new tests.
+
+`IdleStageChecks`, called by `RuntimeChecks.stageStandbyChecks`, exercises the
+production Android view's text/visibility, entry retention, metadata clearing,
+performance exclusion, gold shader, non-overlapping rows and measured bounds at
+320x220, 360x480, 800x240 and 800x600 dp. The existing runtime placeholder pin is
+updated to six zeros. These checks COMPILE locally; they have NOT executed on an
+emulator/device. Host JVM doubles do not establish Android rendering acceptance.
+
+Final local gates: 489 Python tests passed; debug/release Java and debug
+instrumentation compilation passed; coreRegression reported 73,440 checks;
+debug/release lint and both lint-debt gates passed with zero findings. Android
+doctor returned READY; SDK 36 and the existing ARM64 AAPT2 override were used
+through ignored local.properties. Initial lint caught layout allocations and
+orphan strings: fixed by a cached gold shader/reused matrix and removal of only
+the two newly unused resources, without suppressions. Gradle completed BUILD
+SUCCESSFUL; existing Java/Gradle deprecation notices remain nonfatal.
+
+Still required: real scenic-video contrast/gold visual review, long-title
+ellipsis, large accessibility fonts, rapid queue/entry updates, rotation,
+fullscreen/external-display and score transitions on device. No APK signing,
+installation, release, commit or push was performed.
+
 ## 2026-12-04 — Stage browser, control state indicators, and Fullscreen menu row
 
 Two features and one removal:

@@ -6,6 +6,10 @@ The ABI release publisher is idempotent: a retry of the same source-SHA tag veri
 
 The browser fills the available content area in portrait and landscape while keeping the KANTA dock available.
 
+The idle Stage shows your next reserved song and artist over the scenic background.
+Song-code digits have a quiet gold shine; an empty entry shows `000000`.
+Enter a code or explore K-Book, then press Play when your queued song is ready.
+
 The browser uses Gecko’s default rendering configuration; browser startup and recovery remain subject to device testing.
 
 1. **Stage browser** — tapping the KANTA logo opens a GeckoView browser across the app content

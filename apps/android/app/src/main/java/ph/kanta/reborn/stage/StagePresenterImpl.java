@@ -786,6 +786,7 @@ public final class StagePresenterImpl extends FrameLayout
 
     // Playback already consumes its reservation. Preserve intentional repeated songs in FIFO.
     java.util.List<ph.kanta.reborn.core.ReservationQueue.Entry> next = queue.snapshot();
+    presenceOverlay.bindQueueSnapshot(next);
     if (session.preSongInterludeActive() && !session.interludeShowUpNext())
       next = java.util.Collections.emptyList();
     upNextTicker.setStyle(session.interludeUpNextStyle());
@@ -809,6 +810,11 @@ public final class StagePresenterImpl extends FrameLayout
       lyricStage.setLayoutParams(params);
     }
     lyricStage.setBottomInset(inset);
+    LayoutParams presenceParams = (LayoutParams) presenceOverlay.getLayoutParams();
+    if (presenceParams.bottomMargin != inset) {
+      presenceParams.bottomMargin = inset;
+      presenceOverlay.setLayoutParams(presenceParams);
+    }
   }
 
   /** Standby presence view; the runtime check proves it is above live video. */

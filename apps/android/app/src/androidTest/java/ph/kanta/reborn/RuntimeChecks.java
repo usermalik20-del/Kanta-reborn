@@ -1722,10 +1722,11 @@ public final class RuntimeChecks extends Instrumentation {
 
   /**
    * Proves the empty stage is a karaoke standby surface running live background video, not a
-   * static wallpaper: the 00000 code prompt is on screen, the presence overlay is the visible
+   * static wallpaper: the 000000 code prompt is on screen, the presence overlay is the visible
    * child above the video, and its frame counter keeps advancing while the BGV renders.
    */
   private void stageStandbyChecks() {
+    runOnMainSync(() -> IdleStageChecks.run(activity));
     runOnMainSync(() -> {
       View stage = persistentPrimaryStage;
       check(stage != null, "Standby check needs the persistent stage");
@@ -1735,8 +1736,8 @@ public final class RuntimeChecks extends Instrumentation {
           "Standby presence was not shown while nothing is playing");
       View code = stage.findViewWithTag("kanta.stage.presence.code");
       check(code instanceof android.widget.TextView, "Standby code prompt is not readable text");
-      check("00000".equals(((android.widget.TextView) code).getText().toString()),
-          "Standby stage does not show the 00000 karaoke code prompt: "
+      check("000000".equals(((android.widget.TextView) code).getText().toString()),
+          "Standby stage does not show the 000000 karaoke code prompt: "
               + (((android.widget.TextView) code).getText()));
     });
     try {

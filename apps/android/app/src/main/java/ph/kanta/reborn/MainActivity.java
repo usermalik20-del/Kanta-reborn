@@ -4359,6 +4359,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (stagePresenter == null) return;
     boolean home = isHomeLookupOpen();
     stagePresenter.presenceOverlay().setEnteredCode(home ? homeEntry : "");
+    if (fullscreenStage != null) fullscreenStage.setEnteredCode(home ? homeEntry : "");
+    if (externalStage != null) externalStage.setEnteredCode(home ? homeEntry : "");
     String requested = home ? homeEntry.trim() : "";
     final ph.kanta.reborn.ui.HomeScreen target = homeScreen;
     if (home && target != null) {
@@ -5913,6 +5915,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     UpNextTicker fullscreenUpNext = new UpNextTicker(this);
     fullscreenStage = new StageSurface(this, session, fullscreenUpNext);
     fullscreenStage.setFullscreenMode(true);
+    fullscreenStage.setEnteredCode(isHomeLookupOpen() ? homeEntry : "");
     stageFrame.addView(fullscreenStage, new FrameLayout.LayoutParams(-1, -1));
 
     LinearLayout overlay = column();
@@ -6044,6 +6047,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       try {
         presentation = new Presentation(this, display);
         externalStage = new StageSurface(presentation.getContext(), session);
+        externalStage.setEnteredCode(isHomeLookupOpen() ? homeEntry : "");
         presentation.setContentView(externalStage);
         presentation.show();
         break;

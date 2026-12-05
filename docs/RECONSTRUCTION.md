@@ -1,3 +1,19 @@
+## Idle Stage redesign — uncommitted local candidate
+
+Replaced the shared standby equalizer/large cyan code with the selected brand,
+heading, real queued title/artist, Play hint, entry/K-Book hints, SONG CODE and a
+restrained diamond divider. Code digits (placeholder and actual entry) use a
+static metallic-gold highlight, not cyan or a flashing animation. Empty entry
+shows six zeros; numeric codes and lookup rules remain untouched. Queue content
+comes from the controller snapshot in both presenter and StageSurface, with no
+second owner. Empty queues hide and clear queued metadata; unknown artist hides.
+
+Local implementation and tests do not establish device visual acceptance.
+Check portrait/short landscape, fullscreen, large text, long titles, queue
+reorder/clear and retained numeric input over actual scenic media before release.
+No signing, publication, commit, push, browser-engine or playback changes are
+part of this candidate. Validation evidence is recorded in `docs/TESTING.md`.
+
 ## 2026-12-04 — Stage browser, control state indicators, and Fullscreen menu row
 
 Two features and one removal:

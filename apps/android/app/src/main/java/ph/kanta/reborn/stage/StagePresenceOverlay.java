@@ -5,6 +5,12 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Shader;
+import android.graphics.Path;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import java.util.List;
+import ph.kanta.reborn.R;
+import ph.kanta.reborn.core.ReservationQueue;
 import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.Gravity;
@@ -15,82 +21,87 @@ import android.widget.TextView;
 
 import ph.kanta.reborn.core.Song;
 
-/**
- * Karaoke standby presence for the empty stage.
- *
- * <p>When no song is on the stage the reference empty state is not a blank wallpaper: it is a
- * karaoke machine waiting for a song code, showing the same {@code 00000} code prompt a real
- * karaoke remote shows before a selection, an animated equaliser, and
- * a clear instruction. This is decoration only: it owns no session state and never touches
- * playback, the queue, the clock or scoring.
- *
- * <p>The code prompt and the instruction are real text views rather than painted glyphs, so they
- * reach screen readers and can be asserted by the runtime checks. Only the scrim and
- * equaliser are painted on the canvas underneath them.
- *
- * <p>It is also a truthful evidence surface: {@link #liveFrame()} publishes a monotonically
- * increasing frame counter that only advances while the background video is actually rendering,
- * so an automated check can prove the standby stage is running moving video, not a frozen still.
+/** Read-only standby projection shared by embedded and fullscreen stages.
+ * Text remains accessible; only the scenic scrim and quiet accent are painted.
+ * Live-frame evidence advances exclusively from the background texture callback.
  */
 public final class StagePresenceOverlay extends FrameLayout {
-
-  /** Fixed width of the song-code prompt, matching a hardware karaoke remote. */
-  public static final String CODE_PROMPT = "00000";
-
+  /** Empty-entry placeholder only; never pads or changes an entered song code. */
+  public static final String CODE_PROMPT = "000000";
   private Shader scrimShader;
+  private final android.graphics.Matrix goldMatrix = new android.graphics.Matrix();
+  private final Shader goldShader = new LinearGradient(0, 0, 0, 1,
+      new int[]{0xFF966522, 0xFFE7BC66, 0xFFFFE9AF, 0xFFB78332, 0xFFF0CF83},
+      new float[]{0f, 0.35f, 0.48f, 0.58f, 1f}, Shader.TileMode.CLAMP);
   private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final TextView codeView;
-  private final TextView titleView;
-  private final TextView subtitleView;
-  private final LinearLayout hintBlock;
+  private final Path diamond = new Path();
+  private final LinearLayout textBlock;
+  private final TextView brandView, headingView, nextView, titleView, artistView;
+  private final TextView playView, instructionView, exploreView, codeLabelView, codeView;
+  private final TextView[] rows;
+  private final float[] sizes = {18, 12, 10, 25, 13, 12, 14, 12, 10, 30};
+  private final float[] gaps = {0, 4, 16, 5, 3, 7, 16, 3, 16, 4};
   private final float density;
-  private final int barCount = 9;
-
   private long liveFrames;
   private Boolean interactive;
 
-  public StagePresenceOverlay(Context context) {
-    this(context, null);
-  }
+  public StagePresenceOverlay(Context context) { this(context, null); }
 
   public StagePresenceOverlay(Context context, AttributeSet attrs) {
     super(context, attrs);
     setWillNotDraw(false);
     density = context.getResources().getDisplayMetrics().density;
-
-    codeView = new TextView(context);
+    textBlock = new LinearLayout(context);
+    textBlock.setOrientation(LinearLayout.VERTICAL);
+    textBlock.setGravity(Gravity.CENTER);
+    addView(textBlock, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    brandView = row(R.string.stage_idle_brand, "brand", 0xFF8EDBE5, "sans-serif-medium");
+    headingView = row(R.string.stage_idle_heading, "heading", 0xFFF4EEDD, "sans-serif");
+    nextView = row(R.string.stage_idle_next, "next", 0xFF8EDBE5, "sans-serif-medium");
+    titleView = row(0, "title", 0xFFF4EEDD, "sans-serif-medium");
+    artistView = row(0, "artist", 0xFFD3D4CE, "sans-serif");
+    playView = row(R.string.stage_idle_play, "play", 0xFFD3D4CE, "sans-serif");
+    instructionView = row(R.string.stage_idle_instruction, "instruction", 0xFFF4EEDD, "sans-serif");
+    exploreView = row(R.string.stage_idle_explore, "explore", 0xFFD3D4CE, "sans-serif");
+    codeLabelView = row(R.string.stage_idle_code, "code-label", 0xFF8EDBE5, "sans-serif-medium");
+    codeView = row(0, "code", 0xFFE7BC66, "monospace");
     codeView.setText(CODE_PROMPT);
-    codeView.setTag("kanta.stage.presence.code");
-    codeView.setTypeface(Typeface.create("monospace", Typeface.BOLD));
-    codeView.setTextSize(56f);
-    codeView.setTextColor(0xFF29D9FF);
-    codeView.setLetterSpacing(0.16f);
-    codeView.setShadowLayer(18f, 0f, 0f, 0x8829D9FF);
-    codeView.setGravity(Gravity.CENTER);
-    codeView.setSingleLine(true);
-    codeView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    addView(codeView, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+    codeView.setLetterSpacing(0.12f);
+    codeView.setShadowLayer(2 * density, 0, density, 0xCC171009);
+    headingView.setLetterSpacing(0.12f);
+    nextView.setLetterSpacing(0.14f);
+    codeLabelView.setLetterSpacing(0.14f);
+    rows = new TextView[]{brandView, headingView, nextView, titleView, artistView,
+        playView, instructionView, exploreView, codeLabelView, codeView};
+    bindQueueSnapshot(java.util.Collections.emptyList());
+  }
 
-    hintBlock = new LinearLayout(context);
-    hintBlock.setOrientation(LinearLayout.VERTICAL);
-    hintBlock.setGravity(Gravity.CENTER);
-    titleView = new TextView(context);
-    titleView.setText(ph.kanta.reborn.R.string.label_enter_a_song_code_to_sing);
-    titleView.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-    titleView.setTextSize(19f);
-    titleView.setTextColor(0xFFFFFFFF);
-    titleView.setGravity(Gravity.CENTER);
-    subtitleView = new TextView(context);
-    subtitleView.setText(ph.kanta.reborn.R.string.label_or_find_a_song_in_sing);
-    subtitleView.setTextSize(13f);
-    subtitleView.setTextColor(0xCCB9D8E8);
-    subtitleView.setGravity(Gravity.CENTER);
-    hintBlock.addView(titleView);
-    hintBlock.addView(subtitleView);
-    addView(hintBlock, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+  private TextView row(int label, String tag, int color, String face) {
+    TextView view = new TextView(getContext());
+    if (label != 0) view.setText(label);
+    view.setTag("kanta.stage.presence." + tag);
+    view.setTypeface(Typeface.create(face, Typeface.NORMAL));
+    view.setTextColor(color);
+    view.setGravity(Gravity.CENTER);
+    view.setSingleLine(true);
+    view.setEllipsize(TextUtils.TruncateAt.END);
+    view.setIncludeFontPadding(false);
+    textBlock.addView(view, new LinearLayout.LayoutParams(-1, -2));
+    return view;
+  }
 
-    barPaint.setStyle(Paint.Style.FILL);
+  /** Uses the controller's FIFO snapshot without keeping or mutating another queue. */
+  public void bindQueueSnapshot(List<ReservationQueue.Entry> snapshot) {
+    Song next = snapshot.isEmpty() ? null : snapshot.get(0).song;
+    int visibility = next == null ? GONE : VISIBLE;
+    nextView.setVisibility(visibility);
+    titleView.setVisibility(visibility);
+    playView.setVisibility(visibility);
+    String title = next == null ? "" : next.title;
+    String artist = next == null ? "" : next.artist;
+    if (!title.contentEquals(titleView.getText())) titleView.setText(title);
+    if (!artist.contentEquals(artistView.getText())) artistView.setText(artist);
+    artistView.setVisibility(artist.trim().isEmpty() ? GONE : VISIBLE);
   }
 
   /**
@@ -142,11 +153,45 @@ public final class StagePresenceOverlay extends FrameLayout {
   }
 
   @Override
+  protected void onMeasure(int widthSpec, int heightSpec) {
+    int width = MeasureSpec.getSize(widthSpec);
+    int height = MeasureSpec.getSize(heightSpec);
+    int innerWidth = Math.max(1, width - (int) (32 * density));
+    int innerHeight = Math.max(1, height - (int) (48 * density));
+    float scale = 1f;
+    // Measure actual fonts (including user font scale), then fit the complete stack.
+    for (int pass = 0; pass < 3; pass++) {
+      for (int i = 0; i < rows.length; i++) {
+        rows[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, sizes[i] * scale);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) rows[i].getLayoutParams();
+        lp.topMargin = (int) (gaps[i] * density * scale);
+      }
+      textBlock.measure(MeasureSpec.makeMeasureSpec(innerWidth, MeasureSpec.EXACTLY),
+          MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+      float fit = Math.min(1f, innerHeight / (float) Math.max(1, textBlock.getMeasuredHeight()));
+      // Digits must remain complete, not ellipsized, on narrow hosts and large text settings.
+      float codeWidth = codeView.getPaint().measureText(codeView.getText().toString())
+          + codeView.getTextSize() * codeView.getLetterSpacing() * codeView.length();
+      fit = Math.min(fit, innerWidth / Math.max(1f, codeWidth));
+      if (fit >= 1f) break;
+      scale *= fit * 0.98f;
+    }
+    setMeasuredDimension(resolveSize(width, widthSpec), resolveSize(height, heightSpec));
+  }
+
+  @Override
   protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
     int w = right - left;
     int h = bottom - top;
-    layoutCentered(codeView, w, (int) (h * 0.36f));
-    layoutCentered(hintBlock, w, (int) (h * 0.62f));
+    layoutCentered(textBlock, w, h / 2 - (int) (6 * density));
+    // TextView paints in local coordinates; rebuild after layout/font-size changes,
+    // not on each video frame. The narrow champagne band supplies a static metallic sheen.
+    float baseline = codeView.getBaseline();
+    float size = codeView.getTextSize();
+    goldMatrix.setScale(1, size);
+    goldMatrix.postTranslate(0, baseline - size);
+    goldShader.setLocalMatrix(goldMatrix);
+    codeView.getPaint().setShader(goldShader);
   }
 
   private void layoutCentered(View child, int width, int centerY) {
@@ -160,8 +205,8 @@ public final class StagePresenceOverlay extends FrameLayout {
   @Override
   protected void onSizeChanged(int w, int h, int oldw, int oldh) {
     super.onSizeChanged(w, h, oldw, oldh);
-    scrimShader = h > 0 ? new LinearGradient(0f, h * 0.10f, 0f, h,
-        new int[]{0x00000000, 0x55000000, 0xAA000000, 0xCC000000},
+    scrimShader = h > 0 ? new LinearGradient(0f, 0f, 0f, h,
+        new int[]{0x55101920, 0x99101920, 0xB3101920, 0xCC101920},
         new float[]{0f, 0.32f, 0.72f, 1f}, Shader.TileMode.CLAMP) : null;
   }
 
@@ -172,33 +217,24 @@ public final class StagePresenceOverlay extends FrameLayout {
     int h = getHeight();
     if (w <= 0 || h <= 0) return;
     float cx = w / 2f;
-    float scale = Math.min(1f, h / (300f * density));
-    if (scale < 0.72f) scale = 0.72f;
-
-    // Scrim: a soft vertical gradient (transparent at the top, deep at the bottom) so the
-    // video keeps reading as one continuous stage instead of a panel with a hard seam.
+    paint.setColor(0xFFFFFFFF);
     paint.setShader(scrimShader);
-    canvas.drawRect(0, h * 0.10f, w, h, paint);
+    canvas.drawRect(0, 0, w, h, paint);
     paint.setShader(null);
-
-    // Animated equaliser between the code prompt and the instruction.
-    float barH = 26f * scale * density;
-    float barW = 5f * scale * density;
-    float gap = 7f * scale * density;
-    float totalW = barCount * barW + (barCount - 1) * gap;
-    float bx = cx - totalW / 2f;
-    float barsTop = codeView.getBottom() + 2 * density;
-    barH = Math.min(barH, hintBlock.getTop() - barsTop - 2 * density);
-    if (barH <= 0) return;
-    long phase = liveFrames / 3;
-    for (int i = 0; i < barCount; i++) {
-      float t = (float) Math.sin(phase * 0.22f + i * 0.7f);
-      float height = barH * (0.28f + 0.72f * Math.abs(t));
-      barPaint.setColor(0xCC29D9FF);
-      canvas.drawRoundRect(bx, barsTop + (barH - height), bx + barW, barsTop + barH,
-          barW / 2f, barW / 2f, barPaint);
-      bx += barW + gap;
-    }
+    float y = textBlock.getBottom() + 12 * density;
+    float radius = 2.5f * density;
+    float span = Math.min(48 * density, w * 0.18f);
+    paint.setColor(0x998EDBE5);
+    paint.setStrokeWidth(density);
+    canvas.drawLine(cx - span, y, cx - 10 * density, y, paint);
+    canvas.drawLine(cx + 10 * density, y, cx + span, y, paint);
+    diamond.reset();
+    diamond.moveTo(cx, y - radius);
+    diamond.lineTo(cx + radius, y);
+    diamond.lineTo(cx, y + radius);
+    diamond.lineTo(cx - radius, y);
+    diamond.close();
+    canvas.drawPath(diamond, paint);
   }
 
 
