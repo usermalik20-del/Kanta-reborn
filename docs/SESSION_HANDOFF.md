@@ -27,6 +27,9 @@ documentation change.
   publishing run `47576601833` succeeded for `704bcef4`; the live v2 feed reports
   `versionCode` 1024, `versionName` `1.0.0.1024-preview`, `sourceCommit`
   `704bcef44...`, and three ABI artifacts (arm64-v8a, armeabi-v7a, x86_64).
+- Device verification: owner confirmed the gold SONG CODE digits render correctly on
+  the idle stage in portrait and landscape, with long queued title/artist, and with
+  accessibility font scaling enabled.
 - Session handoff system (this session, uncommitted): `docs/SESSION_HANDOFF.md`
   created as the compact current-state view, and the "Mandatory engineering process"
   section of `docs/ENGINEERING_ARCHITECTURE_CONTRACT.md` now requires an unconditional
@@ -96,8 +99,6 @@ Uncommitted (pending owner review):
 
 ## Blockers and unverified areas
 
-- No physical-device visual check of the gold SONG CODE digits yet; the rendered
-  appearance on real hardware is unverified.
 - The host-side test (`test_production_idle_binding_on_host_jvm`) executes the real
   binding method bodies against tiny `TextView` doubles, so it verifies binding logic,
   not Android text rendering or layout.
@@ -107,7 +108,5 @@ Uncommitted (pending owner review):
 
 ## Exact next action
 
-The owner installs the published build `1.0.0.1024-preview` (sourceCommit `704bcef`)
-through the in-app updater and verifies the gold SONG CODE digits on the idle stage in
-portrait and landscape, with a long queued title/artist, and with accessibility font
-scaling enabled.
+Owner review of the handoff-system documentation changes (`AGENTS.md`,
+`docs/ENGINEERING_ARCHITECTURE_CONTRACT.md`, `docs/SESSION_HANDOFF.md`).
