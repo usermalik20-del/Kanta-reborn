@@ -1,4 +1,5 @@
 """Website nonce, consent, advertising, crawler-policy and native-isolation contracts."""
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -7,6 +8,11 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps/web"
+_artifacts_spec = importlib.util.spec_from_file_location(
+    "android_release_artifacts", ROOT / "tools/android_release_artifacts.py"
+)
+artifacts = importlib.util.module_from_spec(_artifacts_spec)
+_artifacts_spec.loader.exec_module(artifacts)
 CONFIG = json.loads((WEB / "vercel.json").read_text(encoding="utf-8"))
 ROUTES = {"/", "/ios-download", "/android", "/guide", "/features", "/privacy", "/legal", "/licenses", "/support", "/songbook"}
 PAGE_SOURCE = (WEB / "api/page.js").read_text(encoding="utf-8")
@@ -234,16 +240,23 @@ class WebsiteSecurityContractTests(unittest.TestCase):
                 self.assertEqual(release.netloc, "github.com")
                 self.assertFalse(release.query or release.fragment)
                 tag = release.path.rsplit("/", 1)[-1]
-                expected_name = (
-                    f"KANTA-Android-preview-{entry['source'][:8]}.apk"
-                    if platform == "android"
-                    else f"KANTA-iOS-personal-unsigned-{entry['source'][:8]}.ipa"
-                )
+                if platform == "android" and isinstance(entry.get("abis"), list):
+                    expected_name = artifacts.release_name("arm64-v8a")
+                else:
+                    expected_name = (
+                        f"KANTA-Android-preview-{entry['source'][:8]}.apk"
+                        if platform == "android"
+                        else f"KANTA-iOS-personal-unsigned-{entry['source'][:8]}.ipa"
+                    )
                 self.assertEqual(
                     parsed.path,
                     f"/usermalik20-del/Kanta-reborn/releases/download/{tag}/{expected_name}",
                 )
                 self.assertTrue(tag.endswith("-preview-" + entry["source"][:8]))
+                if platform == "android" and isinstance(entry.get("abis"), list):
+                    # Split build: the public page must advertise every device ABI.
+                    for abi in artifacts.ABIS:
+                        self.assertIn(artifacts.release_name(abi), page, f"missing {abi} APK link")
             else:
                 self.assertTrue(entry["signInRequired"])
                 self.assertEqual(
