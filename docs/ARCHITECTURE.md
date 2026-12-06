@@ -1,3 +1,21 @@
+## Score reveal videos (2026-12-07)
+
+`ScoreOverlay` (the post-song score card) owns an optional muted `TextureView`
+video layer between the static BGP `ImageView` and the score content.
+`StagePresenterImpl` stages the band video at reveal with
+`setBandVideo(file, durationMs)`; the file and duration come from
+`SessionController.scoreVideoFor`/`scoreVideoDurationMs` — the single owner of
+the cached party assets, copied into `party-v1` at launch (size-based skip for
+the multi-MB videos) and probed with the existing `probeDurationMs`. Visual
+priority is custom tier image > built-in band video > static sticker; audio
+priority is unchanged (custom tier sound > per-score track > built-in cue).
+The video always plays at `setVolume(0f, 0f)` — the per-score track (or custom
+tier sound) is the score's audio, never the video's embedded track — and its
+probed duration extends the card's auto-dismiss window to
+`max(celebration, videoDuration) + 900 ms`. A missing or failed video falls
+back to the static sticker for that band, so a reveal can never go dark.
+Bands without a bundled video keep the sticker path.
+
 ## User-facing documentation and website copy realignment (2026-12-06)
 
 The root README was restored to a short user introduction per

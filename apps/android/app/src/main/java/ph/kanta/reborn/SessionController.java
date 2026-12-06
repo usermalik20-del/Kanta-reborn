@@ -773,6 +773,10 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   boolean realm;
   final PartyAudio party;
   private android.media.MediaPlayer scorePresetPlayer;
+  /** Cached reveal video per result band, indexed by {@link #scoreTrackIndex}; null when the band has no video yet. */
+  private volatile File[] scoreVideos = new File[5];
+  /** Probed reveal-video duration in ms in the same index space; 0 when unavailable. */
+  private volatile int[] scoreVideoDurations = new int[5];
   final KeypadSounds keypadSounds;
   final MicrophoneInput microphone;
   /** Scenic video library; null when its private storage cannot be opened. */
@@ -1550,10 +1554,29 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
               scoreTracks[i] = file;
               scoreTrackDurations[i] = probeDurationMs(file);
             }
+            // Reveal videos: named like their track, optional per band — the bands without
+            // one keep their static background. Each band is independent, so one missing
+            // video never fails the party load.
+            File[] scoreVideoFiles = new File[TIER_TRACK_ASSETS.length];
+            int[] scoreVideoDurationsLocal = new int[TIER_TRACK_ASSETS.length];
+            for (int i = 0; i < TIER_TRACK_ASSETS.length; i++) {
+              String videoAsset =
+                  TIER_TRACK_ASSETS[i].substring(0, TIER_TRACK_ASSETS[i].length() - 4) + ".mp4";
+              File file = new File(padRoot, videoAsset);
+              try {
+                copyAssetUnlessCurrent("party/" + videoAsset, file);
+                scoreVideoFiles[i] = file;
+                scoreVideoDurationsLocal[i] = probeDurationMs(file);
+              } catch (Exception missing) {
+                // This band has no reveal video yet; its static background stays.
+              }
+            }
             main.post(
                 () -> {
                   party.loadBuiltins(padFiles);
                   party.loadScoreTracks(scoreTracks, scoreTrackDurations);
+                  scoreVideos = scoreVideoFiles;
+                  scoreVideoDurations = scoreVideoDurationsLocal;
                   for (int i = 0; i < 8; i++) {
                     final int slot = i;
                     Song clip =
@@ -2052,6 +2075,42 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       celebrationEndsAt = SystemClock.elapsedRealtime() + durationMs;
     }
     return true;
+  }
+
+  /**
+   * Copies a bundled asset into the party cache unless an equal-length copy is already there.
+   * The reveal videos are the largest party assets, so startups never re-write them
+   * needlessly; a wiped or stale copy is refreshed on the next launch.
+   */
+  private void copyAssetUnlessCurrent(String assetPath, File destination) throws IOException {
+    try (android.content.res.AssetFileDescriptor afd = context.getAssets().openFd(assetPath)) {
+      long assetLength = afd.getLength();
+      if (destination.isFile() && destination.length() == assetLength) return;
+      try (FileOutputStream output = new FileOutputStream(destination)) {
+        InputStream input = new FileInputStream(afd.getFileDescriptor());
+        byte[] buffer = new byte[65536];
+        long remaining = assetLength;
+        int count;
+        while (remaining > 0
+            && (count =
+                    input.read(buffer, 0, (int) Math.min(buffer.length, remaining)))
+                != -1) {
+          output.write(buffer, 0, count);
+        }
+      }
+    }
+  }
+
+  /** The cached reveal video for a result band, or null when the band has no video yet. */
+  public File scoreVideoFor(ScoreResultTier tier) {
+    int index = scoreTrackIndex(tier);
+    return index >= 0 && index < scoreVideos.length ? scoreVideos[index] : null;
+  }
+
+  /** Probed reveal-video duration in ms for a band; 0 when the band has no video. */
+  public int scoreVideoDurationMs(ScoreResultTier tier) {
+    int index = scoreTrackIndex(tier);
+    return index >= 0 && index < scoreVideoDurations.length ? scoreVideoDurations[index] : 0;
   }
 
   /** A bounded duration probe used on the copy thread; 0 when unreadable. */

@@ -428,6 +428,11 @@ public final class StagePresenterImpl extends FrameLayout
           celebration.celebrate(result.overallScore, seed);
           // Karaoke behaviour: the card fades out on its own once the celebration has
           // finished running; Dismiss stays available as an early exit.
+          // The band reveal video (muted) plays with the score track; the overlay keeps
+          // the card up for the whole video. Bands without a video keep the static
+          // background and the shorter celebration.
+          scoreOverlay.setBandVideo(session.scoreVideoFor(result.tier),
+              session.scoreVideoDurationMs(result.tier));
           long celebrationMillis =
               ph.kanta.reborn.core.score.ScoreCelebrationPlan.durationFor(result.tier);
           scoreOverlay.show(result, celebrationMillis, () -> {

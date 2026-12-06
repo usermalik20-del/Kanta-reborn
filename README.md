@@ -41,6 +41,8 @@ not ask for your Apple password.
   ad-free YouTube.
 - **Try optional voice tools.** Microphone input, voice effects, pitch practice and
   scoring are available for testing, with different support on each platform.
+  With scoring on, a finished song shows your score with music — some score
+  bands play a celebration video.
 
 For music files that need an instrument sound library, KANTA uses files called
 **SoundFonts**. Link your own SF2 file where it is stored, or download one in the app.

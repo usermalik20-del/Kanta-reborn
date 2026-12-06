@@ -6,8 +6,12 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.BitmapFactory;
 import android.graphics.Bitmap;
+import android.graphics.SurfaceTexture;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.util.AttributeSet;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -16,6 +20,7 @@ import android.widget.TextView;
 import ph.kanta.reborn.core.score.ScoreResultTier;
 import ph.kanta.reborn.core.score.ScoreRevealPlan;
 import ph.kanta.reborn.R;
+import java.io.File;
 import java.util.Locale;
 import ph.kanta.reborn.settings.SettingsStore;
 
@@ -25,7 +30,7 @@ import ph.kanta.reborn.settings.SettingsStore;
  * <p>Per the KANTA design system (ScoreOverlay behavior is defined by this overlay; the former replica/design/components.md spec was removed as dead design history on 2026-11-30).
  * Shows the presented score and measured pitch/coverage only when input is reportable.
  */
-public final class ScoreOverlay extends FrameLayout {
+public final class ScoreOverlay extends FrameLayout implements TextureView.SurfaceTextureListener {
 
   private static final int ANIM_DURATION_MS = 300;
 
@@ -40,6 +45,21 @@ public final class ScoreOverlay extends FrameLayout {
    * guard drops stale results after a quick re-show or dismiss.
    */
   private android.widget.ImageView backgroundView;
+  /**
+   * Muted band reveal video: the owner-supplied celebration animation for the finished
+   * score's band, shown in place of the static BGP. The per-score track (or the user's
+   * tier sound) stays the score's audio — the video's own track never plays.
+   */
+  private TextureView videoView;
+  private MediaPlayer videoPlayer;
+  /** The video a still-current generation may attach once the surface is ready. */
+  private File plannedVideo;
+  private int plannedVideoGeneration;
+  private int videoGeneration;
+  /** Staged by the presenter for the next {@link #show}; consumed there. */
+  private File pendingBandVideo;
+  private int pendingBandVideoMs;
+  private ScoreResultTier currentBandTier;
   private View focusGlow;
   private Bitmap backgroundBitmap;
   private int backgroundGeneration;
@@ -91,6 +111,15 @@ public final class ScoreOverlay extends FrameLayout {
     backgroundView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
     backgroundView.setVisibility(GONE);
     addView(backgroundView, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
+    // The reveal video is a full-bleed 16:9 animation; it sits where the static sticker
+    // sits and is replaced by (not layered over) it for its band.
+    videoView = new TextureView(context);
+    videoView.setOpaque(false);
+    videoView.setSurfaceTextureListener(this);
+    videoView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    videoView.setVisibility(GONE);
+    addView(videoView, 1, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
     // The score block floats over the band artwork. The artwork is busy and bright at its
     // centre (the singer), so a soft radial spotlight — dark only at the centre where the
@@ -180,9 +209,7 @@ public final class ScoreOverlay extends FrameLayout {
     this.isVisible = true;
     cancelAutoDismiss();
     autoDismiss = this::dismiss;
-    long minVisible =
-        Math.max(celebrationMillis, (long) ScoreRevealPlan.COUNT_UP_MILLIS + ScoreRevealPlan.LABEL_MILLIS);
-    autoDismissHandler.postDelayed(autoDismiss, minVisible + AUTO_DISMISS_BUFFER_MS);
+    stopVideo();
 
     final int target = result.overallScore;
     final int tierColor = getTierColor(result.tier);
@@ -202,6 +229,20 @@ public final class ScoreOverlay extends FrameLayout {
     // the full background, so the small inline slot no longer duplicates it.
     final String imageUri = presetSettings.getScorePresetImage(presetKey);
     final int generation = ++backgroundGeneration;
+    final File bandVideo = pendingBandVideo;
+    final int bandVideoMs = pendingBandVideoMs;
+    pendingBandVideo = null;
+    pendingBandVideoMs = 0;
+    currentBandTier = result.tier;
+    // The reveal video is full-bleed celebration art, so when it plays the card stays up
+    // for the whole video instead of the shorter celebration choreography. A custom tier
+    // image or a band without a video keeps the shorter timing.
+    boolean videoPlanned =
+        reportable && bandVideo != null && (imageUri == null || imageUri.isEmpty());
+    long minVisible =
+        Math.max(celebrationMillis, (long) ScoreRevealPlan.COUNT_UP_MILLIS + ScoreRevealPlan.LABEL_MILLIS);
+    if (videoPlanned && bandVideoMs > 0) minVisible = Math.max(minVisible, bandVideoMs);
+    autoDismissHandler.postDelayed(autoDismiss, minVisible + AUTO_DISMISS_BUFFER_MS);
     if (!reportable) {
       showBackground(null);
     } else if (imageUri != null && !imageUri.isEmpty()) {
@@ -211,6 +252,8 @@ public final class ScoreOverlay extends FrameLayout {
           if (generation == backgroundGeneration) showBackground(decoded);
         });
       });
+    } else if (bandVideo != null) {
+      startBandVideo(bandVideo);
     } else {
       final int res = backgroundResForTier(result.tier);
       backgroundDecode.execute(() -> {
@@ -413,6 +456,134 @@ public final class ScoreOverlay extends FrameLayout {
     backgroundView.setVisibility(GONE);
   }
 
+  /**
+   * Stages the band reveal video for the next {@link #show}; a null file (band without a
+   * video) keeps the static background. The video always plays muted — the per-score
+   * track or the user's tier sound is the score's audio.
+   */
+  public void setBandVideo(File file, int durationMs) {
+    pendingBandVideo = file;
+    pendingBandVideoMs = Math.max(0, durationMs);
+  }
+
+  private void startBandVideo(File file) {
+    plannedVideo = file;
+    plannedVideoGeneration = ++videoGeneration;
+    // The art is full-bleed 16:9; on a non-16:9 stage the aspect fit letterboxes it, so
+    // the bars stay clean black instead of showing the lyrics behind the overlay.
+    setBackgroundColor(0xFF000000);
+    backgroundView.setVisibility(GONE);
+    videoView.setVisibility(VISIBLE);
+    if (videoView.isAvailable() && videoView.getSurfaceTexture() != null)
+      attachVideoPlayer(file, plannedVideoGeneration, videoView.getSurfaceTexture());
+  }
+
+  private void attachVideoPlayer(File file, int generation, SurfaceTexture surfaceTexture) {
+    MediaPlayer player = new MediaPlayer();
+    // The per-score track (or the user's tier sound) is the score's audio; the reveal
+    // video's embedded track must never double it.
+    player.setVolume(0f, 0f);
+    player.setSurface(new Surface(surfaceTexture));
+    player.setOnPreparedListener(
+        p -> {
+          if (generation != videoGeneration) return;
+          try {
+            p.start();
+          } catch (RuntimeException failure) {
+            p.release();
+            if (videoPlayer == p) {
+              videoPlayer = null;
+            }
+            showBandFallback();
+          }
+        });
+    player.setOnErrorListener(
+        (p, what, extra) -> {
+          if (generation != videoGeneration) return true;
+          p.release();
+          if (videoPlayer == p) {
+            videoPlayer = null;
+          }
+          showBandFallback();
+          return true;
+        });
+    player.setOnCompletionListener(
+        p -> {
+          // The card holds the last frame until it dismisses; the player is released now.
+          p.release();
+          if (videoPlayer == p) {
+            videoPlayer = null;
+          }
+        });
+    try {
+      player.setDataSource(file.getAbsolutePath());
+      player.prepareAsync();
+    } catch (Exception failure) {
+      player.release();
+      if (generation == videoGeneration) showBandFallback();
+      return;
+    }
+    videoPlayer = player;
+  }
+
+  /** A band whose video failed still gets its static background — the reveal never goes dark. */
+  private void showBandFallback() {
+    videoView.setVisibility(GONE);
+    if (currentBandTier == null) return;
+    final int generation = ++backgroundGeneration;
+    final int res = backgroundResForTier(currentBandTier);
+    backgroundDecode.execute(() -> {
+      Bitmap decoded = BitmapFactory.decodeResource(getResources(), res);
+      post(() -> {
+        if (generation == backgroundGeneration) showBackground(decoded);
+      });
+    });
+  }
+
+  private void stopVideo() {
+    videoGeneration++;
+    plannedVideo = null;
+    if (videoPlayer != null) {
+      try {
+        videoPlayer.release();
+      } catch (RuntimeException ignored) {
+      }
+      videoPlayer = null;
+    }
+    if (videoView.getVisibility() != GONE) videoView.setVisibility(GONE);
+    setBackgroundColor(0);
+  }
+
+  @Override
+  protected void onDetachedFromWindow() {
+    super.onDetachedFromWindow();
+    stopVideo();
+  }
+
+  @Override
+  public void onSurfaceTextureAvailable(SurfaceTexture st, int width, int height) {
+    // The surface becomes ready when the view turns visible; start if a video is still
+    // planned for this generation (it may have been requested before the first layout).
+    if (plannedVideo != null && plannedVideoGeneration == videoGeneration
+        && videoView.getVisibility() == VISIBLE) {
+      attachVideoPlayer(plannedVideo, videoGeneration, st);
+    }
+  }
+
+  @Override
+  public void onSurfaceTextureSizeChanged(SurfaceTexture st, int width, int height) {
+  }
+
+  @Override
+  public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
+    stopVideo();
+    return true;
+  }
+
+  @Override
+  public void onSurfaceTextureUpdated(SurfaceTexture st) {
+  }
+
   private int getTierColor(ScoreResultTier tier) {
     if (tier == null) return 0xFFCCCCCC;
     switch (tier) {
@@ -429,6 +600,7 @@ public final class ScoreOverlay extends FrameLayout {
     if (!isVisible) return;
     isVisible = false;
     hideBackground();
+    stopVideo();
     cancelAutoDismiss();
     cancelCounter();
     tierLabelView.animate().cancel();

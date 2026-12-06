@@ -1,3 +1,27 @@
+## 2026-12-07 — Score reveal videos (50/65/100 bands)
+
+The three score bands with owner-supplied reveal videos (50, 65, 100) now play
+them during the post-song score reveal, together with the existing per-score
+track. The videos are `party/score-{50,65,100}.mp4` (1280×720 H.264; the
+embedded AAC is unused), copied into the `party-v1` cache at launch — skipped
+when the cached copy already has the asset's length — with durations probed on
+the copy thread. `SessionController` exposes the cached file and duration per
+tier (`scoreVideoFor`/`scoreVideoDurationMs`, indexed by `scoreTrackIndex`).
+`ScoreOverlay` gains a muted `TextureView` layer between the static BGP
+`ImageView` and the score content: the video replaces the band's static
+sticker (never layered over it), the score number/tier/breakdown still render
+over it, and the card stays up for the whole video (plus the 900 ms buffer)
+before the usual auto-dismiss. Priorities are unchanged: a user-set custom
+tier image wins over the built-in video, and bands without a video (80, 90 —
+their files arrive later) keep the static stickers; audio priority (custom
+tier sound > per-score track > built-in cue) is untouched. The video is
+always `setVolume(0f, 0f)` — the score's audio is the per-score track. A
+missing or failed video falls back to the static sticker, so a reveal can
+never go dark; the player is released on dismiss, window detach and surface
+destroy, with a generation guard dropping stale callbacks. License note added
+to `party/SOUND_LICENSES.txt`. New host contract test:
+`tools/tests/test_android_score_video.py`.
+
 ## Idle Stage hierarchy — local candidate
 
 `StagePresenceOverlay` now presents K A N T A / THE STAGE IS YOURS, then the

@@ -1,3 +1,18 @@
+## Score reveal videos (2026-12-07)
+
+`tools/tests/test_android_score_video.py` pins the source contract: the three
+bundled videos exist in `assets/party` as valid MP4s (and 80/90 must not
+claim one yet); the per-band cache copy is optional (one missing video never
+fails the party load) and skips an equal-length cached file; tier-indexed
+exposure (`scoreVideoFor`/`scoreVideoDurationMs` via `scoreTrackIndex`); the
+presenter stages the band video at reveal; the overlay branches custom image >
+band video > static sticker; the video extends the card's visibility by its
+probed duration; the player is always muted and released (dismiss, window
+detach, surface destroy); and the error paths fall back to the static
+sticker. Runtime acceptance of the reveal itself (10 s H.264 720p on the CI
+emulator) is the emulator gate's job; the host tests assert wiring, not
+rendering.
+
 ## Website copy and root README realignment — documentation-sync (2026-12-06)
 
 Public website pages (`index.html`, `features.html`, `android.html`,

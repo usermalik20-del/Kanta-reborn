@@ -3,6 +3,11 @@ score-50.mp3 (one per result band, named by the band's minimum presented score):
 owner-supplied recordings, licensed by the KANTA owner for this repository and
 all public KANTA downloads.
 
+Score reveal videos — score-100.mp4, score-65.mp4, score-50.mp4 (bands without a
+video keep the static background artwork): owner-supplied renders, licensed by the
+KANTA owner for this repository and all public KANTA downloads. They play muted;
+the per-score reveal track is the score's audio, never the video's embedded track.
+
 Party sound sources — all source pages identify CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 
