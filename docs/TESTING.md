@@ -1,3 +1,12 @@
+## Website copy and root README realignment — documentation-sync (2026-12-06)
+
+Public website pages (`index.html`, `features.html`, `android.html`,
+`guide.html`) were updated for current preview features (duet lyrics, the stage
+browser, vocal countdown) and the root `README.md` was restored to a short
+user introduction. This is a documentation/copy change; no app or workflow
+behavior changed. Website validation (`tools/verify-website.py`) and the site
+page-handler tests are the relevant gates.
+
 ## Idle Stage hierarchy and metallic-gold code — local validation
 
 `tools/tests/test_android_idle_stage.py` pins the selected labels, six-zero

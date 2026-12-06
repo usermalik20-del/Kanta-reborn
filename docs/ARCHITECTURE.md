@@ -1,3 +1,16 @@
+## User-facing documentation and website copy realignment (2026-12-06)
+
+The root README was restored to a short user introduction per
+[docs/USER_FACING_LANGUAGE.md](USER_FACING_LANGUAGE.md); two weeks of dated
+engineering changelogs that had been prepended to it were removed — that detail
+was already preserved in `ARCHITECTURE.md`, `TESTING.md`, `RECONSTRUCTION.md`
+and `apps/android/README.md`. Public website pages (`index`, `features`,
+`android`, `guide`) were updated to describe current preview features that
+shipped after the last site pass: duet lyrics (two singer lanes and focus
+dimming), the stage browser on the KANTA logo (Sing King Karaoke default, light
+ad filter), and the vocal countdown. The stage browser is described as a light
+filter, not a guarantee of ad-free YouTube.
+
 ## Idle Stage projection — local candidate
 
 `StagePresenceOverlay` is a read-only shared embedded/fullscreen/external view.

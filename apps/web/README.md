@@ -1,3 +1,14 @@
+## Website copy aligned to current preview (2026-12-06)
+
+Public pages (index, features, android, guide) now include the current preview's
+features that shipped after the last site pass: Duet lyrics (two singer lanes /
+focus dimming), the stage browser (tap the KANTA logo → Sing King Karaoke channel,
+built-in light ad filter), and a vocal countdown. Copy was rewritten to follow
+[docs/USER_FACING_LANGUAGE.md](../../docs/USER_FACING_LANGUAGE.md): the root README is back
+to a short user introduction, with engineering changelogs removed (they remain in
+the maintained engineering docs). The stage browser is described as a light filter,
+not a promise of ad-free YouTube.
+
 ## Android preview website content
 
 The Android download, comparison and setup pages describe the signed preview from Android validation 46316474240, and the KANTA 989 engine notes (SF2 samples stay in native 16-bit form, about half the sample memory of the previous engine path). Download provenance and the iOS download are owned by the platform publisher.

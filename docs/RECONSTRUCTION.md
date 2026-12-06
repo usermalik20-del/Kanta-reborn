@@ -1,3 +1,12 @@
+## Root README and website copy realignment (2026-12-06)
+
+Restored the root README to a short, plain-language user introduction per
+[USER_FACING_LANGUAGE.md](USER_FACING_LANGUAGE.md); removed the dated
+engineering changelogs that had accumulated at its top (already preserved in
+the maintained engineering docs). Updated `apps/web` public pages to describe
+current preview features: duet lyrics, the stage browser (light ad filter, not
+ad-free YouTube), and the vocal countdown. This is a documentation change only.
+
 ## Idle Stage redesign — uncommitted local candidate
 
 Replaced the shared standby equalizer/large cyan code with the selected brand,
