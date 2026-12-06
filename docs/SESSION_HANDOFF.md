@@ -1,109 +1,93 @@
 # Session Handoff
 
-Updated: 2026-12-06 07:22 PH (UTC+08:00)
-Source revision: c5b7d90
+Updated: 2026-12-06 09:20 PH (UTC+08:00)
+Source revision: 5c60a75
 Branch: main
 
 ## Current objective
 
-Confirm the refined Android "Idle Stage" — next queued title/artist, play hint,
-entry prompts, and the metallic gold SONG CODE digits — in the published preview
-build on the owner's device, and obtain owner review of the pending session-handoff
-documentation change.
+The root README and the public website were drifted from the plain-language rule:
+the README had two weeks of dated engineering changelogs prepended to it (853
+lines), and the website's public pages still described the product before the
+December features (duet lyrics, stage browser, vocal countdown) shipped. This
+session restored the README to a short user introduction and aligned the
+website copy with the current preview, then pushed and verified CI.
 
 ## Completed work
 
-- Idle stage UI (`apps/android`): `StagePresenceOverlay` renders the song code with a
-  cached gold/champagne gradient and shadow; the equalizer was removed from the idle
-  view; queue metadata (title/artist/next song) is projected from the controller; the
-  queue group hides when empty; embedded and fullscreen input share one path;
-  `MainActivity` coordinates the transition; prompts/hints live in `strings.xml`.
-- Hosts: `StagePresenterImpl` and `StageSurface` bind the unfiltered controller queue
-  snapshot to the presence overlay.
-- Tests: `apps/android/app/src/androidTest/java/ph/kanta/reborn/IdleStageChecks.java`
-  (plus `RuntimeChecks.java` wiring) and host-side
-  `tools/tests/test_android_idle_stage.py`.
-- Validation and publication: Android validation run `47575540048` succeeded and
-  publishing run `47576601833` succeeded for `704bcef4`; the live v2 feed reports
-  `versionCode` 1024, `versionName` `1.0.0.1024-preview`, `sourceCommit`
-  `704bcef44...`, and three ABI artifacts (arm64-v8a, armeabi-v7a, x86_64).
-- Device verification: owner confirmed the gold SONG CODE digits render correctly on
-  the idle stage in portrait and landscape, with long queued title/artist, and with
-  accessibility font scaling enabled.
-- Session handoff system (this session, uncommitted): `docs/SESSION_HANDOFF.md`
-  created as the compact current-state view, and the "Mandatory engineering process"
-  section of `docs/ENGINEERING_ARCHITECTURE_CONTRACT.md` now requires an unconditional
-  handoff read at the start of every coding session, treats it as a starting point
-  rather than unquestioned truth, requires verifying its claims against `git status`,
-  `git history` and the source, and requires update-or-replace at session end.
-  `AGENTS.md` points at the contract so the agent-instruction chain reaches that rule.
+- **Root README restored** (`README.md`) to a ~89-line plain-language user
+  introduction per `docs/USER_FACING_LANGUAGE.md`: Try KANTA, What you can do,
+  Before you install, Privacy, For contributors. All removed engineering
+  changelogs were verified to already exist in `docs/ARCHITECTURE.md`,
+  `docs/TESTING.md`, `docs/RECONSTRUCTION.md` and `apps/android/README.md`
+  (spot-checked PiP, visual editors, theme presets, search-dock, mobile-first,
+  landscape/camera, Tonight's Show, stage UX arc, aurora, SoundFont bank,
+  countdown stickers, duet, stage browser — all present).
+- **Website copy updated** (`apps/web/index.html`, `features.html`,
+  `android.html`, `guide.html`): added Duet lyrics and the Stage browser to the
+  homepage setlist (now 14 rows, "The whole set"), added a Duet-lyrics matrix
+  row plus Stage browser and clarified "YouTube streaming or ad filtering"
+  matrix rows, added a Stage browser feature card and duet notes on the Android
+  download page, and added duet + stage browser guidance to the guide. The
+  stage browser is consistently described as a light built-in filter, not a
+  promise of ad-free YouTube; KANTA still does not stream YouTube itself.
+- **Owner docs updated** for doc-sync: `apps/web/README.md`,
+  `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/RECONSTRUCTION.md` each got
+  a short realignment entry.
+- **Committed and pushed**: single commit `5c60a75`.
 
 ## Active decisions and invariants
 
-- Gold visuals use a static cached gradient plus shadow; no real-time shader work.
-- Queue metadata is controller-owned; the stage only projects a snapshot (one queue).
-- Fullscreen input must propagate through the same path as embedded input.
-- `000000` is the empty-state song-code placeholder.
-- The handoff is a compact current view and is replaced, never appended to; historical
-  records (daily memory logs, CI ledgers, `docs/README_HISTORY.md`, checkpoints) stay
-  the historical evidence and are not duplicated here.
+- The stage browser is a light ad filter, never advertised as ad-free YouTube.
+- The homepage setlist is 14 items ("The whole set. No fillers.").
+- The root README stays a user introduction; engineering detail lives in the
+  maintained owner docs, not the front page.
+- Duet lyrics are Android-only in this build; iOS "Not in this build".
 
 ## Working-tree and revision state
 
 - Branch: `main`.
-- Source revision: `c5b7d90` (HEAD, `origin/main`) — the handoff-system documentation
-  commit.
+- Source revision: `5c60a75` (HEAD, `origin/main`).
 - Working tree is **clean**.
 
 ## Files changed
 
-Committed in `704bcef4`:
+Committed in `5c60a75`:
 
 - `README.md`
-- `apps/android/README.md`
-- `apps/android/app/src/main/java/ph/kanta/reborn/MainActivity.java`
-- `apps/android/app/src/main/java/ph/kanta/reborn/StageSurface.java`
-- `apps/android/app/src/main/java/ph/kanta/reborn/stage/StagePresenceOverlay.java`
-- `apps/android/app/src/main/java/ph/kanta/reborn/stage/StagePresenterImpl.java`
-- `apps/android/app/src/main/res/values/strings.xml`
-- `apps/android/app/src/androidTest/java/ph/kanta/reborn/IdleStageChecks.java`
-- `apps/android/app/src/androidTest/java/ph/kanta/reborn/RuntimeChecks.java`
+- `apps/web/README.md`
+- `apps/web/android.html`
+- `apps/web/features.html`
+- `apps/web/guide.html`
+- `apps/web/index.html`
 - `docs/ARCHITECTURE.md`
 - `docs/RECONSTRUCTION.md`
 - `docs/TESTING.md`
-- `tools/tests/test_android_idle_stage.py`
-
-Committed in `c5b7d90` (handoff system):
-
-- `AGENTS.md` — points to the architecture contract session-handoff rule
-- `docs/ENGINEERING_ARCHITECTURE_CONTRACT.md` — mandatory read at session start,
-  mandatory update/replace at session end
-- `docs/SESSION_HANDOFF.md` — new compact current-state handoff file
 
 ## Validation evidence
 
-- `git status --short` → clean.
-- `git diff --check` → PASS (no whitespace errors).
-- `python3 -m pytest tools/tests/test_android_idle_stage.py -q` → `4 passed`.
-- `python3 tools/check-documentation-sync.py HEAD^ HEAD` → `Documentation sync: PASS.`
-- `rg -n '^## ' docs/SESSION_HANDOFF.md` → the eight sections above.
-- GitHub Actions run `47575540048` ("KANTA Android validation", head_sha `704bcef44`,
-  event push) → `conclusion: success`.
-- GitHub Actions run `47576601833` ("Platform-specific verified download publishing",
-  head_sha `704bcef44`, event workflow_run) → `conclusion: success`.
-- `curl https://kanta-public.vercel.app/updates.json` → `formatVersion` 2,
-  `channel` `stable-reconstruction`, `versionCode` 1024, `versionName`
-  `1.0.0.1024-preview`, `sourceCommit` `704bcef44...`, three ABI entries.
-- Handoff system committed as `c5b7d90` and pushed to `origin/main`.
+- `python3 tools/verify-website.py` → PASS.
+- `python3 -m pytest tools/tests/test_website_security_contract.py
+  tools/tests/test_vercel_deploy_workflow.py -q` → 26 passed.
+- `python3 tools/check-product-branding.py` → 4 checks passed.
+- `python3 tools/check-documentation-sync.py HEAD^ HEAD` → PASS (all five
+  required owner docs updated).
+- `python3 -m pytest tools/tests/ -q` → 489 passed.
+- `python3 -m pytest tools/tests/test_documentation_sync.py
+  tools/tests/test_preflight.py -q` → 23 passed.
+- GitHub Actions: website validation `47592098704` success; Vercel deploy
+  `47592098730` success. No Android build triggered (docs/website-only diff).
 
 ## Blockers and unverified areas
 
-- The host-side test (`test_production_idle_binding_on_host_jvm`) executes the real
-  binding method bodies against tiny `TextView` doubles, so it verifies binding logic,
-  not Android text rendering or layout.
-- The strongest runtime evidence is the CI emulator runtime walk (x86_64/swiftshader),
-  not an owner device.
+- The website is deployed to Vercel; visual rendering of the new copy was not
+  manually reviewed on a device (relies on the passed website-validation gate).
+- The `apps/web` diagnostics Node test needs `npm ci` (not run locally);
+  it is unrelated to this change and passes in CI.
+- Duet/stage-browser wording reflects the shipped Android preview (1024);
+  a future build could change those behaviors and the copy would need a re-check.
 
 ## Exact next action
 
-None — the handoff system is live and the idle-stage device verification is complete.
+None required. Owner should review the deployed site and the new root README
+for wording, and the Vercel deploy result confirms the site is live.
