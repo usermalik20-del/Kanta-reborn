@@ -1,6 +1,6 @@
 # Session Handoff
 
-Updated: 2026-12-07 23:12 PH (UTC+08:00)
+Updated: 2026-12-08 02:02 PH (UTC+08:00)
 Source revision: a0e5721
 Branch: main (pushed to origin)
 
@@ -109,6 +109,18 @@ occur fix it until green"), followed by physical-device acceptance.
   tags → fixed 0667695, which also proactively fixed the Party Pads trigger
   type before that check could run); the run for 0667695 is pending.
 
+## CI state (2026-12-07 end of session)
+
+`main` @ `73941eb` is **green**: run 47877493445 (KANTA Android validation)
+succeeded on all steps, including `Android emulator runtime checks`. The
+publishing workflow it triggered (47883854425) also succeeded. One transient
+flake was observed along the way: the first run of fc2b77a failed with
+"Controlled playback stopped advancing" (a 30 s position-advance await during
+the camera/mic/audio concurrency section); an immediate rerun of the same
+code on a fresh emulator passed, so it was treated as an emulator audio-clock
+flake, not a code regression. If it recurs on the same line, investigate the
+audio pipeline rather than the redesign code.
+
 ## Blockers and unverified areas
 
 - The a0e5721 CI run is not yet green — this fix is inferred correct from the
@@ -129,11 +141,7 @@ occur fix it until green"), followed by physical-device acceptance.
 
 ## Exact next action
 
-Watch the `android-validation` run for fc2b77a (and any follow-ups) until
-green, fixing regressions as they surface. Known residual risk: everything
-after the interlude media check in the sequence (party pads, my-songs, score
-flow, PDF page-view checks, fullscreen) has not yet executed on the emulator
-in this session's builds. Then device-verify: reveal video
+CI is green (73941eb). Device-verify next: reveal video
 plays muted with the score track for all five bands; lyric preset buttons and
 long-cue readabilitbuilds. Then device-verify: reveal video
 plays muted with the score track for all five bands; lyric preset buttons and
@@ -141,6 +149,12 @@ long-cue readability; Hear dial and lit toggles; default interlude poster when
 no custom image is set; and Party Pads / PDF Songbooks / Interlude editor /
 Imports / SoundFonts render the new layouts with working triggers,
 import/export, and media slots.
+five bands; lyric preset buttons and
+long-cue readability; Hear dial and lit toggles; default interlude poster when
+no custom image is set; and Party Pads / PDF Songbooks / Interlude editor /
+Imports / SoundFonts render the new layouts with working triggers,
+import/export, and media slots.
+/export, and media slots.
 five bands; lyric preset buttons and
 long-cue readability; Hear dial and lit toggles; default interlude poster when
 no custom image is set; and Party Pads / PDF Songbooks / Interlude editor /
