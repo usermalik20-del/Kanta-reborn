@@ -67,10 +67,12 @@ See the guide for setup.
   and external displays still need testing on physical devices. Passing automated
   tests does not guarantee they work on your device.
 - **The redesigned menu screens are new.** The Party Pads, K-Book Songbooks,
-  Interlude editor and Imports screens got a new card-based design in this preview;
-  automated device checks caught and fixed a crash that occurred when opening one
-  of them, a missing touch control on the Party Pads soundboard, and control
-  type mismatches in the redesigned menu screens.
+  Interlude editor and Imports screens got a new card-based design in this preview.
+  Recent builds fixed a crash when opening one of them, a double pad label and
+  untappable assign buttons on the Party Pads soundboard, a duplicated export list
+  on the K-Book screen, and hidden media slots and an empty stage preview in the
+  Interlude editor; the song countdown and the default between-song picture now use
+  new KANTA sticker artwork.
 - **Remote control is experimental.** Compatibility and setup differ between
   platforms; use a trusted private network and share pairing codes only with people
   you trust. The legacy iOS Bonjour remote is unencrypted and is not the same path as

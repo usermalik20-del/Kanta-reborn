@@ -1,3 +1,39 @@
+## 1031 owner-device defect fixes (2026-12-08)
+
+Reconstructing the four fixes:
+
+- **Party Pads** — in `MainActivity.partyPadsPage()`, after mounting the
+  transparent full-tile trigger Button on each tile, call
+  `assign.bringToFront()` and `reset.bringToFront()` (the overlay is the
+  top-most child and would otherwise eat their touches). In
+  `refreshPartyPadControls()`, refresh the triggers with
+  `refreshPartyPadTrigger(trigger, slot, false)` — the redesigned tile
+  card owns the visible pad name; the overlay keeps only its
+  contentDescription.
+- **PDF Songbooks** — in `PdfSongbooks.refresh()`, the `book == null`
+  branch calls only `showLibrary()` (no `exportSection.accept(content)`;
+  the legacy "Export your song list" sheet must not render under the
+  redesigned cards). In `wireExports`, the rows are
+  `exportActions.getChildAt(0).getChildAt(1).getChildAt(0|1)` —
+  `MenuSurface.section(parent, title)` adds the card to `parent` and
+  returns the card's content container, so the card's top-level children
+  are `[heading row, content]`.
+- **Interlude editor** — `view_interlude_editor_redesigned.xml` declares
+  `interludePanelContainer` as a vertical LinearLayout (media slots
+  `panelSectionMedia` above `interludePanelDynamic`);
+  `InterludeEditorWorkspace` types it `LinearLayout` and adds the pinned
+  `MiniStagePreview` to `interludePreviewContainer` with
+  `FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)` (the preview has
+  no intrinsic size).
+- **Stage art** — replace the six owner-supplied JPGs by processing: dark
+  border-connected background flood (max channel < 90,
+  `scipy.ndimage.label`), 2px feathered alpha edge; countdown stickers
+  cropped to the content bbox and centered in 768×768 RGBA PNGs
+  (`countdown_s1..s4`, `countdown_go`; `s5` kept from the previous
+  artwork); the interlude poster saved as lossy WebP with alpha to
+  `assets/interlude/interlude-default.webp`. `INTERLUDE_LICENSE.txt`
+  stays accurate (owner-supplied art).
+
 ## SoundFonts UI redesign (2026-12-07)
 
 The SoundFonts screen moved from a flat menu list to a card layout: an ACTIVE

@@ -1,3 +1,30 @@
+## 1031 device-defect regression pins (2026-12-08)
+
+Four new host pins (each negation-proven against the 1031 code):
+
+- `test_menu_ui_redesigns.py::test_overlay_trigger_paints_no_label_and_corner_controls_reach_touch`
+  — the Party Pads overlay trigger is refreshed with `showCustomLabel=false`
+  and the tile's Assign/Reset chips are brought to the front after the
+  overlay mount (no duplicate label, no dead corner buttons).
+- `test_menu_ui_redesigns.py::test_panel_container_stacks_media_and_dynamic_vertically`
+  — `interludePanelContainer` is a vertical LinearLayout in the layout XML
+  (the Media slots cannot be hidden under the panel controls).
+- `test_menu_ui_redesigns.py::test_pinned_preview_fills_its_container`
+  — the pinned `MiniStagePreview` is added with explicit
+  match-parent params (zero-size preview regression).
+- `test_pdf_songbooks_ui_upgrade.py::test_export_cards_are_the_only_export_ui_and_bind_the_legacy_rows`
+  — the legacy export section is not rendered on the page
+  (`exportSection.accept(content)` absent) and the card delegation descends
+  into the section card's content container before binding the rows.
+
+Emulator blind spot these fixes expose: the Intermission runtime checks
+locate the workspace, rail, preview and media slots by `findViewWithTag`
+and `performClick`, both of which succeed on GONE/zero-size views — a
+layout that inflates correctly but renders invisible still passes the
+emulator gate. The new host pins cover the specific 1031 failures, but
+visual acceptance of the Interlude editor, Party Pads and K-Book screens
+remains device-verified (see the 2026-12-08 handoff).
+
 ## Redesign layout element types (2026-12-07)
 
 The redesigned layouts use different widget classes than the code-built

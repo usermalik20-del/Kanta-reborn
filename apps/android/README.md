@@ -1,3 +1,39 @@
+## 2026-12-08 — 1031 owner-device defect fixes and new countdown/interlude art
+
+Owner device report on v1.0.0.1031 (Sony SO-51A, Android 12) found four
+defects in the redesigned menus; all are fixed with host pins:
+
+- **Party Pads** — the transparent full-tile trigger Button (the runtime
+  contract's `kanta.party-pad.trigger.<slot>`) inherited the legacy
+  "label on the trigger" refresh, so every tile drew the pad name a second
+  time in grey over the card's own title, and as the top-most child the
+  overlay swallowed the touches the per-pad Assign/Reset chips need. The
+  refresh now passes `showCustomLabel=false` (the card's title owns the
+  text; the trigger keeps its accessibility contentDescription) and
+  `assign`/`reset` are brought to the front after the overlay is mounted.
+- **PDF Songbooks** — the library page still rendered the legacy
+  "Export your song list" section below the redesigned export cards
+  (duplicate export UI), and the card→legacy-row delegation bound the
+  card clicks to the section card's *heading row* and *content container*
+  instead of the two export rows, so "Export private Songbook" folded a
+  detached section and "Export song list (CSV)" did nothing. The legacy
+  section is no longer added to the visible page, and
+  `wireExports` descends into the section card's content container
+  (`[heading row, content]`) before binding the rows.
+- **Interlude editor** — `interludePanelContainer` was a FrameLayout, so on
+  the Media panel the static image/video drop-zone slots and the panel's
+  detail controls stacked on top of each other (the slots were hidden); it
+  is now a vertical LinearLayout (slots above controls). The pinned
+  `MiniStagePreview` was added with default wrap_content params and
+  measured to zero (empty preview frame); it now fills its 16:9 host.
+- **Stage art** — the owner's new sticker artwork replaces the countdown
+  stickers and the default interlude poster: `countdown_s1..s4.png` and
+  `countdown_go.png` (768×768 RGBA, transparent cutouts centered in the
+  square; `countdown_s5.png` is unchanged) and
+  `assets/interlude/interlude-default.webp` (WebP with alpha). The dark
+  studio background of the supplied JPGs is removed as a border-connected
+  flood, so interior dark artwork (microphone, navy outlines) survives.
+
 ## 2026-12-07 — SoundFonts UI redesign
 
 The SoundFonts screen (Menu > My Set) is now a card layout instead of a flat list:

@@ -1,3 +1,46 @@
+## 1031 owner-device defect fixes (2026-12-08)
+
+Four ownership/z-order defects in the redesigned menu batch:
+
+- **Party Pads trigger overlay** — `partyPadsPage()` mounts a transparent
+  `Button` over each pad tile (the runtime contract requires
+  `kanta.party-pad.trigger.<slot>` to be a Button; the tile is a
+  ConstraintLayout). The tile card owns the visible pad name, so the
+  overlay must never paint a label: `refreshPartyPadControls()` calls
+  `refreshPartyPadTrigger(trigger, slot, false)` (contentDescription is
+  still updated for accessibility). The overlay is added last, making it
+  the top-most child, so `btnAssignPad*`/`btnResetPad*` are brought to
+  the front after mounting; without that the corner controls never
+  receive a touch.
+- **PDF Songbooks export ownership** — `PdfSongbooks` no longer renders
+  the legacy `songbookExports` section on the visible page; the
+  redesigned export cards are the only export UI. The cards still reuse
+  MainActivity's export handlers by delegating to the legacy rows
+  (`legacy.performClick()`), but the rows now live only in the detached
+  `exportActions` container built by `wireExports`. `MenuSurface.section`
+  returns the card's *content* container while adding the *card* to the
+  parent, so the delegation must descend `card.getChildAt(1)`
+  (`[heading row, content]`) to reach the rows — binding to the card's
+  top-level children clicked the fold heading instead.
+- **Interlude editor panel stacking** — `view_interlude_editor_redesigned`
+  declares `interludePanelContainer` as a vertical LinearLayout:
+  `panelSectionMedia` (static image/video drop-zone slots) sits above
+  `interludePanelDynamic` (the selected panel's controls). A FrameLayout
+  stacked the two on top of each other and hid the slots on the Media
+  panel. `InterludeEditorWorkspace.interludePanelContainer` is typed
+  `LinearLayout` accordingly. The pinned `MiniStagePreview` is added with
+  explicit `FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)` — the
+  view has no intrinsic size and measures to zero with wrap_content
+  params, which rendered the pinned monitor as an empty frame.
+- **Stage art assets** — the owner's sticker artwork now ships as
+  `drawable-nodpi/countdown_s1..s4.png` / `countdown_go.png`
+  (768×768 RGBA; transparent background; content centered) and
+  `assets/interlude/interlude-default.webp` (WebP with alpha). The 768×768
+  RGBA shape is a pinned contract
+  (`test_android_countdown_stickers.py`); `countdown_s5.png` is the
+  previous artwork (no owner replacement was supplied). `CountdownStage`
+  and `InterludeStore` are unchanged.
+
 ## SoundFonts UI redesign (2026-12-07)
 
 `MainActivity.mySet()` builds the SoundFonts screen as a vertical card layout:
