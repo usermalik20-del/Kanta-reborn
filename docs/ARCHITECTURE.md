@@ -1,3 +1,18 @@
+## SoundFonts UI redesign (2026-12-07)
+
+`MainActivity.mySet()` builds the SoundFonts screen as a vertical card layout:
+a gradient ACTIVE ENGINE card (`bg_active_soundfont_card`) shows the loaded bank
+with an ACTIVE/Load state, a MY SOUNDFONTS section renders one pack card per
+imported bank (Use to switch, Remove for removable banks), and a RECOMMENDED
+section renders a pack card per bundled offline bank with its real download
+action, closed by a shield-marked security note. The screen is assembled in code
+rather than inflating the owner mockup layout, which is static and cannot express
+the dynamic bank list or the runtime checks' exact button labels. The behavioral
+surface is unchanged: `selectSoundFont`, `deleteSoundFont`, `chooseSoundFontFile`,
+`downloadFluidR3GM`/`downloadMuseScoreGeneral`/`downloadSGMv201`, and the SOUNDFONT
+import-progress attachment all remain; the runtime-check button text is preserved
+verbatim.
+
 ## Imports tab UI redesign (2026-12-07)
 
 `MainActivity.importsPage()` inflates the owner-supplied

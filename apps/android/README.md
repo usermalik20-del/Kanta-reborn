@@ -1,3 +1,18 @@
+## 2026-12-07 — SoundFonts UI redesign
+
+The SoundFonts screen (Menu > My Set) is now a card layout instead of a flat list:
+an ACTIVE ENGINE gradient card shows the loaded bank (name + "Loaded in RAM" + an
+ACTIVE/Load state), a MY SOUNDFONTS section lists every imported bank as a pack
+card with in-place Use/Remove, and a RECOMMENDED section offers the three bundled
+offline banks (FluidR3 GM, MuseScore General, SGM-v2.01) each as a pack card with
+its real download button. A shield-marked security note closes the page. The screen
+is built in code rather than inflating the owner mockup (which is static and cannot
+carry the dynamic bank list or the emulator runtime checks' pinned button text).
+Bank switching (`selectSoundFont`), removal (`deleteSoundFont`), import
+(`chooseSoundFontFile`) and all three offline downloads are unchanged; the
+runtime-check button labels ("+ Import SoundFont", "Download FluidR3 GM (~148 MB)")
+are preserved verbatim.
+
 ## 2026-12-07 — Imports tab UI redesign
 
 The Imports tab is now an owner-supplied constraint layout

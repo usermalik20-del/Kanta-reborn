@@ -4853,13 +4853,58 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // The page is SoundFonts only: music imports and playlists live in the
     // Imports tab, and the song library itself is managed there per album.
     LinearLayout soundFonts = MenuSurface.section(body, "SoundFonts");
-    soundFonts.addView(text(session.soundFontName.isEmpty()
-        ? "Active SoundFont: None - download one below"
-        : "Active SoundFont · " + session.soundFontName, 14, CYAN));
+    LinearLayout root = new LinearLayout(this);
+    root.setOrientation(LinearLayout.VERTICAL);
+    root.setPadding(dp(16), dp(12), dp(16), dp(24));
+    soundFonts.addView(root, LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT);
+
+    // ACTIVE ENGINE card — the loaded bank at a glance.
+    boolean anyActive = !session.soundFontName.isEmpty();
+    LinearLayout engine = row();
+    engine.setBackground(getDrawable(R.drawable.bg_active_soundfont_card));
+    engine.setPadding(dp(16), dp(14), dp(16), dp(14));
+    View dot = new View(this);
+    android.graphics.drawable.GradientDrawable dotBackground =
+        new android.graphics.drawable.GradientDrawable();
+    dotBackground.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+    dotBackground.setColor(anyActive ? 0xFF34D399 : 0xFF64748B);
+    dot.setBackground(dotBackground);
+    engine.addView(dot, new LinearLayout.LayoutParams(dp(10), dp(10)));
+    LinearLayout engineText = column();
+    LinearLayout.LayoutParams engineTextParams =
+        new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+    engineTextParams.leftMargin = dp(12);
+    engine.addView(engineText, engineTextParams);
+    TextView engineName = text(anyActive ? session.soundFontName : "No active bank",
+        16, KantaTheme.TEXT_PRIMARY);
+    engineName.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_music_clef, 0, 0, 0);
+    engineName.setCompoundDrawablePadding(dp(6));
+    engineText.addView(engineName);
+    engineText.addView(text("Loaded in RAM", 12, KantaTheme.TEXT_SECONDARY));
+    if (anyActive) {
+      engine.addView(text("ACTIVE", 12, KantaTheme.TEXT_PRIMARY));
+    } else {
+      Button load = menuAction("Load", R.drawable.kanta_submenu_check, () -> chooseSoundFontFile());
+      load.setEnabled(session.ready && !session.importing);
+      engine.addView(load);
+    }
+    root.addView(engine);
+
+    // MY SOUNDFONTS — every imported bank, switchable in place.
+    root.addView(soundFontSectionLabel("MY SOUNDFONTS"));
+    if (session.soundFonts.isEmpty()) {
+      root.addView(text("No custom banks yet. Import one below.", 13, KantaTheme.TEXT_MUTED));
+    }
     for (LibraryRepository.SoundFontEntry bank : session.soundFonts) {
       LinearLayout item = row();
+      item.setBackground(getDrawable(R.drawable.bg_pack_card));
+      item.setPadding(dp(14), dp(12), dp(14), dp(12));
+      LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
+          LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+      itemParams.bottomMargin = dp(10);
       item.addView(
-          text(bank.name, 14, Color.WHITE),
+          text(bank.name, 14, KantaTheme.TEXT_PRIMARY),
           new LinearLayout.LayoutParams(0, -2, 1));
       boolean active = bank.fileName.equals(session.activeSoundFontFileName());
       if (active) item.addView(text("ACTIVE", 12, CYAN));
@@ -4873,18 +4918,62 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         remove.setEnabled(session.canRemoveLibraryContent());
         item.addView(remove);
       }
-      soundFonts.addView(item);
+      root.addView(item, itemParams);
     }
+
+    // IMPORT
     Button sfImport = menuAction("+ Import SoundFont", R.drawable.kanta_submenu_add_list,
         () -> chooseSoundFontFile());
     sfImport.setEnabled(session.ready && !session.importing);
-    soundFonts.addView(sfImport);
+    root.addView(sfImport);
     importProgress.addTo(this, soundFonts, ImportProgressPanel.SOUNDFONT, this::cancelInlineImport);
-    soundFonts.addView(menuAction("Download FluidR3 GM (~148 MB)", R.drawable.kanta_submenu_download, () -> downloadFluidR3GM()));
-    soundFonts.addView(menuAction("Download MuseScore General (~216 MB)", R.drawable.kanta_submenu_download, () -> downloadMuseScoreGeneral()));
-    soundFonts.addView(menuAction("Download SGM-v2.01 Yamaha Grand (~528 MB)", R.drawable.kanta_submenu_download, () -> downloadSGMv201()));
-    soundFonts.addView(MenuSurface.detail(this, getString(R.string.menu_soundfont_details)));
 
+    // RECOMMENDED — the bundled offline banks.
+    root.addView(soundFontSectionLabel("RECOMMENDED"));
+    root.addView(soundFontPackCard("FluidR3 GM", "~148 MB",
+        "Download FluidR3 GM (~148 MB)", () -> downloadFluidR3GM()));
+    root.addView(soundFontPackCard("MuseScore General", "~216 MB",
+        "Download MuseScore General (~216 MB)", () -> downloadMuseScoreGeneral()));
+    root.addView(soundFontPackCard("SGM-v2.01 Yamaha Grand", "~528 MB",
+        "Download SGM-v2.01 Yamaha Grand (~528 MB)", () -> downloadSGMv201()));
+
+    // SECURITY / details footer — local-only note with a shield cue.
+    TextView footer = text(getString(R.string.menu_soundfont_details), 12, KantaTheme.TEXT_SECONDARY);
+    footer.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_shield_check, 0, 0, 0);
+    footer.setCompoundDrawablePadding(dp(8));
+    footer.setPadding(dp(14), dp(12), dp(14), dp(12));
+    footer.setBackground(getDrawable(R.drawable.bg_pack_card));
+    LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    footerParams.topMargin = dp(16);
+    footer.setLayoutParams(footerParams);
+    root.addView(footer);
+
+  }
+
+  private TextView soundFontSectionLabel(String label) {
+    TextView t = text(label, 11, CYAN);
+    t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+    t.setLetterSpacing(0.12f);
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    p.topMargin = dp(16);
+    t.setLayoutParams(p);
+    return t;
+  }
+
+  private LinearLayout soundFontPackCard(String name, String size, String downloadLabel, Runnable download) {
+    LinearLayout card = column();
+    card.setBackground(getDrawable(R.drawable.bg_pack_card));
+    card.setPadding(dp(14), dp(12), dp(14), dp(12));
+    card.addView(text(name, 15, KantaTheme.TEXT_PRIMARY));
+    card.addView(text(size, 12, KantaTheme.TEXT_SECONDARY));
+    card.addView(menuAction(downloadLabel, R.drawable.ic_download, download));
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    p.bottomMargin = dp(10);
+    card.setLayoutParams(p);
+    return card;
   }
 
   private void chooseSoundFontFile() {

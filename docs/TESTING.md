@@ -1,3 +1,15 @@
+## SoundFonts UI redesign (2026-12-07)
+
+`tools/tests/test_menu_ui_redesigns.py` (`TestSoundFontsRedesignTests`) pins that
+`MainActivity.mySet()` uses the redesigned active-engine/pack-card drawables and
+helpers, that the static mockup layout is not inflated, and that the runtime-check
+button labels ("+ Import SoundFont", "Download FluidR3 GM (~148 MB)") plus bank
+switching/removal and all three offline downloads remain wired. The emulator
+runtime checks (active bank shows "ACTIVE", no "Use" when the only bank is active,
+import CTA has an icon, FluidR3 download present, back button labelled
+"SoundFonts") are unchanged and remain the source of truth for the screen's
+behavior.
+
 ## Imports tab UI redesign (2026-12-07)
 
 `tools/tests/test_android_mic_import_ux.py` and

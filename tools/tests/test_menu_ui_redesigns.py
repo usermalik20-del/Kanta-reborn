@@ -1,8 +1,11 @@
-"""Party Pads and Interlude editor use the owner-supplied redesigned layouts.
+"""Owner-supplied menu redesigns: Party Pads, Interlude editor, and SoundFonts.
 
-The PDF Songbooks redesign is pinned by test_pdf_songbooks_ui_upgrade.py; this file
-covers the other two screens that were ported in the same change, plus the shared
-wiring facts both depend on (ConstraintLayout available, no AppCompat on the classpath).
+Party Pads and the Interlude editor inflate the owner layouts verbatim; the
+SoundFonts redesign is reproduced in code (its mockup layout is static and cannot
+carry the dynamic bank list or the runtime-pinned button text). The PDF Songbooks
+redesign is pinned by test_pdf_songbooks_ui_upgrade.py. This file also pins the
+shared wiring fact both layout ports depend on: ConstraintLayout is available and
+AppCompat is deliberately excluded from the classpath.
 """
 from pathlib import Path
 from xml.etree import ElementTree
@@ -129,6 +132,34 @@ class TestClasspathContract:
             assert "androidx.appcompat" not in text, path.name
         styles = (MAIN / "res/values/styles.xml").read_text()
         assert "Theme.AppCompat" not in styles
+
+
+class TestSoundFontsRedesignTests:
+    def _my_set(self):
+        activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()
+        return activity.split("private void mySet()", 1)[1].split(
+            "private void chooseSoundFontFile", 1)[0]
+
+    def test_redesigned_active_engine_and_pack_cards(self):
+        block = self._my_set()
+        assert "R.drawable.bg_active_soundfont_card" in block
+        assert 'soundFontSectionLabel("MY SOUNDFONTS")' in block
+        assert 'soundFontSectionLabel("RECOMMENDED")' in block
+        assert "soundFontPackCard(" in block
+        assert "R.drawable.ic_shield_check" in block
+        # The owner redesign is reproduced in code; the static mockup layout
+        # cannot carry the dynamic bank list or the runtime-pinned button text.
+        assert not (MAIN / "res/layout/view_soundfonts_redesigned.xml").is_file()
+
+    def test_contract_buttons_and_behavior_preserved(self):
+        block = self._my_set()
+        assert '"+ Import SoundFont"' in block
+        assert '"Download FluidR3 GM (~148 MB)"' in block
+        assert 'menuAction("Use"' in block
+        assert 'menuAction("Remove"' in block
+        for m in ("session.selectSoundFont", "session.deleteSoundFont",
+                  "downloadFluidR3GM", "downloadMuseScoreGeneral", "downloadSGMv201"):
+            assert m in block, m
 
 
 if __name__ == "__main__":

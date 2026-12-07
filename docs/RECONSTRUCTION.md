@@ -1,3 +1,15 @@
+## SoundFonts UI redesign (2026-12-07)
+
+The SoundFonts screen moved from a flat menu list to a card layout: an ACTIVE
+ENGINE gradient card, a MY SOUNDFONTS pack-card list (Use/Remove per bank), and a
+RECOMMENDED pack-card grid for the three bundled offline banks, closed by a
+shield-marked security note. It is built in code — the owner mockup layout is
+static and references drawables/strings not present in the package, so it cannot
+compile or carry the dynamic bank list — and the reusable package drawables
+(`bg_active_soundfont_card`, `bg_pack_card`, `ic_download`, `ic_music_clef`,
+`ic_shield_check`) were kept. Behavior, tags, and the runtime-check button labels
+are unchanged.
+
 ## Imports tab UI redesign (2026-12-07)
 
 The Imports tab moved from code-built source cards to the owner-supplied

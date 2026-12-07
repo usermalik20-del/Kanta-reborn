@@ -49,7 +49,9 @@ not ask for your Apple password.
   and other sounds, or assign your own audio clips to the pads.
 
 For music files that need an instrument sound library, KANTA uses files called
-**SoundFonts**. Link your own SF2 file where it is stored, or download one in the app.
+**SoundFonts**. The SoundFonts screen shows your active bank at a glance, lists every
+bank you've imported (so you can switch or remove them), and offers downloadable
+offline packs. Link your own SF2 file where it is stored, or download one in the app.
 See the guide for setup.
 
 ## Before you install
