@@ -112,6 +112,9 @@ Four owner-requested stage/UI fixes, all local:
 
 ## 2026-12-07 — Score reveal videos (all five bands)
 
+(Updated 2026-12-07: the 50 and 65 renders were refreshed to the owner's revised
+celebrations — assets only, no code change.)
+
 Every score band with an owner-supplied reveal video (50, 65, 80, 90, 100) plays
 them during the post-song score reveal, together with the existing per-score
 track. The videos are `party/score-{50,65,80,90,100}.mp4` (1280×720 H.264; the

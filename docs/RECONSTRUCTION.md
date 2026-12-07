@@ -44,6 +44,9 @@ pin the layouts, tag wiring and the no-AppCompat classpath rule.
 
 ## Score reveal videos (2026-12-07)
 
+The 50 and 65 renders were refreshed (2026-12-07) to the owner's revised
+celebrations — a straight asset swap; the generic per-band video loop is unchanged.
+
 Bundled `party/score-{50,65,80,90,100}.mp4` (owner-supplied celebration renders,
 1280×720, embedded AAC unused) into `assets/party`; `preparePads` copies them
 into the `party-v1` cache at launch (skipping an equal-length cached copy) and

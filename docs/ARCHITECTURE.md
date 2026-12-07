@@ -95,6 +95,10 @@ still wins, and clearing returns to the bundled default.
 
 ## Score reveal videos (2026-12-07)
 
+The 50 and 65 renders were refreshed (2026-12-07) to the owner's revised
+celebrations — assets only; the per-band loop and the muted-video/MP3-audio
+behavior are unchanged.
+
 `ScoreOverlay` (the post-song score card) owns an optional muted `TextureView`
 video layer between the static BGP `ImageView` and the score content.
 `StagePresenterImpl` stages the band video at reveal with

@@ -58,6 +58,9 @@ is untouched. Host suite: 506 passed.
 
 ## Score reveal videos (2026-12-07)
 
+(2026-12-07: the 50 and 65 renders were refreshed — the test asserts validity and
+size only, so no test change is needed for an asset swap.)
+
 `tools/tests/test_android_score_video.py` pins the source contract: all five bundled videos exist in `assets/party` as valid MP4s; the per-band cache copy is optional (one missing video never
 fails the party load) and skips an equal-length cached file; tier-indexed
 exposure (`scoreVideoFor`/`scoreVideoDurationMs` via `scoreTrackIndex`); the
