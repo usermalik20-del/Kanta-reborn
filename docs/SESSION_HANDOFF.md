@@ -1,162 +1,133 @@
 # Session Handoff
 
-Updated: 2026-12-08 02:02 PH (UTC+08:00)
-Source revision: a0e5721
-Branch: main (pushed to origin)
+Updated: 2026-12-08 06:00 PH (UTC+08:00)
+Source revision: pending (this handoff)
+Branch: main (local; prior tip ae5cd5d pushed to origin)
 
 ## Current objective
 
-Owner-requested KANTA stage and menu work, now pushed and being driven through
-CI validation to green (owner authorized 2026-12-07: "monitor the ci if issues
-occur fix it until green"), followed by physical-device acceptance.
+Fix the owner's v1.0.0.1031 owner-device defect report (Sony SO-51A,
+Android 12): Party Pads UI/function defects, K-Book duplicated export UI,
+Interlude editor regressions — plus the owner's new countdown and
+interlude artwork (black background removed, transparent cutouts) pointed
+at the existing asset locations. Drive the pushed fixes to green CI, then
+owner device re-verification.
 
 ## Completed work
 
-- **Score reveal videos (50/65/80/90/100)** — `party/score-{50,65,80,90,100}.mp4`
-  (1280×720 H.264, ~10 s each) bundled in `assets/party`; muted `TextureView`
-  layer in `ScoreOverlay` (custom tier image > band video > static sticker),
-  card auto-dismiss extended to the video duration, static-sticker fallback on
-  a broken video. 80/90 added as assets-only; the 50 and 65 renders were
-  refreshed to the owner's revised celebrations (assets-only swap, c9465d1).
-- **Lyrics** — five preset size buttons (20/40/60/80/100) instead of a slider;
-  `StageLyricLayout.preferredSize` converts the screen-proportional size with
-  DIP (density, not font) scaling; the sung line owns its full height and is
-  never shrunk for the upcoming line; the upcoming-line preview is fitted at
-  `fullSize * ratio` so it stays smaller than the cue (8757d14).
-- **Up-next boundary** — `StagePresenterImpl.updateTickerInsets()` always
-  reserves the ticker's height, so lyrics and the standby prompt never cross the
-  Up-next line when no song is queued.
-- **Hear My Voice** — `ui/VoiceDial` rotary knob replaces the gain slider;
-  section nav buttons get leading icons; toggles light up green when ON;
-  gain/gate and dim sliders use the shared chunky track/thumb
-  (`kanta_chunky_slider_*`).
-- **Default interlude** — owner's poster bundled as
-  `interlude/interlude-default.webp`; `InterludeStore.load` falls back to it and
-  the interlude mode defaults to `image`.
-- **Menu UI redesigns** — Party Pads (2×4 soundboard grid + mixer card), PDF
-  Songbooks (import target + RecyclerView cards + two export cards), Interlude
-  editor (pinned preview + static media drop-zone slots), Imports tab
-  (card-based sources), SoundFonts (code-built pack cards) — inflated
-  `ConstraintLayout` XMLs (SoundFonts in code). All runtime tags and
-  `SessionController` bindings preserved.
-- **CI fix 1 — branding (7b97ca5)** — the redesigned Imports layout's album
-  placeholder string and a comment carried the legacy product name; neutralized.
-- **CI fix 2 — startup readiness (5981ff3)** — the ~29 MB reveal-video copy ran
-  in `preparePads()` on the serial `io` executor that also queues the
-  `startupAudioPrepared` marker, pushing cold-emulator startup past the 30 s
-  readiness window; the copy now warms up on the idle `preparation` executor
-  (`prepareScoreVideos`).
-- **CI fix 3 — lyric preview size (8757d14)** — the readability rework sized the
-  upcoming-line preview at the sung line's size; the emulator-only
-  `StageLyricLayoutChecks` require it smaller (see Completed work, Lyrics).
-- **CI fix 4 — theme-attr crash (a0e5721)** — the five redesigned layouts'
-  `?attr/selectableItemBackground` bound to the AppCompat attr merged from the
-  camera-view → appcompat dependency chain (the constraintlayout exclusion
-  covers only constraintlayout's own branch); the framework-only KantaTheme
-  never sets that attr, so inflation crashed on device ("Failed to resolve
-  attribute"). The layouts now use the static `@drawable/kanta_selectable_ripple`
-  and `tools/tests/test_layout_theme_attributes.py` forbids bare `?attr/`
-  references in all res XML.
-
-- **CI fix 5 — interlude media tags (0667695)** — the ported Interlude media
-  slots lost the `kanta.visuals.interlude.{image,video}.{add,remove}` runtime
-  tags (the host pin only covered the legacy code path); `InterludeEditorWorkspace`
-  sets them on the static slots again.
-- **CI fix 6 — Party Pads trigger type (0667695)** — redesigned pad tiles are
-  ConstraintLayouts but the runtime contract requires the
-  `kanta.party-pad.trigger.<slot>` view to be a Button; each tile now hosts a
-  transparent full-tile Button (tag + trigger + refresh target).
+- **Party Pads (1031 device report)** — the transparent full-tile trigger
+  Button (contract `kanta.party-pad.trigger.<slot>` must be a Button)
+  inherited the legacy "label on the trigger" refresh, drawing the pad
+  name a second time in grey over the tile card's own title, and as the
+  top-most child it swallowed the touches of the per-pad Assign/Reset
+  chips. `refreshPartyPadControls()` now refreshes the triggers with
+  `showCustomLabel=false` (contentDescription still updates) and
+  `assign`/`reset` are `bringToFront()` after the overlay mount.
+- **PDF Songbooks (1031 device report)** — the library page still rendered
+  the legacy "Export your song list" section below the redesigned export
+  cards (duplicate export UI), and the card→legacy-row delegation bound to
+  the section card's *heading row* (fold toggle!) and *content container*
+  instead of the two export rows, so the PDF card folded a detached
+  section and the CSV card did nothing. `refresh()` no longer calls
+  `exportSection.accept(content)`; `wireExports` descends
+  `card.getChildAt(1)` (`[heading row, content]`) before binding rows.
+- **Interlude editor (1031 device report)** — `interludePanelContainer`
+  was a FrameLayout: on the Media panel the static image/video drop-zone
+  slots and the panel's detail controls stacked on top of each other
+  (slots hidden). Now a vertical LinearLayout (slots above controls);
+  the workspace field type matches. The pinned `MiniStagePreview` was
+  added with default wrap_content params and measured to zero (empty
+  preview frame); it now fills its 16:9 host with explicit
+  `FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)`.
+- **Stage art (owner swap)** — owner's sticker artwork replaces
+  `drawable-nodpi/countdown_s1..s4.png` and `countdown_go.png`
+  (768×768 RGBA, transparent cutouts, content centered; the pinned
+  768×768 RGBA shape is preserved) and
+  `assets/interlude/interlude-default.webp` (WebP with alpha). The dark
+  studio background of the supplied JPGs was removed as a
+  border-connected dark-pixel flood (max channel < 90,
+  scipy.ndimage.label) with a 2px feathered edge, so interior dark art
+  (microphone, navy outlines) survives. `countdown_s5.png` unchanged (no
+  owner replacement supplied; it only shows for a 5-second countdown).
+  `INTERLUDE_LICENSE.txt` remains accurate (owner-supplied art).
+- **Host pins** — four new negation-proven contracts:
+  `test_menu_ui_redesigns.py::test_overlay_trigger_paints_no_label_and_corner_controls_reach_touch`,
+  `test_menu_ui_redesigns.py::test_panel_container_stacks_media_and_dynamic_vertically`,
+  `test_menu_ui_redesigns.py::test_pinned_preview_fills_its_container`,
+  `test_pdf_songbooks_ui_upgrade.py::test_export_cards_are_the_only_export_ui_and_bind_the_legacy_rows`.
+  All four fail on the 1031 code and pass on the fixes.
 
 ## Active decisions and invariants
 
-- Reveal videos always play **muted**; the per-score track (or custom tier
-  sound) is the score's audio. The video's embedded AAC (a different mix) never
-  plays. Flipping to the video's own audio is a deliberate one-line change.
-- Custom tier image still wins over the built-in video; the reveal video is
-  aspect-fit (letterbox on non-16:9) — the band text art is never cropped.
-- Lyric size presets are the only offered sizes; out-of-range saved values
-  (the old 0.75–1.5 slider) snap into 0.2–1.0 on load.
-- **Theme attributes in res XML:** bare `?attr/...` is forbidden — the merged
-  resource table contains AppCompat attrs via camera-view, and a bare reference
-  silently binds to them instead of the framework attr. `?android:attr/...` is
-  fine. Guard: `test_layout_theme_attributes.py`.
-- Owner-supplied layout lint notes are resolved in the layouts, never by
-  suppressing or adding lint debt (lint baseline is zero debt).
+- The Party Pads trigger overlay stays a transparent full-tile Button
+  (emulator contract) and paints **no** label; the tile card owns the
+  visible pad name. Corner controls must stay above the overlay in z-order.
+- The legacy K-Book export section is **not** rendered on the page; the
+  redesigned cards are the only export UI and delegate to the legacy rows
+  (which live only in the detached `exportActions` container;
+  `performClick` works on detached views).
+- `interludePanelContainer` is a vertical stack: static media slots above
+  the selected panel's dynamic controls. The pinned preview must be given
+  explicit size (it has no intrinsic size).
+- Countdown stickers are pinned to 768×768 RGBA PNGs
+  (`test_android_countdown_stickers.py`); the interlude default is a
+  RIFF/WEBP asset > 20 KB (`test_interlude_default_image.py`).
+- Reveal videos stay muted; lyric presets; theme-attr rule
+  (no bare `?attr/` in res) — all unchanged from the previous handoff.
 
 ## Working-tree and revision state
 
-- Branch: `main`, pushed to origin. Working tree clean after this handoff.
-- Pushed this session: `163982a` (previous tip) → `6105776` (score videos
-  50/65/100) → `37eef4d` (handoff) → `cc0eaf9` (lyric presets/readability,
-  Up-next boundary, Hear visuals, default interlude, score 80/90) → `a7ba5db`
-  (Party Pads / PDF Songbooks / Interlude redesigns) → `693af53` (handoff) →
-  `470622e` (Imports) → `1258e36` (SoundFonts) → `c9465d1` (50/65 video
-  refresh) → `7480201` (handoff) → `7b97ca5` (branding) → `5981ff3` (startup) →
-  `8757d14` (lyric preview) → `a0e5721` (theme-attr fix) → `3644e20` (handoff)
-  → `0667695` (interlude tags + pad trigger) → this handoff.
+- Branch: `main`. Prior pushed tip: `ae5cd5d` (v1.0.0.1031-preview-73941eb7).
+- Local commits this session (newest last): Party Pads + K-Book +
+  Interlude device-defect fixes (one commit, all three screens + both
+  test files); stage art swap (six binary assets); owner docs
+  (README.md, apps/android/README.md, docs/ARCHITECTURE.md,
+  docs/TESTING.md, docs/RECONSTRUCTION.md); this handoff.
 
 ## Validation evidence
 
-- `python3 -m pytest tools/tests/ -q` → **525 passed** (includes the new
-  theme-attr guard, the live-workspace interlude tag pin and the pad Button
-  trigger pin; was 489 at the start of the owner batch).
-- Local `./gradlew assembleDebug coreRegression lint` → **BUILD SUCCESSFUL**;
-  `verifyDebugLintDebt` → **0 existing findings; no new lint debt**.
-- doc-sync and product-branding gates PASS on each pushed fix commit.
-- CI `android-validation` results so far: 47800810957 FAIL (branding → fixed
-  7b97ca5), 47821708939 FAIL (startup readiness → fixed 5981ff3), 47833861343
-  FAIL (theme-attr crash → fixed a0e5721), 47852151434 FAIL (interlude media
-  tags → fixed 0667695, which also proactively fixed the Party Pads trigger
-  type before that check could run); the run for 0667695 is pending.
+- `python3 -m pytest tools/tests/ -q` → **529 passed** (was 525; +4 new
+  pins). Each new pin negation-proven: `git stash` of the fixes makes all
+  four fail, unstashing makes them pass.
+- Local `./gradlew assembleDebug coreRegression lintDebug
+  verifyDebugLintDebt` → **BUILD SUCCESSFUL**; lint debt: 0 existing
+  findings, no new lint debt.
+- Cutout quality visually verified (read_image): no leftover background
+  patches, interior art intact, countdown content centered in the square,
+  interlude WebP clean at full 2304×1728.
 
-## CI state (2026-12-07 end of session)
+## CI state
 
-`main` @ `73941eb` is **green**: run 47877493445 (KANTA Android validation)
-succeeded on all steps, including `Android emulator runtime checks`. The
-publishing workflow it triggered (47883854425) also succeeded. One transient
-flake was observed along the way: the first run of fc2b77a failed with
-"Controlled playback stopped advancing" (a 30 s position-advance await during
-the camera/mic/audio concurrency section); an immediate rerun of the same
-code on a fresh emulator passed, so it was treated as an emulator audio-clock
-flake, not a code regression. If it recurs on the same line, investigate the
-audio pipeline rather than the redesign code.
+Pending: push not yet made at the time of writing. The push range
+ae5cd5d..head must pass doc-sync (all five owner docs changed in-range)
+and the android-validation gate. Known residual risk: the Intermission
+runtime checks locate views by `findViewWithTag`/`performClick`, which
+succeed on GONE/zero-size views — the 1031 "empty Interlude" report could
+not be fully reproduced host-side (no emulator in the sandbox), so the
+owner's re-verification on device is the acceptance for that screen.
 
 ## Blockers and unverified areas
 
-- The a0e5721 CI run is not yet green — this fix is inferred correct from the
-  resource-table decode (0x7f0201c7 = AppCompat `attr/selectableItemBackground`
-  in the built APK) and the emulator log, not yet proven by a passing run.
-- No physical-device or emulator visual/playback acceptance yet of: the reveal
-  videos (muted + score track, all five bands), lyric presets and long-cue
-  readability, the Hear dial and lit toggles, the default interlude poster, or
-  the five redesigned menus.
-- `interlude-default.webp`: path verified in source and APK; on-device WebP
-  decode/acceptance still outstanding.
-- AppCompat is still **merged as resources** via camera-view (classes and
-  resources); only the constraintlayout branch excludes it. A full classpath
-  exclusion was not attempted because camera-view's runtime usage of AppCompat
-  classes is unverified and a global exclusion would be an untested
-  classpath change; the theme-attr guard contains the failure mode in the
-  meantime.
+- **Interlude "nothing inside" report** — the owner described the
+  Interlude menu as empty/"all back". The proven defects above (zero-size
+  preview, hidden media slots under the overlapping controls) are fixed,
+  but no host-side reproduction of a fully blank page was possible
+  (emulator-only surface; sandbox has no emulator). The owner is asked to
+  re-open the Interlude page on the new build and send a screenshot if it
+  is still empty, to confirm whether anything beyond the two proven
+  defects is missing.
+- No emulator or device visual/playback acceptance yet of: Party Pads
+  (label + assign/reset touch), K-Book export cards (both exports),
+  Interlude editor (preview + media panel), or the new countdown/interlude
+  art on stage.
 
 ## Exact next action
 
-CI is green (73941eb). Device-verify next: reveal video
-plays muted with the score track for all five bands; lyric preset buttons and
-long-cue readabilitbuilds. Then device-verify: reveal video
-plays muted with the score track for all five bands; lyric preset buttons and
-long-cue readability; Hear dial and lit toggles; default interlude poster when
-no custom image is set; and Party Pads / PDF Songbooks / Interlude editor /
-Imports / SoundFonts render the new layouts with working triggers,
-import/export, and media slots.
-five bands; lyric preset buttons and
-long-cue readability; Hear dial and lit toggles; default interlude poster when
-no custom image is set; and Party Pads / PDF Songbooks / Interlude editor /
-Imports / SoundFonts render the new layouts with working triggers,
-import/export, and media slots.
-/export, and media slots.
-five bands; lyric preset buttons and
-long-cue readability; Hear dial and lit toggles; default interlude poster when
-no custom image is set; and Party Pads / PDF Songbooks / Interlude editor /
-Imports / SoundFonts render the new layouts with working triggers,
-import/export, and media slots.
+Push the four commits to main and watch android-validation to green
+(owner standing instruction: fix until green; the fc2b77a-era
+"Controlled playback stopped advancing" failure is a known emulator
+audio-clock flake — rerun once before investigating). Then hand the owner
+the new preview build for device re-verification: Party Pads single label
++ working assign chips, K-Book single export list with working exports,
+Interlude editor with visible preview and media slots, and the new
+countdown/interlude art on stage.
