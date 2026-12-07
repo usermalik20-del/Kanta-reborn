@@ -129,12 +129,19 @@ occur fix it until green"), followed by physical-device acceptance.
 
 ## Exact next action
 
-Watch the `android-validation` run for 0667695 (and any follow-ups) until
+Watch the `android-validation` run for fc2b77a (and any follow-ups) until
 green, fixing regressions as they surface. Known residual risk: everything
 after the interlude media check in the sequence (party pads, my-songs, score
 flow, PDF page-view checks, fullscreen) has not yet executed on the emulator
 in this session's builds. Then device-verify: reveal video
 plays muted with the score track for all five bands; lyric preset buttons and
+long-cue readabilitbuilds. Then device-verify: reveal video
+plays muted with the score track for all five bands; lyric preset buttons and
+long-cue readability; Hear dial and lit toggles; default interlude poster when
+no custom image is set; and Party Pads / PDF Songbooks / Interlude editor /
+Imports / SoundFonts render the new layouts with working triggers,
+import/export, and media slots.
+five bands; lyric preset buttons and
 long-cue readability; Hear dial and lit toggles; default interlude poster when
 no custom image is set; and Party Pads / PDF Songbooks / Interlude editor /
 Imports / SoundFonts render the new layouts with working triggers,
