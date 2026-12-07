@@ -1,117 +1,144 @@
 # Session Handoff
 
-Updated: 2026-12-07 07:35 PH (UTC+08:00)
-Source revision: 6105776
+Updated: 2026-12-07 13:45 PH (UTC+08:00)
+Source revision: a7ba5db
 Branch: main (local only — NOT pushed; owner asked to keep this local)
 
 ## Current objective
 
-Owner request: add the three uploaded score videos (50.mp4, 65.mp4, 100.mp4,
-named by score band) as score videos that play together with the already
-bundled per-score tracks. The remaining two score videos (80, 90) arrive
-later. Implemented locally; deliberately not pushed or published.
+Owner-requested KANTA stage and menu work, all local:
+1. Score reveal videos (all five bands) that play muted with the per-score track.
+2. Lyric size presets, screen-relative font, longer-cue readability, and a
+   constant Up-next boundary.
+3. A more visual "Hear My Voice" screen (rotary dial, section icons, lit ON
+   toggles, chunky sliders).
+4. The owner's uploaded KANTA poster as the default interlude image.
+5. Three owner-supplied menu UI redesigns (Party Pads, PDF Songbooks, Interlude
+   editor) ported to inflated constraint layouts.
 
 ## Completed work
 
-- **Score reveal videos (50/65/100)** — `party/score-{50,65,100}.mp4`
-  (1280×720 H.264, ~8.6/9.8/10.6 MB, ~10 s each, embedded AAC present but
-  unused) bundled in `assets/party`; `SOUND_LICENSES.txt` notes owner
-  licensing and the muted playback.
-- **SessionController**: `preparePads` copies the videos into the `party-v1`
-  cache per band (each band optional — one missing video never fails the
-  party load), with an equal-length skip so startups don't re-write 29 MB;
-  durations probed on the copy thread; `scoreVideoFor(tier)` /
-  `scoreVideoDurationMs(tier)` expose them, indexed by `scoreTrackIndex`.
-- **ScoreOverlay**: new muted `TextureView` layer between the static BGP
-  `ImageView` and the score content. Branch order: custom tier image >
-  built-in band video > static sticker. The video plays at
-  `setVolume(0f, 0f)` (the per-score track is the score's audio), its
-  probed duration extends the card's auto-dismiss to
-  `max(celebration, videoDuration) + 900 ms`, a broken/missing video falls
-  back to the static sticker (the reveal never goes dark), and the player
-  is released on dismiss, window detach and surface destroy with a
-  generation guard dropping stale callbacks.
-- **StagePresenterImpl**: stages the band video at reveal
-  (`setBandVideo(session.scoreVideoFor(tier), session.scoreVideoDurationMs(tier))`)
-  — audio priority (custom tier sound > per-score track > built-in cue) is
-  untouched.
-- **New host contract test** `tools/tests/test_android_score_video.py`
-  (10 tests); **owner docs** updated for doc-sync (README, android README,
-  ARCHITECTURE, TESTING, RECONSTRUCTION).
+- **Score reveal videos (50/65/80/90/100)** — `party/score-{50,65,80,90,100}.mp4`
+  (1280×720 H.264, ~10 s each) bundled in `assets/party`; muted `TextureView`
+  layer in `ScoreOverlay` (custom tier image > band video > static sticker),
+  card auto-dismiss extended to the video duration, static-sticker fallback on
+  a broken video. 80/90 added later as assets-only.
+- **Lyrics** — size control is five preset buttons (20/40/60/80/100) instead of
+  a slider; `StageLyricLayout.preferredSize` converts the screen-proportional
+  size with DIP (density, not font) scaling; the sung line owns its full height
+  and is never shrunk for the upcoming line (long cues read fully before the
+  next line advances).
+- **Up-next boundary** — `StagePresenterImpl.updateTickerInsets()` always
+  reserves the ticker's height, so lyrics and the standby prompt never cross the
+  Up-next line when no song is queued.
+- **Hear My Voice** — new `ui/VoiceDial` rotary knob replaces the gain slider;
+  section nav buttons get leading icons; mic/monitor/scoring toggles light up
+  green when ON; the input gain/gate sliders and the lyrics dim slider use a
+  shared chunky track/thumb (`kanta_chunky_slider_*`).
+- **Default interlude** — owner's `65114.png` bundled as
+  `interlude/interlude-default.webp` (~315 KB); `InterludeStore.load` falls back
+  to it when no custom image is set, and the interlude mode defaults to `image`.
+- **Menu UI redesigns** — Party Pads (2×4 soundboard grid + mixer card), PDF
+  Songbooks (import target + RecyclerView cards + two export cards), and the
+  Interlude editor (pinned preview + static media drop-zone slots) are now
+  inflated `ConstraintLayout` XMLs. All runtime tags and `SessionController`
+  bindings preserved. `androidx.constraintlayout` added with its `appcompat`
+  excluded.
 
 ## Active decisions and invariants
 
-- The reveal video is always MUTED: the per-score track (or custom tier
-  sound) is the score's audio. The video's embedded AAC (a different mix
-  from the MP3s, verified uncorrelated) never plays. If the owner wants the
-  video's own audio instead, that is a deliberate one-line change, not a
-  default.
-- Bands without a video (80, 90) keep the static BGP sticker; adding the
-  two later videos is assets-only (the copy loop is generic and optional
-  per band).
-- Custom tier image still wins over the built-in video (explicit user
-  choice > built-in).
-- The video is aspect-fit (letterbox with clean black bars on non-16:9
-  stages) — the band text art is never cropped; same scaling behaviour as
-  the interlude video.
-- The score number/tier/breakdown still render over the video (same as over
-  the sticker today).
+- Reveal videos always play **muted**; the per-score track (or custom tier
+  sound) is the score's audio. The video's embedded AAC (a different mix) never
+  plays. Flipping to the video's own audio is a deliberate one-line change.
+- Custom tier image still wins over the built-in video.
+- Reveal video is aspect-fit (letterbox on non-16:9) — the band text art is
+  never cropped.
+- Lyric size presets are the only offered sizes; out-of-range saved values
+  (the old 0.75–1.5 slider) snap into 0.2–1.0 on load.
+- AppCompat must stay OFF the classpath: it activates AppCompat lint checks
+  across the codebase (29 pre-existing warnings) and the constraintlayout
+  widgets use no AppCompat API. The dependency exclusion is pinned by a host
+  test.
+- Owner-supplied layout lint notes are resolved in the layouts, never by
+  suppressing or adding lint debt.
 
 ## Working-tree and revision state
 
-- Branch: `main`.
-- Source revision: `6105776` (HEAD, local). **NOT pushed to origin/main**
-  (owner asked to keep it local for now).
-- Working tree is clean after the handoff commit.
+- Branch: `main`. Working tree clean after the handoff commit.
+- Source revision: `a7ba5db` (HEAD, local). **NOT pushed to origin/main.**
+- Local unpushed commits since the last pushed handoff (`163982a`):
+  - `6105776` — score reveal videos (50/65/100)
+  - `37eef4d` — session handoff (score videos)
+  - `cc0eaf9` — lyric presets/readability, constant Up-next boundary, Hear
+    visuals, default interlude, and the 80/90 score videos
+  - `a7ba5db` — Party Pads / PDF Songbooks / Interlude editor menu redesigns
 
-## Files changed
+## Files changed (this session, by area)
 
-Committed in `6105776`:
-
-- `apps/android/app/src/main/assets/party/score-50.mp4` (new)
-- `apps/android/app/src/main/assets/party/score-65.mp4` (new)
-- `apps/android/app/src/main/assets/party/score-100.mp4` (new)
-- `apps/android/app/src/main/assets/party/SOUND_LICENSES.txt`
-- `apps/android/app/src/main/java/ph/kanta/reborn/SessionController.java`
-- `apps/android/app/src/main/java/ph/kanta/reborn/stage/ScoreOverlay.java`
-- `apps/android/app/src/main/java/ph/kanta/reborn/stage/StagePresenterImpl.java`
-- `tools/tests/test_android_score_video.py` (new)
-- `README.md`, `apps/android/README.md`, `docs/ARCHITECTURE.md`,
-  `docs/TESTING.md`, `docs/RECONSTRUCTION.md`
+- Score videos: `assets/party/score-{50,65,80,90,100}.mp4`,
+  `SessionController.java`, `stage/ScoreOverlay.java`,
+  `stage/StagePresenterImpl.java`, `test_android_score_video.py`.
+- Lyrics/Up-next: `stage/StageLyricLayout.java`, `MainActivity.java` (presets +
+  dim slider), `stage/StagePresenterImpl.java` (ticker inset),
+  `SessionController.java` (scale clamp), `test_lyric_reading_and_boundary.py`,
+  `test_stage_style_upgrade.py`, `test_imports_track_actions_and_songbook.py`.
+- Hear screen: `ui/VoiceDial.java` (new), `ui/KantaMicVoiceScreen.java`,
+  `res/drawable/kanta_chunky_slider_{track,thumb}.xml` (new),
+  `res/drawable/kanta_toggle_on.xml` (new).
+- Default interlude: `assets/interlude/interlude-default.webp` (new),
+  `core/media/InterludeStore.java`, `settings/SettingsStore.java`,
+  `test_interlude_default_image.py`.
+- Menu redesigns: `res/layout/view_{party_pads,pdf_songbooks,
+  interlude_editor}_redesigned.xml`, `res/layout/item_pdf_songbook_card.xml`,
+  many `res/drawable/{bg_*,ic_*}.xml`, `MainActivity.java` (pads + interlude
+  mount), `pdf/PdfSongbooks.java`, `ui/InterludeEditorWorkspace.java`,
+  `app/build.gradle` (constraintlayout), `test_menu_ui_redesigns.py`,
+  `test_pdf_songbooks_ui_upgrade.py`, `test_android_pdf_reader.py`,
+  `test_android_interlude_pinned_workspace.py`.
+- Owner docs updated in every commit for doc-sync (README, apps/android/README,
+  ARCHITECTURE, TESTING, RECONSTRUCTION).
 
 ## Validation evidence
 
-- `python3 -m pytest tools/tests/ -q` → 499 passed (was 489 before this
-  change; +10 new).
-- Local `./gradlew assembleDebug coreRegression lint` → BUILD SUCCESSFUL
-  (one lint iteration: SuspiciousIndentation on an unbraced player-identity
-  check, fixed with braces).
-- Debug APK contains all three videos at exact source byte sizes, stored
-  uncompressed; `ftypmp42` header verified in the packaged bytes.
-- APK size: the universal debug APK is ~389 MB, dominated by the
-  pre-existing GeckoView baseline (three `libxul.so`, ~435 MB total) — not
-  this change. Published release splits for 1024 are ~178–187 MB each;
-  +29 MB of videos keeps every split far under the 400 MiB cap.
+- `python3 -m pytest tools/tests/ -q` → **518 passed** (up from 489 at session
+  start; new contracts in `test_android_score_video.py`,
+  `test_lyric_reading_and_boundary.py`, `test_interlude_default_image.py`,
+  `test_menu_ui_redesigns.py`, `test_pdf_songbooks_ui_upgrade.py`).
+- Local `./gradlew assembleDebug coreRegression lint` → **BUILD SUCCESSFUL**;
+  `verifyDebugLintDebt` reports **0 existing findings; no new lint debt**
+  (a few lint iterations: unbraced player identity check, `setMinHeight` →
+  `setMinimumHeight`, method reference to a non-`Runnable`, and resolving the
+  owner layouts' HardcodedText / UseCompoundDrawables / UselessParent /
+  DisableBaselineAlignment notes).
+- Debug APK contains all five score videos (exact byte sizes) and
+  `interlude-default.webp`.
+- doc-sync: **PASS** on both `cc0eaf9` and `a7ba5db` (HEAD^..HEAD).
+- Note: APK size — the universal debug APK is ~411 MB, dominated by the
+  pre-existing GeckoView baseline (three `libxul.so`). Published release splits
+  for 1024 are ~178–187 MB; +29 MB of videos + ~0.3 MB of the poster keeps
+  every split far under the 400 MiB cap.
 
 ## Blockers and unverified areas
 
-- **Nothing is pushed or published.** The emulator runtime gate
-  (CI `android-validation`) has NOT exercised the video reveal; no
-  physical-device or emulator playback of the reveal video has happened.
-  The videos are standard H.264/AAC MP4s that decode in ffprobe, but
-  Android-side playback acceptance is open.
-- Visual fit of the score number over the video (busy centre frame) is
-  unverified on a real screen.
-- Video playback was designed muted per the owner's "backing sound already
-  added" phrasing; if the owner actually wants the video's own audio,
-  flip `setVolume(0f, 0f)` to normal party volume in
-  `ScoreOverlay.attachVideoPlayer` (and update the pinned test).
+- **Nothing is pushed or published.** The CI `android-validation` gate has not
+  run on any of these commits; no physical-device or emulator playback/visual
+  acceptance of the reveal video, the lyric changes, the Hear dial, the default
+  interlude, or the three redesigned menus has happened.
+- `interlude-default.webp` asset path is verified (code opens
+  `interlude/interlude-default.webp`, the file is in the source tree and the
+  APK); only Android-side WebP decode/acceptance remains on-device.
+- The three redesigned menus are visually faithful ports of the owner's
+  constraint layouts, but layout metrics (grids, card heights) were not
+  eyeballed on a real screen.
+- AppCompat exclusion is verified by `grep` of the debug classpath and a host
+  test, not by a runtime lint-mode check.
 
 ## Exact next action
 
-When the owner is ready: push `6105776` (plus this handoff) to main,
-watch the `android-validation` run, and verify the reveal on a device
-(video plays muted with the score track for 50/65/100; 80/90 unchanged).
-Then repeat the asset-only step when the 80/90 videos arrive
-(rename to `score-80.mp4` / `score-90.mp4` in `assets/party`; no code
-change needed).
+When the owner is ready: push `6105776` → `37eef4d` → `cc0eaf9` → `a7ba5db`
+(plus this handoff) to main, watch the `android-validation` runs, then verify on
+a device — reveal video plays muted with the score track for all five bands;
+lyrics preset buttons + long-cue readability; Hear dial and lit toggles; the
+default interlude poster shows when no custom image is set; and Party Pads /
+PDF Songbooks / Interlude editor render the new layouts with working triggers,
+import/export, and media slots.
