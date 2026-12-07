@@ -5711,12 +5711,24 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     for (int i = 0; i < 8; i++) {
       final int slot = i;
       View tile = layout.findViewById(tileIds[i]);
-      tile.setTag("kanta.party-pad.trigger." + slot);
-      tile.setOnClickListener(v -> {
-        v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(70).withEndAction(() -> 
-            v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(70).start()).start();
+      // The runtime contract requires the pad trigger to be a Button; the
+      // redesigned tile is a ConstraintLayout, so the trigger is a transparent
+      // Button covering the whole tile (the card keeps the visual design).
+      Button trigger = new Button(this);
+      trigger.setAllCaps(false);
+      trigger.setText("");
+      trigger.setBackgroundColor(Color.TRANSPARENT);
+      trigger.setMinWidth(0);
+      trigger.setMinHeight(0);
+      trigger.setPadding(0, 0, 0, 0);
+      trigger.setTag("kanta.party-pad.trigger." + slot);
+      trigger.setOnClickListener(v -> {
+        tile.animate().scaleX(0.95f).scaleY(0.95f).setDuration(70).withEndAction(() ->
+            tile.animate().scaleX(1.0f).scaleY(1.0f).setDuration(70).start()).start();
         session.triggerPad(slot);
       });
+      ((android.view.ViewGroup) tile).addView(trigger, new ConstraintLayout.LayoutParams(
+          ConstraintLayout.LayoutParams.MATCH_PARENT, ConstraintLayout.LayoutParams.MATCH_PARENT));
 
       Button assign = layout.findViewById(assignIds[i]);
       assign.setTag("kanta.party-pad.assign." + slot);
@@ -5727,7 +5739,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       reset.setTag("kanta.party-pad.reset." + slot);
       reset.setOnClickListener(v -> session.resetPad(slot));
 
-      partyPadTriggers.add(tile);
+      partyPadTriggers.add(trigger);
       partyPadAssign.add(assign);
       partyPadReset.add(reset);
       partyPadSubs.add((TextView) layout.findViewById(subIds[i]));

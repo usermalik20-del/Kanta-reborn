@@ -42,6 +42,15 @@ theme-independent `@drawable/kanta_selectable_ripple`, and
 `tools/tests/test_layout_theme_attributes.py` forbids bare `?attr/` references in
 all res XML.)
 
+(2026-12-07 device-check fix 2: the ported Interlude media slots lost the
+`kanta.visuals.interlude.image.add` / `video.add` runtime-contract tags — the
+emulator checks look the add controls up by those exact tags — and the
+redesigned Party Pads tiles are ConstraintLayouts while the runtime contract
+requires `kanta.party-pad.trigger.<slot>` to be a Button. `InterludeEditorWorkspace`
+now sets the four add/remove tags on the static slots, and `partyPadsPage()`
+mounts a transparent full-tile Button (tagged, trigger, refresh target) over each
+tile; the card keeps the visual design.)
+
 Three owner-supplied visual upgrades replace code-built menus with inflated
 layouts (constraint-based):
 

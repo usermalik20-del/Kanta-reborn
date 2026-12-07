@@ -46,6 +46,18 @@ class InterludePinnedWorkspaceTests(unittest.TestCase):
                        'session.setInterludeTimerSeconds('):
             self.assertIn(marker, controls)
 
+    def test_redesigned_media_slots_keep_runtime_contract_tags(self):
+        # The ported media slots replaced the code-built add/remove buttons; the
+        # emulator runtime checks look the controls up by the original tags, so
+        # the live workspace (not just the legacy path) must carry them.
+        workspace = (JAVA / 'ui/InterludeEditorWorkspace.java').read_text()
+        for line in (
+                'btnActionMediaImage.setTag("kanta.visuals.interlude.image.add")',
+                'btnClearMediaImage.setTag("kanta.visuals.interlude.image.remove")',
+                'btnActionMediaVideo.setTag("kanta.visuals.interlude.video.add")',
+                'btnClearMediaVideo.setTag("kanta.visuals.interlude.video.remove")'):
+            self.assertIn(line, workspace)
+
     def test_workspace_is_presentation_only(self):
         source = (JAVA / 'ui/InterludeEditorWorkspace.java').read_text()
         self.assertNotIn('SessionController', source)

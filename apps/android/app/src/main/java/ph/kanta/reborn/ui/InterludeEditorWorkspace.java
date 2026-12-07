@@ -179,6 +179,13 @@ public final class InterludeEditorWorkspace extends LinearLayout {
     btnClearMediaImage = root.findViewById(R.id.btnClearMediaImage);
     btnClearMediaVideo = root.findViewById(R.id.btnClearMediaVideo);
 
+    // Runtime-contract tags carried over from the code-built media panel: the
+    // emulator runtime checks look the add controls up by these exact tags.
+    btnActionMediaImage.setTag("kanta.visuals.interlude.image.add");
+    btnClearMediaImage.setTag("kanta.visuals.interlude.image.remove");
+    btnActionMediaVideo.setTag("kanta.visuals.interlude.video.add");
+    btnClearMediaVideo.setTag("kanta.visuals.interlude.video.remove");
+
     btnActionMediaImage.setOnClickListener(v -> listener.onMediaAction(ACTION_ADD_IMAGE));
     btnClearMediaImage.setOnClickListener(v -> listener.onMediaAction(ACTION_REMOVE_IMAGE));
     btnActionMediaVideo.setOnClickListener(v -> listener.onMediaAction(ACTION_ADD_VIDEO));

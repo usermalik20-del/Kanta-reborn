@@ -39,6 +39,12 @@ framework-only KantaTheme; they now use the static
 `@drawable/kanta_selectable_ripple`. The `appcompat` exclusion on constraintlayout
 covers only constraintlayout's own dependency branch.)
 
+(2026-12-07 device-check fix 2: the ported Interlude media slots dropped the
+`kanta.visuals.interlude.image.add` / `video.add` runtime tags the emulator checks
+look up, and the redesigned Party Pads tiles (ConstraintLayouts) no longer met
+the pad-trigger-must-be-a-Button contract; the tags are set on the static slots
+again and each tile now hosts a transparent full-tile `Button` trigger.)
+
 Three owner-supplied visual upgrades, ported as inflated layouts (previously these
 screens were built entirely in code):
 

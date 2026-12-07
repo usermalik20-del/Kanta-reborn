@@ -42,6 +42,16 @@ constraint-based layout that keeps the existing runtime tags and
   dark highlight). Do not restore `?attr/selectableItemBackground`: it binds to
   the AppCompat attr merged via the camera-view chain and crashes under the
   framework-only theme.
+- **Interlude media slot tags** — `InterludeEditorWorkspace.setupMediaSlotWiring`
+  must set `kanta.visuals.interlude.image.add` / `image.remove` on the image slot
+  pill/clear and `kanta.visuals.interlude.video.add` / `video.remove` on the video
+  slot; the emulator runtime checks find the add controls by those exact tags.
+- **Party Pads Button trigger** — each redesigned pad tile is a ConstraintLayout,
+  so `partyPadsPage()` creates a transparent full-tile `Button`
+  (`ConstraintLayout.LayoutParams` MATCH_PARENT × MATCH_PARENT, no text,
+  `setTag("kanta.party-pad.trigger." + slot)`, scale-pulse + `session.triggerPad`),
+  adds it over the tile, and tracks the Button in `partyPadTriggers` so
+  `refreshPartyPadTrigger` can set its label/enabled state.
 
 `androidx.constraintlayout:constraintlayout` is added with `appcompat` excluded
 (AppCompat on the classpath would activate AppCompat lint checks across the

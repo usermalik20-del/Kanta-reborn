@@ -1,3 +1,14 @@
+## Interlude media tags and Party Pads trigger contract (2026-12-07)
+
+Two more device-check failures from the redesign ports, pinned at host-test time:
+`test_android_interlude_pinned_workspace.py` now asserts the live
+`InterludeEditorWorkspace` sets `kanta.visuals.interlude.{image,video}.{add,remove}`
+on the static media slots (the previous pin only covered the legacy code path,
+which is why the port slipped through), and
+`test_menu_ui_redesigns.py` asserts the Party Pads trigger is a Button added over
+the redesigned tile and carries `kanta.party-pad.trigger.<slot>` (the emulator
+runtime checks do `findViewWithTag(...) instanceof Button`).
+
 ## Redesign layouts: framework-only theme guard (2026-12-07)
 
 `tools/tests/test_layout_theme_attributes.py` (new) forbids bare `?attr/` theme

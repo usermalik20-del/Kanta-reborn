@@ -63,6 +63,18 @@ class TestPartyPadsRedesignTests:
             assert f"btnResetPad{suffix}" in found, suffix
             assert f"tvSubPad{suffix}" in found, suffix
 
+    def test_pad_trigger_is_button_mounted_over_tile(self):
+        # The emulator runtime checks assert the pad trigger is an
+        # android.widget.Button; the redesigned tile is a ConstraintLayout, so
+        # the trigger must be a Button added over the tile and carry the
+        # contract tag (tagging the tile itself fails the runtime check).
+        activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()
+        pads = activity.split("private void partyPadsPage()", 1)[1].split(
+            "private Button partyPadTrigger", 1)[0]
+        assert 'trigger.setTag("kanta.party-pad.trigger." + slot)' in pads
+        assert ".addView(trigger, new ConstraintLayout.LayoutParams(" in pads
+        assert "session.triggerPad(slot)" in pads
+
     def test_activity_wires_grid_and_preserves_tags(self):
         activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()
         pads = activity.split("private void partyPadsPage()", 1)[1].split(
