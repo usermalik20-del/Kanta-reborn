@@ -1,3 +1,16 @@
+## Redesign layouts: framework-only theme guard (2026-12-07)
+
+`tools/tests/test_layout_theme_attributes.py` (new) forbids bare `?attr/` theme
+references in every `app/src/main/res` XML (attribute values and element text).
+Under the framework-only KantaTheme a reference such as
+`?attr/selectableItemBackground` binds to the AppCompat attr merged from the
+camera-view dependency chain and crashes the process on inflation ("Failed to
+resolve attribute") — the failure the emulator runtime checks found on
+2026-12-07 when opening a redesigned menu. `?android:attr/` references remain
+allowed. The test also pins that the five redesigned layouts (Party Pads, PDF
+Songbooks + card, Interlude editor, Imports) keep touch feedback via the static,
+theme-independent `@drawable/kanta_selectable_ripple`.
+
 ## SoundFonts UI redesign (2026-12-07)
 
 `tools/tests/test_menu_ui_redesigns.py` (`TestSoundFontsRedesignTests`) pins that

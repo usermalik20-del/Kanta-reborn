@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static, theme-independent touch feedback for the inflated redesign layouts.
+
+KANTA ships the framework-only KantaTheme (android:Theme.Material.NoActionBar).
+androidx.appcompat resources are still merged into the package through the
+camera-view dependency chain, so a bare ?attr/selectableItemBackground binds to
+the AppCompat attr in the merged table instead of the framework attr — and the
+KantaTheme chain never sets it, so inflation throws
+UnsupportedOperationException ("Failed to resolve attribute") on device.
+A static ripple (white at 12%, matching the Material dark colorControlHighlight)
+avoids the theme lookup entirely. Do not reintroduce ?attr/ references in res/.
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#1FFFFFFF">
+    <item android:drawable="@android:color/transparent" />
+</ripple>

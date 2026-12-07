@@ -92,7 +92,7 @@
                     android:background="@drawable/bg_stop_all_button"
                     android:clickable="true"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/kanta_selectable_ripple"
                     android:gravity="center"
                     android:orientation="horizontal"
                     android:paddingHorizontal="10dp">
@@ -126,7 +126,7 @@
                     android:background="@drawable/bg_add_clip_button"
                     android:clickable="true"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/kanta_selectable_ripple"
                     android:gravity="center"
                     android:orientation="horizontal"
                     android:paddingHorizontal="10dp">
@@ -199,7 +199,7 @@
                 android:background="@drawable/bg_pad_tile_cyan"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <ImageView
@@ -277,7 +277,7 @@
                 android:background="@drawable/bg_pad_tile_emerald"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <ImageView
@@ -363,7 +363,7 @@
                 android:background="@drawable/bg_pad_tile_amber"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <ImageView
@@ -441,7 +441,7 @@
                 android:background="@drawable/bg_pad_tile_rose"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <ImageView
@@ -527,7 +527,7 @@
                 android:background="@drawable/bg_pad_tile_purple"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <ImageView
@@ -605,7 +605,7 @@
                 android:background="@drawable/bg_pad_tile_gold"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <ImageView
@@ -691,7 +691,7 @@
                 android:background="@drawable/bg_pad_tile_sky"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <ImageView
@@ -769,7 +769,7 @@
                 android:background="@drawable/bg_pad_tile_slate"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <ImageView

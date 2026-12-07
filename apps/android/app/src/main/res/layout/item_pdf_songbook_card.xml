@@ -10,7 +10,7 @@
     android:background="@drawable/bg_songbook_card"
     android:clickable="true"
     android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
+    android:foreground="@drawable/kanta_selectable_ripple"
     android:padding="12dp">
 
     <!-- Amber/Coral Document Badge -->

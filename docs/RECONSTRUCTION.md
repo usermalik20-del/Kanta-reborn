@@ -37,6 +37,11 @@ constraint-based layout that keeps the existing runtime tags and
 - **Interlude editor** (`view_interlude_editor_redesigned.xml`): pinned preview +
   static media drop-zone slots (add/replace/clear image and video via
   `onMediaAction`) with the scale/placement fine-tuning in the panel host.
+- **Selectable ripple** — the five redesign layouts' `android:foreground` uses the
+  static `@drawable/kanta_selectable_ripple` (white at 12%, matching the Material
+  dark highlight). Do not restore `?attr/selectableItemBackground`: it binds to
+  the AppCompat attr merged via the camera-view chain and crashes under the
+  framework-only theme.
 
 `androidx.constraintlayout:constraintlayout` is added with `appcompat` excluded
 (AppCompat on the classpath would activate AppCompat lint checks across the

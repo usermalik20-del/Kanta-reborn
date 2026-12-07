@@ -54,7 +54,7 @@
                 android:background="@drawable/bg_source_tile_amber"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <FrameLayout
@@ -122,7 +122,7 @@
                 android:background="@drawable/bg_source_tile_cyan"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <FrameLayout
@@ -189,7 +189,7 @@
                 android:background="@drawable/bg_source_tile_purple"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:padding="12dp">
 
                 <FrameLayout
@@ -278,7 +278,7 @@
             android:background="@drawable/bg_section_card"
             android:clickable="true"
             android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
+            android:foreground="@drawable/kanta_selectable_ripple"
             android:paddingHorizontal="16dp"
             android:paddingVertical="14dp">
 
@@ -416,7 +416,7 @@
                 android:background="@drawable/bg_action_row_btn"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="14dp"
@@ -459,7 +459,7 @@
                 android:background="@drawable/bg_action_row_btn"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="14dp"
@@ -502,7 +502,7 @@
                 android:background="@drawable/bg_danger_row_btn"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
+                android:foreground="@drawable/kanta_selectable_ripple"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="14dp"

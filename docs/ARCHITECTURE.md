@@ -32,6 +32,16 @@ the dynamic track count is a plural resource.
 
 ## Owner menu UI redesigns (2026-12-07)
 
+(2026-12-07 device-check fix: `?attr/selectableItemBackground` in the redesigned
+layouts bound to the AppCompat attr merged into the resource table by the
+camera-view → appcompat dependency chain — the constraintlayout exclusion covers
+only constraintlayout's own branch — and the KantaTheme chain (framework-only,
+`android:Theme.Material.NoActionBar`) never sets that attr, so inflation crashed
+on device ("Failed to resolve attribute"). The five layouts now use the
+theme-independent `@drawable/kanta_selectable_ripple`, and
+`tools/tests/test_layout_theme_attributes.py` forbids bare `?attr/` references in
+all res XML.)
+
 Three owner-supplied visual upgrades replace code-built menus with inflated
 layouts (constraint-based):
 

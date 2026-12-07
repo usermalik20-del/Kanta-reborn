@@ -32,6 +32,13 @@ suppressed.
 
 ## 2026-12-07 — Owner menu UI redesigns (Party Pads, PDF Songbooks, Interlude editor)
 
+(2026-12-07 device-check fix: the five redesigned layouts used
+`?attr/selectableItemBackground`, which binds to an AppCompat attr merged into the
+package through the camera-view dependency chain and crashes under the
+framework-only KantaTheme; they now use the static
+`@drawable/kanta_selectable_ripple`. The `appcompat` exclusion on constraintlayout
+covers only constraintlayout's own dependency branch.)
+
 Three owner-supplied visual upgrades, ported as inflated layouts (previously these
 screens were built entirely in code):
 

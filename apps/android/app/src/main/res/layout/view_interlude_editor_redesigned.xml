@@ -441,7 +441,7 @@
                     android:background="@drawable/bg_media_slot_card"
                     android:clickable="true"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/kanta_selectable_ripple"
                     android:padding="12dp">
 
                     <FrameLayout
@@ -529,7 +529,7 @@
                     android:background="@drawable/bg_media_slot_card"
                     android:clickable="true"
                     android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:foreground="@drawable/kanta_selectable_ripple"
                     android:padding="12dp">
 
                     <FrameLayout
