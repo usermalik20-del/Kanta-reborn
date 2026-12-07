@@ -62,7 +62,9 @@ flows; the updated `test_android_pdf_reader.py` and
 old contracts.
 
 ## 2026-12-07 — Lyric readability, Up-next boundary, Hear screen visuals, default interlude
-
+(2026-12-07 fix: the upcoming-line preview was rendering at the sung line's size; it is
+now sized at its base ratio to the sung line, so the preview stays smaller while the sung
+line still keeps its full height — the emulator `StageLyricLayoutChecks` require that.)
 
 Four owner-requested stage/UI fixes, all local:
 

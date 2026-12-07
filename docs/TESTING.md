@@ -45,6 +45,11 @@ contract tests carry the redesigned layouts through the older pins. Host suite:
 
 ## Lyric presets, readability, boundary and default interlude (2026-12-07)
 
+(2026-12-07 fix: `test_lyric_reading_and_boundary.py` now pins that the upcoming-line
+preview is fitted at `fullSize * ratio` — a fraction of the sung line — because the
+emulator-only `StageLyricLayoutChecks` require `next < current`, which a preview sized at
+the sung line's size violated.)
+
 `tools/tests/test_lyric_reading_and_boundary.py` pins the screen-relative
 font conversion (DIP, never SP), the sung-line-owns-the-block fit contract
 (no 82% floor, no preview budget; the upcoming line takes the remainder and

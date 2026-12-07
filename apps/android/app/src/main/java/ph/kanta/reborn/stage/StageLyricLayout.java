@@ -59,16 +59,18 @@ public final class StageLyricLayout {
       return new StageLyricLayout(full, null, 0);
     }
 
-    // The sung line owns the whole block and is never reduced for the upcoming
-    // line's sake: a long cue must stay fully readable while it is being sung.
-    // The upcoming line takes only what is left at the sung line's size, shrinks
-    // within that remainder, and drops out entirely when even its readable
-    // minimum would not fit.
-    int remaining = height - full.getHeight() - gap;
+    // The sung line keeps its fitted size and is never reduced to make room for
+    // the upcoming line: a long cue stays fully readable while it is sung. The
+    // upcoming line is the smaller preview — sized at its base ratio to the sung
+    // line — and takes only the space left in the pane, shrinking to its readable
+    // minimum or dropping out entirely when even that would not fit.
+    float ratio = previewStyle.getTextSize() / style.getTextSize();
+    float fullSize = full.getPaint().getTextSize();
+    if (fullSize * ratio < minimumPreviewSize) return new StageLyricLayout(full, null, 0);
     StaticLayout minimum = create(preview, previewStyle, width, minimumPreviewSize, alignment);
+    int remaining = height - full.getHeight() - gap;
     if (remaining < gap || !fits(minimum, width, remaining)) return new StageLyricLayout(full, null, 0);
-    StaticLayout next = fitLine(preview, previewStyle, full.getPaint().getTextSize(),
-        width, remaining, alignment);
+    StaticLayout next = fitLine(preview, previewStyle, fullSize * ratio, width, remaining, alignment);
     if (next.getPaint().getTextSize() < minimumPreviewSize) next = minimum;
     return new StageLyricLayout(full, next, gap);
   }

@@ -35,15 +35,18 @@ def test_sung_line_is_never_reduced_for_the_upcoming_line():
         "public static StageLyricLayout fit(String text, TextPaint style, String preview,", 1
     )[1]
     fit = fit.split("private static StaticLayout fitLine", 1)[0]
-    assert "The sung line owns the whole block" in fit
+    assert "The sung line keeps its fitted size" in fit
+    # The upcoming line is a fraction of the sung line (its base ratio), so it is
+    # always smaller than the cue it previews — the emulator StageLyricLayoutChecks
+    # require current > next, which this ratio preserves.
+    assert "float ratio = previewStyle.getTextSize() / style.getTextSize();" in fit
+    assert "fitLine(preview, previewStyle, fullSize * ratio, width, remaining, alignment);" in fit
     # The sung line keeps whatever the full block needs; no shrink-then-floor
     # dance for the preview's benefit anymore.
     assert "int remaining = height - full.getHeight() - gap;" in fit
     assert "size < fullSize * .82f" not in fit
     assert "previewBudget" not in fit
-    # The upcoming line takes the remainder at the sung size, shrinking within it.
-    assert "fitLine(preview, previewStyle, full.getPaint().getTextSize()," in fit
-    # And it drops out entirely when its readable minimum would not fit.
+    # And the preview drops out entirely when its readable minimum would not fit.
     assert "!fits(minimum, width, remaining)) return new StageLyricLayout(full, null, 0);" in fit
 
 

@@ -131,6 +131,8 @@ Two layout fixes following on-device feedback:
 
 Users who prefer centre or left can still choose it from the Lyrics tab. No lyrics are cut off: the padding + `bottomInset` keeps the baseline clear of the ticker.
 
+**2026-12-07 — upcoming-line preview is a fraction of the sung line.** `StageLyricLayout.fit()` initially reworked the sung line to keep its fitted size (never shrunk for the preview's benefit) but sized the preview at the sung line's size. The emulator-only `StageLyricLayoutChecks` require the preview to be smaller than the cue it previews, so the preview is now fitted at `fullSize * ratio` where `ratio` is the base `previewStyle`/`style` size ratio. The sung line still keeps its fitted size.
+
 ## 2026-12-04 — Daily CI removal
 
 Removed `.github/workflows/daily-ci.yml`. The workflow was no longer required. A final attempted run (`47221507223`) failed due to transient Maven Central 429 (Too Many Requests) errors during the Android build phase, which was confirmed as an infrastructure issue rather than a code regression.

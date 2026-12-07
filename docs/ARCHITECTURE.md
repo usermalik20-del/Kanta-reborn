@@ -69,6 +69,12 @@ layouts, not suppressed.
 
 ## Lyric readability, stage boundary and Hear-screen visuals (2026-12-07)
 
+(2026-12-07 fix: `StageLyricLayout.fit()` sized the upcoming-line preview at the sung
+line's size, which the emulator `StageLyricLayoutChecks` reject (the preview must be
+smaller). The preview is now fitted at `fullSize * ratio`, `ratio = previewStyle /
+style` base sizes, so it stays a smaller preview while the sung line keeps its fitted
+size and is never reduced for the preview's benefit.)
+
 `StageLyricLayout.preferredSize` converts its screen-proportional size with
 DIP, not SP: the stage font is a function of the drawn screen, never of the
 user's accessibility text scale (the formula itself is unchanged). `fit`
