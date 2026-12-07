@@ -53,7 +53,7 @@ public final class InterludeEditorWorkspace extends LinearLayout {
 
   private NestedScrollView scrollInterludeEditor;
   private FrameLayout interludePreviewContainer;
-  private FrameLayout interludePanelContainer;
+  private LinearLayout interludePanelContainer;
   private LinearLayout panelSectionMedia;
   
   private TextView tvMediaImageTitle;
@@ -88,7 +88,10 @@ public final class InterludeEditorWorkspace extends LinearLayout {
     interludePreviewContainer = root.findViewById(R.id.interludePreviewContainer);
     MiniStagePreview preview = new MiniStagePreview(context);
     preview.setTag("kanta.interlude.preview.pinned");
-    interludePreviewContainer.addView(preview);
+    // Match the 16:9 host: with default wrap_content params the preview
+    // measures to zero and the pinned monitor renders empty.
+    interludePreviewContainer.addView(preview, new FrameLayout.LayoutParams(
+        LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
     interludePanelContainer = root.findViewById(R.id.interludePanelContainer);
     panelSectionMedia = root.findViewById(R.id.panelSectionMedia);

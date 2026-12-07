@@ -81,6 +81,20 @@ class TestPartyPadsRedesignTests:
         assert "ImageButton assign = layout.findViewById(assignIds[i]);" in pads
         assert "List<ImageButton> partyPadAssign" in activity
 
+    def test_overlay_trigger_paints_no_label_and_corner_controls_reach_touch(self):
+        # The full-tile trigger is a transparent overlay. The legacy
+        # "label on the trigger" behavior drew the pad name a second time in
+        # the tile center, and as the top-most child the trigger also swallowed
+        # the touches the per-pad Assign/Reset chips need (1031 device report).
+        activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()
+        pads = activity.split("private void partyPadsPage()", 1)[1].split(
+            "private Button partyPadTrigger", 1)[0]
+        refresh = activity.split("private void refreshPartyPadControls()", 1)[1].split(
+            "private void showIntermissionGuide", 1)[0]
+        assert "refreshPartyPadTrigger(partyPadTriggers.get(slot), slot, false)" in refresh
+        assert "assign.bringToFront()" in pads
+        assert "reset.bringToFront()" in pads
+
     def test_activity_wires_grid_and_preserves_tags(self):
         activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()
         pads = activity.split("private void partyPadsPage()", 1)[1].split(
@@ -123,6 +137,24 @@ class TestInterludeEditorRedesignTests:
         for action in ("ACTION_ADD_IMAGE", "ACTION_REMOVE_IMAGE",
                        "ACTION_ADD_VIDEO", "ACTION_REMOVE_VIDEO"):
             assert action in source, action
+
+    def test_panel_container_stacks_media_and_dynamic_vertically(self):
+        # The Media panel keeps the static drop-zone slots visible above the
+        # detail controls: a FrameLayout container stacked the two on top of
+        # each other and hid the slots (1031 device report).
+        root = parse("res/layout/view_interlude_editor_redesigned.xml")
+        panel = root.find(".//*[@{http://schemas.android.com/apk/res/android}id='@+id/interludePanelContainer']")
+        assert panel is not None
+        assert panel.tag == "LinearLayout", panel.tag
+        assert panel.attrib[ANDROID + "orientation"] == "vertical"
+
+    def test_pinned_preview_fills_its_container(self):
+        # MiniStagePreview has no intrinsic size: without explicit match_parent
+        # params it measures to zero and the pinned monitor renders as an empty
+        # frame (the old code-built workspace passed an explicit 160dp height).
+        source = (MAIN / "java/ph/kanta/reborn/ui/InterludeEditorWorkspace.java").read_text()
+        assert "interludePreviewContainer.addView(preview, new FrameLayout.LayoutParams(" in source
+        assert "LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT" in source
 
     def test_activity_handles_media_actions_and_detail_controls(self):
         activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()

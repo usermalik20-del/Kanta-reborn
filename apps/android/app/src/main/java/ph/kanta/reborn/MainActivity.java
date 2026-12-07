@@ -5739,6 +5739,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       View reset = layout.findViewById(resetIds[i]);
       reset.setTag("kanta.party-pad.reset." + slot);
       reset.setOnClickListener(v -> session.resetPad(slot));
+      // The trigger overlay is the tile's top-most child; keep the corner
+      // controls above it or they never receive a touch.
+      assign.bringToFront();
+      reset.bringToFront();
 
       partyPadTriggers.add(trigger);
       partyPadAssign.add(assign);
@@ -5773,7 +5777,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       partyPadVolume.setProgress(Math.round(session.party.sfxVolume * 100));
     }
     for (int slot = 0; slot < partyPadTriggers.size(); slot++) {
-      refreshPartyPadTrigger(partyPadTriggers.get(slot), slot, true);
+      // The redesigned trigger is a transparent full-tile overlay: the tile card
+      // shows the pad name, so the overlay must never paint its own label on top.
+      refreshPartyPadTrigger(partyPadTriggers.get(slot), slot, false);
       partyPadAssign.get(slot).setEnabled(!session.assigningPad);
       partyPadReset.get(slot).setVisibility(session.customPads[slot].isEmpty()
           ? View.GONE : View.VISIBLE);

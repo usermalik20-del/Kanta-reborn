@@ -41,6 +41,23 @@ def test_library_inflates_cards_and_preserves_screen_and_export_handlers():
     assert "this::confirmRemoval" in source
 
 
+def test_export_cards_are_the_only_export_ui_and_bind_the_legacy_rows():
+    source = HOST.read_text(encoding="utf-8")
+    # The redesigned library hosts the export cards; the legacy "Export your
+    # song list" sheet must not render below it (duplicate export UI, 1031
+    # device report). The legacy rows still exist, detached, as the cards'
+    # click targets.
+    assert "exportSection.accept(content)" not in source
+    # The foldable section card is [heading row, content container]; the rows
+    # are children of the content container, so the binding must descend into
+    # it instead of clicking the heading row (which only folds the section).
+    wire = source.split("private void wireExports", 1)[1].split(
+        "private void bindExport", 1)[0]
+    assert "card.getChildAt(1)" in wire
+    assert "bindExport(library, R.id.btnExportPrivateSongbook, section, 0)" in wire
+    assert "bindExport(library, R.id.btnExportSongListCsv, section, 1)" in wire
+
+
 def test_filename_is_single_line_middle_ellipsized_and_remove_is_labelled():
     root = ElementTree.parse(ITEM).getroot()
     name = root.find(".//*[@{http://schemas.android.com/apk/res/android}id='@+id/tvPdfSongbookName']")

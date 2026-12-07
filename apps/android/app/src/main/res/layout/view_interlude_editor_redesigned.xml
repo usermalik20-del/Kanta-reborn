@@ -408,12 +408,15 @@
             android:layout_marginTop="16dp"
             android:background="#17253B" />
 
-        <!-- 3. DYNAMIC PANEL CONTAINER (Hosts the Media section + existing controls below) -->
-        <FrameLayout
+        <!-- 3. DYNAMIC PANEL CONTAINER (Hosts the Media section + existing controls below).
+             Vertical: the static media slots sit above the selected panel's controls;
+             a FrameLayout would stack the two on top of each other. -->
+        <LinearLayout
             android:id="@+id/interludePanelContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp">
+            android:layout_marginTop="14dp"
+            android:orientation="vertical">
 
             <!-- MEDIA TAB SECTION: RICH DROPZONE CARDS -->
             <LinearLayout
@@ -622,7 +625,7 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
                 android:paddingBottom="20dp" />
-        </FrameLayout>
+        </LinearLayout>
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

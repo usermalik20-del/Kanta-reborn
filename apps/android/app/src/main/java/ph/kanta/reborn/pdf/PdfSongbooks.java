@@ -224,8 +224,9 @@ public final class PdfSongbooks {
       note(content, importMessage);
     } else if (book == null) {
       selected = null;
+      // The redesigned library hosts the export cards; showLibrary wires them to
+      // the legacy export rows. The legacy sheet is no longer shown on this page.
       showLibrary();
-      exportSection.accept(content);
     } else {
       showPage(book);
     }
@@ -285,8 +286,13 @@ public final class PdfSongbooks {
     LinearLayout exportActions = column();
     exportSection.accept(exportActions);
     if (exportActions.getChildCount() == 0) return;
-    ViewGroup section = (ViewGroup) exportActions.getChildAt(0);
-    if (section == null) return;
+    // The export section is a foldable card: [heading row, content container].
+    // The export rows live in the content container, not at the card's top level.
+    ViewGroup card = exportActions.getChildAt(0) instanceof ViewGroup
+        ? (ViewGroup) exportActions.getChildAt(0) : null;
+    if (card == null || card.getChildCount() < 2
+        || !(card.getChildAt(1) instanceof ViewGroup)) return;
+    ViewGroup section = (ViewGroup) card.getChildAt(1);
     bindExport(library, R.id.btnExportPrivateSongbook, section, 0);
     bindExport(library, R.id.btnExportSongListCsv, section, 1);
   }
