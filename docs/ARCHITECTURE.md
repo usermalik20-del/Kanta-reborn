@@ -1,3 +1,17 @@
+## Imports tab UI redesign (2026-12-07)
+
+`MainActivity.importsPage()` inflates the owner-supplied
+`view_imports_tab_redesigned.xml` (constraint-based) instead of building the
+source cards in code. The three import sources keep their distinct tagged action
+tiles (`kanta.imports.folder/files/shubidx`), and each `MusicSource` renders the
+layout's `cardLoadedAlbum` template — the active source reuses the inflated copy,
+inactive sources re-inflate it — with name, a plural type·track-count, a loaded
+`Switch`, show/hide tracks, generate-songbook, and remove. All existing
+`SessionController` bindings are preserved (`activateMusicSource`,
+`deleteMusicSource`, `canRemoveLibraryContent`). The owner layout's Material
+`SwitchMaterial` is a plain `Switch` (no Material dependency; appcompat excluded);
+the dynamic track count is a plural resource.
+
 ## Owner menu UI redesigns (2026-12-07)
 
 Three owner-supplied visual upgrades replace code-built menus with inflated

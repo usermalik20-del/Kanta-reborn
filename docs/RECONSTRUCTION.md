@@ -1,3 +1,13 @@
+## Imports tab UI redesign (2026-12-07)
+
+The Imports tab moved from code-built source cards to the owner-supplied
+`view_imports_tab_redesigned.xml` (constraint-based). `MainActivity.importsPage()`
+inflates it, wires the three distinct tagged source tiles and the per-`MusicSource`
+album cards (reusing the layout's `cardLoadedAlbum` template), and keeps every
+`SessionController` binding. The layout's `SwitchMaterial` is a plain `Switch`
+(no Material dependency; appcompat excluded); the track count is a plural
+resource.
+
 ## Owner menu UI redesigns (2026-12-07)
 
 Three owner-supplied menu visual upgrades, each ported to an inflated

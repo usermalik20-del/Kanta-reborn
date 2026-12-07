@@ -1,0 +1,543 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/scrollImportsTab"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#080F1A"
+    android:fillViewport="true"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="88dp">
+
+    <LinearLayout
+        android:id="@+id/importsContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- 1. IMPORTS SOURCE CARD -->
+        <LinearLayout
+            android:id="@+id/cardImportsSources"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_section_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/tvImportsHeader"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/imports_title"
+                android:textColor="#38BDF8"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvImportsSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="14dp"
+                android:text="@string/imports_choose_source"
+                android:textColor="#94A3B8"
+                android:textSize="13sp" />
+
+            <!-- Source 1: Folder -->
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/btnImportFolder"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_source_tile_amber"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:padding="12dp">
+
+                <FrameLayout
+                    android:id="@+id/iconBoxFolder"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_badge_amber"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_folder_scan"
+                        app:tint="#FBBF24" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvImportFolderTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/imports_folder"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    app:layout_constraintEnd_toStartOf="@id/ivChevronFolder"
+                    app:layout_constraintStart_toEndOf="@id/iconBoxFolder"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <TextView
+                    android:id="@+id/tvImportFolderSub"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/imports_scan_folder"
+                    android:textColor="#94A3B8"
+                    android:textSize="12.5sp"
+                    app:layout_constraintEnd_toEndOf="@id/tvImportFolderTitle"
+                    app:layout_constraintStart_toStartOf="@id/tvImportFolderTitle"
+                    app:layout_constraintTop_toBottomOf="@id/tvImportFolderTitle" />
+
+                <ImageView
+                    android:id="@+id/ivChevronFolder"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_right"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:tint="#64748B" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+
+            <!-- Source 2: Files -->
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/btnImportFiles"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_source_tile_cyan"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:padding="12dp">
+
+                <FrameLayout
+                    android:id="@+id/iconBoxFiles"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_badge_cyan"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_files_audio"
+                        app:tint="#38BDF8" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvImportFilesTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/imports_files"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    app:layout_constraintEnd_toStartOf="@id/ivChevronFiles"
+                    app:layout_constraintStart_toEndOf="@id/iconBoxFiles"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <TextView
+                    android:id="@+id/tvImportFilesSub"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/imports_choose_files"
+                    android:textColor="#94A3B8"
+                    android:textSize="12.5sp"
+                    app:layout_constraintEnd_toEndOf="@id/tvImportFilesTitle"
+                    app:layout_constraintStart_toStartOf="@id/tvImportFilesTitle"
+                    app:layout_constraintTop_toBottomOf="@id/tvImportFilesTitle" />
+
+                <ImageView
+                    android:id="@+id/ivChevronFiles"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_right"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:tint="#64748B" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+
+            <!-- Source 3: Shub+Idx -->
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/btnImportShubIdx"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_source_tile_purple"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:padding="12dp">
+
+                <FrameLayout
+                    android:id="@+id/iconBoxShub"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_badge_purple"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_community_hub"
+                        app:tint="#C084FC" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvImportShubTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/imports_shubidx"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    app:layout_constraintEnd_toStartOf="@id/ivChevronShub"
+                    app:layout_constraintStart_toEndOf="@id/iconBoxShub"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <TextView
+                    android:id="@+id/tvImportShubSub"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/imports_link_community"
+                    android:textColor="#94A3B8"
+                    android:textSize="12.5sp"
+                    app:layout_constraintEnd_toEndOf="@id/tvImportShubTitle"
+                    app:layout_constraintStart_toStartOf="@id/tvImportShubTitle"
+                    app:layout_constraintTop_toBottomOf="@id/tvImportShubTitle" />
+
+                <ImageView
+                    android:id="@+id/ivChevronShub"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_right"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:tint="#64748B" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+
+            <!-- Compact Format Note & Tagline -->
+            <TextView
+                android:id="@+id/tvImportFormatsNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="@string/imports_formats_note"
+                android:textColor="#94A3B8"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvImportTagline"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/imports_tagline"
+                android:textColor="#64748B"
+                android:textSize="12sp"
+                android:textStyle="italic" />
+        </LinearLayout>
+
+        <!-- 2. PLAYLISTS NAVIGATION CARD -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/cardPlaylistsNav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_section_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="14dp">
+
+            <FrameLayout
+                android:id="@+id/iconBoxPlaylists"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:background="@drawable/bg_badge_cyan"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_playlist_play"
+                    app:tint="#38BDF8" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvPlaylistsTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/playlists_title"
+                android:textColor="#38BDF8"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/ivPlaylistsChevron"
+                app:layout_constraintStart_toEndOf="@id/iconBoxPlaylists"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <ImageView
+                android:id="@+id/ivPlaylistsChevron"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_chevron_right"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="#94A3B8" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- 3. LOADED ALBUM DECK CARD (e.g., SongHub) -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/cardLoadedAlbum"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_active_album_card"
+            android:padding="16dp">
+
+            <FrameLayout
+                android:id="@+id/iconBoxLoadedAlbum"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/bg_badge_cyan"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_album_deck"
+                    app:tint="#38BDF8" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvLoadedAlbumName"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/imports_album_name_placeholder"
+                android:textColor="#38BDF8"
+                android:textSize="19sp"
+                android:textStyle="bold"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toEndOf="@id/iconBoxLoadedAlbum"
+                app:layout_constraintTop_toTopOf="@id/iconBoxLoadedAlbum" />
+
+            <TextView
+                android:id="@+id/tvLoadedAlbumMeta"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/imports_album_meta_placeholder"
+                android:textColor="#FBBF24"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="@id/tvLoadedAlbumName"
+                app:layout_constraintTop_toBottomOf="@id/tvLoadedAlbumName" />
+
+            <!-- Loaded Status Row + Switch -->
+            <TextView
+                android:id="@+id/tvAlbumLoadedStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/imports_loaded"
+                android:textColor="#38BDF8"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                app:layout_constraintBottom_toBottomOf="@id/switchAlbumLoaded"
+                app:layout_constraintEnd_toStartOf="@id/switchAlbumLoaded"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="@id/switchAlbumLoaded" />
+
+            <Switch
+                android:id="@+id/switchAlbumLoaded"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:checked="true"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/tvLoadedAlbumMeta"
+                android:thumbTint="#FFFFFF"
+                android:trackTint="#38BDF8" />
+
+            <!-- Action 1: Show tracks -->
+            <LinearLayout
+                android:baselineAligned="false"
+                android:id="@+id/btnShowAlbumTracks"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_action_row_btn"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/switchAlbumLoaded">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_queue_music"
+                    app:tint="#38BDF8" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="@string/imports_show_tracks"
+                    android:textColor="#F1F5F9"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="#64748B" />
+            </LinearLayout>
+
+            <!-- Action 2: Generate Songbook -->
+            <LinearLayout
+                android:baselineAligned="false"
+                android:id="@+id/btnGenerateAlbumSongbook"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_action_row_btn"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/btnShowAlbumTracks">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_book_pdf"
+                    app:tint="#FBBF24" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="@string/imports_generate_songbook"
+                    android:textColor="#F1F5F9"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="#64748B" />
+            </LinearLayout>
+
+            <!-- Action 3: Remove album -->
+            <LinearLayout
+                android:baselineAligned="false"
+                android:id="@+id/btnRemoveAlbum"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_danger_row_btn"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/btnGenerateAlbumSongbook">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_delete_outline"
+                    app:tint="#F87171" />
+
+            <LinearLayout
+                android:id="@+id/trackContainer"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/btnRemoveAlbum" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="@string/imports_remove_album"
+                    android:textColor="#F87171"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

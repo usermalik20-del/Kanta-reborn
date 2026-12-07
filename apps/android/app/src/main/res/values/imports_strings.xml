@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="imports_title">Imports</string>
+    <string name="imports_choose_source">Choose one source. Each option keeps its own progress and result here.</string>
+    <string name="imports_folder">Folder</string>
+    <string name="imports_scan_folder">Scan a music folder</string>
+    <string name="imports_files">Files</string>
+    <string name="imports_choose_files">Choose MIDI, KAR or MP3</string>
+    <string name="imports_shubidx">Shub+Idx</string>
+    <string name="imports_link_community">Link a community library</string>
+    <string name="imports_formats_note">MIDI, KAR and MP3 • Shub+Idx community packages read in place • one loaded album at a time.</string>
+    <string name="imports_tagline">Your music. Your stage.</string>
+    <string name="imports_album_name_placeholder">SongHub</string>
+    <string name="imports_album_meta_placeholder">Folder • 47997 tracks</string>
+    <string name="imports_album_meta">%1$s · %2$s</string>
+    <plurals name="imports_tracks_word">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
+    <string name="imports_loaded">Loaded</string>
+    <string name="imports_unloaded">Unloaded</string>
+    <string name="imports_show_tracks">Show tracks</string>
+    <string name="imports_hide_tracks">Hide tracks</string>
+    <string name="imports_generate_songbook">Generate Songbook</string>
+    <string name="imports_remove_album">Remove album</string>
+</resources>

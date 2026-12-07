@@ -19,16 +19,20 @@ class MicImportUxTests(unittest.TestCase):
         self.assertIn('No microphone samples arrived for five seconds', mic)
 
     def test_import_sources_are_distinct_compact_cards(self):
+        # The owner-redesigned Imports tab inflates a constraint layout; the three
+        # import sources keep their own distinct, tagged action tiles.
         activity = (JAVA / 'MainActivity.java').read_text()
         page = activity.split('private void importsPage()', 1)[1].split(
             'private void showSourceTracks', 1)[0]
-        for label in ('Folder\\nScan a music folder', 'Files\\nChoose MIDI, KAR or MP3',
-                      'Shub+Idx\\nLink a community library'):
-            self.assertIn(label, page)
-        self.assertIn('styleImportSource(folder', page)
-        self.assertIn('styleImportSource(files', page)
-        self.assertIn('styleImportSource(shubidx', page)
-        self.assertIn('setMinHeight(dp(58))', activity)
+        self.assertIn('R.layout.view_imports_tab_redesigned', page)
+        for tag in ('kanta.imports.page', 'kanta.imports.folder',
+                    'kanta.imports.files', 'kanta.imports.shubidx'):
+            self.assertIn('"' + tag + '"', page)
+        # The distinct source tiles are still wired to their own buttons.
+        for button in ('btnImportFolder', 'btnImportFiles', 'btnImportShubIdx'):
+            self.assertIn('R.id.' + button, page)
+        # The redesigned layout ships its own string resources (no hardcoded text).
+        self.assertTrue((ROOT / 'apps/android/app/src/main/res/values/imports_strings.xml').is_file())
 
 
 if __name__ == '__main__':

@@ -60,10 +60,14 @@ class StageUxArcTests(unittest.TestCase):
         self.assertIn('KantaTheme.TEXT_PERIWINKLE, false', surface)
         self.assertIn('KantaTheme.ACCENT_GOLD, 0xFFF0B352', surface)
         activity = read('MainActivity.java')
-        self.assertIn('badge.setTextColor(KantaTheme.ACCENT_GOLD)', activity)
-        self.assertIn('IMPORT_SOURCE_FOLDER), true)', activity)
-        self.assertIn('IMPORT_SOURCE_FILES), true)', activity)
-        self.assertIn('IMPORT_SOURCE_SHUBIDX), true)', activity)
+        # The redesigned Imports tab carries the website look through the theme
+        # above; it inflates the owner layout and keeps the distinct tagged sources.
+        page = activity.split('private void importsPage()', 1)[1].split(
+            'private void showSourceTracks', 1)[0]
+        self.assertIn('R.layout.view_imports_tab_redesigned', page)
+        for tag in ('kanta.imports.page', 'kanta.imports.folder',
+                    'kanta.imports.files', 'kanta.imports.shubidx'):
+            self.assertIn('"' + tag + '"', page)
 
     def test_utility_features_moved_into_their_menus(self):
         activity = read('MainActivity.java')

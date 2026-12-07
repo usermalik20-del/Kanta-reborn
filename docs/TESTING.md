@@ -1,3 +1,15 @@
+## Imports tab UI redesign (2026-12-07)
+
+`tools/tests/test_android_mic_import_ux.py` and
+`tools/tests/test_android_stage_ux_arc.py` were updated so their Imports
+contracts pin the redesigned layout: `importsPage()` inflates
+`view_imports_tab_redesigned` and sets the distinct `kanta.imports.page/folder/
+files/shubidx` tags with the `btnImportFolder/btnImportFiles/btnImportShubIdx`
+wiring. The website-look test now references the inflated layout and its tagged
+sources; its theme/MenuSurface gradient and edge-lit-card pins are unchanged.
+The album track count renders through a plural resource (no hardcoded
+"· N tracks" text in code).
+
 ## Owner menu UI redesigns (2026-12-07)
 
 `tools/tests/test_menu_ui_redesigns.py` (new) pins the Party Pads and Interlude

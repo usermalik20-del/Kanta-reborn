@@ -1,3 +1,17 @@
+## 2026-12-07 — Imports tab UI redesign
+
+The Imports tab is now an owner-supplied constraint layout
+(`view_imports_tab_redesigned.xml`), replacing the code-built source cards.
+`MainActivity.importsPage()` inflates the layout and wires the three distinct
+tagged source tiles (folder / files / Shub+Idx) and one album card per
+`MusicSource` (name, type·track-count, loaded `Switch`, show/hide tracks,
+generate-songbook, remove) by reusing the layout's `cardLoadedAlbum` template.
+Every `SessionController` binding is preserved. The owner layout's Material
+`SwitchMaterial` was swapped for a plain `Switch` (the project ships no Material
+dependency and appcompat is deliberately excluded); the layout's lint notes
+(dynamic track-count text, inflate params) are resolved in code/resources, not
+suppressed.
+
 ## 2026-12-07 — Owner menu UI redesigns (Party Pads, PDF Songbooks, Interlude editor)
 
 Three owner-supplied visual upgrades, ported as inflated layouts (previously these

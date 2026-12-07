@@ -7,6 +7,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import android.app.*;
 import android.content.*;
 import android.graphics.Color;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -2042,41 +2043,43 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private void importsPage() {
-    LinearLayout actions = MenuSurface.section(body, getString(R.string.nav_imports));
-    actions.setTag("kanta.imports.page");
-    actions.addView(MenuSurface.detail(this, "Choose one source. Each option keeps its own progress and result here."));
-    Button folder = menuAction("Folder\nScan a music folder", R.drawable.kanta_submenu_folder_plus,
-        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
-            IMPORT_SOURCE_FOLDER), true);
-    styleImportSource(folder, "kanta.imports.folder", KantaTheme.ACCENT_GOLD);
-    folder.setEnabled(session.canRemoveLibraryContent());
-    actions.addView(folder);
+    NestedScrollView root = (NestedScrollView) getLayoutInflater().inflate(
+        R.layout.view_imports_tab_redesigned, body, false);
+    root.setTag("kanta.imports.page");
+    LinearLayout actions = root.findViewById(R.id.importsContent);
+
+    ConstraintLayout btnFolder = root.findViewById(R.id.btnImportFolder);
+    btnFolder.setTag("kanta.imports.folder");
+    btnFolder.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
+        IMPORT_SOURCE_FOLDER));
+    btnFolder.setEnabled(session.canRemoveLibraryContent());
+
+    ConstraintLayout btnFiles = root.findViewById(R.id.btnImportFiles);
+    btnFiles.setTag("kanta.imports.files");
+    btnFiles.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
+        IMPORT_SOURCE_FILES));
+    btnFiles.setEnabled(session.canRemoveLibraryContent());
+
+    ConstraintLayout btnShub = root.findViewById(R.id.btnImportShubIdx);
+    btnShub.setTag("kanta.imports.shubidx");
+    btnShub.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
+        IMPORT_SOURCE_SHUBIDX));
+    btnShub.setEnabled(session.canRemoveLibraryContent());
+
     syncImportProgressPanel();
     importProgress.addTo(this, actions, ImportProgressPanel.FOLDER, this::cancelInlineImport);
-    Button files = menuAction("Files\nChoose MIDI, KAR or MP3", R.drawable.kanta_submenu_add_list,
-        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
-            IMPORT_SOURCE_FILES), true);
-    styleImportSource(files, "kanta.imports.files", KantaTheme.PRIMARY_CYAN);
-    files.setEnabled(session.canRemoveLibraryContent());
-    actions.addView(files);
     importProgress.addTo(this, actions, ImportProgressPanel.FILES, this::cancelInlineImport);
-    Button shubidx = menuAction("Shub+Idx\nLink a community library", R.drawable.kanta_submenu_add_list,
-        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
-            IMPORT_SOURCE_SHUBIDX), true);
-    styleImportSource(shubidx, "kanta.imports.shubidx", KantaTheme.PRIMARY_PURPLE);
-    shubidx.setEnabled(session.canRemoveLibraryContent());
-    actions.addView(shubidx);
     importProgress.addTo(this, actions, ImportProgressPanel.SHUBIDX, this::cancelInlineImport);
-    actions.addView(MenuSurface.detail(this, "MIDI, KAR and MP3 · Shub+Idx community packages read in place · one loaded album at a time."));
-    actions.addView(MenuSurface.detail(this, session.message));
-    // Playlists moved here from the old Presets page: the Imports tab now owns
-    // both album sources and saved song sets.
+
+    TextView sessionMsg = MenuSurface.detail(this, session.message);
+    actions.addView(sessionMsg, 1);
+
+    ConstraintLayout playlistsNav = root.findViewById(R.id.cardPlaylistsNav);
     LinearLayout playlists = MenuSurface.section(body, getString(R.string.playlists_title));
     Button createPlaylist = menuAction(getString(R.string.playlist_create),
         R.drawable.kanta_submenu_add_list, () -> namePlaylist(null));
@@ -2088,38 +2091,83 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     playlists.addView(menuAction("Save Up Next as a playlist", R.drawable.kanta_submenu_add_list, () -> nameSet(false)));
     playlists.addView(menuAction("Save played songs as Favorites", R.drawable.kanta_submenu_check, () -> nameSet(true)));
+
+    playlistsNav.setOnClickListener(v -> {
+      body.post(() -> {
+        if (pageScroll != null) pageScroll.smoothScrollTo(0, playlists.getTop());
+      });
+    });
+
+    ConstraintLayout albumTemplate = root.findViewById(R.id.cardLoadedAlbum);
+    ((android.view.ViewGroup) albumTemplate.getParent()).removeView(albumTemplate);
+
     for (MusicSource source : session.musicSources()) {
-      LinearLayout card = MenuSurface.section(body, source.name);
+      ConstraintLayout card = source.isActive
+          ? albumTemplate : (ConstraintLayout) getLayoutInflater().inflate(
+              R.layout.view_imports_tab_redesigned, actions, false).findViewById(R.id.cardLoadedAlbum);
+      
       card.setTag("kanta.imports.card." + source.id);
+      TextView tvName = card.findViewById(R.id.tvLoadedAlbumName);
+      tvName.setText(source.name);
+      
       String type = source.sourceType == MusicSource.SourceType.DEFAULT ? "Default"
           : source.sourceType == MusicSource.SourceType.FOLDER ? "Folder" : "Individual";
-      TextView badge = MenuSurface.detail(this, type + " · " + source.tracks.size() + " tracks");
-      badge.setTextColor(KantaTheme.ACCENT_GOLD);
-      card.addView(badge);
-      Switch loaded = styleToggle("kanta.imports.loaded." + source.id, "Loaded", source.isActive,
-          (view, checked) -> {
-            if (checked) session.activateMusicSource(source.id);
-            else view.setChecked(true); // There must always be one loaded catalog.
-          });
+      TextView tvMeta = card.findViewById(R.id.tvLoadedAlbumMeta);
+      int trackCount = source.tracks.size();
+      String trackWord = getResources().getQuantityString(
+          R.plurals.imports_tracks_word, trackCount, trackCount);
+      tvMeta.setText(getString(R.string.imports_album_meta, type, trackWord));
+
+      TextView tvStatus = card.findViewById(R.id.tvAlbumLoadedStatus);
+      tvStatus.setText(source.isActive ? getString(R.string.imports_loaded) : getString(R.string.imports_unloaded));
+
+      Switch loaded = card.findViewById(R.id.switchAlbumLoaded);
+      loaded.setTag("kanta.imports.loaded." + source.id);
+      loaded.setChecked(source.isActive);
+      loaded.setOnCheckedChangeListener((view, checked) -> {
+        if (checked) session.activateMusicSource(source.id);
+        else view.setChecked(true);
+      });
       loaded.setEnabled(session.canRemoveLibraryContent());
       loaded.setTextColor(source.isActive ? CYAN : KantaTheme.TEXT_PRIMARY);
-      card.addView(loaded);
-      Button tracks = menuAction(expandedSources.contains(source.id) ? "Hide tracks" : "Show tracks",
-          R.drawable.kanta_menu_music_list, () -> {
-            if (!expandedSources.remove(source.id)) expandedSources.add(source.id);
-            render();
-          });
+
+      TextView tracks = card.findViewById(R.id.btnShowAlbumTracks);
       tracks.setTag("kanta.imports.tracks." + source.id);
-      card.addView(tracks);
-      Button songbook = menuAction("Generate Songbook", R.drawable.kanta_submenu_document,
-          () -> offerGenerateSongbook(source));
+      tracks.setText(expandedSources.contains(source.id) ? getString(R.string.imports_hide_tracks) : getString(R.string.imports_show_tracks));
+      tracks.setOnClickListener(v -> {
+        if (!expandedSources.remove(source.id)) expandedSources.add(source.id);
+        render();
+      });
+
+      TextView songbook = card.findViewById(R.id.btnGenerateAlbumSongbook);
       songbook.setTag("kanta.imports.songbook." + source.id);
+      songbook.setOnClickListener(v -> offerGenerateSongbook(source));
       songbook.setEnabled(session.ready && !source.tracks.isEmpty());
-      card.addView(songbook);
-      card.setOnClickListener(view -> tracks.performClick());
+
+      TextView remove = card.findViewById(R.id.btnRemoveAlbum);
+      remove.setTag("kanta.imports.remove." + source.id);
+      remove.setOnClickListener(v -> {
+        boolean isDefault = source.sourceType == MusicSource.SourceType.DEFAULT;
+        StringBuilder removalMessage = new StringBuilder(isDefault
+            ? "This removes every song in your Default Library from KANTA. "
+            : "This removes all app copies in this album. ");
+        removalMessage.append("Original files are kept.");
+        if (source.isActive) removalMessage.append(session.musicSources().size() > 1
+            ? " The next album is loaded instead."
+            : " Your library will be empty until you import songs.");
+        new AlertDialog.Builder(this).setTitle("Remove " + source.name + "?")
+            .setMessage(removalMessage.toString())
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Remove", (dialog, which) -> session.deleteMusicSource(source.id)).show();
+      });
+      remove.setEnabled(session.canRemoveLibraryContent());
+
+      card.setOnClickListener(v -> tracks.performClick());
+
       if (expandedSources.contains(source.id)) {
-        if (source.tracks.isEmpty()) card.addView(MenuSurface.detail(this, "No tracks in this album."));
-        // A bounded list keeps large folder imports from inflating thousands of Views.
+        LinearLayout trackList = card.findViewById(R.id.trackContainer);
+        trackList.removeAllViews();
+        if (source.tracks.isEmpty()) trackList.addView(MenuSurface.detail(this, "No tracks in this album."));
         for (Song track : source.tracks.subList(0, Math.min(source.tracks.size(), 100))) {
           LinearLayout line = row();
           line.addView(MenuSurface.detail(this,
@@ -2140,42 +2188,25 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           toSet.setTag("kanta.imports.playlist-track." + track.id);
           toSet.setEnabled(session.ready);
           line.addView(toSet);
-          {
-            // Tracks are removable from every album, including the Default Library.
-            Button remove = button("Remove", () -> new AlertDialog.Builder(this)
+          Button remTrack = button("Remove", () -> new AlertDialog.Builder(this)
                 .setTitle("Remove " + track.title + "?")
                 .setMessage("This removes the song from KANTA. Your original file is never touched.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Remove", (dialog, which) -> session.deleteSong(track.id,
                     status -> Toast.makeText(this, status, Toast.LENGTH_LONG).show())).show());
-            remove.setTag("kanta.imports.remove-track." + track.id);
-            remove.setEnabled(session.canRemoveLibraryContent());
-            line.addView(remove);
-          }
-          card.addView(line);
+          remTrack.setTag("kanta.imports.remove-track." + track.id);
+          remTrack.setEnabled(session.canRemoveLibraryContent());
+          line.addView(remTrack);
+          trackList.addView(line);
         }
-        if (source.tracks.size() > 100) card.addView(menuAction("View all tracks",
-            R.drawable.kanta_menu_music_list, () -> showSourceTracks(source)));
+        if (source.tracks.size() > 100) {
+            Button viewAll = menuAction("View all tracks", R.drawable.kanta_menu_music_list, () -> showSourceTracks(source));
+            trackList.addView(viewAll);
+        }
       }
-      {
-        boolean isDefault = source.sourceType == MusicSource.SourceType.DEFAULT;
-        StringBuilder removalMessage = new StringBuilder(isDefault
-            ? "This removes every song in your Default Library from KANTA. "
-            : "This removes all app copies in this album. ");
-        removalMessage.append("Original files are kept.");
-        if (source.isActive) removalMessage.append(session.musicSources().size() > 1
-            ? " The next album is loaded instead."
-            : " Your library will be empty until you import songs.");
-        Button remove = menuAction("Remove album", R.drawable.kanta_submenu_folder_plus,
-            () -> new AlertDialog.Builder(this).setTitle("Remove " + source.name + "?")
-                .setMessage(removalMessage.toString())
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Remove", (dialog, which) -> session.deleteMusicSource(source.id)).show());
-        remove.setTag("kanta.imports.remove." + source.id);
-        remove.setEnabled(session.canRemoveLibraryContent());
-        card.addView(remove);
-      }
+      actions.addView(card);
     }
+    body.addView(root);
   }
 
   private void showSourceTracks(MusicSource source) {
