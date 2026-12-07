@@ -1,3 +1,15 @@
+## Redesign layout element types (2026-12-07)
+
+The redesigned layouts use different widget classes than the code-built
+screens they replaced (LinearLayout cards and ImageButton chips where the old
+code had Buttons/TextViews). Typed `findViewById` declarations that kept the
+old types throw `ClassCastException` on device — the Party Pads Add-clip card
+crashed the runtime checks. Pinned at host-test time:
+`test_menu_ui_redesigns.py` asserts `View importClip` / `ImageButton assign` /
+`List<ImageButton> partyPadAssign`, and `test_android_stage_ux_arc.py` asserts
+the Imports album action rows are looked up as `View` with the label text set
+on `tvAlbumTracksLabel`.
+
 ## Interlude media tags and Party Pads trigger contract (2026-12-07)
 
 Two more device-check failures from the redesign ports, pinned at host-test time:

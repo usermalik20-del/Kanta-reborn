@@ -68,6 +68,14 @@ class StageUxArcTests(unittest.TestCase):
         for tag in ('kanta.imports.page', 'kanta.imports.folder',
                     'kanta.imports.files', 'kanta.imports.shubidx'):
             self.assertIn('"' + tag + '"', page)
+        # The album action rows in the redesigned layout are LinearLayouts
+        # (icon + label + chevron); declaring them TextView in code throws a
+        # ClassCastException when an album is imported. The Show/Hide label is
+        # its own TextView (tvAlbumTracksLabel) inside the row.
+        self.assertIn('View tracks = card.findViewById(R.id.btnShowAlbumTracks)', page)
+        self.assertIn('TextView tracksLabel = card.findViewById(R.id.tvAlbumTracksLabel)', page)
+        self.assertIn('View songbook = card.findViewById(R.id.btnGenerateAlbumSongbook)', page)
+        self.assertIn('View remove = card.findViewById(R.id.btnRemoveAlbum)', page)
 
     def test_utility_features_moved_into_their_menus(self):
         activity = read('MainActivity.java')

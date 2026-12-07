@@ -52,6 +52,14 @@ constraint-based layout that keeps the existing runtime tags and
   `setTag("kanta.party-pad.trigger." + slot)`, scale-pulse + `session.triggerPad`),
   adds it over the tile, and tracks the Button in `partyPadTriggers` so
   `refreshPartyPadTrigger` can set its label/enabled state.
+- **Layout element types** — when wiring a redesigned layout, declare
+  `findViewById` results with the layout's actual element type: Party Pads
+  `btnAddPartyClip` is a LinearLayout (`View`), `btnAssignPad*` are
+  ImageButtons (`List<ImageButton> partyPadAssign`), and the Imports album
+  action rows (`btnShowAlbumTracks` / `btnGenerateAlbumSongbook` /
+  `btnRemoveAlbum`) are LinearLayouts (`View`); the Show/Hide tracks label
+  text is set on the row's inner `tvAlbumTracksLabel` TextView. Mismatched
+  declarations throw `ClassCastException` on first use.
 
 `androidx.constraintlayout:constraintlayout` is added with `appcompat` excluded
 (AppCompat on the classpath would activate AppCompat lint checks across the

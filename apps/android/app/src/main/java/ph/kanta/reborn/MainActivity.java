@@ -156,7 +156,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private View partyPadsPage;
   private SeekBar partyPadVolume;
   private final List<View> partyPadTriggers = new ArrayList<>();
-  private final List<Button> partyPadAssign = new ArrayList<>();
+  private final List<ImageButton> partyPadAssign = new ArrayList<>();
   private final List<View> partyPadReset = new ArrayList<>();
   private final List<TextView> partyPadSubs = new ArrayList<>();
   private Button stageCameraToggle;
@@ -2131,20 +2131,21 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       loaded.setEnabled(session.canRemoveLibraryContent());
       loaded.setTextColor(source.isActive ? CYAN : KantaTheme.TEXT_PRIMARY);
 
-      TextView tracks = card.findViewById(R.id.btnShowAlbumTracks);
+      View tracks = card.findViewById(R.id.btnShowAlbumTracks);
       tracks.setTag("kanta.imports.tracks." + source.id);
-      tracks.setText(expandedSources.contains(source.id) ? getString(R.string.imports_hide_tracks) : getString(R.string.imports_show_tracks));
+      TextView tracksLabel = card.findViewById(R.id.tvAlbumTracksLabel);
+      tracksLabel.setText(expandedSources.contains(source.id) ? getString(R.string.imports_hide_tracks) : getString(R.string.imports_show_tracks));
       tracks.setOnClickListener(v -> {
         if (!expandedSources.remove(source.id)) expandedSources.add(source.id);
         render();
       });
 
-      TextView songbook = card.findViewById(R.id.btnGenerateAlbumSongbook);
+      View songbook = card.findViewById(R.id.btnGenerateAlbumSongbook);
       songbook.setTag("kanta.imports.songbook." + source.id);
       songbook.setOnClickListener(v -> offerGenerateSongbook(source));
       songbook.setEnabled(session.ready && !source.tracks.isEmpty());
 
-      TextView remove = card.findViewById(R.id.btnRemoveAlbum);
+      View remove = card.findViewById(R.id.btnRemoveAlbum);
       remove.setTag("kanta.imports.remove." + source.id);
       remove.setOnClickListener(v -> {
         boolean isDefault = source.sourceType == MusicSource.SourceType.DEFAULT;
@@ -5689,7 +5690,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
     final Runnable stopAllPartyAudio = session::stopParty;
     layout.findViewById(R.id.btnStopAllPartyAudio).setOnClickListener(ignored -> stopAllPartyAudio.run());
-    Button importClip = layout.findViewById(R.id.btnAddPartyClip);
+    View importClip = layout.findViewById(R.id.btnAddPartyClip);
     importClip.setTag("kanta.party-pads.import");
     importClip.setOnClickListener(v -> chooseMusic(true));
     importClip.setEnabled(session.ready && session.canRemoveLibraryContent());
@@ -5730,7 +5731,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       ((android.view.ViewGroup) tile).addView(trigger, new ConstraintLayout.LayoutParams(
           ConstraintLayout.LayoutParams.MATCH_PARENT, ConstraintLayout.LayoutParams.MATCH_PARENT));
 
-      Button assign = layout.findViewById(assignIds[i]);
+      ImageButton assign = layout.findViewById(assignIds[i]);
       assign.setTag("kanta.party-pad.assign." + slot);
       String title = PartySounds.TITLES.get(slot);
       assign.setOnClickListener(v -> chooseAudio(title, song -> session.assignPad(slot, song)));

@@ -45,6 +45,15 @@ look up, and the redesigned Party Pads tiles (ConstraintLayouts) no longer met
 the pad-trigger-must-be-a-Button contract; the tags are set on the static slots
 again and each tile now hosts a transparent full-tile `Button` trigger.)
 
+(2026-12-07 device-check fix 3: several `findViewById` results in the ported
+code were declared with the view types of the old code-built screens
+(`Button importClip` for a LinearLayout card, `Button assign` for
+ImageButton chips, `TextView` for the Imports album action rows). The first
+of them crashed the process with a ClassCastException when the Party Pads
+page opened; the declarations now match the redesigned layout's element
+types, and the Show/Hide tracks label got its own id
+(`tvAlbumTracksLabel`) inside its row.)
+
 Three owner-supplied visual upgrades, ported as inflated layouts (previously these
 screens were built entirely in code):
 

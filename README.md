@@ -69,7 +69,8 @@ See the guide for setup.
 - **The redesigned menu screens are new.** The Party Pads, K-Book Songbooks,
   Interlude editor and Imports screens got a new card-based design in this preview;
   automated device checks caught and fixed a crash that occurred when opening one
-  of them, and a missing touch control on the Party Pads soundboard.
+  of them, a missing touch control on the Party Pads soundboard, and control
+  type mismatches in the redesigned menu screens.
 - **Remote control is experimental.** Compatibility and setup differ between
   platforms; use a trusted private network and share pairing codes only with people
   you trust. The legacy iOS Bonjour remote is unencrypted and is not the same path as

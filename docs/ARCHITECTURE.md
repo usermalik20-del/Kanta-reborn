@@ -51,6 +51,16 @@ now sets the four add/remove tags on the static slots, and `partyPadsPage()`
 mounts a transparent full-tile Button (tagged, trigger, refresh target) over each
 tile; the card keeps the visual design.)
 
+(2026-12-07 device-check fix 3: the ported code declared several
+`findViewById` results with the types of the old code-built views —
+`Button` for the redesigned Party Pads Add-clip card (a LinearLayout) and
+Assign chips (ImageButtons), and `TextView` for the Imports album action
+rows (LinearLayouts with an icon + label + chevron). The Add-clip lookup
+crashed the process with `ClassCastException: LinearLayout cannot be cast
+to Button` on opening Party Pads. The declarations now match the layout's
+element types (`View`/`ImageButton`), and the Show/Hide tracks label is
+addressed through its own `tvAlbumTracksLabel` TextView inside the row.)
+
 Three owner-supplied visual upgrades replace code-built menus with inflated
 layouts (constraint-based):
 

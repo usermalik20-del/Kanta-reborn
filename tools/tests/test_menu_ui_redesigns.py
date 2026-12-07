@@ -74,6 +74,12 @@ class TestPartyPadsRedesignTests:
         assert 'trigger.setTag("kanta.party-pad.trigger." + slot)' in pads
         assert ".addView(trigger, new ConstraintLayout.LayoutParams(" in pads
         assert "session.triggerPad(slot)" in pads
+        # The redesigned mixer controls are not Buttons: the Add-clip control is
+        # a LinearLayout card and the per-pad Assign chips are ImageButtons.
+        # Declaring them Button throws a ClassCastException when the page opens.
+        assert "View importClip = layout.findViewById(R.id.btnAddPartyClip);" in pads
+        assert "ImageButton assign = layout.findViewById(assignIds[i]);" in pads
+        assert "List<ImageButton> partyPadAssign" in activity
 
     def test_activity_wires_grid_and_preserves_tags(self):
         activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()
