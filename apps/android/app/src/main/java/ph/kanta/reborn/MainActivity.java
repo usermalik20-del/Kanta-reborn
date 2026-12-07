@@ -154,9 +154,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private TextView startupStatus;
   private View partyPadsPage;
   private SeekBar partyPadVolume;
-  private final List<Button> partyPadTriggers = new ArrayList<>();
+  private final List<View> partyPadTriggers = new ArrayList<>();
   private final List<Button> partyPadAssign = new ArrayList<>();
-  private final List<Button> partyPadReset = new ArrayList<>();
+  private final List<View> partyPadReset = new ArrayList<>();
+  private final List<TextView> partyPadSubs = new ArrayList<>();
   private Button stageCameraToggle;
   private int lastOrientation = -1;
   private ph.kanta.reborn.ui.KantaNowPlayingScreen nowPlayingScreen;
@@ -2486,6 +2487,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     body.addView(screen, new LinearLayout.LayoutParams(-1, -2));
   }
 
+  private InterludeEditorWorkspace interludeWorkspace;
+
   /** Fixed Interlude-first editor: one preview, compact rail, one visible panel. */
   private void interludeEditorWorkspace() {
     if (editorHost == null) return;
@@ -2499,6 +2502,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           @Override public void buildPanel(String panel, LinearLayout target) {
             if (InterludeEditorWorkspace.LYRICS.equals(panel)) addLyricsVisualControls(target);
             else if (InterludeEditorWorkspace.MUSIC.equals(panel)) addInterludeMusicControls(target);
+            else if (InterludeEditorWorkspace.MEDIA.equals(panel)) addInterludeMediaDetailControls(target);
             else {
               if (InterludeEditorWorkspace.TYPE.equals(panel)) addThemePresetBar(target);
               addInterludeVisualControls(target, panel);
@@ -2509,8 +2513,64 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             intermissionSelectedTab = KantaVisualsScreen.INTERLUDE;
             refreshVisualsPreview();
           }
+          @Override public void onMediaAction(int action) {
+            if (action == InterludeEditorWorkspace.ACTION_ADD_IMAGE) {
+              startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                  .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), INTERLUDE_IMAGE);
+            } else if (action == InterludeEditorWorkspace.ACTION_REMOVE_IMAGE) {
+              session.clearInterludeImage();
+              refreshInterludeWorkspaceMedia();
+            } else if (action == InterludeEditorWorkspace.ACTION_ADD_VIDEO) {
+              startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                  .addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), INTERLUDE_VIDEO);
+            } else if (action == InterludeEditorWorkspace.ACTION_REMOVE_VIDEO) {
+              session.setInterludeVideo(null);
+              refreshInterludeWorkspaceMedia();
+            }
+          }
         });
+    interludeWorkspace = screen;
     editorHost.addView(screen, new LinearLayout.LayoutParams(-1, -1));
+    refreshInterludeWorkspaceMedia();
+  }
+
+  /** Keeps the pinned media slots in step with the session after adds and removals. */
+  private void refreshInterludeWorkspaceMedia() {
+    if (interludeWorkspace == null) return;
+    interludeWorkspace.updateMediaSlots(
+        session.interludeImage() != null ? "Custom image" : null,
+        session.interludeVideoFile() != null ? "Custom video" : null);
+  }
+
+  /** The Media panel's fine-tuning: image scale and placement. Add/remove lives in
+   *  the workspace's pinned media slots. */
+  private void addInterludeMediaDetailControls(LinearLayout target) {
+    if (session.interludeImage() == null) {
+      target.addView(text(getString(R.string.interlude_image_summary), 14, KantaTheme.TEXT_SECONDARY));
+      return;
+    }
+    target.addView(text(getString(R.string.interlude_image_size), 15, KantaTheme.TEXT_PRIMARY));
+    SeekBar imageSize = new SeekBar(this);
+    imageSize.setTag("kanta.visuals.interlude.image.scale");
+    imageSize.setMax(100);
+    imageSize.setProgress(Math.max(0, Math.min(100,
+        Math.round((session.interludeImageScale() - 0.5f) * 100))));
+    imageSize.setOnSeekBarChangeListener(seekListener(value -> {
+      session.setInterludeImageScale(0.5f + value / 100f);
+      refreshVisualsPreview();
+    }));
+    target.addView(imageSize);
+    target.addView(text(getString(R.string.interlude_placement), 15, KantaTheme.TEXT_PRIMARY));
+    String placement = session.interludeImagePlacement();
+    target.addView(pillGroup("kanta.interlude.image.placement",
+        new String[] {getString(R.string.interlude_placement_above),
+            getString(R.string.interlude_placement_background),
+            getString(R.string.interlude_placement_side)},
+        "background".equals(placement) ? 1 : "side".equals(placement) ? 2 : 0, index -> {
+          session.setInterludeImagePlacement(
+              index == 1 ? "background" : index == 2 ? "side" : "above");
+          refreshVisualsPreview();
+        }));
   }
 
   /** Legacy combined editors remain available to source-compatible callers. */
@@ -5492,53 +5552,86 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout content = MenuSurface.section(body, getString(R.string.menu_sound_mix), R.drawable.kanta_submenu_volume);
     partyPadsPage = content;
     content.setTag("kanta.party-pads");
-    partyPadVolume = volumeControl(content, getString(R.string.intermission_pad_volume),
-        session.party.sfxVolume, value -> session.partyVolumes(value, session.party.loopVolume));
-    content.addView(menuAction(getString(R.string.intermission_stop_all),
-        R.drawable.kanta_submenu_stop, session::stopParty));
-    Button importClip = menuAction(getString(R.string.intermission_add_music),
-        R.drawable.kanta_submenu_add_list, () -> chooseMusic(true));
+
+    View layout = LayoutInflater.from(this).inflate(R.layout.view_party_pads_redesigned, content, false);
+    content.addView(layout);
+
+    partyPadVolume = layout.findViewById(R.id.seekPartyVolume);
+    partyPadVolume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+      public void onProgressChanged(SeekBar seek, int progress, boolean user) {
+        if (user) session.partyVolumes(progress / 100f, session.party.loopVolume);
+        TextView tv = layout.findViewById(R.id.tvPartyVolumePercent);
+        tv.setText(getString(R.string.party_volume_percent, progress));
+      }
+      public void onStartTrackingTouch(SeekBar seek) {}
+      public void onStopTrackingTouch(SeekBar seek) {}
+    });
+
+    final Runnable stopAllPartyAudio = session::stopParty;
+    layout.findViewById(R.id.btnStopAllPartyAudio).setOnClickListener(ignored -> stopAllPartyAudio.run());
+    Button importClip = layout.findViewById(R.id.btnAddPartyClip);
     importClip.setTag("kanta.party-pads.import");
+    importClip.setOnClickListener(v -> chooseMusic(true));
     importClip.setEnabled(session.ready && session.canRemoveLibraryContent());
-    content.addView(importClip);
-    LinearLayout clips = column();
-    content.addView(clips);
-    for (int i = 0; i < PartySounds.TITLES.size(); i++) {
+
+    partyPadTriggers.clear();
+    partyPadAssign.clear();
+    partyPadReset.clear();
+    partyPadSubs.clear();
+
+    int[] tileIds = {R.id.padTilePadApplause, R.id.padTilePadCheering, R.id.padTilePadDrumRoll, R.id.padTilePadAirHorn, 
+                    R.id.padTilePadLaughter, R.id.padTilePadTaDa, R.id.padTilePadDing, R.id.padTilePadSadTrombone};
+    int[] assignIds = {R.id.btnAssignPadApplause, R.id.btnAssignPadCheering, R.id.btnAssignPadDrumRoll, R.id.btnAssignPadAirHorn, 
+                      R.id.btnAssignPadLaughter, R.id.btnAssignPadTaDa, R.id.btnAssignPadDing, R.id.btnAssignPadSadTrombone};
+    int[] subIds = {R.id.tvSubPadApplause, R.id.tvSubPadCheering, R.id.tvSubPadDrumRoll, R.id.tvSubPadAirHorn, 
+                    R.id.tvSubPadLaughter, R.id.tvSubPadTaDa, R.id.tvSubPadDing, R.id.tvSubPadSadTrombone};
+    int[] resetIds = {R.id.btnResetPadApplause, R.id.btnResetPadCheering, R.id.btnResetPadDrumRoll, R.id.btnResetPadAirHorn, 
+                      R.id.btnResetPadLaughter, R.id.btnResetPadTaDa, R.id.btnResetPadDing, R.id.btnResetPadSadTrombone};
+
+    for (int i = 0; i < 8; i++) {
       final int slot = i;
-      String title = PartySounds.TITLES.get(slot);
-      LinearLayout actions = row();
-      Button trigger = partyPadTrigger(slot, "kanta.party-pad.trigger.");
-      actions.addView(trigger, new LinearLayout.LayoutParams(0, -2, 1));
-      Button assign = compactMediaButton(getString(R.string.intermission_assign_clip),
-          getString(R.string.intermission_assign_pad, title),
-          () -> chooseAudio(title, song -> session.assignPad(slot, song)));
+      View tile = layout.findViewById(tileIds[i]);
+      tile.setTag("kanta.party-pad.trigger." + slot);
+      tile.setOnClickListener(v -> {
+        v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(70).withEndAction(() -> 
+            v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(70).start()).start();
+        session.triggerPad(slot);
+      });
+
+      Button assign = layout.findViewById(assignIds[i]);
       assign.setTag("kanta.party-pad.assign." + slot);
-      actions.addView(assign);
-      Button reset = compactMediaButton(getString(R.string.intermission_reset_pad),
-          getString(R.string.intermission_reset_pad_named, title), () -> session.resetPad(slot), R.drawable.kanta_submenu_reset);
+      String title = PartySounds.TITLES.get(slot);
+      assign.setOnClickListener(v -> chooseAudio(title, song -> session.assignPad(slot, song)));
+
+      View reset = layout.findViewById(resetIds[i]);
       reset.setTag("kanta.party-pad.reset." + slot);
-      actions.addView(reset);
-      clips.addView(actions);
-      partyPadTriggers.add(trigger);
+      reset.setOnClickListener(v -> session.resetPad(slot));
+
+      partyPadTriggers.add(tile);
       partyPadAssign.add(assign);
       partyPadReset.add(reset);
+      partyPadSubs.add((TextView) layout.findViewById(subIds[i]));
     }
-    clips.addView(MenuSurface.detail(this, getString(R.string.intermission_pads_guide)));
     refreshPartyPadControls();
+    content.addView(MenuSurface.detail(this, getString(R.string.intermission_pads_guide)));
   }
 
+
+  /** One touchpad trigger: a tap plays the pad; refresh fills the label. */
   private Button partyPadTrigger(int slot, String tagPrefix) {
     Button trigger = menuButton(PartySounds.TITLES.get(slot), () -> session.triggerPad(slot));
     trigger.setTag(tagPrefix + slot);
     return trigger;
   }
 
-  private void refreshPartyPadTrigger(Button trigger, int slot, boolean showCustomLabel) {
+  private void refreshPartyPadTrigger(View trigger, int slot, boolean showCustomLabel) {
     String title = PartySounds.TITLES.get(slot);
     String label = session.customPads[slot].isEmpty() ? title
         : getString(R.string.intermission_pad_custom, title);
     if (!TextUtils.equals(label, trigger.getContentDescription())) trigger.setContentDescription(label);
-    if (showCustomLabel && !TextUtils.equals(label, trigger.getText())) trigger.setText(label);
+    if (trigger instanceof TextView && showCustomLabel && !TextUtils.equals(label, ((TextView) trigger).getText())) {
+      ((TextView) trigger).setText(label);
+    }
     trigger.setEnabled(session.party.ready(slot));
   }
 
@@ -5551,6 +5644,22 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       partyPadAssign.get(slot).setEnabled(!session.assigningPad);
       partyPadReset.get(slot).setVisibility(session.customPads[slot].isEmpty()
           ? View.GONE : View.VISIBLE);
+
+      TextView sub = partyPadSubs.get(slot);
+      if (session.customPads[slot].isEmpty()) {
+        sub.setText(R.string.intermission_pad_default);
+        sub.setTextColor(Color.parseColor("#94A3B8"));
+      } else {
+        String songTitle = "Custom Clip";
+        for (Song s : session.songs) {
+          if (s.id.equals(session.customPads[slot])) {
+            songTitle = s.title;
+            break;
+          }
+        }
+        sub.setText(songTitle);
+        sub.setTextColor(Color.parseColor("#38BDF8"));
+      }
     }
   }
 

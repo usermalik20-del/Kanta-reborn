@@ -1,4 +1,36 @@
+## 2026-12-07 — Owner menu UI redesigns (Party Pads, PDF Songbooks, Interlude editor)
+
+Three owner-supplied visual upgrades, ported as inflated layouts (previously these
+screens were built entirely in code):
+
+- **Party Pads → soundboard** — the vertical pad list is now a 2×4 color-coded
+  grid (`view_party_pads_redesigned.xml`): a mixer card with the volume slider and
+  side-by-side Stop-all / Add-clip actions, one tile per pad with icon, title,
+  subtitle (cyan song title for custom clips, muted default otherwise) and corner
+  Assign / Reset buttons, plus a tap scale-pulse. All runtime tags
+  (`kanta.party-pads`, `kanta.party-pad.trigger.<0-7>`, `.assign.<0-7>`,
+  `.reset.<0-7>`) and the `SessionController` bindings are preserved.
+- **PDF Songbooks → cards** — the library is a dashed import target, a count and a
+  RecyclerView of `item_pdf_songbook_card` rows (single-line middle-ellipsized
+  filename, size badge, labelled remove), and two export cards whose clicks invoke
+  the existing MainActivity export handlers; the reader and viewer are unchanged.
+- **Interlude editor → pinned workspace** — the redesigned workspace
+  (`view_interlude_editor_redesigned.xml`) keeps the preview pinned and adds
+  static media drop-zone slots (add/replace/clear image and video, wired through
+  `onMediaAction`) with the scale/placement fine-tuning in the panel below.
+
+The layouts use `androidx.constraintlayout:constraintlayout`, declared with its
+`appcompat` dependency excluded: AppCompat on the classpath activates AppCompat
+lint checks across the whole codebase, and the widget classes reference no
+AppCompat API. `tools/tests/test_menu_ui_redesigns.py` (new) pins the pads/interlude
+layouts, tag wiring and the no-AppCompat classpath rule;
+`tools/tests/test_pdf_songbooks_ui_upgrade.py` (new) pins the PDF card layout and
+flows; the updated `test_android_pdf_reader.py` and
+`test_android_interlude_pinned_workspace.py` pins carry the redesign through the
+old contracts.
+
 ## 2026-12-07 — Lyric readability, Up-next boundary, Hear screen visuals, default interlude
+
 
 Four owner-requested stage/UI fixes, all local:
 

@@ -1,9 +1,16 @@
 package ph.kanta.reborn.ui;
 
 import android.content.Context;
-import android.widget.Button;
+import android.graphics.Color;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.ImageButton;
+import androidx.core.widget.NestedScrollView;
+import ph.kanta.reborn.R;
 
 /**
  * Presentation-only shell for the Interlude editor. The preview and panel rail
@@ -17,6 +24,7 @@ public final class InterludeEditorWorkspace extends LinearLayout {
     void onPanelSelected(String panel);
     void buildPanel(String panel, LinearLayout target);
     void onPreviewReady(MiniStagePreview preview);
+    void onMediaAction(int action);
   }
 
   public static final String MESSAGE = "message";
@@ -28,6 +36,11 @@ public final class InterludeEditorWorkspace extends LinearLayout {
   public static final String LYRICS = "lyrics";
   public static final String MUSIC = "music";
 
+  public static final int ACTION_ADD_IMAGE = 0;
+  public static final int ACTION_REMOVE_IMAGE = 1;
+  public static final int ACTION_ADD_VIDEO = 2;
+  public static final int ACTION_REMOVE_VIDEO = 3;
+
   private static final String[][] PANELS = {
       {MESSAGE, "Message"}, {MEDIA, "Media"}, {TYPE, "Type"},
       {MOTION, "Motion"}, {OVERLAYS, "Overlays"}, {TIMER, "Timer"},
@@ -36,14 +49,24 @@ public final class InterludeEditorWorkspace extends LinearLayout {
 
   private final Context context;
   private final Listener listener;
-  private final float density;
   private final String selectedPanel;
+
+  private NestedScrollView scrollInterludeEditor;
+  private FrameLayout interludePreviewContainer;
+  private FrameLayout interludePanelContainer;
+  private LinearLayout panelSectionMedia;
+  
+  private TextView tvMediaImageTitle;
+  private TextView tvMediaVideoTitle;
+  private TextView btnActionMediaImage;
+  private TextView btnActionMediaVideo;
+  private View btnClearMediaImage;
+  private View btnClearMediaVideo;
 
   public InterludeEditorWorkspace(Context context, String selectedPanel, Listener listener) {
     super(context);
     this.context = context;
     this.listener = listener;
-    this.density = context.getResources().getDisplayMetrics().density;
     this.selectedPanel = normalize(selectedPanel);
     setOrientation(VERTICAL);
     setTag("kanta.screen.interlude-workspace");
@@ -51,63 +74,147 @@ public final class InterludeEditorWorkspace extends LinearLayout {
     build();
   }
 
-  private int dp(int value) { return Math.round(value * density); }
-
   private void build() {
     addView(MenuSurface.header(context, "Interlude editor",
-        context.getString(ph.kanta.reborn.R.string.menu_back),
+        context.getString(R.string.menu_back),
         "kanta.legacy.intermission.back", listener::onBack));
 
+    View root = LayoutInflater.from(context).inflate(R.layout.view_interlude_editor_redesigned, this, false);
+    addView(root, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
+
+    scrollInterludeEditor = root.findViewById(R.id.scrollInterludeEditor);
+    scrollInterludeEditor.setTag("kanta.interlude.panel.scroll");
+
+    interludePreviewContainer = root.findViewById(R.id.interludePreviewContainer);
     MiniStagePreview preview = new MiniStagePreview(context);
     preview.setTag("kanta.interlude.preview.pinned");
-    LayoutParams previewParams = new LayoutParams(LayoutParams.MATCH_PARENT, dp(160));
-    previewParams.setMargins(dp(16), dp(2), dp(16), dp(6));
-    addView(preview, previewParams);
+    interludePreviewContainer.addView(preview);
 
-    // Keep every Interlude editor panel reachable without a sideways swipe. Two equal
-    // rows also keep the Mini Stage preview and the selected panel visually connected.
-    LinearLayout rail = new LinearLayout(context);
-    rail.setTag("kanta.interlude.panel.rail");
-    rail.setOrientation(VERTICAL);
-    rail.setPadding(dp(12), 0, dp(12), dp(6));
-    for (int index = 0; index < PANELS.length; index += 4) {
-      LinearLayout line = new LinearLayout(context);
-      line.setOrientation(HORIZONTAL);
-      line.setWeightSum(4f);
-      for (int offset = 0; offset < 4 && index + offset < PANELS.length; offset++) {
-        String key = PANELS[index + offset][0];
-        String label = PANELS[index + offset][1];
-        Button button = KantaTheme.secondaryButton(context, label, view -> {
-          if (!key.equals(this.selectedPanel)) listener.onPanelSelected(key);
-        });
-        boolean selected = key.equals(selectedPanel);
-        button.setTag("kanta.interlude.panel." + key);
-        button.setSelected(selected);
-        button.setAllCaps(false);
-        button.setTextSize(12);
-        button.setMinHeight(dp(44));
-        button.setContentDescription(label + (selected ? ", selected" : ""));
-        if (selected) button.setTextColor(KantaTheme.PRIMARY_CYAN);
-        LayoutParams buttonParams = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-        buttonParams.setMargins(dp(3), dp(2), dp(3), dp(2));
-        line.addView(button, buttonParams);
-      }
-      rail.addView(line, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-    }
-    addView(rail, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    interludePanelContainer = root.findViewById(R.id.interludePanelContainer);
+    panelSectionMedia = root.findViewById(R.id.panelSectionMedia);
 
-    ScrollView panelScroll = new ScrollView(context);
-    panelScroll.setTag("kanta.interlude.panel.scroll");
-    panelScroll.setFillViewport(true);
-    LinearLayout panel = new LinearLayout(context);
-    panel.setOrientation(VERTICAL);
-    panel.setTag("kanta.interlude.panel.visible." + selectedPanel);
-    panel.setPadding(dp(16), dp(4), dp(16), dp(20));
-    listener.buildPanel(selectedPanel, panel);
-    panelScroll.addView(panel);
-    addView(panelScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
+    setupChips(root);
+    setupMediaSlotWiring(root);
+
+    // The selected panel's controls mount into a static host in the layout, so the
+    // panel container always has both its media section and its dynamic child.
+    LinearLayout dynamicPanelHost = root.findViewById(R.id.interludePanelDynamic);
+    dynamicPanelHost.setPadding(dp(16), dp(4), dp(16), dp(20));
+
+    updatePanelVisibility(selectedPanel, dynamicPanelHost);
+    listener.buildPanel(selectedPanel, dynamicPanelHost);
     listener.onPreviewReady(preview);
   }
+
+  private void setupChips(View root) {
+    int[] chipIds = {
+        R.id.tabInterludeMessage, R.id.tabInterludeMedia, R.id.tabInterludeType, R.id.tabInterludeMotion,
+        R.id.tabInterludeOverlays, R.id.tabInterludeTimer, R.id.tabInterludeLyrics, R.id.tabInterludeMusic
+    };
+    int[] iconIds = {
+        R.id.ivTabMessage, R.id.ivTabMedia, R.id.ivTabType, R.id.ivTabMotion,
+        R.id.ivTabOverlays, R.id.ivTabTimer, R.id.ivTabLyrics, R.id.ivTabMusic
+    };
+    int[] labelIds = {
+        R.id.tvTabMessage, R.id.tvTabMedia, R.id.tvTabType, R.id.tvTabMotion,
+        R.id.tvTabOverlays, R.id.tvTabTimer, R.id.tvTabLyrics, R.id.tvTabMusic
+    };
+
+    // Use a dummy view to mark the rail for tags
+    View railTag = new View(context);
+    railTag.setTag("kanta.interlude.panel.rail");
+    addView(railTag);
+
+    for (int i = 0; i < PANELS.length; i++) {
+      String key = PANELS[i][0];
+      View chip = root.findViewById(chipIds[i]);
+      ImageView icon = root.findViewById(iconIds[i]);
+      TextView label = root.findViewById(labelIds[i]);
+
+      chip.setTag("kanta.interlude.panel." + key);
+      chip.setOnClickListener(v -> {
+        if (!key.equals(this.selectedPanel)) {
+          listener.onPanelSelected(key);
+          updateChipStyles(key);
+        }
+      });
+    }
+    updateChipStyles(selectedPanel);
+  }
+
+  private void updateChipStyles(String selectedKey) {
+    int[] chipIds = {
+        R.id.tabInterludeMessage, R.id.tabInterludeMedia, R.id.tabInterludeType, R.id.tabInterludeMotion,
+        R.id.tabInterludeOverlays, R.id.tabInterludeTimer, R.id.tabInterludeLyrics, R.id.tabInterludeMusic
+    };
+    int[] iconIds = {
+        R.id.ivTabMessage, R.id.ivTabMedia, R.id.ivTabType, R.id.ivTabMotion,
+        R.id.ivTabOverlays, R.id.ivTabTimer, R.id.ivTabLyrics, R.id.ivTabMusic
+    };
+    int[] labelIds = {
+        R.id.tvTabMessage, R.id.tvTabMedia, R.id.tvTabType, R.id.tvTabMotion,
+        R.id.tvTabOverlays, R.id.tvTabTimer, R.id.tvTabLyrics, R.id.tvTabMusic
+    };
+
+    for (int i = 0; i < PANELS.length; i++) {
+      String key = PANELS[i][0];
+      View chip = findViewById(chipIds[i]);
+      ImageView icon = findViewById(iconIds[i]);
+      TextView label = findViewById(labelIds[i]);
+      if (chip == null) continue;
+
+      boolean isSelected = key.equals(selectedKey);
+      chip.setBackgroundResource(isSelected ? R.drawable.bg_tool_chip_selected : R.drawable.bg_tool_chip_unselected);
+      icon.setColorFilter(isSelected ? Color.parseColor("#38BDF8") : Color.parseColor("#94A3B8"));
+      label.setTextColor(isSelected ? Color.parseColor("#38BDF8") : Color.parseColor("#CBD5E1"));
+      chip.setSelected(isSelected);
+    }
+  }
+
+  private void setupMediaSlotWiring(View root) {
+    tvMediaImageTitle = root.findViewById(R.id.tvMediaImageTitle);
+    tvMediaVideoTitle = root.findViewById(R.id.tvMediaVideoTitle);
+    btnActionMediaImage = root.findViewById(R.id.btnActionMediaImage);
+    btnActionMediaVideo = root.findViewById(R.id.btnActionMediaVideo);
+    btnClearMediaImage = root.findViewById(R.id.btnClearMediaImage);
+    btnClearMediaVideo = root.findViewById(R.id.btnClearMediaVideo);
+
+    btnActionMediaImage.setOnClickListener(v -> listener.onMediaAction(ACTION_ADD_IMAGE));
+    btnClearMediaImage.setOnClickListener(v -> listener.onMediaAction(ACTION_REMOVE_IMAGE));
+    btnActionMediaVideo.setOnClickListener(v -> listener.onMediaAction(ACTION_ADD_VIDEO));
+    btnClearMediaVideo.setOnClickListener(v -> listener.onMediaAction(ACTION_REMOVE_VIDEO));
+  }
+
+  public void updateMediaSlots(String imageFile, String videoFile) {
+    if (tvMediaImageTitle == null) return;
+
+    if (imageFile != null) {
+      tvMediaImageTitle.setText(imageFile);
+      btnActionMediaImage.setText(R.string.interlude_action_replace);
+      btnClearMediaImage.setVisibility(View.VISIBLE);
+    } else {
+      tvMediaImageTitle.setText(R.string.interlude_media_image_title);
+      btnActionMediaImage.setText(R.string.interlude_message_add);
+      btnClearMediaImage.setVisibility(View.GONE);
+    }
+
+    if (videoFile != null) {
+      tvMediaVideoTitle.setText(videoFile);
+      btnActionMediaVideo.setText(R.string.interlude_action_replace);
+      btnClearMediaVideo.setVisibility(View.VISIBLE);
+    } else {
+      tvMediaVideoTitle.setText(R.string.interlude_media_video_title);
+      btnActionMediaVideo.setText(R.string.interlude_message_add);
+      btnClearMediaVideo.setVisibility(View.GONE);
+    }
+  }
+
+  private void updatePanelVisibility(String panel, LinearLayout dynamicPanelHost) {
+    panelSectionMedia.setVisibility(MEDIA.equals(panel) ? View.VISIBLE : View.GONE);
+    dynamicPanelHost.setTag("kanta.interlude.panel.visible." + panel);
+  }
+
+  private int dp(int value) { return Math.round(value * context.getResources().getDisplayMetrics().density); }
 
   private static String normalize(String panel) {
     if (panel != null) {

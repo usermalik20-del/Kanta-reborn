@@ -8,11 +8,15 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
@@ -228,17 +232,21 @@ public final class PdfSongbooks {
   }
 
   private void showLibrary() {
-    LinearLayout library = MenuSurface.section(content, activity.getString(R.string.pdf_songbooks_title),
-        R.drawable.kanta_menu_books);
-    note(library, R.string.pdf_songbooks_intro);
-    Button add = button(R.string.pdf_songbooks_add, this::pick);
-    MenuSurface.setLeadingIcon(add, R.drawable.kanta_submenu_file_plus);
-    MenuSurface.actionStyle(add, true);
-    library.addView(add);
-    if (importMessage != 0) note(library, importMessage);
-    LinearLayout list = column();
-    library.addView(list, new LinearLayout.LayoutParams(-1, -2));
-    note(list, R.string.pdf_songbooks_loading);
+    View library = activity.getLayoutInflater().inflate(R.layout.view_pdf_songbooks_redesigned, content, false);
+    content.addView(library, new LinearLayout.LayoutParams(-1, 0, 1));
+
+    View btnAdd = library.findViewById(R.id.btnAddPdfSongbook);
+    btnAdd.setOnClickListener(v -> pick());
+
+    RecyclerView rv = library.findViewById(R.id.rvSavedPdfSongbooks);
+    rv.setLayoutManager(new LinearLayoutManager(activity));
+
+    TextView countTv = library.findViewById(R.id.tvSavedSongbookCount);
+    LinearLayout emptyLayout = library.findViewById(R.id.layoutEmptySongbooks);
+    LinearLayout statusLayout = library.findViewById(R.id.layoutPdfSongbookStatus);
+
+    wireExports(library);
+
     int generation = readGeneration;
     readTask = worker.submit(() -> {
       File[] books;
@@ -250,36 +258,80 @@ public final class PdfSongbooks {
       File[] result = books;
       main.post(() -> {
         if (generation != readGeneration) return;
-        list.removeAllViews();
+        statusLayout.removeAllViews();
         if (result == null) {
-          note(list, R.string.pdf_songbooks_list_failed);
-          list.addView(button(R.string.pdf_songbooks_retry, this::refresh));
-        } else if (result.length == 0) {
-          note(list, R.string.pdf_songbooks_empty);
+          note(statusLayout, R.string.pdf_songbooks_list_failed);
+          statusLayout.addView(button(R.string.pdf_songbooks_retry, this::refresh));
+          countTv.setVisibility(View.INVISIBLE);
+          rv.setVisibility(View.GONE);
+          emptyLayout.setVisibility(View.GONE);
         } else {
-          for (File book : result) {
-            Button open = KantaTheme.secondaryButton(activity, book.getName(), v -> {
+          countTv.setText(activity.getResources().getQuantityString(R.plurals.pdf_songbooks_file_count, result.length, result.length));
+          countTv.setVisibility(View.VISIBLE);
+          emptyLayout.setVisibility(result.length == 0 ? View.VISIBLE : View.GONE);
+          rv.setVisibility(result.length == 0 ? View.GONE : View.VISIBLE);
+          if (result.length > 0) {
+            rv.setAdapter(new SongbookAdapter(result, book -> {
               selectBook(book);
               refresh();
-            });
-            open.setAllCaps(false);
-            MenuSurface.setLeadingIcon(open, R.drawable.kanta_submenu_document);
-            MenuSurface.actionStyle(open, false);
-            open.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            LinearLayout row = new LinearLayout(activity);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.addView(open, new LinearLayout.LayoutParams(0, -2, 1));
-            Button remove = button(R.string.label_remove, () -> confirmRemoval(book));
-            MenuSurface.setLeadingIcon(remove, R.drawable.kanta_submenu_remove);
-            remove.setContentDescription(activity.getString(R.string.pdf_songbooks_remove_name,
-                book.getName()));
-            row.addView(remove, new LinearLayout.LayoutParams(-2, -2));
-            list.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            }, this::confirmRemoval));
           }
         }
       });
     });
   }
+
+  private void wireExports(View library) {
+    LinearLayout exportActions = column();
+    exportSection.accept(exportActions);
+    if (exportActions.getChildCount() == 0) return;
+    ViewGroup section = (ViewGroup) exportActions.getChildAt(0);
+    if (section == null) return;
+    bindExport(library, R.id.btnExportPrivateSongbook, section, 0);
+    bindExport(library, R.id.btnExportSongListCsv, section, 1);
+  }
+
+  private void bindExport(View library, int cardId, ViewGroup section, int index) {
+    View card = library.findViewById(cardId);
+    if (index >= section.getChildCount()) return;
+    View legacy = section.getChildAt(index);
+    card.setOnClickListener(v -> legacy.performClick());
+  }
+
+  private final class SongbookAdapter extends RecyclerView.Adapter<SongbookAdapter.Holder> {
+    private final File[] books;
+    private final java.util.function.Consumer<File> onOpen;
+    private final java.util.function.Consumer<File> onRemove;
+    SongbookAdapter(File[] books, java.util.function.Consumer<File> onOpen, java.util.function.Consumer<File> onRemove) {
+      this.books = books;
+      this.onOpen = onOpen;
+      this.onRemove = onRemove;
+    }
+    @Override public int getItemCount() { return books.length; }
+    @Override public Holder onCreateViewHolder(ViewGroup parent, int viewType) {
+      View v = activity.getLayoutInflater().inflate(R.layout.item_pdf_songbook_card, parent, false);
+      return new Holder(v);
+    }
+    @Override public void onBindViewHolder(Holder h, int position) {
+      File book = books[position];
+      h.name.setText(book.getName());
+      h.meta.setText(activity.getString(R.string.pdf_songbooks_file_meta, book.length() / (1024f * 1024f)));
+      h.itemView.setOnClickListener(v -> onOpen.accept(book));
+      h.remove.setOnClickListener(v -> onRemove.accept(book));
+      h.remove.setContentDescription(activity.getString(R.string.pdf_songbooks_remove_name, book.getName()));
+    }
+    private final class Holder extends RecyclerView.ViewHolder {
+      final TextView name, meta;
+      final ImageButton remove;
+      Holder(View v) {
+        super(v);
+        name = v.findViewById(R.id.tvPdfSongbookName);
+        meta = v.findViewById(R.id.tvPdfSongbookMeta);
+        remove = v.findViewById(R.id.btnRemovePdfSongbook);
+      }
+    }
+  }
+
 
   private boolean removing;
 

@@ -11,11 +11,11 @@ class InterludePinnedWorkspaceTests(unittest.TestCase):
         source = (JAVA / 'ui/InterludeEditorWorkspace.java').read_text()
         self.assertIn('kanta.interlude.preview.pinned', source)
         self.assertIn('kanta.interlude.panel.rail', source)
-        self.assertIn('for (int index = 0; index < PANELS.length; index += 4)', source)
-        self.assertIn('line.setWeightSum(4f)', source)
         self.assertNotIn('HorizontalScrollView', source)
         self.assertIn('kanta.interlude.panel.scroll', source)
-        self.assertIn('listener.buildPanel(selectedPanel, panel)', source)
+        self.assertIn('listener.buildPanel(selectedPanel,', source)
+        self.assertIn('listener.onPreviewReady(preview)', source)
+        self.assertIn('chip.setTag("kanta.interlude.panel." + key)', source)
         self.assertEqual(source.count('new MiniStagePreview(context)'), 1)
 
     def test_intermission_uses_sibling_host_not_global_page_scroll(self):

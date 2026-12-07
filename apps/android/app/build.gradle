@@ -152,6 +152,14 @@ dependencies {
     // Offline QR decoding for the explicitly opened Browser Remote scanner.
     implementation 'com.google.zxing:core:3.5.4'
     implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    // ConstraintLayout is needed by the owner-provided menu redesign layouts. Its
+    // appcompat dependency is excluded: it drags AppCompat into the classpath, which
+    // activates AppCompat lint checks across the whole codebase (the ConstraintLayout
+    // widget classes reference no AppCompat API).
+    implementation('androidx.constraintlayout:constraintlayout:2.1.4') {
+        exclude group: 'androidx.appcompat'
+    }
+    implementation 'androidx.cardview:cardview:1.0.0'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     // CameraX exposes ListenableFuture in its public API; Gecko's dependency graph
     // makes the previously-empty compile stub visible, so provide the real API.

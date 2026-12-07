@@ -17,8 +17,16 @@ class PdfReaderTest(unittest.TestCase):
         viewport = (PDF / 'PdfPageView.java').read_text()
         store = (PDF / 'PdfSongbookStore.java').read_text()
         labels = ElementTree.parse(MAIN / 'res/values/pdf_songbook_strings.xml')
-        self.assertEqual(set(re.findall(r'R.string.(pdf_songbooks_\w+)', reader)),
-                         {node.attrib['name'] for node in labels.getroot()})
+        # The redesigned screens moved most copy from Java into their layouts, so the
+        # usage scan covers the reader and both ported layouts; the set match still
+        # catches dangling or unused string resources.
+        layouts = (MAIN / 'res/layout/view_pdf_songbooks_redesigned.xml').read_text()
+        item = (MAIN / 'res/layout/item_pdf_songbook_card.xml').read_text()
+        used = set(re.findall(r'R.string.(pdf_songbooks_\w+)', reader))
+        used |= set(re.findall(r'R.plurals.(pdf_songbooks_\w+)', reader))
+        used |= set(re.findall(r'@string/(pdf_songbooks_\w+)', layouts + item))
+        used |= set(re.findall(r'@plurals/(pdf_songbooks_\w+)', layouts + item))
+        self.assertEqual(used, {node.attrib['name'] for node in labels.getroot()})
         self.assertIn('page.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1))', reader)
         self.assertIn('worker.submit', reader)
         self.assertIn('rendered.image.recycle()', reader)

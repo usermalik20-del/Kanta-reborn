@@ -1,3 +1,20 @@
+## Owner menu UI redesigns (2026-12-07)
+
+`tools/tests/test_menu_ui_redesigns.py` (new) pins the Party Pads and Interlude
+redesigns: the layouts exist, the Party Pads grid has the 8
+`kanta.party-pad.trigger.<slot>` buttons (with matching assign/reset and the
+`kanta.party-stop-all`/`kanta.intermission.audio` actions), the interlude layout
+exposes the media slots and the `interludePanelDynamic` host, the
+`InterludeEditorWorkspace` keeps the pinned-preview `kanta.interlude.*` tags and
+mounts panels into the static host, and the ConstraintLayout dependency keeps its
+`appcompat` exclusion (no AppCompat on the classpath).
+`tools/tests/test_pdf_songbooks_ui_upgrade.py` (new) pins the PDF Songbooks card
+layout and the import/view/export flows. The updated
+`test_android_pdf_reader.py` and `test_android_interlude_pinned_workspace.py`
+contract tests carry the redesigned layouts through the older pins. Host suite:
+510+ passed.
+
+
 ## Lyric presets, readability, boundary and default interlude (2026-12-07)
 
 `tools/tests/test_lyric_reading_and_boundary.py` pins the screen-relative

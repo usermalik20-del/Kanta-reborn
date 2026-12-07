@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cardPdfSongbookItem"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/bg_songbook_card"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:padding="12dp">
+
+    <!-- Amber/Coral Document Badge -->
+    <FrameLayout
+        android:id="@+id/iconBoxPdfItem"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/bg_badge_amber"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_pdf_book"
+            app:tint="#FBBF24" />
+    </FrameLayout>
+
+    <!-- Single-line Middle-Ellipsized Filename (Prevents ugly mid-word wrap) -->
+    <TextView
+        android:id="@+id/tvPdfSongbookName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="10dp"
+        android:ellipsize="middle"
+        android:singleLine="true"
+        tools:text="KANTA-Songbook-Original-Codes.pdf"
+        android:textColor="#FFFFFF"
+        android:textSize="14.5sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toStartOf="@id/btnRemovePdfSongbook"
+        app:layout_constraintStart_toEndOf="@id/iconBoxPdfItem"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Metadata Subtitle (File size / Page count / Reference tag) -->
+    <TextView
+        android:id="@+id/tvPdfSongbookMeta"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        tools:text="PDF Document  •  Saved on device"
+        android:textColor="#94A3B8"
+        android:textSize="12sp"
+        app:layout_constraintEnd_toEndOf="@id/tvPdfSongbookName"
+        app:layout_constraintStart_toStartOf="@id/tvPdfSongbookName"
+        app:layout_constraintTop_toBottomOf="@id/tvPdfSongbookName" />
+
+    <!-- Subtle Crimson Trash Icon Button -->
+    <ImageButton
+        android:id="@+id/btnRemovePdfSongbook"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/bg_remove_icon_btn"
+        android:contentDescription="@string/pdf_songbooks_remove"
+        android:padding="8dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_delete_outline"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:tint="#F87171" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,3 +1,25 @@
+## Owner menu UI redesigns (2026-12-07)
+
+Three owner-supplied menu visual upgrades, each ported to an inflated
+constraint-based layout that keeps the existing runtime tags and
+`SessionController` bindings:
+- **Party Pads** (`view_party_pads_redesigned.xml`): 2×4 color-coded grid; mixer
+  card groups volume + Stop-all + Add-clip; per-pad Assign/Reset; scale-pulse on
+  tap; dynamic cyan/slate subtitle for custom vs default clips.
+- **PDF Songbooks** (`view_pdf_songbooks_redesigned.xml` + `item_pdf_songbook_card.xml`):
+  dashed import target, RecyclerView of filename/size/remove cards, two export
+  cards reusing the existing export handlers.
+- **Interlude editor** (`view_interlude_editor_redesigned.xml`): pinned preview +
+  static media drop-zone slots (add/replace/clear image and video via
+  `onMediaAction`) with the scale/placement fine-tuning in the panel host.
+
+`androidx.constraintlayout:constraintlayout` is added with `appcompat` excluded
+(AppCompat on the classpath would activate AppCompat lint checks across the
+codebase; the constraintlayout widgets use no AppCompat API). Host contract tests
+`tools/tests/test_menu_ui_redesigns.py` and `tools/tests/test_pdf_songbooks_ui_upgrade.py`
+pin the layouts, tag wiring and the no-AppCompat classpath rule.
+
+
 ## Score reveal videos (2026-12-07)
 
 Bundled `party/score-{50,65,80,90,100}.mp4` (owner-supplied celebration renders,

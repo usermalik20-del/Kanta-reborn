@@ -27,4 +27,19 @@
     <string name="interlude_remove_video">Remove looping video</string>
     <string name="interlude_video_added">Video added to the interlude</string>
     <string name="interlude_video_failed">That video could not be used. Use an MP4 or WebM up to 64 MB.</string>
+    <string name="interlude_preview_live">LIVE PREVIEW</string>
+    <string name="interlude_preview_stage">16:9 STAGE</string>
+    <string name="interlude_tab_media">Media</string>
+    <string name="interlude_tab_type">Type</string>
+    <string name="interlude_tab_motion">Motion</string>
+    <string name="interlude_tab_overlays">Overlays</string>
+    <string name="interlude_tab_timer">Timer</string>
+    <string name="interlude_tab_lyrics">Lyrics</string>
+    <string name="interlude_tab_music">Music</string>
+    <string name="interlude_media_heading">IMAGE &amp; VIDEO</string>
+    <string name="interlude_media_image_title">Overlay Image (PNG / GIF)</string>
+    <string name="interlude_media_image_sub">Shown on Stage • Placement set below</string>
+    <string name="interlude_media_video_title">Looping Video (MP4 / WebM)</string>
+    <string name="interlude_media_video_sub">Plays muted behind message on Stage</string>
+    <string name="interlude_action_replace">Replace</string>
 </resources>

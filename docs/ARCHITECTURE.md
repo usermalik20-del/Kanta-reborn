@@ -1,3 +1,40 @@
+## Owner menu UI redesigns (2026-12-07)
+
+Three owner-supplied visual upgrades replace code-built menus with inflated
+layouts (constraint-based):
+
+- **Party Pads** (`view_party_pads_redesigned.xml`): `MainActivity.partyPadsPage()`
+  now inflates a 2×4 color-coded pad grid. Each tile is a `partyPadTrigger()`
+  button (tag `kanta.party-pad.trigger.<slot>`) with icon, title and a cyan/muted
+  subtitle for custom vs default clips, plus per-tile Assign
+  (`kanta.party-pad.assign.<slot>`) and Reset (`kanta.party-pad.reset.<slot>`,
+  wired to `session.resetPad(slot)`) buttons. The mixer card holds the party
+  volume slider (`party_volume_percent` readout), Stop-all
+  (`kanta.party-stop-all`, wired to `session.stopParty()`) and the existing Add
+  MP3/WAV flow (`kanta.intermission.audio`). Tap performs a scale-pulse.
+  `refreshPartyPadControls()` updates the readouts; state stays in
+  `SessionController`.
+- **PDF Songbooks** (`view_pdf_songbooks_redesigned.xml` +
+  `item_pdf_songbook_card.xml`): the library is a dashed import target, a songbook
+  count and a RecyclerView of filename/size/remove cards (single-line middle
+  ellipsis); export is two cards invoking the existing MainActivity export
+  handlers. The reader, viewer and import/remove lifecycle are unchanged.
+- **Interlude editor** (`view_interlude_editor_redesigned.xml`): the pinned
+  workspace gains static media drop-zone slots (add/replace/clear image and
+  video, dispatched through `onMediaAction`) plus the existing scale/placement
+  fine-tuning in the selected panel's static host
+  (`interludePanelDynamic`, which also keeps the container from hosting a single
+  child).
+
+`androidx.constraintlayout:constraintlayout` is the only new dependency and its
+`appcompat` is excluded: AppCompat on the classpath activates AppCompat lint
+checks across the whole codebase (29 pre-existing warnings appeared when it was
+first included), and the constraintlayout widget classes reference no AppCompat
+API. Lint notes on the owner-supplied layouts (hardcoded 65% volume, baseline
+alignment, compound drawables, a single-child container) were resolved in the
+layouts, not suppressed.
+
+
 ## Lyric readability, stage boundary and Hear-screen visuals (2026-12-07)
 
 `StageLyricLayout.preferredSize` converts its screen-proportional size with

@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pdf_songbooks_title">PDF Songbooks</string>
-    <string name="pdf_songbooks_add">Add a PDF</string>
-    <string name="pdf_songbooks_intro">Keep PDF songbooks on this device for reference, or generate one from any album in the Imports tab. They won’t add playable songs to your library.</string>
     <string name="pdf_songbooks_empty">No PDF songbooks yet.</string>
     <string name="pdf_songbooks_added">Added to the KANTA Songbook. Open Menu → KANTA Songbook to read it.</string>
-    <string name="pdf_songbooks_loading">Loading saved PDFs…</string>
     <string name="pdf_songbooks_importing">Saving a copy…</string>
     <string name="pdf_songbooks_opening">Opening page…</string>
     <string name="pdf_songbooks_picker_unavailable">The file picker couldn’t open on this device.</string>
@@ -32,4 +29,22 @@
     <string name="pdf_songbooks_removing">Removing saved copy…</string>
     <string name="pdf_songbooks_removed">PDF removed from KANTA.</string>
     <string name="pdf_songbooks_remove_failed">Couldn’t remove this PDF. Try again.</string>
+    <string name="pdf_songbooks_add_card">Add a PDF Songbook</string>
+    <string name="pdf_songbooks_add_summary">Import reference PDFs • Won’t affect playable library</string>
+    <string name="pdf_songbooks_saved_heading">SAVED SONGBOOKS</string>
+    <string name="pdf_songbooks_empty_detail">Tap Add a PDF Songbook above or generate one from any album in Imports.</string>
+    <string name="pdf_songbooks_export_heading">EXPORT SONG LIST</string>
+    <string name="pdf_songbooks_export_private">Export private Songbook</string>
+    <string name="pdf_songbooks_export_private_summary">Printable catalog with song codes</string>
+    <string name="pdf_songbooks_export_pdf_badge" translatable="false">PDF</string>
+    <string name="pdf_songbooks_export_csv">Export song list (CSV)</string>
+    <string name="pdf_songbooks_export_csv_summary">Spreadsheet table for Excel or Sheets</string>
+    <string name="pdf_songbooks_export_csv_badge" translatable="false">CSV</string>
+    <string name="pdf_songbooks_reference_footer">Reference songbooks stay on this device and can also be generated from any album in Imports.</string>
+    <string name="pdf_songbooks_remove">Remove PDF songbook</string>
+    <string name="pdf_songbooks_file_meta">%1$.1f MB • PDF Reference</string>
+    <plurals name="pdf_songbooks_file_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
 </resources>

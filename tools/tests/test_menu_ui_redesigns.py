@@ -1,0 +1,140 @@
+"""Party Pads and Interlude editor use the owner-supplied redesigned layouts.
+
+The PDF Songbooks redesign is pinned by test_pdf_songbooks_ui_upgrade.py; this file
+covers the other two screens that were ported in the same change, plus the shared
+wiring facts both depend on (ConstraintLayout available, no AppCompat on the classpath).
+"""
+from pathlib import Path
+from xml.etree import ElementTree
+import re
+
+ROOT = Path(__file__).resolve().parents[2]
+MAIN = ROOT / "apps/android/app/src/main"
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+
+
+def parse(path):
+    return ElementTree.parse(MAIN / path).getroot()
+
+
+def ids(root):
+    out = set()
+    for node in root.iter():
+        raw = node.attrib.get(ANDROID + "id", "")
+        for prefix in ("@+id/", "@id/", "?id/"):
+            if raw.startswith(prefix):
+                raw = raw[len(prefix):]
+        if raw:
+            out.add(raw)
+    return out
+
+
+class TestPartyPadsRedesignTests:
+    def test_grid_layout_and_drawables_installed(self):
+        layout = MAIN / "res/layout/view_party_pads_redesigned.xml"
+        assert layout.is_file()
+        root = parse("res/layout/view_party_pads_redesigned.xml")
+        found = ids(root)
+        for token in (
+            "seekPartyVolume", "tvPartyVolumePercent", "btnStopAllPartyAudio",
+            "btnAddPartyClip", "padTilePadApplause", "btnAssignPadApplause",
+            "tvSubPadApplause", "btnResetPadApplause", "padTilePadSadTrombone",
+            "btnResetPadSadTrombone",
+        ):
+            assert any(token in i for i in found), token
+        for name in (
+            "bg_mixer_card", "bg_pad_tile_cyan", "bg_pad_tile_slate",
+            "bg_stop_all_button", "bg_add_clip_button", "bg_pad_corner_chip",
+            "ic_pad_applause", "ic_pad_trombone",
+            "ic_tune_assign", "ic_stop_square", "ic_playlist_add", "ic_info_outline",
+        ):
+            assert (MAIN / f"res/drawable/{name}.xml").is_file(), name
+
+    def test_all_pad_tiles_have_trigger_assign_reset(self):
+        root = parse("res/layout/view_party_pads_redesigned.xml")
+        found = {i for i in ids(root) if i}
+        for suffix in ("Applause", "Cheering", "DrumRoll", "AirHorn",
+                       "Laughter", "TaDa", "Ding", "SadTrombone"):
+            assert f"padTilePad{suffix}" in found, suffix
+            assert f"btnAssignPad{suffix}" in found, suffix
+            assert f"btnResetPad{suffix}" in found, suffix
+            assert f"tvSubPad{suffix}" in found, suffix
+
+    def test_activity_wires_grid_and_preserves_tags(self):
+        activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()
+        pads = activity.split("private void partyPadsPage()", 1)[1].split(
+            "private Button partyPadTrigger", 1)[0]
+        assert "R.layout.view_party_pads_redesigned" in pads
+        for call in ("session.triggerPad(slot)", "session.assignPad(slot, song)",
+                     "session.resetPad(slot)", "session.partyVolumes("):
+            assert call in pads, call
+        for tag in ('setTag("kanta.party-pads")', '"kanta.party-pad.trigger."',
+                    '"kanta.party-pad.assign."', '"kanta.party-pad.reset."'):
+            assert tag in pads, tag
+
+
+class TestInterludeEditorRedesignTests:
+    def test_redesigned_layout_and_media_slots(self):
+        layout = MAIN / "res/layout/view_interlude_editor_redesigned.xml"
+        assert layout.is_file()
+        root = parse("res/layout/view_interlude_editor_redesigned.xml")
+        found = {i for i in ids(root) if i}
+        for token in (
+            "interludePreviewContainer", "interludePanelContainer",
+            "panelSectionMedia", "interludePanelDynamic",
+            "tvMediaImageTitle", "btnActionMediaImage", "btnClearMediaImage",
+            "tvMediaVideoTitle", "btnActionMediaVideo", "btnClearMediaVideo",
+        ):
+            assert any(token in i for i in found), token
+        # Every rail tab has an icon and a label.
+        for tab in ("Message", "Media", "Type", "Motion", "Overlays", "Timer", "Lyrics", "Music"):
+            assert f"tabInterlude{tab}" in found, tab
+
+    def test_workspace_mounts_preview_and_static_dynamic_host(self):
+        source = (MAIN / "java/ph/kanta/reborn/ui/InterludeEditorWorkspace.java").read_text()
+        assert 'setTag("kanta.screen.interlude-workspace")' in source
+        assert 'setTag("kanta.interlude.preview.pinned")' in source
+        assert 'setTag("kanta.interlude.panel.rail")' in source
+        assert 'setTag("kanta.interlude.panel.scroll")' in source
+        assert "R.layout.view_interlude_editor_redesigned" in source
+        assert "R.id.interludePanelDynamic" in source
+        assert "listener.onMediaAction(" in source
+        for action in ("ACTION_ADD_IMAGE", "ACTION_REMOVE_IMAGE",
+                       "ACTION_ADD_VIDEO", "ACTION_REMOVE_VIDEO"):
+            assert action in source, action
+
+    def test_activity_handles_media_actions_and_detail_controls(self):
+        activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()
+        workspace = activity.split("private void interludeEditorWorkspace()", 1)[1].split(
+            "private void intermissionEditors()", 1)[0]
+        assert "onMediaAction" in workspace
+        assert "InterludeEditorWorkspace.MEDIA.equals(panel)) addInterludeMediaDetailControls" in workspace
+        assert "INTERLUDE_IMAGE" in workspace and "INTERLUDE_VIDEO" in workspace
+        assert "refreshInterludeWorkspaceMedia" in activity
+
+
+class TestClasspathContract:
+    def test_constraintlayout_present_without_appcompat(self):
+        gradle = (ROOT / "apps/android/app/build.gradle").read_text()
+        assert "androidx.constraintlayout:constraintlayout" in gradle
+        block = gradle.split("androidx.constraintlayout:constraintlayout", 1)[1].split("}", 1)[0]
+        assert "exclude group: 'androidx.appcompat'" in block, (
+            "AppCompat on the classpath activates AppCompat lint checks across the "
+            "codebase; the redesign layouts must not reintroduce it")
+
+    def test_no_appcompat_references(self):
+        java = MAIN / "java"
+        for path in java.rglob("*.java"):
+            text = path.read_text()
+            assert "androidx.appcompat" not in text, path.name
+        styles = (MAIN / "res/values/styles.xml").read_text()
+        assert "Theme.AppCompat" not in styles
+
+
+if __name__ == "__main__":
+    import sys
+    import unittest
+    suite = unittest.defaultTestLoader.loadTestsFromModule(
+        __import__("test_menu_ui_redesigns"))
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    sys.exit(0 if result.wasSuccessful() else 1)
