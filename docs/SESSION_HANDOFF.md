@@ -58,6 +58,15 @@ occur fix it until green"), followed by physical-device acceptance.
   and `tools/tests/test_layout_theme_attributes.py` forbids bare `?attr/`
   references in all res XML.
 
+- **CI fix 5 — interlude media tags (0667695)** — the ported Interlude media
+  slots lost the `kanta.visuals.interlude.{image,video}.{add,remove}` runtime
+  tags (the host pin only covered the legacy code path); `InterludeEditorWorkspace`
+  sets them on the static slots again.
+- **CI fix 6 — Party Pads trigger type (0667695)** — redesigned pad tiles are
+  ConstraintLayouts but the runtime contract requires the
+  `kanta.party-pad.trigger.<slot>` view to be a Button; each tile now hosts a
+  transparent full-tile Button (tag + trigger + refresh target).
+
 ## Active decisions and invariants
 
 - Reveal videos always play **muted**; the per-score track (or custom tier
@@ -83,19 +92,22 @@ occur fix it until green"), followed by physical-device acceptance.
   (Party Pads / PDF Songbooks / Interlude redesigns) → `693af53` (handoff) →
   `470622e` (Imports) → `1258e36` (SoundFonts) → `c9465d1` (50/65 video
   refresh) → `7480201` (handoff) → `7b97ca5` (branding) → `5981ff3` (startup) →
-  `8757d14` (lyric preview) → `a0e5721` (theme-attr fix) → this handoff.
+  `8757d14` (lyric preview) → `a0e5721` (theme-attr fix) → `3644e20` (handoff)
+  → `0667695` (interlude tags + pad trigger) → this handoff.
 
 ## Validation evidence
 
-- `python3 -m pytest tools/tests/ -q` → **523 passed** (includes the new
-  theme-attr guard; was 489 at the start of the owner batch).
+- `python3 -m pytest tools/tests/ -q` → **525 passed** (includes the new
+  theme-attr guard, the live-workspace interlude tag pin and the pad Button
+  trigger pin; was 489 at the start of the owner batch).
 - Local `./gradlew assembleDebug coreRegression lint` → **BUILD SUCCESSFUL**;
   `verifyDebugLintDebt` → **0 existing findings; no new lint debt**.
 - doc-sync and product-branding gates PASS on each pushed fix commit.
 - CI `android-validation` results so far: 47800810957 FAIL (branding → fixed
   7b97ca5), 47821708939 FAIL (startup readiness → fixed 5981ff3), 47833861343
-  FAIL (theme-attr crash → fixed a0e5721); the run for a0e5721 is in progress
-  at handoff time.
+  FAIL (theme-attr crash → fixed a0e5721), 47852151434 FAIL (interlude media
+  tags → fixed 0667695, which also proactively fixed the Party Pads trigger
+  type before that check could run); the run for 0667695 is pending.
 
 ## Blockers and unverified areas
 
@@ -117,8 +129,11 @@ occur fix it until green"), followed by physical-device acceptance.
 
 ## Exact next action
 
-Watch the `android-validation` run for a0e5721 (and any follow-ups) until
-green, fixing regressions as they surface. Then device-verify: reveal video
+Watch the `android-validation` run for 0667695 (and any follow-ups) until
+green, fixing regressions as they surface. Known residual risk: everything
+after the interlude media check in the sequence (party pads, my-songs, score
+flow, PDF page-view checks, fullscreen) has not yet executed on the emulator
+in this session's builds. Then device-verify: reveal video
 plays muted with the score track for all five bands; lyric preset buttons and
 long-cue readability; Hear dial and lit toggles; default interlude poster when
 no custom image is set; and Party Pads / PDF Songbooks / Interlude editor /
