@@ -115,6 +115,11 @@ Four owner-requested stage/UI fixes, all local:
 
 ## 2026-12-07 — Score reveal videos (all five bands)
 
+(2026-12-07 fix: the per-band video copy moved off the startup-critical serial `io`
+path to the idle `preparation` executor — copying ~29 MB on that path pushed cold
+emulator startup past the CI readiness window. Warm-up and the static-sticker fallback
+are unchanged.)
+
 (Updated 2026-12-07: the 50 and 65 renders were refreshed to the owner's revised
 celebrations — assets only, no code change.)
 

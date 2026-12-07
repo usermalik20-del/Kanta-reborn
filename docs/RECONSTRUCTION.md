@@ -47,6 +47,11 @@ pin the layouts, tag wiring and the no-AppCompat classpath rule.
 
 ## Score reveal videos (2026-12-07)
 
+The video copy was moved from the serial `io` startup task (`preparePads`) to a
+separate `prepareScoreVideos()` on the idle `preparation` executor, so the ~29 MB of
+videos no longer gate `startupAudioPrepared` (which broke the CI cold-start
+readiness check). A reveal shown before the copy lands keeps the static background.
+
 The 50 and 65 renders were refreshed (2026-12-07) to the owner's revised
 celebrations — a straight asset swap; the generic per-band video loop is unchanged.
 

@@ -62,6 +62,12 @@ is untouched. Host suite: 506 passed.
 
 ## Score reveal videos (2026-12-07)
 
+`tools/tests/test_android_score_video.py` also pins a startup regression guard:
+the per-band video copy lives in `prepareScoreVideos()` on the `preparation`
+executor, and `preparePads()` must **not** contain `copyAssetUnlessCurrent` — so the
+~29 MB of videos can never return to the serial `io` path that gates
+`startupAudioPrepared` (which broke the CI "Startup did not open Stage" check).
+
 (2026-12-07: the 50 and 65 renders were refreshed — the test asserts validity and
 size only, so no test change is needed for an asset swap.)
 

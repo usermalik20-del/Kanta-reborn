@@ -98,6 +98,13 @@ still wins, and clearing returns to the bundled default.
 
 ## Score reveal videos (2026-12-07)
 
+The per-band reveal-video copy runs in `prepareScoreVideos()` on the idle
+`preparation` executor, **not** on the serial `io` task that gates
+`startupAudioPrepared`. Copying the ~29 MB of videos on the `io` path pushed cold
+emulator startup past the CI 30 s readiness window ("Startup did not open Stage");
+moving it off that path fixes the gate. The videos are only consumed at reveal, and
+a reveal before the copy lands falls back to the band's static background.
+
 The 50 and 65 renders were refreshed (2026-12-07) to the owner's revised
 celebrations — assets only; the per-band loop and the muted-video/MP3-audio
 behavior are unchanged.

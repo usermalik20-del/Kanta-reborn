@@ -1556,29 +1556,10 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
               scoreTracks[i] = file;
               scoreTrackDurations[i] = probeDurationMs(file);
             }
-            // Reveal videos: named like their track, optional per band — the bands without
-            // one keep their static background. Each band is independent, so one missing
-            // video never fails the party load.
-            File[] scoreVideoFiles = new File[TIER_TRACK_ASSETS.length];
-            int[] scoreVideoDurationsLocal = new int[TIER_TRACK_ASSETS.length];
-            for (int i = 0; i < TIER_TRACK_ASSETS.length; i++) {
-              String videoAsset =
-                  TIER_TRACK_ASSETS[i].substring(0, TIER_TRACK_ASSETS[i].length() - 4) + ".mp4";
-              File file = new File(padRoot, videoAsset);
-              try {
-                copyAssetUnlessCurrent("party/" + videoAsset, file);
-                scoreVideoFiles[i] = file;
-                scoreVideoDurationsLocal[i] = probeDurationMs(file);
-              } catch (Exception missing) {
-                // This band has no reveal video yet; its static background stays.
-              }
-            }
             main.post(
                 () -> {
                   party.loadBuiltins(padFiles);
                   party.loadScoreTracks(scoreTracks, scoreTrackDurations);
-                  scoreVideos = scoreVideoFiles;
-                  scoreVideoDurations = scoreVideoDurationsLocal;
                   for (int i = 0; i < 8; i++) {
                     final int slot = i;
                     Song clip =
@@ -1596,6 +1577,39 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                   publish();
                 });
           }
+        });
+    // The reveal videos are only shown at score-reveal time, never on the startup path.
+    // Copying them on the serial `io` executor would delay `startupAudioPrepared`, so they
+    // warm up on the idle `preparation` executor instead; a score shown before the copy lands
+    // falls back to the band's static background.
+    prepareScoreVideos();
+  }
+
+  /** Warms the per-band reveal videos in the background; optional, off the startup path. */
+  private void prepareScoreVideos() {
+    preparation.execute(
+        () -> {
+          File padRoot = new File(context.getCacheDir(), "party-v1");
+          if (!padRoot.isDirectory() && !padRoot.mkdirs()) return;
+          File[] videoFiles = new File[TIER_TRACK_ASSETS.length];
+          int[] videoDurations = new int[TIER_TRACK_ASSETS.length];
+          for (int i = 0; i < TIER_TRACK_ASSETS.length; i++) {
+            String videoAsset =
+                TIER_TRACK_ASSETS[i].substring(0, TIER_TRACK_ASSETS[i].length() - 4) + ".mp4";
+            File file = new File(padRoot, videoAsset);
+            try {
+              copyAssetUnlessCurrent("party/" + videoAsset, file);
+              videoFiles[i] = file;
+              videoDurations[i] = probeDurationMs(file);
+            } catch (Exception missing) {
+              // This band has no reveal video; its static background stays.
+            }
+          }
+          main.post(
+              () -> {
+                scoreVideos = videoFiles;
+                scoreVideoDurations = videoDurations;
+              });
         });
   }
 

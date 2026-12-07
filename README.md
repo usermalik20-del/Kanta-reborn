@@ -44,8 +44,8 @@ not ask for your Apple password.
   ad-free YouTube.
 - **Try optional voice tools.** Microphone input, voice effects, pitch practice and
   scoring are available for testing, with different support on each platform.
-  With scoring on, a finished song shows your score with music, and each score
-  band plays a short celebration video behind the result.
+  With scoring on, a finished song shows your score with its band's music, and a
+  short celebration video plays behind the result.
 - **Play with Party Pads.** Use a tactile soundboard grid to trigger applause, horns,
   and other sounds, or assign your own audio clips to the pads.
 

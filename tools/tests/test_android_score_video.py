@@ -29,7 +29,7 @@ def test_bundled_score_videos_are_valid_mp4():
         assert asset.read_bytes()[4:8] == b"ftyp", f"score-{band}.mp4 is not an MP4 box file"
 
 
-def test_videos_copy_per_band_and_are_optional():
+def test_videos_copy_per_band_are_optional_and_off_startup_path():
     session = read("SessionController.java")
     # Named like their track, one per band, copied into the same party cache.
     assert (
@@ -37,16 +37,23 @@ def test_videos_copy_per_band_and_are_optional():
         in session
     )
     assert 'copyAssetUnlessCurrent("party/" + videoAsset, file);' in session
-    assert "scoreVideoFiles[i] = file;" in session
-    assert "scoreVideoDurationsLocal[i] = probeDurationMs(file);" in session
-    # One missing video never fails the party load: the per-band catch keeps the others.
-    loop = session.split("File[] scoreVideoFiles", 1)[1].split("main.post(", 1)[0]
-    assert "catch (Exception missing) {" in loop
-    assert loop.count("scoreVideoFiles[i] = file;") == 1
-    # The staged arrays reach the main thread with the rest of the party state.
-    post = session.split("party.loadScoreTracks(scoreTracks, scoreTrackDurations);", 1)[1]
-    assert "scoreVideos = scoreVideoFiles;" in post
-    assert "scoreVideoDurations = scoreVideoDurationsLocal;" in post
+    assert "videoFiles[i] = file;" in session
+    assert "videoDurations[i] = probeDurationMs(file);" in session
+    # One missing video never fails the load: the per-band catch keeps the others.
+    method = session.split("private void prepareScoreVideos()", 1)[1].split("\n  }", 1)[0]
+    assert "catch (Exception missing) {" in method
+    assert method.count("videoFiles[i] = file;") == 1
+    # The staged arrays reach the main thread once the copy lands.
+    assert "scoreVideos = videoFiles;" in method
+    assert "scoreVideoDurations = videoDurations;" in method
+    # Regression guard (2026-12-07): the video copy must run on the idle `preparation`
+    # executor, NOT on the serial `io` task that gates `startupAudioPrepared`. Copying the
+    # ~29 MB of videos on that path pushed cold emulator startup past the 30 s readiness
+    # window and failed the CI "Startup did not open Stage" check.
+    assert "preparation.execute" in method
+    pads = session.split("private void preparePads()", 1)[1].split("\n  }", 1)[0]
+    assert "prepareScoreVideos();" in pads
+    assert "copyAssetUnlessCurrent" not in pads
 
 
 def test_copy_skips_an_equal_length_cache():
