@@ -1,11 +1,14 @@
 Standby Interlude (assets/interlude/) — Provenance
 ==================================================
 
-File
-----
+Files
+-----
 standby-loop.mp3 : "Welcome to Kanta" — the bundled standby welcome, an
                    owner-supplied recording (~12 s). Loops on the empty stage
                    and plays once as the app welcome.
+
+interlude-default.webp : owner-supplied KANTA standby poster. Shown on the
+                         interlude stage when no custom image is selected.
 
 Contents and rights
 -------------------

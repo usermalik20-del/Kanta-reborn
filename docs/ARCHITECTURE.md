@@ -1,3 +1,32 @@
+## Lyric readability, stage boundary and Hear-screen visuals (2026-12-07)
+
+`StageLyricLayout.preferredSize` converts its screen-proportional size with
+DIP, not SP: the stage font is a function of the drawn screen, never of the
+user's accessibility text scale (the formula itself is unchanged). `fit`
+gives the sung line its full block — the old half-height preview budget and
+82% shrink floor are gone — and the upcoming line takes only the remaining
+height at the sung size, shrinking within it and dropping out when its 16dp
+minimum would not fit. `StagePresenterImpl.updateTickerInsets` reserves the
+Up-next ticker's resting height (off-layout measure) even while the strip is
+GONE for an empty queue, so lyrics and the standby prompt never cross the
+boundary; the GONE state itself is unchanged.
+
+Lyric size is offered as five fixed presets (20/40/60/80/100) instead of a
+continuous slider; `lyricScale` is bounded 0.2–1.0 and legacy values snap to
+the nearest preset in the UI. The upcoming-dim slider and the mic input
+sliders share chunky drawables (18dp track, 30dp thumb, 56dp target).
+
+`KantaMicVoiceScreen` renders the voice output gain as `VoiceDial` — a
+`SeekBar` subclass with a custom rotary drawing (tick ring, lit arc, centre
+readout) so TalkBack scrubbing and the `kanta.monitor.gain` runtime contract
+stay native. Section tabs carry leading icons, and the mic/monitor/scoring
+toggles get a lit ON background in addition to their verb change.
+
+`InterludeStore.load` falls back to the bundled
+`assets/interlude/interlude-default.webp` poster when no custom image file
+exists, and the default interlude mode is now `image`; a user-selected image
+still wins, and clearing returns to the bundled default.
+
 ## Score reveal videos (2026-12-07)
 
 `ScoreOverlay` (the post-song score card) owns an optional muted `TextureView`

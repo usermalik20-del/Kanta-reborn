@@ -36,11 +36,23 @@ class LyricsStyleContractTests(unittest.TestCase):
         self.assertNotIn('FONT_CHIP_IDS', activity)
         self.assertNotIn('kanta.visuals.lyrics.font.change', activity)
 
-    def test_lyric_size_slider_drives_stage_and_preview(self):
+    def test_lyric_size_presets_drive_stage_and_preview(self):
+        # Owner request (2026-12-07): the free 75-150% slider is replaced by
+        # five labelled preset buttons, 20/40/60/80/100.
         activity = src('MainActivity.java')
-        size_block = activity.split('size.setTag("kanta.lyrics.size")', 1)[1].split('target.addView(size);', 1)[0]
-        self.assertIn('session.lyricSize(', size_block)
+        self.assertNotIn('size.setTag("kanta.lyrics.size")', activity)
+        size_block = activity.split('pillGroup("kanta.lyrics.size"', 1)[1].split('target.addView(size);', 1)[0]
+        self.assertIn('"20", "40", "60", "80", "100"', size_block)
+        self.assertIn('session.lyricSize(LYRIC_SIZE_PRESETS[index]);', size_block)
         self.assertIn('refreshVisualsPreview()', size_block)
+        presets = activity.split('LYRIC_SIZE_PRESETS = ', 1)[1].split('};', 1)[0]
+        self.assertIn('0.2f', presets)
+        self.assertIn('1.0f', presets)
+        # The stored scale is bounded to the offered preset range on load and set.
+        session = src('SessionController.java')
+        self.assertIn('Math.max(.2f, Math.min(1f, options.getFloat("lyricScale", 1)))', session)
+        setter = session.split('void lyricSize(float scale)', 1)[1].split('}', 1)[0]
+        self.assertIn('Math.max(.2f, Math.min(1f, scale))', setter)
         # The mini stage preview and both renderers read the same user scale.
         self.assertIn('preview.setLyricLines(currentLine, nextLine, fonts.typeface(), session.lyricScale);', activity)
         style = src('stage/StageStyle.java')
@@ -48,6 +60,19 @@ class LyricsStyleContractTests(unittest.TestCase):
         lyric = src('stage/LyricStage.java')
         self.assertIn('* style.lyricSizeScale', lyric)
         self.assertIn('session.lyricSizeScale()', src('stage/StagePresenterImpl.java'))
+
+    def test_upcoming_dim_slider_is_chunky(self):
+        # Owner request (2026-12-07): the dim slider was too thin to grab.
+        activity = src('MainActivity.java')
+        dim_block = activity.split('dim.setTag("kanta.lyrics.upcoming.dim")', 1)[1].split('target.addView(dim);', 1)[0]
+        self.assertIn('R.drawable.kanta_chunky_slider_track', dim_block)
+        self.assertIn('R.drawable.kanta_chunky_slider_thumb', dim_block)
+        self.assertIn('setMinimumHeight(dp(56))', dim_block)
+        res = ROOT / 'apps/android/app/src/main/res/drawable'
+        self.assertTrue((res / 'kanta_chunky_slider_track.xml').is_file())
+        self.assertTrue((res / 'kanta_chunky_slider_thumb.xml').is_file())
+        track = (res / 'kanta_chunky_slider_track.xml').read_text()
+        self.assertIn('18dp', track)
 
     def test_bundled_font_set_and_provenance(self):
         bundled = src('font/BundledLyricFonts.java')

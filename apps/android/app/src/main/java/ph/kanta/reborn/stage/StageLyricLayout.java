@@ -33,7 +33,10 @@ public final class StageLyricLayout {
     // A typical ~411dp phone lands near 49sp, roughly 20% below the old fixed 62sp.
     float sp = largeStage ? widthDp / 8.3f : widthDp / 10f;
     sp = Math.max(largeStage ? 24f : 16f, Math.min(largeStage ? 88f : 52f, sp));
-    return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.getDisplayMetrics());
+    // Density, not the system font scale: the stage font is a function of the screen
+    // it is drawn on, never of the user's accessibility text size, so the same
+    // viewport reads the same on every device.
+    return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, sp, resources.getDisplayMetrics());
   }
 
   public static StageLyricLayout fit(String text, TextPaint style, String preview,
@@ -56,31 +59,18 @@ public final class StageLyricLayout {
       return new StageLyricLayout(full, null, 0);
     }
 
-    // Try the second line without reducing the active cue first. The second line
-    // renders at the same size as the sung line (stable two-line block), so reserve
-    // half the height for it; if that fails, reserve only the space it needs at its
-    // readable minimum.
-    int previewBudget = height / 2;
-    float ratio = previewStyle.getTextSize() / style.getTextSize();
-    float fullSize = full.getPaint().getTextSize();
-    if (fullSize * ratio < minimumPreviewSize) return new StageLyricLayout(full, null, 0);
+    // The sung line owns the whole block and is never reduced for the upcoming
+    // line's sake: a long cue must stay fully readable while it is being sung.
+    // The upcoming line takes only what is left at the sung line's size, shrinks
+    // within that remainder, and drops out entirely when even its readable
+    // minimum would not fit.
+    int remaining = height - full.getHeight() - gap;
     StaticLayout minimum = create(preview, previewStyle, width, minimumPreviewSize, alignment);
-    if (!fits(minimum, width, previewBudget)) return new StageLyricLayout(full, null, 0);
-
-    StaticLayout current = full;
-    if (full.getHeight() + gap + minimum.getHeight() > height) {
-      current = fitLine(text, style, fullSize, width, height - gap - minimum.getHeight(), alignment);
-      float size = current.getPaint().getTextSize();
-      if (current.getHeight() + gap + minimum.getHeight() > height
-          || size < fullSize * .82f || size * ratio < minimumPreviewSize) {
-        return new StageLyricLayout(full, null, 0);
-      }
-    }
-    int remaining = Math.min(previewBudget, height - current.getHeight() - gap);
-    StaticLayout next = fitLine(preview, previewStyle, current.getPaint().getTextSize() * ratio,
+    if (remaining < gap || !fits(minimum, width, remaining)) return new StageLyricLayout(full, null, 0);
+    StaticLayout next = fitLine(preview, previewStyle, full.getPaint().getTextSize(),
         width, remaining, alignment);
     if (next.getPaint().getTextSize() < minimumPreviewSize) next = minimum;
-    return new StageLyricLayout(current, next, gap);
+    return new StageLyricLayout(full, next, gap);
   }
 
   private static StaticLayout fitLine(

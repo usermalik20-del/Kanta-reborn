@@ -2822,6 +2822,23 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   }
 
+  /** The offered lyric size presets, as fractions of the screen-proportional base size. */
+  private static final float[] LYRIC_SIZE_PRESETS = { 0.2f, 0.4f, 0.6f, 0.8f, 1.0f };
+
+  /** The preset button closest to the stored scale (legacy values snap to their neighbour). */
+  private static int lyricSizePresetIndex(float scale) {
+    int best = 0;
+    float bestDistance = Float.MAX_VALUE;
+    for (int i = 0; i < LYRIC_SIZE_PRESETS.length; i++) {
+      float distance = Math.abs(scale - LYRIC_SIZE_PRESETS[i]);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
+  }
+
   private void addLyricsVisualControls(LinearLayout target) {
     target.addView(sectionHeader(getString(R.string.visuals_tab_lyrics)));
     target.addView(text(getString(R.string.visuals_lyrics_intro), 14, KantaTheme.TEXT_SECONDARY));
@@ -2835,20 +2852,25 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     dim.setTag("kanta.lyrics.upcoming.dim");
     dim.setMax(80);
     dim.setProgress(Math.round((session.lyricUpcomingOpacity() - 0.2f) * 100));
+    // Chunky 18dp track with a 30dp thumb on a 56dp target: the default thin
+    // slider is hard to find and drag on the stage.
+    dim.setProgressDrawable(getDrawable(R.drawable.kanta_chunky_slider_track));
+    dim.setThumb(getDrawable(R.drawable.kanta_chunky_slider_thumb));
+    dim.setMinimumHeight(dp(56));
     dim.setOnSeekBarChangeListener(seekListener(value -> {
       session.setLyricUpcomingOpacity(0.2f + value / 100f);
       refreshVisualsPreview();
     }));
     target.addView(dim);
+    // Size is a fixed set of presets, not a free slider: five labelled buttons
+    // are faster to hit than fine-tuning a scale nobody remembers.
     target.addView(text(getString(R.string.lyrics_size), 15, KantaTheme.TEXT_PRIMARY));
-    SeekBar size = new SeekBar(this);
-    size.setTag("kanta.lyrics.size");
-    size.setMax(100);
-    size.setProgress(Math.round((session.lyricScale - 0.75f) / 0.75f * 100));
-    size.setOnSeekBarChangeListener(seekListener(value -> {
-      session.lyricSize(0.75f + value / 100f * 0.75f);
-      refreshVisualsPreview();
-    }));
+    LinearLayout size = pillGroup("kanta.lyrics.size",
+        new String[] { "20", "40", "60", "80", "100" },
+        lyricSizePresetIndex(session.lyricScale), index -> {
+          session.lyricSize(LYRIC_SIZE_PRESETS[index]);
+          refreshVisualsPreview();
+        });
     target.addView(size);
 
 

@@ -1,12 +1,12 @@
 """Score reveal videos play muted behind the score card, with the score track as audio.
 
-Each band that ships a video (50/65/100 today) plays it full-bleed in place of the
-static background sticker; the score number, tier label and breakdown still render over
-it, and the card stays up for the whole video before the usual auto-dismiss. Bands
-without a video (80/90 today) keep the static path. A user-set custom tier image wins
-over the built-in video. The video is always muted — the per-score track (or the
-user's custom tier sound) is the score's audio — and a missing or broken video falls
-back to the static background, so a reveal can never go dark.
+Every result band ships a video (50/65/80/90/100) and plays it full-bleed in place of
+the static background sticker; the score number, tier label and breakdown still render
+over it, and the card stays up for the whole video before the usual auto-dismiss. The
+per-band copy stays optional so a band without a video keeps the static path (the
+reveal can never go dark, even if an asset is missing or broken). A user-set custom
+tier image wins over the built-in video. The video is always muted — the per-score
+track (or the user's custom tier sound) is the score's audio.
 """
 from pathlib import Path
 
@@ -20,15 +20,13 @@ def read(path):
 
 
 def test_bundled_score_videos_are_valid_mp4():
-    for band in ("50", "65", "100"):
+    # One reveal video per result band, named by the band's minimum presented score.
+    for band in ("50", "65", "80", "90", "100"):
         asset = ASSETS / f"score-{band}.mp4"
         assert asset.is_file(), f"missing score video {band}"
         assert asset.stat().st_size > 1_000_000, f"score-{band}.mp4 implausibly small"
         # MP4 boxes: the first box must be 'ftyp'.
         assert asset.read_bytes()[4:8] == b"ftyp", f"score-{band}.mp4 is not an MP4 box file"
-    # The two bands still waiting for videos must not claim one.
-    for band in ("80", "90"):
-        assert not (ASSETS / f"score-{band}.mp4").exists(), f"score-{band}.mp4 not added yet"
 
 
 def test_videos_copy_per_band_and_are_optional():

@@ -808,7 +808,12 @@ public final class StagePresenterImpl extends FrameLayout
   }
 
   private void updateTickerInsets() {
-    int inset = upNextTicker.getVisibility() == VISIBLE ? upNextTicker.getMeasuredHeight() : 0;
+    // The lyrics and the standby prompt never cross the Up-next boundary, even
+    // when the queue is empty and the ticker is hidden: the strip keeps its
+    // resting height, so the boundary is constant for the singer.
+    int inset = upNextTicker.getVisibility() == VISIBLE
+        ? upNextTicker.getMeasuredHeight()
+        : tickerRestingHeight();
     LayoutParams params = (LayoutParams) lyricStage.getLayoutParams();
     if (params.bottomMargin != inset) {
       params.bottomMargin = inset;
@@ -820,6 +825,14 @@ public final class StagePresenterImpl extends FrameLayout
       presenceParams.bottomMargin = inset;
       presenceOverlay.setLayoutParams(presenceParams);
     }
+  }
+
+  /** The ticker strip's content height, measured off-layout while it is hidden. */
+  private int tickerRestingHeight() {
+    int widthSpec =
+        View.MeasureSpec.makeMeasureSpec(Math.max(1, getWidth()), View.MeasureSpec.EXACTLY);
+    upNextTicker.measure(widthSpec, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+    return Math.max(1, upNextTicker.getMeasuredHeight());
   }
 
   /** Standby presence view; the runtime check proves it is above live video. */

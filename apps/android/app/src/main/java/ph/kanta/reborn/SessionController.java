@@ -993,7 +993,9 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     volume = Math.min(1f, Math.max(0f, settings.getMasterVolume()));
     tempo = Math.min(2f, Math.max(0.5f, settings.getTempo()));
     pitch = Math.min(12, Math.max(-12, settings.getPitch()));
-    lyricScale = Math.max(.75f, Math.min(1.5f, options.getFloat("lyricScale", 1)));
+    // Lyric size presets: 20/40/60/80/100 percent. Values outside the offered
+    // range (older continuous slider saved 0.75-1.5) snap into it on load.
+    lyricScale = Math.max(.2f, Math.min(1f, options.getFloat("lyricScale", 1)));
     loopSongId = options.getString("loopSong", "");
     keypadSounds = new KeypadSounds();
     party =
@@ -2175,7 +2177,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
 
   void lyricSize(float scale) {
     if (!Float.isFinite(scale)) return;
-    lyricScale = Math.max(.75f, Math.min(1.5f, scale));
+    lyricScale = Math.max(.2f, Math.min(1f, scale));
     options.edit().putFloat("lyricScale", lyricScale).apply();
     publish();
   }

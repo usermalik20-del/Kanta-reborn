@@ -1,13 +1,13 @@
 ## Score reveal videos (2026-12-07)
 
-Bundled `party/score-{50,65,100}.mp4` (owner-supplied celebration renders,
+Bundled `party/score-{50,65,80,90,100}.mp4` (owner-supplied celebration renders,
 1280×720, embedded AAC unused) into `assets/party`; `preparePads` copies them
 into the `party-v1` cache at launch (skipping an equal-length cached copy) and
 probes their durations on the copy thread; `SessionController` exposes file +
 duration per tier; `StagePresenterImpl` stages the band video at reveal;
 `ScoreOverlay` plays it muted on a `TextureView` behind the score card (custom
-tier image still wins; bands 80/90 keep the static stickers until their
-videos are added); the card stays up for the whole video. License note in
+tier image still wins; a band without a video would keep its static sticker);
+the card stays up for the whole video. License note in
 `party/SOUND_LICENSES.txt`; new host test
 `tools/tests/test_android_score_video.py`.
 

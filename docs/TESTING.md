@@ -1,8 +1,23 @@
+## Lyric presets, readability, boundary and default interlude (2026-12-07)
+
+`tools/tests/test_lyric_reading_and_boundary.py` pins the screen-relative
+font conversion (DIP, never SP), the sung-line-owns-the-block fit contract
+(no 82% floor, no preview budget; the upcoming line takes the remainder and
+drops out below its minimum), and the constant Up-next boundary (resting
+height reserved while the ticker is GONE).
+`test_stage_style_upgrade.py::test_lyric_size_presets_drive_stage_and_preview`
+pins the five-preset UI (old slider assertions removed), the 0.2–1.0 clamp,
+and the shared user-scale path; `test_upcoming_dim_slider_is_chunky` pins the
+chunky dim slider. `test_imports_track_actions_and_songbook.py` moved its
+size-control pin from slider to presets. `test_interlude_default_image.py`
+pins the bundled poster asset, the `image` default mode, the store fallback
+and the five score videos. The `kanta.monitor.gain` runtime tag is unchanged
+(the dial is still a SeekBar), so the emulator contract for the Hear screen
+is untouched. Host suite: 506 passed.
+
 ## Score reveal videos (2026-12-07)
 
-`tools/tests/test_android_score_video.py` pins the source contract: the three
-bundled videos exist in `assets/party` as valid MP4s (and 80/90 must not
-claim one yet); the per-band cache copy is optional (one missing video never
+`tools/tests/test_android_score_video.py` pins the source contract: all five bundled videos exist in `assets/party` as valid MP4s; the per-band cache copy is optional (one missing video never
 fails the party load) and skips an equal-length cached file; tier-indexed
 exposure (`scoreVideoFor`/`scoreVideoDurationMs` via `scoreTrackIndex`); the
 presenter stages the band video at reveal; the overlay branches custom image >

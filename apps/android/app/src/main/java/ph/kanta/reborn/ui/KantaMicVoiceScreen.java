@@ -45,8 +45,15 @@ public final class KantaMicVoiceScreen extends LinearLayout {
   private boolean monitorReady;
   private TextView effectStatus;
   private static final String[] SECTION_NAMES = {"Input", "Hear", "Effects", "Scoring", "Advanced"};
+  /** Leading icons so the section tabs read at a glance, not as five plain words. */
+  private static final int[] SECTION_ICONS = { R.drawable.kanta_submenu_mic,
+      R.drawable.kanta_submenu_headphones, R.drawable.kanta_submenu_waveform,
+      R.drawable.kanta_submenu_score, 0 };
   private Button micToggle, monitorToggle, scoringToggle;
-  private SeekBar gainSlider, inputGainSlider, inputGateSlider;
+  private VoiceDial gainSlider;
+  private SeekBar inputGainSlider, inputGateSlider;
+  /** Lit state for the voice toggles, so ON reads at a glance (green pill). */
+  private int toggleOnBackground;
   private TextView inputRoute, inputGainLabel, inputGateLabel, clipIndicator;
   private boolean clipLit;
   /**
@@ -77,6 +84,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
   }
 
   private void build(boolean menuSurface) {
+    toggleOnBackground = R.drawable.kanta_toggle_on;
     Runnable onBack = () -> { if (listener != null) listener.onBack(); };
     String title = context.getString(R.string.menu_voice_scoring);
     if (menuSurface) {
@@ -105,6 +113,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
         if (index >= SECTION_NAMES.length) continue;
         Button button = actionButton(SECTION_NAMES[index]);
         button.setTag("kanta.voice.section." + SECTION_NAMES[index].toLowerCase(java.util.Locale.ROOT));
+        if (SECTION_ICONS[index] != 0) MenuSurface.setLeadingIcon(button, SECTION_ICONS[index]);
         button.setOnClickListener(v -> showSection(index));
         sectionButtons[index] = button;
         LinearLayout.LayoutParams params = new LayoutParams(0, dp(48), 1);
@@ -204,27 +213,29 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     monitorToggle.setTag("kanta.monitor.toggle");
     monitorToggle.setOnClickListener(v -> { if (listener != null) listener.onMonitorToggle(); });
     monitorCard.addView(monitorToggle);
-    TextView gainTitle = bodyText("Voice output level");
-    monitorCard.addView(gainTitle);
-    LinearLayout gainHeader = new LinearLayout(context);
-    gainHeader.setGravity(Gravity.CENTER_VERTICAL);
-    gainValue = bodyText("10%");
-    gainHeader.addView(gainValue);
-    monitorCard.addView(gainHeader);
-    gainSlider = ph.kanta.reborn.ui.KantaTheme.adjustmentSlider(context);
+    // The gain is a rotary knob, not a bare slider line: the value sits at the
+    // knob's centre and the lit arc shows the level at a glance. It is still a
+    // SeekBar underneath, so TalkBack scrubbing and the control contract hold.
+    gainSlider = new VoiceDial(context);
     gainSlider.setTag("kanta.monitor.gain");
+    gainSlider.setCaption("Voice output level");
+    gainSlider.setContentDescription("Voice output level, percent");
     gainSlider.setMax(35);
+    gainSlider.setProgress(10);
+    gainSlider.setReadout("10%");
     gainSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
       @Override public void onStartTrackingTouch(SeekBar seekBar) {}
       @Override public void onStopTrackingTouch(SeekBar seekBar) {}
       @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
         if (fromUser && listener != null) {
-          gainValue.setText(gainValue.getContext().getString(ph.kanta.reborn.R.string.gain_percent, progress));
+          gainSlider.setReadout(gainSlider.getContext().getString(ph.kanta.reborn.R.string.gain_percent, progress));
           listener.onMonitorGainChanged(progress / 100f);
         }
       }
     });
-    monitorCard.addView(gainSlider);
+    LinearLayout.LayoutParams dialParams = new LinearLayout.LayoutParams(dp(220), dp(220));
+    dialParams.gravity = Gravity.CENTER;
+    monitorCard.addView(gainSlider, dialParams);
     TextView monitorNote = bodyText(
         "Connect wired headphones, USB headphones, or headphones plugged into an audio "
             + "interface. Wear them and start at a low volume. Do not connect speakers to the "
@@ -401,6 +412,9 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     SeekBar slider = KantaTheme.adjustmentSlider(context);
     slider.setTag(tag);
     slider.setContentDescription(description);
+    slider.setProgressDrawable(context.getDrawable(R.drawable.kanta_chunky_slider_track));
+    slider.setThumb(context.getDrawable(R.drawable.kanta_chunky_slider_thumb));
+    slider.setMinimumHeight(dp(56));
     slider.setMax(maximum);
     slider.setKeyProgressIncrement(1);
     return slider;
@@ -434,6 +448,7 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     if (!String.valueOf(micStatus.getText()).equals(status)) micStatus.setText(status);
     String toggle = enabled ? "Turn off" : "Turn on";
     if (!String.valueOf(micToggle.getText()).equals(toggle)) micToggle.setText(toggle);
+    setToggleVisual(micToggle, enabled);
     micToggle.setEnabled(!permissionPending);
     capturingInput = capturing;
     if (!capturing) {
@@ -472,14 +487,15 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     if (!String.valueOf(monitorStatus.getText()).equals(status)) monitorStatus.setText(status);
     String toggle = starting ? "Cancel setup" : enabled ? "Turn off voice playback" : "Choose output";
     if (!String.valueOf(monitorToggle.getText()).equals(toggle)) monitorToggle.setText(toggle);
+    setToggleVisual(monitorToggle, enabled && ready && audible);
     int progress = Math.round(Math.max(0f, Math.min(maxGain, gain)) * 100);
     if (gainSlider != null) {
       int ceiling = Math.round(maxGain * 100);
       if (gainSlider.getMax() != ceiling) gainSlider.setMax(ceiling);
       if (!gainSlider.isPressed() && gainSlider.getProgress() != progress) gainSlider.setProgress(progress);
+      gainSlider.setReadout(progress + "%");
+      gainSlider.setContentDescription("Voice output level, " + progress + " percent");
     }
-    String gainText = progress + "%";
-    if (gainValue != null && !String.valueOf(gainValue.getText()).equals(gainText)) gainValue.setText(gainText);
     monitorReady = enabled && ready && audible;
     selectMode(mode);
     String effectMessage;
@@ -518,5 +534,19 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     if (!String.valueOf(scoreStatus.getText()).equals(status)) scoreStatus.setText(status);
     String toggle = enabled ? "Turn off song scoring" : "Enable song scoring";
     if (!String.valueOf(scoringToggle.getText()).equals(toggle)) scoringToggle.setText(toggle);
+    setToggleVisual(scoringToggle, enabled);
+  }
+
+  /** Active capture/monitor/scoring is a clearly lit state, not just a changed verb. */
+  private void setToggleVisual(Button button, boolean enabled) {
+    if (button == null) return;
+    if (enabled) {
+      button.setBackgroundResource(toggleOnBackground);
+      button.setTextColor(0xFF052717);
+    } else {
+      button.setBackgroundResource(R.drawable.kanta_button_secondary);
+      if (menuSurface) MenuSurface.actionStyle(button, false);
+      else button.setTextColor(KantaTheme.TEXT_PRIMARY);
+    }
   }
 }

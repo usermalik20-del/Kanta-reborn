@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lit ON state for the mic-voice toggles: a green pill so the switch reads
+     at a glance instead of relying on the button label. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="24dp"/>
+    <gradient android:angle="270" android:startColor="#FF3BE693" android:endColor="#FF149A5F"/>
+    <stroke android:width="1dp" android:color="#FF7CFFC9"/>
+</shape>

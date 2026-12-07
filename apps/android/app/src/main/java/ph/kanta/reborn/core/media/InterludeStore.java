@@ -20,10 +20,21 @@ import java.io.RandomAccessFile;
 public final class InterludeStore {
   public static final String FILE_NAME = "interlude-image";
   public static final String VIDEO_FILE_NAME = "interlude-video";
+  public static final String BUNDLED_DEFAULT = "interlude-default";
   static final long MAX_BYTES = 16L * 1024 * 1024;
   static final long MAX_VIDEO_BYTES = 64L * 1024 * 1024;
 
   private InterludeStore() {}
+
+  /** The owner-supplied standby poster shown when no custom image has been selected. */
+  public static Drawable bundledDefault(Context context) {
+    try (InputStream input = context.getAssets().open("interlude/" + BUNDLED_DEFAULT + ".webp")) {
+      Bitmap decoded = BitmapFactory.decodeStream(input);
+      return decoded == null ? null : new BitmapDrawable(context.getResources(), decoded);
+    } catch (Exception failure) {
+      return null;
+    }
+  }
 
   static File file(Context context) {
     return new File(context.getFilesDir(), FILE_NAME);
@@ -101,7 +112,7 @@ public final class InterludeStore {
    */
   public static Drawable load(Context context) {
     File candidate = file(context);
-    if (!candidate.isFile()) return null;
+    if (!candidate.isFile()) return bundledDefault(context);
     if (isAnimated(candidate)) {
       if (android.os.Build.VERSION.SDK_INT >= 28) {
         // The platform factory is not present in every compile stub, so resolve it by name.

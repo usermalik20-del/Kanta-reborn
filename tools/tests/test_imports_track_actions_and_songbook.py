@@ -89,11 +89,12 @@ def test_soundfonts_page_rename_and_import():
         assert 'Presets' not in res.read_text(encoding='utf-8'), res.name
 
 
-def test_lyric_size_slider_and_adaptive_ghost_fade():
+def test_lyric_size_presets_and_adaptive_ghost_fade():
     activity = src('MainActivity.java')
-    slider = activity.split('size.setTag("kanta.lyrics.size")', 1)[1].split('target.addView(size);', 1)[0]
-    assert 'session.lyricSize(0.75f + value / 100f * 0.75f)' in slider
-    assert 'refreshVisualsPreview()' in slider
+    # The continuous size slider was replaced by five preset buttons (2026-12-07).
+    presets = activity.split('pillGroup("kanta.lyrics.size"', 1)[1].split('target.addView(size);', 1)[0]
+    assert 'session.lyricSize(LYRIC_SIZE_PRESETS[index]);' in presets
+    assert 'refreshVisualsPreview()' in presets
     # The mini stage preview mirrors the same user scale.
     assert 'preview.setLyricLines(currentLine, nextLine, fonts.typeface(), session.lyricScale);' in activity
     # Both renderers end the ghost dissolve inside the line's own life, so

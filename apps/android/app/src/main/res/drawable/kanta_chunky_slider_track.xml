@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared chunky 18dp slider track (lyrics dim, mic input gain, noise gate):
+     the default 4dp line is too thin to find and drag on the stage. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <corners android:radius="9dp"/>
+            <solid android:color="#40FFFFFF"/>
+            <size android:height="18dp"/>
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <corners android:radius="9dp"/>
+                <solid android:color="#FF29D9FF"/>
+                <size android:height="18dp"/>
+            </shape>
+        </clip>
+    </item>
+</layer-list>

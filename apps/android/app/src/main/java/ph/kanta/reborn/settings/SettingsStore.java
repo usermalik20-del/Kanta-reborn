@@ -221,7 +221,7 @@ public final class SettingsStore {
   }
   public int getInterludeTextSize() { return prefs.getInt("interlude.textSize", 0); }
   public void setInterludeTextSize(int v) { prefs.edit().putInt("interlude.textSize", v).apply(); }
-  public String getInterludeMode() { return prefs.getString("interlude.mode", "text"); }
+  public String getInterludeMode() { return prefs.getString("interlude.mode", "image"); }
   public void setInterludeMode(String v) {
     prefs.edit().putString("interlude.mode", v == null ? "text" : v).apply();
   }

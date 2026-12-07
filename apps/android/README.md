@@ -1,8 +1,59 @@
-## 2026-12-07 — Score reveal videos (50/65/100 bands)
+## 2026-12-07 — Lyric readability, Up-next boundary, Hear screen visuals, default interlude
 
-The three score bands with owner-supplied reveal videos (50, 65, 100) now play
+Four owner-requested stage/UI fixes, all local:
+
+- **Lyric size presets** — the free 75–150% size slider is replaced by five
+  labelled buttons (20/40/60/80/100) in the Lyrics visual editor
+  (`pillGroup("kanta.lyrics.size", …)`); `SessionController.lyricScale` is
+  now bounded 0.2–1.0 on load and set, and legacy values snap to the nearest
+  offered preset in the UI.
+- **Screen-relative font** — `StageLyricLayout.preferredSize` converts the
+  screen-proportional size with `COMPLEX_UNIT_DIP` instead of `_SP`, so the
+  stage font is a function of the screen it is drawn on and never of the
+  user's accessibility text scale. The size formula is unchanged, so on a
+  normal phone the default (100%) matches the previous default exactly; the
+  100% preset is where the "too large" complaint lands, and 80/60 are now
+  one tap away.
+- **Long-cue readability** — `StageLyricLayout.fit` no longer shrinks the
+  sung line to make room for the upcoming line (the old half-height preview
+  budget and 82% floor are gone). The sung line keeps whatever its full text
+  needs; the upcoming line takes only the remaining height at the sung size,
+  shrinking within it, and drops out entirely when even its 16dp minimum
+  would not fit. No ellipsis: a timed cue stays complete.
+- **Constant Up-next boundary** — `StagePresenterImpl.updateTickerInsets`
+  reserves the ticker strip's resting height (measured off-layout via
+  `tickerRestingHeight()`) even when the queue is empty and the strip is
+  GONE, so lyrics and the standby prompt never drop below the Up-next
+  boundary. The empty-ticker GONE state itself is unchanged (runtime check
+  untouched).
+- **Hear screen visuals** — `KantaMicVoiceScreen`: the voice output gain is
+  now a `VoiceDial` rotary knob (custom view extending `SeekBar`, so
+  TalkBack scrubbing, the `kanta.monitor.gain` tag and the runtime contract
+  all stay native): tick ring, lit arc, glowing thumb dot, value + caption
+  at the centre. Section tabs got leading icons (mic/headphones/waveform/
+  score). The mic/monitor/scoring toggles get a lit green ON state
+  (`R.drawable.kanta_toggle_on`) instead of only a verb change. Input gain
+  and noise gate use the shared chunky slider (18dp track, 30dp thumb,
+  56dp target: `kanta_chunky_slider_track/thumb`).
+- **Chunky upcoming-dim slider** — the Lyrics editor's dim slider uses the
+  same shared chunky drawables so it is easy to find and drag.
+- **Default interlude image** — owner-supplied KANTA poster bundled as
+  `assets/interlude/interlude-default.webp` (license note in
+  `INTERLUDE_LICENSE.txt`). `SettingsStore` default interlude mode is now
+  `image`, and `InterludeStore.load` falls back to the bundled poster when
+  no custom image file exists; a user-selected image still wins, and
+  `clearInterludeImage` returns to the bundled default.
+- Tests: `tools/tests/test_lyric_reading_and_boundary.py` (new),
+  `tools/tests/test_interlude_default_image.py` (new), rewritten
+  `test_lyric_size_presets_drives_stage_and_preview` +
+  `test_upcoming_dim_slider_is_chunky`, score-video test now asserts all
+  five bands. Host suite 506 passed.
+
+## 2026-12-07 — Score reveal videos (all five bands)
+
+Every score band with an owner-supplied reveal video (50, 65, 80, 90, 100) plays
 them during the post-song score reveal, together with the existing per-score
-track. The videos are `party/score-{50,65,100}.mp4` (1280×720 H.264; the
+track. The videos are `party/score-{50,65,80,90,100}.mp4` (1280×720 H.264; the
 embedded AAC is unused), copied into the `party-v1` cache at launch — skipped
 when the cached copy already has the asset's length — with durations probed on
 the copy thread. `SessionController` exposes the cached file and duration per
@@ -12,8 +63,8 @@ tier (`scoreVideoFor`/`scoreVideoDurationMs`, indexed by `scoreTrackIndex`).
 sticker (never layered over it), the score number/tier/breakdown still render
 over it, and the card stays up for the whole video (plus the 900 ms buffer)
 before the usual auto-dismiss. Priorities are unchanged: a user-set custom
-tier image wins over the built-in video, and bands without a video (80, 90 —
-their files arrive later) keep the static stickers; audio priority (custom
+tier image wins over the built-in video, and a band without a video would
+keep its static sticker; audio priority (custom
 tier sound > per-score track > built-in cue) is untouched. The video is
 always `setVolume(0f, 0f)` — the score's audio is the per-score track. A
 missing or failed video falls back to the static sticker, so a reveal can

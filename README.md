@@ -33,7 +33,8 @@ not ask for your Apple password.
   songs, name who sings next and keep saved song sets. Reserved songs appear above the
   keypad, and the stage shows an Up next hint.
 - **Make the stage yours.** Choose backgrounds or use your own photos and videos, pick
-  a lyric font, and set a standby message or image between songs. An optional vocal
+  a lyric font, choose the lyric size, and set a standby message or image between songs
+  (a KANTA poster is the default standby image). An optional vocal
   countdown plays before each song.
 - **Browse for backing tracks.** Tap the KANTA logo to open a browser that lands on the
   Sing King Karaoke channel, with a built-in light filter for common ads. Local
