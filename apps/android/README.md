@@ -15,6 +15,9 @@ are preserved verbatim.
 
 ## 2026-12-07 — Imports tab UI redesign
 
+(2026-12-07 fix: the redesign's album placeholder and a layout comment carried a
+legacy product name; both are now neutral. No behavior change.)
+
 The Imports tab is now an owner-supplied constraint layout
 (`view_imports_tab_redesigned.xml`), replacing the code-built source cards.
 `MainActivity.importsPage()` inflates the layout and wires the three distinct

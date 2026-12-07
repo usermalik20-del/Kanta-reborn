@@ -15,6 +15,9 @@ verbatim.
 
 ## Imports tab UI redesign (2026-12-07)
 
+The redesign's album placeholder string and one layout comment carried a legacy
+product name and were corrected to neutral text (no behavior change).
+
 `MainActivity.importsPage()` inflates the owner-supplied
 `view_imports_tab_redesigned.xml` (constraint-based) instead of building the
 source cards in code. The three import sources keep their distinct tagged action

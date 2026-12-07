@@ -12,6 +12,10 @@ behavior.
 
 ## Imports tab UI redesign (2026-12-07)
 
+(2026-12-07 fix: the legacy product name removed from the Imports album
+placeholder and a layout comment is still blocked by the CI product-branding
+guard, which scans all of `apps/`.)
+
 `tools/tests/test_android_mic_import_ux.py` and
 `tools/tests/test_android_stage_ux_arc.py` were updated so their Imports
 contracts pin the redesigned layout: `importsPage()` inflates

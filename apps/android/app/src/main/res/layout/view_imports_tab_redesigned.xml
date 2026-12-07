@@ -326,7 +326,7 @@
                 app:tint="#94A3B8" />
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <!-- 3. LOADED ALBUM DECK CARD (e.g., SongHub) -->
+        <!-- 3. LOADED ALBUM DECK CARD (e.g., a local music folder) -->
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/cardLoadedAlbum"
             android:layout_width="match_parent"

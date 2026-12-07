@@ -12,6 +12,9 @@ are unchanged.
 
 ## Imports tab UI redesign (2026-12-07)
 
+(2026-12-07 fix: a legacy product name that shipped in the album placeholder and
+a layout comment was corrected to neutral text — no behavior change.)
+
 The Imports tab moved from code-built source cards to the owner-supplied
 `view_imports_tab_redesigned.xml` (constraint-based). `MainActivity.importsPage()`
 inflates it, wires the three distinct tagged source tiles and the per-`MusicSource`

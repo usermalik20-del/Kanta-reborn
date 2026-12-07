@@ -21,7 +21,8 @@ not ask for your Apple password.
 ## What you can do
 
 - **Bring your own songs.** Import karaoke files (MIDI/KAR) or audio files (MP3/WAV)
-  from the clear, card-based Imports screen. Lyrics depend on what the file contains.
+  from the clear, card-based Imports screen (which shows a neutral album
+  placeholder rather than any prior product name). Lyrics depend on what the file contains.
   Android can also import KANTA song
   libraries (an IDX + BLOB pair): the shipped library unlocks automatically, and for
   any other library you are asked for the unlock details supplied with it, which KANTA

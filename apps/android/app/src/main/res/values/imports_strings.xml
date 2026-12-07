@@ -10,7 +10,7 @@
     <string name="imports_link_community">Link a community library</string>
     <string name="imports_formats_note">MIDI, KAR and MP3 • Shub+Idx community packages read in place • one loaded album at a time.</string>
     <string name="imports_tagline">Your music. Your stage.</string>
-    <string name="imports_album_name_placeholder">SongHub</string>
+    <string name="imports_album_name_placeholder">My Songs</string>
     <string name="imports_album_meta_placeholder">Folder • 47997 tracks</string>
     <string name="imports_album_meta">%1$s · %2$s</string>
     <plurals name="imports_tracks_word">
