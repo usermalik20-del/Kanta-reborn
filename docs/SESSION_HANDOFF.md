@@ -1,7 +1,7 @@
 # Session Handoff
 
-Updated: 2026-12-07 13:45 PH (UTC+08:00)
-Source revision: a7ba5db
+Updated: 2026-12-07 18:05 PH (UTC+08:00)
+Source revision: c9465d1
 Branch: main (local only — NOT pushed; owner asked to keep this local)
 
 ## Current objective
@@ -22,7 +22,9 @@ Owner-requested KANTA stage and menu work, all local:
   (1280×720 H.264, ~10 s each) bundled in `assets/party`; muted `TextureView`
   layer in `ScoreOverlay` (custom tier image > band video > static sticker),
   card auto-dismiss extended to the video duration, static-sticker fallback on
-  a broken video. 80/90 added later as assets-only.
+  a broken video. 80/90 added later as assets-only; the 50 and 65 renders were
+  then refreshed to the owner's revised celebrations (assets-only swap, commit
+  c9465d1).
 - **Lyrics** — size control is five preset buttons (20/40/60/80/100) instead of
   a slider; `StageLyricLayout.preferredSize` converts the screen-proportional
   size with DIP (density, not font) scaling; the sung line owns its full height
@@ -100,7 +102,7 @@ Owner-requested KANTA stage and menu work, all local:
 
 ## Validation evidence
 
-- `python3 -m pytest tools/tests/ -q` → **518 passed** (up from 489 at session
+- `python3 -m pytest tools/tests/ -q` → **520 passed** (up from 489 at session
   start; new contracts in `test_android_score_video.py`,
   `test_lyric_reading_and_boundary.py`, `test_interlude_default_image.py`,
   `test_menu_ui_redesigns.py`, `test_pdf_songbooks_ui_upgrade.py`).
@@ -123,7 +125,7 @@ Owner-requested KANTA stage and menu work, all local:
 - **Nothing is pushed or published.** The CI `android-validation` gate has not
   run on any of these commits; no physical-device or emulator playback/visual
   acceptance of the reveal video, the lyric changes, the Hear dial, the default
-  interlude, or the three redesigned menus has happened.
+  interlude, or the five redesigned menus has happened.
 - `interlude-default.webp` asset path is verified (code opens
   `interlude/interlude-default.webp`, the file is in the source tree and the
   APK); only Android-side WebP decode/acceptance remains on-device.
@@ -135,10 +137,11 @@ Owner-requested KANTA stage and menu work, all local:
 
 ## Exact next action
 
-When the owner is ready: push `6105776` → `37eef4d` → `cc0eaf9` → `a7ba5db`
-(plus this handoff) to main, watch the `android-validation` runs, then verify on
-a device — reveal video plays muted with the score track for all five bands;
+Push `6105776` → `37eef4d` → `cc0eaf9` → `a7ba5db` → `470622e` → `1258e36` →
+`c9465d1` (plus this handoff) to `main` (owner authorized 2026-12-07 for CI
+validation), watch the `android-validation` runs and fix until green. Then verify
+on a device — reveal video plays muted with the score track for all five bands;
 lyrics preset buttons + long-cue readability; Hear dial and lit toggles; the
 default interlude poster shows when no custom image is set; and Party Pads /
-PDF Songbooks / Interlude editor render the new layouts with working triggers,
-import/export, and media slots.
+PDF Songbooks / Interlude editor / Imports / SoundFonts render the new layouts
+with working triggers, import/export, and media slots.
