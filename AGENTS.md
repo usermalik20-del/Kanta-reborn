@@ -1,5 +1,10 @@
 Process: before substantive changes, follow [the engineering architecture contract](docs/ENGINEERING_ARCHITECTURE_CONTRACT.md) — including its mandatory session-handoff rule.
 
+## 2026-11-30 — All-rejected Android imports do not leave empty albums
+
+`LibraryRepository.importSource` must remove and persist cleanup of a newly created source when a completed batch leaves no song rows. Keep partial-success albums. Preserve exception/cancellation rollback and do not remove an existing empty Individual Imports source, which remains reusable.
+
+
 ## 2026-11-30 — KANTA 989 SoundFont engine pin
 Vendor pin: TinySoundFont fork `usermalik20-del/tinysoundfont` moved from `a272fe30` (with KANTA local deltas) to `99ef916` (release `kanta-vendor-99ef916`), now vendored with no local delta. Validate engine changes with `apps/android/tests/soundfont-test.c` and `soundfont-file-test.c` (gcc `-Wall -Wextra -Werror` plus Clang UBSan locally; CI adds ASan and the sanitizer battery) before touching playback behaviour.
 

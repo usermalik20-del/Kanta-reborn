@@ -377,6 +377,11 @@ Android now exposes the five built-in score bands in Voice & Scoring → Scoring
 
 The Android candidate replaces the detached practice utility with a measured under-lyrics lane inside the persistent Stage. Reserve list, Browser remote and Stop party audio are absent from the general Stage Controls tray while their dedicated destinations remain. Voice & Scoring uses focused Input, Hear, Effects, Scoring and Advanced sections, and score presentation distinguishes reportable measured results from insufficient input. Imports use source-attached progress snapshots with cancellation and terminal outcomes instead of an app-owned progress dialog. Python contracts and Android Java/instrumentation compilation pass; emulator, physical-device audio, visual and APK publication acceptance are not claimed.
 
+## 2026-11-30 — Android empty-album cleanup after rejected imports
+
+`LibraryRepository.importSource` previously removed a new source only when the batch threw. Per-file decode failures are accumulated in `ImportBatchResult`, so a folder containing only malformed files returned normally and persisted an empty album card. The import path now checks whether the new source owns any song rows after a completed batch; it removes and persists the source when none were accepted. Partial success keeps the album, while cancellation/exception rollback and an existing empty Individual Imports album remain unchanged. `MusicSourceChecks` covers the all-rejected and mixed valid/invalid cases. Exact-head CI is pending.
+
+
 ## Android preview website content
 
 Removed storefront claims for Android starters, bundled SoundFonts and the old header control deck. Documented the current Imports, Stage, SoundFonts, Songbook, Voice & Scoring and Browser Remote paths.
