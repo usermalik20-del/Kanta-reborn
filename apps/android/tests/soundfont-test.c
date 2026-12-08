@@ -3,6 +3,8 @@
 #include <math.h>
 #include <string.h>
 #include <unistd.h>
+#include <pthread.h>
+#include <sched.h>
 #include "../app/src/main/cpp/soundfont.c"
 #include "soundfont-validation-test.h"
 
@@ -19,43 +21,159 @@ static void budget_checks(void) {
     assert(current_budget() >= 3072u * 1024u * 1024u);
 }
 
+typedef struct AtomicGate {
+    _Atomic int arrived;
+    _Atomic int released;
+} AtomicGate;
+
+static void wait_at(AtomicGate* gate, int participants) {
+    int arrived = atomic_fetch_add_explicit(&gate->arrived, 1, memory_order_acq_rel) + 1;
+    if (arrived == participants)
+        atomic_store_explicit(&gate->released, 1, memory_order_release);
+    while (!atomic_load_explicit(&gate->released, memory_order_acquire)) sched_yield();
+}
+
+typedef struct AllocationRace {
+    AtomicGate* barrier;
+    void* value;
+} AllocationRace;
+
+static void* allocate_race_worker(void* raw) {
+    AllocationRace* race = raw;
+    wait_at(race->barrier, 2);
+    race->value = bounded_malloc(6);
+    return NULL;
+}
+
+typedef struct CurrentBudgetRace {
+    AtomicGate* barrier;
+    size_t budget;
+} CurrentBudgetRace;
+
+static void* current_budget_worker(void* raw) {
+    CurrentBudgetRace* race = raw;
+    wait_at(race->barrier, 2);
+    race->budget = current_budget();
+    return NULL;
+}
+
+static void concurrent_budget_cache_checks(void) {
+    size_t previous = atomic_load(&cached_budget);
+    atomic_store(&cached_budget, 0);
+    AtomicGate barrier = { 0, 0 };
+    CurrentBudgetRace first = { &barrier, 0 };
+    CurrentBudgetRace second = { &barrier, 0 };
+    pthread_t a, b;
+    assert(pthread_create(&a, NULL, current_budget_worker, &first) == 0);
+    assert(pthread_create(&b, NULL, current_budget_worker, &second) == 0);
+    assert(pthread_join(a, NULL) == 0);
+    assert(pthread_join(b, NULL) == 0);
+    assert(first.budget >= MIN_BUDGET && first.budget == second.budget);
+    assert(atomic_load(&cached_budget) == first.budget);
+    atomic_store(&cached_budget, previous);
+    puts("SoundFont: dynamic budget cache initializes once across workers");
+}
+
+static void concurrent_allocation_checks(void) {
+    assert(atomic_load(&allocated) == 0);
+    size_t realBudget = current_budget();
+    atomic_store(&cached_budget, 10);
+    AtomicGate barrier = { 0, 0 };
+    AllocationRace first = { &barrier, NULL };
+    AllocationRace second = { &barrier, NULL };
+    pthread_t a, b;
+    assert(pthread_create(&a, NULL, allocate_race_worker, &first) == 0);
+    assert(pthread_create(&b, NULL, allocate_race_worker, &second) == 0);
+    assert(pthread_join(a, NULL) == 0);
+    assert(pthread_join(b, NULL) == 0);
+    assert((first.value != NULL) + (second.value != NULL) == 1);
+    assert(atomic_load(&allocated) == 6);
+    bounded_free(first.value != NULL ? first.value : second.value);
+    assert(atomic_load(&allocated) == 0);
+    atomic_store(&cached_budget, realBudget);
+    puts("SoundFont: concurrent workers share one process-wide allocation ceiling");
+}
+
+typedef struct OpenReasonRace {
+    AtomicGate* opened;
+    AtomicGate* failed;
+    const char* validPath;
+    int reason;
+} OpenReasonRace;
+
+static void* valid_open_reason_worker(void* raw) {
+    OpenReasonRace* race = raw;
+    kanta_soundfont* bank = kanta_sf_open(race->validPath);
+    assert(bank);
+    wait_at(race->opened, 2);
+    wait_at(race->failed, 2);
+    race->reason = kanta_sf_last_open_reason();
+    kanta_sf_close(bank);
+    return NULL;
+}
+
+static void* invalid_open_reason_worker(void* raw) {
+    OpenReasonRace* race = raw;
+    wait_at(race->opened, 2);
+    assert(kanta_sf_open("/nonexistent/kanta-soundfont-thread-local-test.sf2") == NULL);
+    wait_at(race->failed, 2);
+    race->reason = kanta_sf_last_open_reason();
+    return NULL;
+}
+
+static void thread_local_open_reason_checks(const char* validPath) {
+    AtomicGate opened = { 0, 0 };
+    AtomicGate failed = { 0, 0 };
+    OpenReasonRace valid = { &opened, &failed, validPath, -1 };
+    OpenReasonRace invalid = { &opened, &failed, validPath, -1 };
+    pthread_t a, b;
+    assert(pthread_create(&a, NULL, valid_open_reason_worker, &valid) == 0);
+    assert(pthread_create(&b, NULL, invalid_open_reason_worker, &invalid) == 0);
+    assert(pthread_join(a, NULL) == 0);
+    assert(pthread_join(b, NULL) == 0);
+    assert(valid.reason == KANTA_SF_OPEN_OK);
+    assert(invalid.reason == KANTA_SF_OPEN_UNREADABLE);
+    assert(atomic_load(&allocated) == 0);
+    puts("SoundFont: open-failure reasons remain isolated across loader threads");
+}
+
 static void allocation_checks(void) {
-    assert(allocated == 0);
+    assert(atomic_load(&allocated) == 0);
     size_t budget = current_budget();
-    // The full piano's decoded samples fit, with headroom for loader metadata.
-    assert(budget > (size_t)1163416536u + 64u * 1024u * 1024u);
+    // The standalone piano's PCM16 sample payload fits with headroom for metadata.
+    assert(budget > (size_t)581742688u + 64u * 1024u * 1024u);
     assert(!bounded_malloc(budget + 1));
     assert(!bounded_malloc(SIZE_MAX));
-    assert(allocated == 0);
+    assert(atomic_load(&allocated) == 0);
 
     void* value = bounded_realloc(NULL, 64);
-    assert(value && allocated == 64);
+    assert(value && atomic_load(&allocated) == 64);
     memset(value, 0x5a, 64);
     // Simulate other live allocations near the ceiling without allocating GiBs.
     const size_t other = budget - 80;
-    allocated = other + 64;
+    atomic_store(&allocated, other + 64);
     assert(!bounded_malloc(17));
     assert(!bounded_realloc(value, 81));
     assert(!bounded_realloc(value, SIZE_MAX));
-    assert(allocated == other + 64 && ((unsigned char*)value)[0] == 0x5a);
+    assert(atomic_load(&allocated) == other + 64 && ((unsigned char*)value)[0] == 0x5a);
     value = bounded_realloc(value, 80);
-    assert(value && allocated == budget);
+    assert(value && atomic_load(&allocated) == budget);
     assert(((unsigned char*)value)[0] == 0x5a);
     assert(!bounded_malloc(1));
     assert(!bounded_realloc(value, 81));
-    assert(allocated == budget);
+    assert(atomic_load(&allocated) == budget);
     value = bounded_realloc(value, 32);
-    assert(value && allocated == other + 32);
+    assert(value && atomic_load(&allocated) == other + 32);
     bounded_free(value);
-    assert(allocated == other);
+    assert(atomic_load(&allocated) == other);
     value = bounded_malloc(80);
-    assert(value && allocated == budget);
+    assert(value && atomic_load(&allocated) == budget);
     assert(!bounded_malloc(1));
     bounded_free(value);
-    assert(allocated == other);
-    allocated = 0; // Retire the simulated allocations, not real heap pointers.
+    assert(atomic_load(&allocated) == other);
+    atomic_store(&allocated, 0); // Retire simulated allocations, not real heap pointers.
     bounded_free(NULL);
-    assert(allocated == 0);
+    assert(atomic_load(&allocated) == 0);
     puts("SoundFont: dynamic cap (3072 MiB floor), exact boundary, realloc/overflow accounting passed");
 }
 
@@ -89,7 +207,10 @@ int main(int argc, char** argv) {
     assert(argc == 2);
     budget_checks();
     allocation_checks();
+    concurrent_budget_cache_checks();
     open_reason_checks();
+    thread_local_open_reason_checks(argv[1]);
+    concurrent_allocation_checks();
     int fixture = open(argv[1], O_RDONLY | O_CLOEXEC);
     assert(fixture >= 0);
     char unlinked[] = "/tmp/kanta-sf-descriptor-XXXXXX";
@@ -176,7 +297,7 @@ int main(int argc, char** argv) {
     kanta_sf_tune(bank, NAN);
     kanta_sf_midi(bank, -1, 128, 255);
     kanta_sf_close(bank);
-    assert(allocated == 0);
+    assert(atomic_load(&allocated) == 0);
 
     // SF3/Ogg regression: the minimal compressed bank must open, render the same
     // 440 Hz tone and reject every truncation (path is repo-root relative, as in CI).
@@ -201,7 +322,7 @@ int main(int argc, char** argv) {
     double sf3_base = frequency(sf3, 0);
     assert(sf3_base > 430 && sf3_base < 450);
     kanta_sf_close(sf3);
-    assert(allocated == 0);
+    assert(atomic_load(&allocated) == 0);
     FILE* sf3_file = fopen("apps/android/tests/data/tone.sf3", "rb");
     assert(sf3_file);
     assert(fseek(sf3_file, 0, SEEK_END) == 0);
@@ -260,7 +381,7 @@ int main(int argc, char** argv) {
             kanta_sf_render(bank, block, 512);
             kanta_sf_close(bank);
         }
-        assert(allocated == 0);
+        assert(atomic_load(&allocated) == 0);
     }
     unlink(path);
     free(mutation);

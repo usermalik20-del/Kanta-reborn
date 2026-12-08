@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
     /* Simulate other allocations so even a future accidental sample allocation
        cannot exceed 64 MiB. No backing storage exists for this accounting baseline. */
     size_t baseline = current_budget() - 64u * 1024u * 1024u;
-    allocated = baseline;
+    atomic_store(&allocated, baseline);
     for (size_t p = 12; p < size; p += 8 + sf_u32(data + p + 4)) {
         if (memcmp(data + p, "LIST", 4) || memcmp(data + p + 8, "pdta", 4)) continue;
         /* Exercise the pinned stream skip across the signed-2-GiB boundary. */
@@ -92,13 +92,13 @@ int main(int argc, char** argv) {
            "loop_before_offset=%zu loop_past_end=%zu end_at_tail=%zu "
            "tracked_metadata_bytes=%zu pcm_allocation_bytes=%" PRIu64 "\n",
            metadata_bytes, synth.presetNum, regions, unsafe, disabledLoops, loopBeforeOffset,
-           loopPastEnd, endAtTail, allocated - baseline, ((uint64_t)frames + 1) * sizeof(tsf_s16));
+           loopPastEnd, endAtTail, atomic_load(&allocated) - baseline, ((uint64_t)frames + 1) * sizeof(tsf_s16));
     for (int p = 0; p < synth.presetNum; ++p) bounded_free(synth.presets[p].regions);
     bounded_free(synth.presets);
     bounded_free(hydra.phdrs); bounded_free(hydra.pbags); bounded_free(hydra.pmods);
     bounded_free(hydra.pgens); bounded_free(hydra.insts); bounded_free(hydra.ibags);
     bounded_free(hydra.imods); bounded_free(hydra.igens); bounded_free(hydra.shdrs);
-    assert(allocated == baseline); allocated = 0;
+    assert(atomic_load(&allocated) == baseline); atomic_store(&allocated, 0);
     assert(regions && unsafe == expected_unsafe);
     puts("PASS: bounded validation, large seek, preset expansion and expected region result; PCM decode/render not attempted");
     return 0;

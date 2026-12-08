@@ -280,19 +280,30 @@ class SoundFontBudgetContractTests(unittest.TestCase):
         c = (ROOT / 'apps/android/app/src/main/cpp/soundfont.c').read_text(encoding='utf-8')
         self.assertIn('static const size_t MIN_BUDGET = (size_t)3072u * 1024u * 1024u;', c)
         self.assertNotIn('static const size_t budget =', c)
-        for marker in ('size_t sf_effective_budget(size_t available_bytes)',
+        for marker in ('#include <stdatomic.h>',
+                       'static _Atomic size_t allocated;',
+                       'static _Atomic size_t cached_budget = 0;',
+                       'static _Thread_local int s_last_open_reason',
+                       'size_t sf_effective_budget(size_t available_bytes)',
                        'available_bytes / 10',
                        'dynamic > MIN_BUDGET ? dynamic : MIN_BUDGET',
                        'MemAvailable:',
+                       'atomic_compare_exchange_weak_explicit',
+                       'reserve_budget_bytes',
                        'current_budget()'):
             self.assertIn(marker, c)
-        # Both allocation paths must consult the live budget.
-        self.assertEqual(c.count('size_t budget = current_budget();'), 2)
+        # Both allocation paths consult the process-wide atomic budget.
+        self.assertEqual(c.count('size_t budget = current_budget();'), 1)
+        self.assertIn('reserve_budget_bytes(&allocated, current_budget(), additional)', c)
         test = (ROOT / 'apps/android/tests/soundfont-test.c').read_text(encoding='utf-8')
         for marker in ('sf_effective_budget(0) == 3072u * 1024u * 1024u',
                        'sf_effective_budget(2u * gib) == 3072u * 1024u * 1024u',
                        'sf_effective_budget(4u * gib) == 4u * gib - 4u * gib / 10',
                        'current_budget() >= 3072u * 1024u * 1024u',
+                       'concurrent_allocation_checks()',
+                       'concurrent_budget_cache_checks()',
+                       'thread_local_open_reason_checks(argv[1])',
+                       'atomic_load(&allocated)',
                        'budget_checks()'):
             self.assertIn(marker, test)
 

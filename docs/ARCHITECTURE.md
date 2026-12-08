@@ -655,12 +655,16 @@ stage) receives it from `StagePresenterImpl.refresh()`, `StageView`
 (fullscreen/PiP) builds it from the session, and `MiniStagePreview`
 (editor) builds it from the draft. `sameAs` lets renderers skip repaints.
 
-The SoundFont tracked-allocation cap is no longer a constant:
-`bounded_malloc`/`bounded_realloc` compare against
-`sf_effective_budget(totalMemory)`, which is the greater of the 3 GiB floor
-and 92.4% of the device's total RAM. Allocation failures remain failures, the
-accounting is unchanged, and the C contract pins both the floor and the
-scaling against a supplied memory figure.
+The SoundFont tracked-allocation cap is based on the greater of a 3 GiB floor
+and 90% of the kernel-reported `MemAvailable` value at first bank load.
+`cached_budget` is published atomically once, and an atomic process-wide
+payload counter is shared by every synthesis worker. `bounded_malloc` reserves
+bytes with compare-and-swap before allocation; `bounded_realloc` reserves
+growth before reallocating and releases shrinkage or failed reservations.
+This prevents overlapping/cancelled bank loads from each receiving an
+independent full allowance. The cap is not reserved RAM: allocator headers,
+mappings, AudioTrack and unrelated app allocations remain outside the counter,
+and the OS may still refuse allocations.
 
 All Lyrics/Interlude stage style state lives in `SettingsStore` (groups
 `lyric.*` / `interlude.*`, with `clearLyricStyle()` / `clearInterludeStyle()`
@@ -1367,7 +1371,17 @@ Android navigation and goal-menu icons are a single coherent outline family (`re
 
 ## Android native SoundFont allocation ceiling
 
-`soundfont.c` bounds TinySoundFont payload allocations at **1536 MiB per worker** (previously 128 MiB), retaining overflow checks and failed-allocation cleanup. The counter remains worker-local and is not a device-wide memory reservation; allocator headers, file mappings and unrelated app allocations are outside the tracked payload. PCM16 sample data expands to float32 at load time: a 581,742,688-byte standalone piano needs roughly 1,163,416,536 bytes for samples before synth metadata. The cap permits that payload with headroom, but does not prove physical-memory availability, successful playback or compatibility with every bank. OS allocation failure and process memory-pressure termination remain possible. Structural and region checks, the 128-voice bound, import/storage policy, thread ownership and iOS behavior are unchanged. No large bank is bundled.
+`soundfont.c` bounds TinySoundFont payload allocations with one process-wide
+budget: 90% of `MemAvailable` at first load, with a 3 GiB floor. The atomic
+counter includes payload allocations from every synthesis worker, so an old
+cancelled load remains accounted until its worker closes the bank. The pinned
+SF2 engine retains samples as PCM16; SF3/Ogg may decode to float. Allocator
+headers, file mappings, AudioTrack buffers and unrelated app allocations are
+not included, and the cap is not a device-memory reservation. Structural and
+decoded-region checks, the 128-voice bound, import/storage policy and
+single-worker ownership within each synth remain unchanged. Allocation
+failure, device memory pressure, bank compatibility and sustained physical
+playback are still separate acceptance concerns. No large bank is bundled.
 
 ## Website privacy and third-party integrations
 
