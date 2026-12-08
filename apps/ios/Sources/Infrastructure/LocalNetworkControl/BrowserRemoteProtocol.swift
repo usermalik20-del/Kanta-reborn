@@ -64,3 +64,27 @@ public enum BrowserRemoteProtocol {
         return HTTPRequest(method: first[0], path: first[1], headers: headers, body: Data(bytes[end.upperBound...]))
     }
 }
+
+
+struct BrowserRemotePairingGate {
+    enum Decision: Equatable {
+        case accepted
+        case locked
+        case invalidCode
+        case capacity
+    }
+
+    private(set) var failedCodes = 0
+
+    mutating func attempt(codeMatches: Bool, pairingWindowOpen: Bool, hasCapacity: Bool) -> Decision {
+        guard pairingWindowOpen, failedCodes < 3 else { return .locked }
+        guard codeMatches else {
+            failedCodes += 1
+            return .invalidCode
+        }
+        guard hasCapacity else { return .capacity }
+        return .accepted
+    }
+
+    mutating func reset() { failedCodes = 0 }
+}
