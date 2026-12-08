@@ -44,8 +44,11 @@ not ask for your Apple password.
   Sing King Karaoke channel, with a built-in light filter for common ads. Local
   playback is paused while you browse. It is a light filter, not a promise of
   ad-free YouTube.
-- **Try optional voice tools.** Microphone input, voice effects, pitch practice and
-  scoring are available for testing, with different support on each platform.
+- **Try optional voice tools.** Microphone input, voice effects, AI Auto-Tune, pitch
+  practice and scoring are available for testing, with different support on each
+  platform. AI Auto-Tune follows the song's melody when a MIDI song plays, leaves
+  your vibrato and note attacks natural, and only changes what you hear in
+  headphones — never scoring or saved data.
   With scoring on, a finished song shows your score with its band's music, and a
   short celebration video plays behind the result.
 - **Play with Party Pads.** Use a tactile soundboard grid to trigger applause, horns,

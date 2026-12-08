@@ -4055,6 +4055,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 session.monitor.mode(monitorModeFor(mode));
                 session.publish();
               }
+              @Override public void onAutoTuneToggle() {
+                session.autoTunePreset(session.monitor.correctionEnabled()
+                    ? ph.kanta.reborn.core.KtvAutoTunePreset.OFF
+                    : ph.kanta.reborn.core.KtvAutoTunePreset.KTV_AI_NATURAL);
+              }
+              @Override public void onAutoTunePreset(String preset) {
+                session.autoTunePreset(ph.kanta.reborn.core.KtvAutoTunePreset.forLabel(preset));
+              }
+              @Override public void onAutoTuneStrength(float value) {
+                session.autoTuneStrength(value);
+              }
               @Override public void onScoringToggle(boolean enabled) {
                 session.setScoring(enabled);
               }
@@ -4118,10 +4129,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     micCorrection.setTag("kanta.pitchcorrection.toggle");
     options.addView(micCorrection);
     options.addView(text(
-        "Pitch correction becomes available after the headphone output is verified. It nudges"
-            + " stable notes toward the nearest semitone, not the song melody. It may add delay"
-            + " or change your voice tone. It does not affect scoring and turns off with"
-            + " monitoring. Your singing is not saved or uploaded.",
+        "AI Auto-Tune becomes available after the headphone output is verified. It follows the"
+            + " song's melody when a MIDI song is playing, and the nearest note otherwise, while"
+            + " leaving vibrato and note attacks natural. It may add delay or change your voice"
+            + " tone. It does not affect scoring and turns off with monitoring. Your singing is"
+            + " not saved or uploaded.",
         13, KantaTheme.TEXT_SECONDARY));
 
     options.addView(KantaTheme.titleText(this, "Song Scoring · Timing & last result", 16));
@@ -5508,6 +5520,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           session.monitor.mode().name(),
           session.monitorNotice);
       micVoiceScreen.setScoreState(session.scoringEnabled, session.scoreStatus());
+      micVoiceScreen.setAutoTuneState(
+          session.monitor.correctionEnabled(),
+          session.monitor.correctionAvailable(),
+          session.autoTunePreset().label(),
+          session.autoTuneStrength());
     }
   }
 

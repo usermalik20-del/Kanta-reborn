@@ -1,3 +1,70 @@
+## KTV AI Auto-Tune (2026-12-08)
+
+The optional headphone monitor gained a melody-guided vocal chain. It is a
+DSP extension of the existing monitor owner, not a second capture or playback
+path:
+
+- **Placement** — `MicrophoneInput` stays the single capture owner and keeps
+  its gain → dry-analysis/SPICE → monitor-gate → `DrySink` order. The monitor
+  loop then runs `ChromaticPitchCorrector` (pitch) → `KtvVocalChannel`
+  (compressor/EQ/de-esser) → `VocalMonitorEffects` (space) → `AudioTrack`.
+  Scoring and SPICE still read the gained, ungated input upstream, so tuning
+  cannot change a score.
+- **No native dependency** — this repository's live path is Java
+  (`AudioRecord` worker + `AudioTrack` write loop), not an Oboe/NDK callback.
+  The new DSP is framework-free Java under `core/`, compiled by the host
+  `coreRegression` task and executed on the existing worker thread. No NDK,
+  CMake, Signalsmith or other third-party DSP was added; 16 KB page-size
+  rules are unaffected because the APK's native set is unchanged.
+- **Melody target ownership** — `MelodyTarget` already extracts one labelled,
+  non-overlapping melody track with millisecond windows for scoring and the
+  pitch guide. `SessionController.publishTuneTarget()` runs on the existing
+  100 ms session tick, uses `currentMelodyNote()` (the guide target, so an
+  ambiguous scoring track can still guide the voice) and adds the current key
+  transpose. The audio loop only reads the published volatile note; playback
+  position is never queried from the audio thread.
+- **Target rule** — a melody note within ±4 semitones of the detected pitch,
+  choosing the octave nearest the singer (octave equivalence), is the target.
+  A note further away is treated as an intentional harmony and falls back to
+  chromatic snapping; MP3/WAV songs have no melody reference and always use
+  that fallback. Note windows are exact, so no semitone hysteresis is needed
+  in melody mode; chromatic mode keeps its 0.6-semitone hysteresis.
+- **Humanization** — the shift is `target − centre`, where `centre` is an
+  exponential follow of the detected pitch with the preset's retune time
+  (0 ms hard snap, 35 ms natural, 55 ms gentle). Subtracting the smoothed
+  centre instead of the instantaneous estimate leaves the singer's vibrato
+  and slow drift in the output (the shifter only moves the musical centre).
+  A newly voiced segment ramps wet 0→100% over 90 ms so the note attack is
+  not corrected. The granular shifter is the existing two-crossfaded-tap
+  design with the same 2528-sample dry latency and bounded output.
+- **Formants** — every melody-mode shift is clamped to ±100 cents, so the
+  formant displacement is at most ~6%; the "chipmunk" regime is unreachable
+  and no formant-shifting stage is required. The clamp is part of the
+  correction contract, not a hidden EQ.
+- **Channel strip** — `KtvVocalChannel` (host-tested) adds a peak
+  compressor (−18 dBFS, 8 ms attack, 90 ms release, preset ratio, preset
+  makeup), peak/shelf EQ (−2.5 dB at 280 Hz Q1.2, +3 dB at 3.2 kHz Q1.0,
+  preset high shelf at 9.5 kHz) and a 6.4 kHz band-pass-detected de-esser
+  (max −8 dB) that does not duck vowels. The coefficient set is recomputed
+  only when the preset changes, so the audio loop allocates nothing.
+- **Space** — `VocalMonitorEffects.space(mode, wet, preDelayMs)` applies a
+  preset's wet amount and 25 ms wet-only pre-delay through the existing
+  reverb; only the send is delayed, so dry monitoring stays aligned.
+  Activating a preset selects its space (matching the Effects chips); a
+  later manual chip selection wins, and leaving auto-tune restores the mode's
+  own defaults.
+- **Lifecycle** — the preset is per monitor run, like the previous pitch
+  correction: enabling needs a verified output route, and stop/input
+  stop/route loss/backgrounding retire it. Strength is a session preference
+  and survives monitor restarts. A preset or strength change, an input gap,
+  or a buffer discontinuity resets the tuner, channel and reverb state.
+- **Not built** — the specification's Tier 2 offline "AI Studio Repair"
+  render. The app records no vocal audio, so there is no source to render;
+  recording would add storage and privacy behavior that requires owner
+  approval. Duet-lane melody selection is also absent because
+  `MelodyTarget.extract` intentionally refuses ambiguous multi-track
+  melodies; the guide target remains the one reference.
+
 ## 1031 owner-device defect fixes (2026-12-08)
 
 Four ownership/z-order defects in the redesigned menu batch:

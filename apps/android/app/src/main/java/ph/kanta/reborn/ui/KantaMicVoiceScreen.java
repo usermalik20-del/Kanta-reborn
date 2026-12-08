@@ -23,6 +23,9 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     void onMonitorToggle();
     void onMonitorGainChanged(float value);
     void onMonitorModeSelected(String mode);
+    void onAutoTuneToggle();
+    void onAutoTunePreset(String preset);
+    void onAutoTuneStrength(float value);
     void onScoringToggle(boolean enabled);
     void onScorePresetText(String tier, String text);
     void onScorePresetImage(String tier);
@@ -64,6 +67,15 @@ public final class KantaMicVoiceScreen extends LinearLayout {
       ph.kanta.reborn.core.VocalMonitorEffects.Mode.values();
 
   private final Button[] modeButtons = new Button[MODES.length];
+  /** AI Auto-Tune presets, straight from the engine so a chip cannot desync. */
+  private static final ph.kanta.reborn.core.KtvAutoTunePreset[] AUTO_TUNE =
+      java.util.Arrays.stream(ph.kanta.reborn.core.KtvAutoTunePreset.values())
+          .filter(ph.kanta.reborn.core.KtvAutoTunePreset::enabled)
+          .toArray(ph.kanta.reborn.core.KtvAutoTunePreset[]::new);
+  private final Button[] autoTuneButtons = new Button[AUTO_TUNE.length];
+  private Button autoTuneToggle;
+  private SeekBar autoTuneStrength;
+  private TextView autoTuneStatus, autoTuneStrengthLabel, autoTuneHint;
   private float inputLevel;
   private int lastActiveBars = -1;
   private String selectedMode;
@@ -278,6 +290,62 @@ public final class KantaMicVoiceScreen extends LinearLayout {
       p.rightMargin = dp(3);
       modes.addView(chip, p);
     }
+    autoTuneToggle = actionButton("Turn on AI Auto-Tune");
+    autoTuneToggle.setTag("kanta.autotune.toggle");
+    autoTuneToggle.setOnClickListener(v -> {
+      if (listener != null) listener.onAutoTuneToggle();
+    });
+    effectsCard.addView(sectionTitle("AI Auto-Tune", R.drawable.kanta_submenu_waveform));
+    effectsCard.addView(bodyText(
+        "Locks your voice to the song's melody when a MIDI song plays, or to the nearest"
+            + " note otherwise. It still leaves subtle vibrato and note attacks natural. This"
+            + " changes headphone voice playback only; scoring and saved data are untouched."));
+    effectsCard.addView(autoTuneToggle);
+    autoTuneHint = bodyText("Use wired headphones for zero-echo live monitoring.");
+    autoTuneHint.setTextSize(12);
+    autoTuneHint.setVisibility(GONE);
+    effectsCard.addView(autoTuneHint);
+    autoTuneStatus = bodyText("AI Auto-Tune is off.");
+    autoTuneStatus.setTag("kanta.autotune.status");
+    autoTuneStatus.setPadding(0, dp(6), 0, dp(6));
+    effectsCard.addView(autoTuneStatus);
+    LinearLayout presets = null;
+    for (int i = 0; i < AUTO_TUNE.length; i++) {
+      if (i % 2 == 0) {
+        presets = new LinearLayout(context);
+        presets.setGravity(Gravity.CENTER_VERTICAL);
+        effectsCard.addView(presets);
+      }
+      final String label = AUTO_TUNE[i].label();
+      Button chip = actionButton(label);
+      chip.setTextSize(12);
+      chip.setContentDescription(label + " AI Auto-Tune preset");
+      chip.setTag("kanta.autotune.preset."
+          + label.toLowerCase(java.util.Locale.ROOT).replace(' ', '-'));
+      chip.setOnClickListener(v -> {
+        if (listener != null) listener.onAutoTunePreset(label);
+      });
+      autoTuneButtons[i] = chip;
+      LinearLayout.LayoutParams chipParams = new LayoutParams(0, dp(52), 1);
+      chipParams.setMargins(dp(3), dp(3), dp(3), dp(3));
+      presets.addView(chip, chipParams);
+    }
+    autoTuneStrengthLabel = bodyText("Correction strength · 100%");
+    autoTuneStrengthLabel.setPadding(0, dp(8), 0, 0);
+    effectsCard.addView(autoTuneStrengthLabel);
+    autoTuneStrength = inputSlider(
+        "kanta.autotune.strength", "AI Auto-Tune correction strength, percent", 100);
+    autoTuneStrength.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+      @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+      @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+      @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+        if (!fromUser || listener == null) return;
+        autoTuneStrengthLabel.setText(
+            context.getString(R.string.autotune_strength, progress));
+        listener.onAutoTuneStrength(progress / 100f);
+      }
+    });
+    effectsCard.addView(autoTuneStrength);
     addSection(2, effectsCard);
 
     LinearLayout scoringCard = card();
@@ -525,6 +593,31 @@ public final class KantaMicVoiceScreen extends LinearLayout {
           active ? KantaTheme.SURFACE_ELEVATED : KantaTheme.SURFACE, 10,
           active ? KantaTheme.PRIMARY_CYAN : KantaTheme.BORDER, active ? 2 : 1, density));
     }
+  }
+
+  /** Keeps the AI Auto-Tune toggle, preset chips, strength and status on the live state. */
+  public void setAutoTuneState(boolean enabled, boolean available, String presetLabel,
+      float strength) {
+    if (autoTuneToggle == null) return;
+    autoTuneToggle.setText(enabled ? "Turn off AI Auto-Tune" : "Turn on AI Auto-Tune");
+    autoTuneToggle.setEnabled(available);
+    setToggleVisual(autoTuneToggle, enabled);
+    autoTuneHint.setVisibility(enabled ? VISIBLE : GONE);
+    for (int i = 0; i < autoTuneButtons.length; i++) {
+      boolean active = enabled && AUTO_TUNE[i].label().equals(presetLabel);
+      autoTuneButtons[i].setSelected(active);
+      autoTuneButtons[i].setContentDescription(AUTO_TUNE[i].label() + " AI Auto-Tune preset, "
+          + (active ? "selected" : "not selected"));
+      autoTuneButtons[i].setTextColor(active ? KantaTheme.PRIMARY_CYAN : KantaTheme.TEXT_PRIMARY);
+    }
+    int percent = Math.round(Math.max(0f, Math.min(1f, strength)) * 100);
+    if (!autoTuneStrength.isPressed() && autoTuneStrength.getProgress() != percent)
+      autoTuneStrength.setProgress(percent);
+    autoTuneStrengthLabel.setText(context.getString(R.string.autotune_strength, percent));
+    String status = enabled && presetLabel != null && !presetLabel.isEmpty()
+        ? presetLabel + " is on"
+        : "AI Auto-Tune is off. Turn it on after voice playback is audible.";
+    if (!String.valueOf(autoTuneStatus.getText()).equals(status)) autoTuneStatus.setText(status);
   }
 
   public void setScoreState(boolean enabled, String message) {

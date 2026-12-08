@@ -1765,6 +1765,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   void observeMicrophone() {
+    publishTuneTarget();
     if (!foreground || !playing || !scoringEnabled || score == null || playbackIdentity == null)
       return;
     if (!player.controlsSettled()) {
@@ -1826,6 +1827,37 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   void setMonitorNotice(String notice) {
     monitorNotice = notice;
     if (notice != null) message = notice;
+  }
+
+  /**
+   * Publishes the key-transposed melody note the live tuner should lock to. Runs on the session
+   * tick (main thread) so the monitor's audio loop reads a volatile note instead of querying
+   * playback position from the audio thread.
+   */
+  private void publishTuneTarget() {
+    if (!playing || !monitor.autoTunePreset().enabled()) {
+      monitor.tuneTarget(-1);
+      return;
+    }
+    int note = currentMelodyNote();
+    monitor.tuneTarget(note < 0 ? -1 : Math.max(0, Math.min(127, note + pitch)));
+  }
+
+  /** Selects a KTV vocal preset; OFF bypasses. Enabling needs a verified monitor route. */
+  void autoTunePreset(KtvAutoTunePreset preset) {
+    if (monitor.autoTune(preset)) publish();
+  }
+
+  KtvAutoTunePreset autoTunePreset() {
+    return monitor.autoTunePreset();
+  }
+
+  void autoTuneStrength(float value) {
+    monitor.autoTuneStrength(value);
+  }
+
+  float autoTuneStrength() {
+    return monitor.autoTuneStrength();
   }
 
   void microphoneParameters(int gain, int gate) {

@@ -1,3 +1,43 @@
+## KTV AI Auto-Tune (2026-12-08)
+
+Reconstructing the melody-guided monitor chain:
+
+- **Presets** — `core/KtvAutoTunePreset.java`: OFF plus KTV AI Natural
+  (35 ms), WeSing Studio Pop (12 ms), Hard Auto-Tune (0 ms), KTV Grand Hall
+  (55 ms); each carries its compressor ratio/makeup, air shelf, the existing
+  `VocalMonitorEffects.Mode` space and wet amount. `forLabel` is the chip
+  round-trip; unknown labels are OFF.
+- **Pitch** — `core/ChromaticPitchCorrector.java` keeps its chromatic mode
+  byte-for-byte and adds `melody(int)`, `configure(retuneMs, maxCents,
+  strength)` and a 90 ms attack ramp. Melody mode folds the target by octave
+  (`target + 12*rint((detected-target)/12)`), requires ±4 semitones, and
+  shifts by `clamp(target − centre)` where `centre` follows the detected
+  pitch with the retune time. Ratio smoothing is derived from retune
+  (2 ms floor, 40 ms ceiling). No melody note → the original path.
+- **Channel** — `core/KtvVocalChannel.java`: soft input clamp → peak
+  compressor → mud/presence/air biquads (RBJ) → band-pass-detected
+  de-esser; `configure` caches the preset so no coefficient arrays are
+  allocated on the audio loop; `reset` clears all state.
+- **Space** — `core/VocalMonitorEffects.java`: `space(mode, wet,
+  preDelayMs)` sets the existing wet mix and delays only the reverb send;
+  `modeDefaults()` restores the mode's own values when tuning is retired.
+  `wetMix()` is read-only diagnostics.
+- **Wiring** — `MicrophoneMonitor`: `Run.autoTune`/`autoTuneEpoch`, a
+  monitor-level volatile `tuneNote` and `autoTuneStrength`; `autoTune()`
+  requires a ready route, selects the preset's space, and retires with the
+  run. The audio loop resets tuner/channel/effects on tune or strength
+  change and on gaps/discontinuities. `SessionController.publishTuneTarget()`
+  runs before the scoring early-return in `observeMicrophone()`, so the note
+  is published even when scoring is off.
+- **UI** — `KantaMicVoiceScreen` Effects card adds the toggle, four preset
+  chips, strength slider and headphone hint; `MainActivity` wires the
+  listener to `session.autoTunePreset`/`autoTuneStrength` and refreshes
+  `setAutoTuneState` with the live route state. The legacy Advanced
+  `kanta.pitchcorrection.toggle` keeps its pinned label and now enables the
+  KTV AI Natural preset.
+- **Tests** — `KtvAutoTuneRegressionTests` (host DSP) and
+  `tools/tests/test_android_ktv_autotune.py` (pins + execution).
+
 ## 1031 owner-device defect fixes (2026-12-08)
 
 Reconstructing the four fixes:

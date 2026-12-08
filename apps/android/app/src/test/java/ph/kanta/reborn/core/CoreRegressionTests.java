@@ -1044,6 +1044,7 @@ public final class CoreRegressionTests {
     checks += ph.kanta.reborn.MusicSourceLifecycleRegressionTests.run(args[2]);
     scoringChecks(args[2]);
     pitchCorrectionChecks();
+    checks += KtvAutoTuneRegressionTests.run();
     ReservationQueue queue = new ReservationQueue();
     UUID request = UUID.randomUUID();
     ReservationQueue.Entry first = queue.reserve(request, song(), "Ana"),

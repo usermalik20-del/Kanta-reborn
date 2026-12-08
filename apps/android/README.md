@@ -1,3 +1,41 @@
+## 2026-12-08 — KTV AI Auto-Tune (melody-guided live vocal chain)
+
+Voice & Scoring → Effects now offers AI Auto-Tune: a toggle, four presets
+(KTV AI Natural, WeSing Studio Pop, Hard Auto-Tune, KTV Grand Hall) and a
+0–100% correction-strength slider. It runs only on the optional headphone
+monitor; dry capture, scoring, playback, Party Pads and saved data are
+untouched.
+
+- **Melody guide** — `SessionController` publishes the key-transposed
+  melody note from the existing `MelodyTarget` guide windows on its 100 ms
+  tick. The monitor's audio loop reads that volatile note; it never calls
+  `position()` from the audio thread. A note within ±4 semitones (with
+  octave equivalence) is the target; a deliberate harmony further away,
+  and every MP3/WAV backing track, falls back to chromatic snapping.
+- **Humanized tuning** — `ChromaticPitchCorrector` gains a melody mode
+  that shifts by `target − smoothed centre` instead of `target −
+  instantaneous pitch`, so vibrato rides on top of the corrected note
+  instead of being flattened. A new voiced note ramps correction 0→100%
+  over 90 ms (natural scoop preserved). Retune speed is per preset; every
+  shift is bounded to ±100 cents, so formant movement stays below the
+  chipmunk range without adding a formant-shift dependency.
+- **Channel strip** — new framework-free `KtvVocalChannel`: 3.5:1
+  compressor (−18 dBFS, 8 ms/90 ms, +4 dB makeup), −2.5 dB mud cut at
+  280 Hz, +3 dB presence at 3.2 kHz, preset air shelf at 9.5 kHz, and a
+  6.4 kHz detector de-esser (max −8 dB). Space reuses the existing
+  `VocalMonitorEffects` engine through `space(mode, wet, 25 ms)`, so there
+  is still exactly one reverb implementation and the dry voice stays
+  pre-delay aligned. Choosing a preset also selects its space, and a manual
+  Effects chip still wins afterwards, so the UI never lies.
+- **Safety** — enabling still requires a verified monitor route, and the
+  preset retires with monitoring/input/route changes exactly like the old
+  pitch-correction choice. No NDK, third-party DSP or new dependency was
+  added; everything is host-JVM testable.
+- **Not implemented** — the spec's Tier 2 "AI Studio Repair" render. KANTA
+  does not record vocals (no file is written), so there is nothing to
+  render; adding vocal recording would be a storage/privacy change that
+  needs owner approval.
+
 ## 2026-12-08 — 1031 owner-device defect fixes and new countdown/interlude art
 
 Owner device report on v1.0.0.1031 (Sony SO-51A, Android 12) found four

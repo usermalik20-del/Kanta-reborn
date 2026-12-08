@@ -20,6 +20,8 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import ph.kanta.reborn.core.ChromaticPitchCorrector;
+import ph.kanta.reborn.core.KtvAutoTunePreset;
+import ph.kanta.reborn.core.KtvVocalChannel;
 import ph.kanta.reborn.core.MonitorBuffer;
 import ph.kanta.reborn.core.MonitorRouteGuard;
 import ph.kanta.reborn.core.VocalMonitorEffects;
@@ -49,6 +51,10 @@ final class MicrophoneMonitor {
   private volatile Run active, outputOwner;
   private volatile float gain = DEFAULT_GAIN;
   private volatile VocalMonitorEffects.Mode mode = VocalMonitorEffects.Mode.DRY;
+  /** Latest key-transposed melody note from the session tick, or -1 when none is sounding. */
+  private volatile int tuneNote = -1;
+  /** User's correction amount, 0-1. A listener preference, so it survives monitor restarts. */
+  private volatile float autoTuneStrength = 1f;
 
   private static final class Run {
     final AudioDeviceInfo device;
@@ -58,7 +64,8 @@ final class MicrophoneMonitor {
     final long startedAt = SystemClock.elapsedRealtime();
     volatile boolean communicationRouted;
     volatile boolean cancelled, audible, ready;
-    volatile CorrectionChoice correction = CorrectionChoice.OFF;
+    volatile KtvAutoTunePreset autoTune = KtvAutoTunePreset.OFF;
+    volatile long autoTuneEpoch;
     AudioTrack track;
 
     Run(AudioDeviceInfo device) {
@@ -70,17 +77,6 @@ final class MicrophoneMonitor {
               device.getId(),
               startedAt,
               communication ? COMMUNICATION_READY_MS : MonitorRouteGuard.READY_MS);
-    }
-  }
-
-  private static final class CorrectionChoice {
-    static final CorrectionChoice OFF = new CorrectionChoice(false, 0);
-    final boolean enabled;
-    final long epoch;
-
-    CorrectionChoice(boolean enabled, long epoch) {
-      this.enabled = enabled;
-      this.epoch = epoch;
     }
   }
 
@@ -170,21 +166,48 @@ final class MicrophoneMonitor {
 
   boolean correctionEnabled() {
     Run run = active;
-    return current(run) && run.correction.enabled;
+    return current(run) && run.autoTune.enabled();
   }
 
-  boolean correction(boolean enabled) {
+  /** The selected KTV preset, or OFF when voice tuning is bypassed. */
+  KtvAutoTunePreset autoTunePreset() {
     Run run = active;
-    if (run == null) return false;
+    return current(run) ? run.autoTune : KtvAutoTunePreset.OFF;
+  }
+
+  float autoTuneStrength() {
+    return autoTuneStrength;
+  }
+
+  /** The session tick publishes the note that is sounding now; -1 clears it. */
+  void tuneTarget(int note) {
+    tuneNote = note >= 0 && note <= 127 ? note : -1;
+  }
+
+  /** Enables or disables tuning; enabling needs a verified output route. */
+  boolean correction(boolean enabled) {
+    return autoTune(enabled ? KtvAutoTunePreset.KTV_AI_NATURAL : KtvAutoTunePreset.OFF);
+  }
+
+  boolean autoTune(KtvAutoTunePreset preset) {
+    Run run = active;
+    if (run == null || preset == null) return false;
     synchronized (run) {
-      if (!current(run) || enabled && !run.ready) return false;
-      run.correction =
-          enabled
-              ? new CorrectionChoice(true, SystemClock.elapsedRealtime())
-              : CorrectionChoice.OFF;
+      if (!current(run) || preset.enabled() && !run.ready) return false;
+      boolean unchanged = preset == run.autoTune;
+      run.autoTune = preset;
+      run.autoTuneEpoch = SystemClock.elapsedRealtime();
+      // The preset owns its space so the Effects chips and the audible tail agree.
+      if (preset.enabled()) mode = preset.space();
+      if (unchanged) return true;
     }
     changed.run();
     return true;
+  }
+
+  void autoTuneStrength(float value) {
+    if (!Float.isFinite(value)) return;
+    autoTuneStrength = Math.max(0f, Math.min(1f, value));
   }
 
   float gain() {
@@ -262,7 +285,7 @@ final class MicrophoneMonitor {
     run.cancelled = true;
     run.audible = false;
     run.ready = false;
-    run.correction = CorrectionChoice.OFF;
+    run.autoTune = KtvAutoTunePreset.OFF;
     run.guard.close();
     synchronized (run) {
       if (run.track != null) {
@@ -311,7 +334,8 @@ final class MicrophoneMonitor {
     float[] block = new float[480];
     VocalMonitorEffects effects = new VocalMonitorEffects();
     ChromaticPitchCorrector corrector = new ChromaticPitchCorrector();
-    CorrectionChoice priorChoice = CorrectionChoice.OFF;
+    KtvVocalChannel channel = new KtvVocalChannel();
+    KtvAutoTunePreset priorAutoTune = KtvAutoTunePreset.OFF;
     AudioDeviceCallback deviceChanges =
         new AudioDeviceCallback() {
           @Override
@@ -456,6 +480,7 @@ final class MicrophoneMonitor {
             if (current(run)) changed.run();
           });
       long correctionFloor = SystemClock.elapsedRealtime();
+      float priorStrength = autoTuneStrength;
       int offset = block.length;
       long lastWrite = SystemClock.elapsedRealtime(), discontinuity = run.buffer.discontinuities();
       boolean receivedInput = false;
@@ -473,20 +498,30 @@ final class MicrophoneMonitor {
           if (offset == block.length) {
             hasInput = run.buffer.drain(block);
             long currentDiscontinuity = run.buffer.discontinuities();
-            CorrectionChoice choice = run.correction;
-            if (!hasInput || currentDiscontinuity != discontinuity || choice != priorChoice) {
+            KtvAutoTunePreset tune = run.autoTune;
+            float strength = autoTuneStrength;
+            if (!hasInput
+                || currentDiscontinuity != discontinuity
+                || tune != priorAutoTune
+                || strength != priorStrength) {
+              if (tune != priorAutoTune && !tune.enabled()) effects.modeDefaults();
               effects.reset();
               corrector.reset();
+              channel.reset();
               correctionFloor = SystemClock.elapsedRealtime();
             }
             discontinuity = currentDiscontinuity;
-            priorChoice = choice;
-            if (choice.enabled) {
+            priorAutoTune = tune;
+            priorStrength = strength;
+            if (tune.enabled()) {
               MicrophoneInput.Reading reading = readings.get();
               long now = SystemClock.elapsedRealtime();
+              corrector.configure(tune.retuneMs(), 100, strength);
+              corrector.melody(tuneNote);
               if (reading != null
                   && reading.pitch != null
-                  && reading.measuredAt - 86 >= Math.max(choice.epoch, correctionFloor))
+                  && reading.measuredAt - 86
+                      >= Math.max(run.autoTuneEpoch, correctionFloor))
                 corrector.update(
                     reading.pitch.frequencyHz,
                     reading.pitch.confidence,
@@ -495,8 +530,13 @@ final class MicrophoneMonitor {
                     now);
               else corrector.update(0, 0, 0, 0, now);
               corrector.process(block);
+              channel.configure(tune);
+              channel.process(block);
+              // 25 ms pre-delay keeps the lyric intelligible in front of the KTV tail.
+              effects.space(mode, tune.reverbWet(), 25f);
+            } else {
+              effects.mode(mode);
             }
-            effects.mode(mode);
             effects.process(block);
             offset = 0;
           }
@@ -552,6 +592,7 @@ final class MicrophoneMonitor {
       }
       effects.reset();
       corrector.reset();
+      channel.reset();
       java.util.Arrays.fill(block, 0);
       if (run.communicationRouted) {
         run.communicationRouted = false;
