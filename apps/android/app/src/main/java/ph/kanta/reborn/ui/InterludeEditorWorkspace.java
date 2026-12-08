@@ -123,11 +123,6 @@ public final class InterludeEditorWorkspace extends LinearLayout {
         R.id.tvTabOverlays, R.id.tvTabTimer, R.id.tvTabLyrics, R.id.tvTabMusic
     };
 
-    // Use a dummy view to mark the rail for tags
-    View railTag = new View(context);
-    railTag.setTag("kanta.interlude.panel.rail");
-    addView(railTag);
-
     for (int i = 0; i < PANELS.length; i++) {
       String key = PANELS[i][0];
       View chip = root.findViewById(chipIds[i]);
@@ -142,6 +137,13 @@ public final class InterludeEditorWorkspace extends LinearLayout {
         }
       });
     }
+    // The panel rail marker lives on the first chip row itself. It must NOT be
+    // a standalone view added to this weighted column: a bare placeholder View
+    // there was measured full-height on device, leaving the weighted scroll
+    // nothing to distribute (the blank Interlude page in 1031/1032).
+    View firstChip = root.findViewById(chipIds[0]);
+    View rail = firstChip.getParent() instanceof View ? (View) firstChip.getParent() : firstChip;
+    rail.setTag("kanta.interlude.panel.rail");
     updateChipStyles(selectedPanel);
   }
 

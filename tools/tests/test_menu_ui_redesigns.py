@@ -138,6 +138,19 @@ class TestInterludeEditorRedesignTests:
                        "ACTION_ADD_VIDEO", "ACTION_REMOVE_VIDEO"):
             assert action in source, action
 
+    def test_rail_marker_lives_on_the_chip_row_not_a_dummy_view(self):
+        # A standalone placeholder View was added to the workspace's weighted
+        # column to carry the "panel.rail" tag. On the owner's device it
+        # measured full column height, the weighted scroll was left a negative
+        # share (clamped to 0), and the whole Interlude page rendered blank
+        # behind the header (1031/1032 reports, confirmed via live view dump:
+        # scroll 0,349-1096,349 with its 2093px content, dummy View
+        # 0,349-1096,2695). The marker must stay on a real laid-out view.
+        source = (MAIN / "java/ph/kanta/reborn/ui/InterludeEditorWorkspace.java").read_text()
+        assert "new View(context)" not in source
+        assert "rail.setTag(\"kanta.interlude.panel.rail\")" in source
+        assert "firstChip.getParent()" in source
+
     def test_panel_container_stacks_media_and_dynamic_vertically(self):
         # The Media panel keeps the static drop-zone slots visible above the
         # detail controls: a FrameLayout container stacked the two on top of
