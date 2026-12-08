@@ -24,6 +24,7 @@ import ph.kanta.reborn.core.KtvAutoTunePreset;
 import ph.kanta.reborn.core.KtvVocalChannel;
 import ph.kanta.reborn.core.MonitorBuffer;
 import ph.kanta.reborn.core.MonitorRouteGuard;
+import ph.kanta.reborn.core.VocalCapture;
 import ph.kanta.reborn.core.VocalMonitorEffects;
 
 /** Optional voice output. Actual routing, not device availability, controls audibility. */
@@ -40,6 +41,7 @@ final class MicrophoneMonitor {
   private final Consumer<String> notice;
   private final Runnable changed;
   private final java.util.function.Supplier<MicrophoneInput.Reading> readings;
+  private final VocalCapture vocalCapture;
   private final ExecutorService worker =
       new ThreadPoolExecutor(
           1,
@@ -84,11 +86,13 @@ final class MicrophoneMonitor {
       Context context,
       Runnable changed,
       Consumer<String> notice,
-      java.util.function.Supplier<MicrophoneInput.Reading> readings) {
+      java.util.function.Supplier<MicrophoneInput.Reading> readings,
+      VocalCapture vocalCapture) {
     audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
     this.changed = changed;
     this.notice = notice;
     this.readings = readings;
+    this.vocalCapture = vocalCapture;
   }
 
   /**
@@ -283,6 +287,7 @@ final class MicrophoneMonitor {
 
   private void retire(Run run) {
     run.cancelled = true;
+    if (vocalCapture != null) vocalCapture.end();
     run.audible = false;
     run.ready = false;
     run.autoTune = KtvAutoTunePreset.OFF;
@@ -498,6 +503,12 @@ final class MicrophoneMonitor {
           if (offset == block.length) {
             hasInput = run.buffer.drain(block);
             long currentDiscontinuity = run.buffer.discontinuities();
+            // The optional vocal clip captures what the singer hears: the raw voice before the
+            // chain and the tuned voice after it. Both reads happen only while recording.
+            VocalCapture vocal = vocalCapture;
+            boolean capturingVocal = vocal != null && (vocal.recording() || vocal.armed());
+            if (capturingVocal && vocal.armed() && hasInput) vocal.begin();
+            if (vocal != null && vocal.recording()) vocal.prime(block);
             KtvAutoTunePreset tune = run.autoTune;
             float strength = autoTuneStrength;
             if (!hasInput
@@ -538,6 +549,7 @@ final class MicrophoneMonitor {
               effects.mode(mode);
             }
             effects.process(block);
+            if (vocal != null && vocal.recording()) vocal.commit(block);
             offset = 0;
           }
           // AudioTrack volume applies to the entire playback queue, not just the next write.

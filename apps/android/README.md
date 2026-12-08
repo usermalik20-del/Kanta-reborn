@@ -1,3 +1,24 @@
+## 2026-12-08 — Duet-lane melody guide and optional vocal saving
+
+Two additions to the KTV AI Auto-Tune branch:
+
+- **Duet lanes** — `core/MelodyLanes` makes the *guide* melody reference
+  role-aware. It reuses `MelodyTarget`'s candidate scan and assigns the two
+  melody tracks to S1/S2 by cue evidence (each track's note windows scored
+  against the S1/S2-tagged lyric cues); a clean winner is required for both
+  roles, otherwise both roles fall back to the single visual-guide target.
+  Scoring still uses the strict `MelodyTarget.extract`, which refuses a
+  two-track melody. `SessionController.publishTuneTarget` now reads the lane
+  for the active duet focus.
+- **Save my vocal (Tier 2)** — `core/WavWriter` + `core/VocalCapture` record
+  the raw voice (pre-tuner) and the tuned voice (post-chain) in bounded
+  memory while the monitor is live and the user has armed the capture. The
+  session writes a single ZIP to app-private storage on demand; `MainActivity`
+  exports it through the existing `ACTION_CREATE_DOCUMENT` picker
+  (`my-vocal.zip`). New `VOCALS` request code. `privacy.txt` discloses the
+  feature explicitly (off by default, on-device only, no upload) and the
+  monitoring paragraph carves it out.
+
 ## 2026-12-08 — KTV AI Auto-Tune (melody-guided live vocal chain)
 
 Voice & Scoring → Effects now offers AI Auto-Tune: a toggle, four presets

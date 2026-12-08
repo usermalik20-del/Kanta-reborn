@@ -59,8 +59,9 @@ class KtvAutoTuneTests(unittest.TestCase):
         session = (JAVA / 'SessionController.java').read_text()
         method = session.split('private void publishTuneTarget()', 1)[1].split('void autoTunePreset(', 1)[0]
         self.assertIn('monitor.tuneTarget(-1)', method)
-        self.assertIn('currentMelodyNote()', method)
+        self.assertIn('lanes.noteAt(role, position())', method)
         self.assertIn('note + pitch', method)
+        self.assertIn('currentLanes', method)
         observe = session.split('void observeMicrophone()', 1)[1].split('if (!foreground', 1)[0]
         self.assertIn('publishTuneTarget();', observe)
 
@@ -80,6 +81,106 @@ class KtvAutoTuneTests(unittest.TestCase):
         # The existing control keeps its pinned label and route gate.
         self.assertIn('kanta.pitchcorrection.toggle', activity)
         self.assertIn('"Turn on pitch correction"', activity)
+
+    def test_duet_lanes_are_proven_by_cues_not_track_order(self):
+        lanes = (CORE / 'MelodyLanes.java').read_text()
+        # The rule: a lane is assigned only when cue overlap proves the mapping; a tie or a
+        # missing cue falls back to the visual-guide target, so nothing is invented.
+        self.assertIn('aS1 > aS2 && bS2 > bS1', lanes)
+        self.assertIn('bS1 > bS2 && aS2 > aS1', lanes)
+        self.assertIn('MelodyTarget.extractGuide(document)', lanes)
+        self.assertIn('firstSingsS1 == secondSingsS1', lanes)
+        # The shared candidate scan is what lets lanes and scoring agree on a usable melody.
+        self.assertIn('static java.util.List<MidiLyrics.Track> candidates(',
+                      (CORE / 'MelodyTarget.java').read_text())
+        self.assertIn('static MelodyTarget fromScan(', (CORE / 'MelodyTarget.java').read_text())
+        # Scoring is deliberately unchanged and still refuses a two-track melody.
+        self.assertIn('More than one melody candidate', (CORE / 'MelodyTarget.java').read_text())
+        # The session publishes the lane note for the focused role.
+        session = (JAVA / 'SessionController.java').read_text()
+        self.assertIn('MelodyLanes lanes = MelodyLanes.extract(midi);', session)
+        self.assertIn('currentLanes = lanes;', session)
+        self.assertIn('lanes.noteAt(role, position())', session)
+
+    def test_duet_lanes_regressions_execute(self):
+        self.assertIsNotNone(shutil.which('javac'), 'Java compiler required')
+        sources = ['MidiLyrics.java', 'MelodyTarget.java', 'MelodyLanes.java', 'DuetTag.java',
+                   'DuetState.java']
+        with tempfile.TemporaryDirectory() as output:
+            subprocess.run(
+                ['javac', '-d', output] + [str(CORE / name) for name in sources]
+                + [str(ROOT / 'apps/android/app/src/test/java/ph/kanta/reborn/core/MelodyLanesRegressionTests.java')],
+                check=True, capture_output=True, text=True)
+            result = subprocess.run(
+                ['java', '-cp', output, 'ph.kanta.reborn.core.MelodyLanesRegressionTests'],
+                check=True, capture_output=True, text=True)
+            match = re.search(r'Melody lanes regressions: (\d+) checks passed', result.stdout)
+            self.assertIsNotNone(match, result.stdout + result.stderr)
+            self.assertGreater(int(match.group(1)), 10)
+
+    def test_vocal_capture_records_raw_and_tuned_and_stays_local(self):
+        monitor = (JAVA / 'MicrophoneMonitor.java').read_text()
+        # The raw voice is captured before the tuner, the tuned voice after the full chain.
+        prime = monitor.index('vocal.prime(block)')
+        commit = monitor.index('vocal.commit(block)')
+        self.assertLess(prime, monitor.index('corrector.process(block)'),
+                        'raw capture must precede the tuner')
+        self.assertLess(commit, monitor.index('offset = 0'), 'tuned capture before drain advance')
+        self.assertLess(monitor.index('effects.process(block)'), commit,
+                        'tuned capture must follow the monitor effects')
+        # A run loss always closes the window, so a clip is never left dangling.
+        self.assertIn('if (vocalCapture != null) vocalCapture.end();', monitor)
+        session = (JAVA / 'SessionController.java').read_text()
+        self.assertIn('vocalCapture.arm()', session)
+        self.assertIn('vocalCapture.end()', session)
+        self.assertIn('new File(context.getFilesDir(), "vocals/" + System.currentTimeMillis())',
+                      session)
+        self.assertIn('vocalCapture.exportZip(directory)', session)
+        # Capture is bounded in memory and never writes before an explicit save.
+        self.assertIn('new ph.kanta.reborn.core.VocalCapture(48000, 480, 10 * 60_000)', session)
+        # No network on the capture path: it only ever reads/writes the private directory.
+        self.assertNotIn('HttpURLConnection', session.split('void saveVocalCapture(', 1)[1]
+                         .split('void deleteSavedVocals', 1)[0])
+
+    def test_vocal_capture_ui_and_privacy_wording(self):
+        screen = (JAVA / 'ui/KantaMicVoiceScreen.java').read_text()
+        for tag in ('kanta.vocal.save.toggle', 'kanta.vocal.status',
+                    'kanta.vocal.export', 'kanta.vocal.delete'):
+            self.assertIn(f'"{tag}"', screen)
+        self.assertIn('void onVocalSaveToggle();', screen)
+        self.assertIn('void onVocalExport();', screen)
+        self.assertIn('void onVocalDelete();', screen)
+        self.assertIn('public void setVocalState(', screen)
+        activity = (JAVA / 'MainActivity.java').read_text()
+        self.assertIn('session.setVocalSaveEnabled(', activity)
+        self.assertIn('session.saveVocalCapture(', activity)
+        self.assertIn('session.deleteSavedVocals(', activity)
+        self.assertIn('private static final int VOCALS = 13;', activity)
+        self.assertIn('"my-vocal.zip"', activity)
+        # The disclosure must stay truthful: on-device only, explicit save, no upload.
+        privacy = (ROOT / 'apps/android/app/src/main/assets/privacy.txt').read_text()
+        self.assertIn('## Optional vocal saving', privacy)
+        self.assertIn('Nothing is sent to the network', privacy)
+        self.assertIn('raw voice and the voice with the selected vocal preset', privacy)
+        self.assertIn('Until you choose “Save to Files”', privacy)
+        readme = re.sub(r'\s+', ' ', (ROOT / 'README.md').read_text())
+        self.assertRegex(readme, r'record the voice you\s+sang\s+\(raw and auto-tuned\)')
+        self.assertRegex(readme, r'it is never\s+uploaded')
+
+    def test_vocal_capture_regressions_execute(self):
+        self.assertIsNotNone(shutil.which('javac'), 'Java compiler required')
+        sources = ['WavWriter.java', 'VocalCapture.java']
+        with tempfile.TemporaryDirectory() as output:
+            subprocess.run(
+                ['javac', '-d', output] + [str(CORE / name) for name in sources]
+                + [str(ROOT / 'apps/android/app/src/test/java/ph/kanta/reborn/core/VocalCaptureRegressionTests.java')],
+                check=True, capture_output=True, text=True)
+            result = subprocess.run(
+                ['java', '-cp', output, 'ph.kanta.reborn.core.VocalCaptureRegressionTests'],
+                check=True, capture_output=True, text=True)
+            match = re.search(r'Vocal capture regressions: (\d+) checks passed', result.stdout)
+            self.assertIsNotNone(match, result.stdout + result.stderr)
+            self.assertGreater(int(match.group(1)), 25)
 
     def test_host_regressions_execute(self):
         self.assertIsNotNone(shutil.which('javac'), 'Java compiler required for DSP regression')

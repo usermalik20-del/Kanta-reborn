@@ -48,7 +48,9 @@ not ask for your Apple password.
   practice and scoring are available for testing, with different support on each
   platform. AI Auto-Tune follows the song's melody when a MIDI song plays, leaves
   your vibrato and note attacks natural, and only changes what you hear in
-  headphones — never scoring or saved data.
+  headphones — never scoring or saved data. You can optionally record the voice you
+  sang (raw and auto-tuned) as a file you save to your own device; it is never
+  uploaded.
   With scoring on, a finished song shows your score with its band's music, and a
   short celebration video plays behind the result.
 - **Play with Party Pads.** Use a tactile soundboard grid to trigger applause, horns,

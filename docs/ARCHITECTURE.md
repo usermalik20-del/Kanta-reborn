@@ -1,3 +1,26 @@
+## Duet lanes and vocal saving (2026-12-08)
+
+- **Duet lanes** — `core/MelodyLanes` is a read-only, guide-only projection.
+  It calls `MelodyTarget.candidates` + `MelodyTarget.scan` (refactored out of
+  `extract`) so the lane resolver and the strict scorer share one candidate
+  definition. Lanes are assigned by overlap of each track's note windows with
+  the S1/S2 lyric-cue intervals; `firstSingsS1 == secondSingsS1` is treated as
+  "no proof" and falls back to the single guide target for both roles.
+  `MelodyLanes.extract` returns `s1`/`s2` `MelodyTarget`s plus `laneAware`;
+  with no proven lanes both roles read the same target. The tuner consumes it
+  via `SessionController.publishTuneTarget` (lane by duet focus, key-transposed
+  and clamped to 0..127). Scoring is untouched.
+- **Vocal saving** — `core/VocalCapture` is the only writer-owned capture: the
+  monitor audio thread calls `prime` (raw, pre-tuner) and `commit` (tuned,
+  post-chain), and `retire` closes the window. It is bounded in memory (10
+  min). `core/WavWriter` is a framework-free 16-bit PCM mono WAV codec so the
+  host suite verifies bytes. `SessionController.saveVocalCapture` runs on the
+  IO worker, writes to `filesDir/vocals/<ts>`, and returns a ZIP
+  (raw + tuned + note) built by `VocalCapture.exportZip`. `MainActivity`
+  streams that ZIP from a `FileInputStream` through the existing SAF
+  `ACTION_CREATE_DOCUMENT` export (new `VOCALS` request code) — no heap
+  `byte[]` for a large clip, no network. Disclosure lives in `assets/privacy.txt`.
+
 ## KTV AI Auto-Tune (2026-12-08)
 
 The optional headphone monitor gained a melody-guided vocal chain. It is a

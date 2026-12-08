@@ -1,3 +1,35 @@
+## Duet lanes and vocal saving regressions (2026-12-08)
+
+New host coverage, all synthetic and device-free:
+
+- `core/MelodyLanesRegressionTests` (17 checks) builds synthetic MIDI files and
+  proves the assignment rule: track *order* does not decide the role (S1's notes
+  on the second track still map to S1), a file with no duet cues keeps a shared
+  guide target, a single-melody song serves both roles from one target, equal
+  evidence on both tracks is not proof (fallback, no invented lane), a null or
+  no-candidate document is unavailable, and scoring still refuses a two-track
+  melody while the visual guide still resolves.
+- `core/VocalCaptureRegressionTests` (29 checks) pins the WAV codec
+  (header fields, sample round trip, corrupted/truncated rejection) and the
+  capture: raw vs tuned recorded in parallel and in order, duration follows
+  blocks, late feed after `end` is ignored, `save` writes both clips, the ZIP
+  carries both clips plus the note, `discard` removes every file, a sub-100 ms
+  window is discarded rather than written, the 10-min cap bounds the clip,
+  `begin` after `save` restarts clean, and nonfinite samples clamp to PCM range
+  instead of poisoning a clip.
+
+`tools/tests/test_android_ktv_autotune.py` compiles and runs both classes in
+the host suite and pins the wiring at source level: the raw capture precedes the
+tuner and the tuned capture follows the monitor effects, a run loss always
+closes the window, the save path is app-private with no network, the UI exposes
+the vocal toggle/save/delete tags, the `VOCALS` request code and `my-vocal.zip`
+title exist, and the privacy/README disclosure wording stays truthful.
+
+Validation this session: `coreRegression` 73,997 checks passed;
+`compileDebugJavaWithJavac` and `lint` clean; `verify-android-lint.py` 0
+findings. Device acceptance of listening, latency, and the actual save-to-Files
+flow remains open.
+
 ## KTV AI Auto-Tune regressions (2026-12-08)
 
 New host coverage, all synthetic and device-free:

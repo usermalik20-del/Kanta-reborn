@@ -1,3 +1,31 @@
+## Duet lanes and vocal saving (2026-12-08)
+
+Reconstructing the two additions:
+
+- **Duet lanes** — refactor `MelodyTarget` so the candidate selection and the
+  note-window scan are shared, package-visible methods (`candidates`, `scan`,
+  `channelOf`, `fromScan`, `candidateScore`); `extract`/`extractGuide` keep
+  their existing public behavior (scoring still refuses two candidates).
+  `core/MelodyLanes` calls `candidates`, then `scan` per candidate, keeps the
+  usable ones, and for exactly two usable tracks scores each against the S1 and
+  S2 lyric-cue intervals (`roleIntervals` + `overlap`). A lane is assigned only
+  when `firstSingsS1 != secondSingsS1` (a strict winner for both roles).
+  Otherwise, or with one/zero/three-plus usable tracks, both roles get
+  `MelodyTarget.extractGuide`. `SessionController` stores `currentLanes` and
+  `publishTuneTarget` reads `currentLanes.noteAt(focusRole, position())`.
+- **Vocal saving** — `core/WavWriter` (44-byte RIFF header, 16-bit mono LE,
+  plus a `decode` for byte verification). `core/VocalCapture` holds two
+  `List<short[]>` (raw, tuned), a cap in frames, and a `volatile` state machine
+  (OFF/ARMED/RECORDING/ENDING/SAVED/DISCARDED); the monitor audio thread is the
+  only writer (`prime`/`commit`) and `retire` calls `end`. `save` flattens to
+  `short[]`, encodes via `WavWriter`, and writes `ktv-vocal-raw.wav` /
+  `ktv-vocal-tuned.wav`; `exportZip` zips those plus a `README.txt`.
+  `SessionController` owns one capture, passes it to `MicrophoneMonitor`, and
+  exposes `setVocalSaveEnabled`/`vocalCaptureState`/`saveVocalCapture`/
+  `deleteSavedVocals`. `MainActivity` adds the `VOCALS` request, streams the
+  ZIP from a `FileInputStream` via `ACTION_CREATE_DOCUMENT`, and wires the
+  Effects-card toggle/save/delete to the session.
+
 ## KTV AI Auto-Tune (2026-12-08)
 
 Reconstructing the melody-guided monitor chain:

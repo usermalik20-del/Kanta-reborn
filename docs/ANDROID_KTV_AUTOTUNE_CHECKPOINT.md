@@ -27,6 +27,54 @@ Android headphone monitor.
   `kanta.pitchcorrection.toggle` keeps its pinned label and now selects KTV AI
   Natural.
 
+## Duet lanes (melody guide made role-aware)
+
+`MelodyLanes` resolves the two-voice case the guide left open. A duet MIDI can
+carry one melody track per singer; `MelodyLanes.extract` assigns tracks to S1/S2
+by **cue evidence, not track order**: it scores each candidate track's note
+windows against the S1-tagged and S2-tagged lyric cues and requires a clean
+winner for both roles. Ties, missing duet cues, or more than two usable
+candidates fall back to the ordinary visual-guide target for both roles, so
+tuning is never worse than before. Scoring is deliberately unchanged —
+`MelodyTarget.extract` still refuses a two-track melody; only the guide is
+lane-aware. `SessionController.publishTuneTarget` now reads the lane for the
+active duet focus (S1/S2/BOTH) and still key-transposes and clamps.
+
+## Tier 2 — Save my vocal (local recording + safe export)
+
+The guide's "AI Studio Repair (render)" is delivered as a **local recording of
+the rendered signal**, not a separate offline render pass: the monitor already
+renders raw + preset per block, so the capture stores exactly what the singer
+heard.
+
+- `core/WavWriter` — framework-free 16-bit PCM mono WAV encode/decode,
+  byte-for-byte host-verifiable.
+- `core/VocalCapture` — bounded in-memory capture (10 min cap) with an
+  ARMED → RECORDING → ENDING → SAVED/DISCARDED state machine. The monitor
+  audio thread is the only writer: `prime(block)` records the raw voice before
+  the tuner, `commit(block)` records the tuned voice after the chain, and
+  `retire()` always closes the window so a run loss never dangles a clip.
+- `SessionController` — `setVocalSaveEnabled` arms/closes the window;
+  `saveVocalCapture` writes a single ZIP (raw + tuned + note) to app-private
+  storage on the IO worker; `deleteSavedVocals` clears it. No network on the
+  path.
+- `MainActivity` — an explicit `VOCALS` SAF request (`my-vocal.zip`) reuses the
+  existing `ACTION_CREATE_DOCUMENT` export pattern; the stream is written from
+  a `FileInputStream`, so a large clip never sits in heap as one `byte[]`.
+- UI — Voice & Scoring → Effects: "Save my vocal" toggle + status + Save to
+  Files / Delete.
+- Disclosure — `assets/privacy.txt` gains an explicit "Optional vocal saving"
+  section (off by default, on-device only, explicit save, no upload) and the
+  monitoring paragraph carves the feature out; the README voice-tools bullet
+  and the Advanced toggle copy now say a clip is saved only when opted in and
+  never uploaded.
+
+Owner decisions already made in this pass: clips live in app-private storage
+(`filesDir/vocals`), retention is "until you Delete saved or record a new
+clip", and the only way out is the explicit system file picker. If the owner
+wants a different home, retention window, or a separate raw/tuned export (vs
+one ZIP), that is a follow-up after device acceptance.
+
 ## Deviations from the guide (deliberate)
 
 - **Java DSP, not C++/NDK.** The repository's live path is a Java AudioRecord

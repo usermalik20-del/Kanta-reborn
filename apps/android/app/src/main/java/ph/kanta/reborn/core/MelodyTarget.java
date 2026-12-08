@@ -76,22 +76,71 @@ public final class MelodyTarget {
 
   private static MelodyTarget extract(MidiLyrics.Document document, boolean guideMode) {
     if (document == null) return unavailable("No melody reference for this audio file");
-    MidiLyrics.Track candidate = null;
-    int channel = -1;
+    java.util.List<MidiLyrics.Track> candidates = candidates(document);
+    if (candidates.isEmpty()) return unavailable("No single labelled melody in this MIDI");
+    if (candidates.size() > 1 && !guideMode)
+      return unavailable("More than one melody candidate");
+    MidiLyrics.Track candidate = candidates.get(0);
+    if (guideMode) {
+      int best = candidateScore(candidate);
+      for (int index = 1; index < candidates.size(); index++) {
+        int score = candidateScore(candidates.get(index));
+        if (score > best) {
+          candidate = candidates.get(index);
+          best = score;
+        }
+      }
+    }
+    Scan scan = scan(document, candidate);
+    if (!scan.available()) return unavailable(scan.unavailable);
+    return new MelodyTarget(scan.windows, candidate.index, channelOf(candidate), "");
+  }
+
+  /** Every track that can carry the melody: one non-drum channel, labelled or lyric-bearing. */
+  static java.util.List<MidiLyrics.Track> candidates(MidiLyrics.Document document) {
+    ArrayList<MidiLyrics.Track> result = new ArrayList<>();
+    if (document == null) return result;
     for (MidiLyrics.Track track : document.tracks) {
       int mask = track.noteChannelMask & ~(1 << 9);
       if (Integer.bitCount(mask) != 1
           || !(track.hasLyrics || named(track.name) || named(track.instrumentName))) continue;
-      if (candidate != null) {
-        if (!guideMode) return unavailable("More than one melody candidate");
-        int existingScore = named(candidate.name) || named(candidate.instrumentName) ? 2 : 1;
-        int nextScore = named(track.name) || named(track.instrumentName) ? 2 : 1;
-        if (nextScore <= existingScore) continue;
-      }
-      candidate = track;
-      channel = Integer.numberOfTrailingZeros(mask);
+      result.add(track);
     }
-    if (candidate == null) return unavailable("No single labelled melody in this MIDI");
+    return result;
+  }
+
+  /** A labelled melody outranks a track that only happened to carry lyrics. */
+  static int candidateScore(MidiLyrics.Track track) {
+    return named(track.name) || named(track.instrumentName) ? 2 : 1;
+  }
+
+  static int channelOf(MidiLyrics.Track track) {
+    return Integer.numberOfTrailingZeros(track.noteChannelMask & ~(1 << 9));
+  }
+
+  /** Wraps a successful scan as a target for its source track. */
+  static MelodyTarget fromScan(MidiLyrics.Track track, Scan scan) {
+    return new MelodyTarget(scan.windows, track.index, channelOf(track), "");
+  }
+
+  /** One candidate's note windows, or the reason they are unusable. */
+  static final class Scan {
+    final ArrayList<Window> windows;
+    final String unavailable;
+
+    Scan(ArrayList<Window> windows, String unavailable) {
+      this.windows = windows;
+      this.unavailable = unavailable;
+    }
+
+    boolean available() {
+      return windows != null;
+    }
+  }
+
+  /** Shared note-window scan; the melody must be monophonic and bend-free. */
+  static Scan scan(MidiLyrics.Document document, MidiLyrics.Track candidate) {
+    int channel = channelOf(candidate);
     int active = -1;
     long start = 0;
     ArrayList<Window> windows = new ArrayList<>();
@@ -100,21 +149,21 @@ public final class MelodyTarget {
       int kind = event.status & 0xf0;
       // Channel bend affects the instrument even when emitted by another track.
       if (kind == 0xe0 && (event.a | event.b << 7) != 8192)
-        return unavailable("The melody uses pitch bend");
+        return new Scan(null, "The melody uses pitch bend");
       if (event.track != candidate.index) continue;
       if (kind == 0x90 && event.b > 0) {
-        if (active != -1) return unavailable("The melody has overlapping notes");
+        if (active != -1) return new Scan(null, "The melody has overlapping notes");
         active = event.a;
         start = event.milliseconds;
       } else if (kind == 0x80 || kind == 0x90 && event.b == 0) {
         if (active != event.a || event.milliseconds <= start)
-          return unavailable("The melody has an incomplete note lifetime");
+          return new Scan(null, "The melody has an incomplete note lifetime");
         windows.add(new Window(start, event.milliseconds, active));
         active = -1;
       }
     }
-    if (active != -1) return unavailable("The melody has an incomplete note lifetime");
-    if (windows.isEmpty()) return unavailable("No melody notes are available");
-    return new MelodyTarget(windows, candidate.index, channel, "");
+    if (active != -1) return new Scan(null, "The melody has an incomplete note lifetime");
+    if (windows.isEmpty()) return new Scan(null, "No melody notes are available");
+    return new Scan(windows, "");
   }
 }

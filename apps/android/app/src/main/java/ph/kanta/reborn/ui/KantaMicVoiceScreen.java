@@ -26,6 +26,9 @@ public final class KantaMicVoiceScreen extends LinearLayout {
     void onAutoTuneToggle();
     void onAutoTunePreset(String preset);
     void onAutoTuneStrength(float value);
+    void onVocalSaveToggle();
+    void onVocalExport();
+    void onVocalDelete();
     void onScoringToggle(boolean enabled);
     void onScorePresetText(String tier, String text);
     void onScorePresetImage(String tier);
@@ -76,6 +79,8 @@ public final class KantaMicVoiceScreen extends LinearLayout {
   private Button autoTuneToggle;
   private SeekBar autoTuneStrength;
   private TextView autoTuneStatus, autoTuneStrengthLabel, autoTuneHint;
+  private Button vocalSaveToggle, vocalExport, vocalDelete;
+  private TextView vocalStatus;
   private float inputLevel;
   private int lastActiveBars = -1;
   private String selectedMode;
@@ -346,6 +351,35 @@ public final class KantaMicVoiceScreen extends LinearLayout {
       }
     });
     effectsCard.addView(autoTuneStrength);
+    vocalSaveToggle = actionButton("Turn on vocal saving");
+    vocalSaveToggle.setTag("kanta.vocal.save.toggle");
+    vocalSaveToggle.setOnClickListener(v -> {
+      if (listener != null) listener.onVocalSaveToggle();
+    });
+    effectsCard.addView(sectionTitle("Save my vocal", R.drawable.kanta_submenu_mic));
+    effectsCard.addView(bodyText(
+        "Records the voice you sing into your headphones — the raw voice and the voice with"
+            + " the selected preset — while monitoring is on. Nothing is saved until you choose"
+            + " “Save to Files”, and nothing is ever uploaded. Delete clips any time."));
+    effectsCard.addView(vocalSaveToggle);
+    vocalStatus = bodyText("Vocal saving is off.");
+    vocalStatus.setTag("kanta.vocal.status");
+    vocalStatus.setPadding(0, dp(6), 0, 0);
+    effectsCard.addView(vocalStatus);
+    LinearLayout vocalRow = new LinearLayout(context);
+    vocalExport = actionButton("Save to Files…");
+    vocalExport.setTag("kanta.vocal.export");
+    vocalExport.setOnClickListener(v -> {
+      if (listener != null) listener.onVocalExport();
+    });
+    vocalDelete = actionButton("Delete saved");
+    vocalDelete.setTag("kanta.vocal.delete");
+    vocalDelete.setOnClickListener(v -> {
+      if (listener != null) listener.onVocalDelete();
+    });
+    vocalRow.addView(vocalExport, new LayoutParams(0, dp(52), 1));
+    vocalRow.addView(vocalDelete, new LayoutParams(0, dp(52), 1));
+    effectsCard.addView(vocalRow);
     addSection(2, effectsCard);
 
     LinearLayout scoringCard = card();
@@ -618,6 +652,25 @@ public final class KantaMicVoiceScreen extends LinearLayout {
         ? presetLabel + " is on"
         : "AI Auto-Tune is off. Turn it on after voice playback is audible.";
     if (!String.valueOf(autoTuneStatus.getText()).equals(status)) autoTuneStatus.setText(status);
+  }
+
+  /** Keeps the vocal-saving toggle, status and save/delete actions on the live capture state. */
+  public void setVocalState(int captureState) {
+    if (vocalSaveToggle == null) return;
+    boolean armed = captureState == ph.kanta.reborn.core.VocalCapture.ARMED
+        || captureState == ph.kanta.reborn.core.VocalCapture.RECORDING;
+    vocalSaveToggle.setText(armed ? "Turn off vocal saving" : "Turn on vocal saving");
+    setToggleVisual(vocalSaveToggle, armed);
+    String status = captureState == ph.kanta.reborn.core.VocalCapture.ARMED
+        ? "Vocal saving is armed — it records when you sing."
+        : captureState == ph.kanta.reborn.core.VocalCapture.RECORDING
+            ? "Recording your voice…"
+            : captureState == ph.kanta.reborn.core.VocalCapture.ENDING
+                ? "Voice captured — save it to Files or delete it."
+                : captureState == ph.kanta.reborn.core.VocalCapture.SAVED
+                    ? "Your last clip was saved to Files."
+                    : "Vocal saving is off.";
+    if (!String.valueOf(vocalStatus.getText()).equals(status)) vocalStatus.setText(status);
   }
 
   public void setScoreState(boolean enabled, String message) {
