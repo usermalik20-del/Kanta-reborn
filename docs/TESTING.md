@@ -1,7 +1,14 @@
 ## 1031 device-defect regression pins (2026-12-08)
 
-Four new host pins (each negation-proven against the 1031 code):
+Five new host pins (each negation-proven against the broken code):
 
+- `test_menu_ui_redesigns.py::test_rail_marker_lives_on_the_chip_row_not_a_dummy_view`
+  — `InterludeEditorWorkspace` contains no standalone `new View(context)`
+  and sets `kanta.interlude.panel.rail` on the first chip row's container.
+  This is the blank-page regression: the placeholder view in the weighted
+  column measured full height on device and collapsed the scroll to 0
+  (confirmed by live `dumpsys activity top` on the owner's phone: scroll
+  `0,349-1096,349` with 2093px content, dummy view `0,349-1096,2695`).
 - `test_menu_ui_redesigns.py::test_overlay_trigger_paints_no_label_and_corner_controls_reach_touch`
   — the Party Pads overlay trigger is refreshed with `showCustomLabel=false`
   and the tile's Assign/Reset chips are brought to the front after the

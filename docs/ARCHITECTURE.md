@@ -22,6 +22,22 @@ Four ownership/z-order defects in the redesigned menu batch:
   parent, so the delegation must descend `card.getChildAt(1)`
   (`[heading row, content]`) to reach the rows — binding to the card's
   top-level children clicked the fold heading instead.
+- **Interlude editor blank page (rail tag on a real view)** — the whole
+  editor rendered blank below its header. `InterludeEditorWorkspace` is a
+  vertical `LinearLayout` whose children are the header (wrap), the
+  inflated `NestedScrollView` (`MATCH_PARENT, 0, weight 1`) and — in the
+  broken build — a standalone placeholder `View` added in `setupChips`
+  purely to carry the `kanta.interlude.panel.rail` tag. A bare child in a
+  weighted column takes the framework's default layout params, which on the
+  owner's device resolved to full column height; the weight pass then left
+  the scroll a negative share (clamped to 0), so every element of the
+  editor was laid out at zero height behind the header. Live view dump on
+  device confirmed it: scroll at `0,349-1096,349` (0px) holding a 2093px
+  content child, with the placeholder View at `0,349-1096,2695` (full
+  height). The rule: a tag marker must never be a standalone child of a
+  weighted column — `setupChips` now sets `kanta.interlude.panel.rail` on
+  the first chip row (a real, laid-out view found via
+  `root.findViewById(chipIds[0]).getParent()`).
 - **Interlude editor panel stacking** — `view_interlude_editor_redesigned`
   declares `interludePanelContainer` as a vertical LinearLayout:
   `panelSectionMedia` (static image/video drop-zone slots) sits above

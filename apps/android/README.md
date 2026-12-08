@@ -20,12 +20,21 @@ defects in the redesigned menus; all are fixed with host pins:
   section is no longer added to the visible page, and
   `wireExports` descends into the section card's content container
   (`[heading row, content]`) before binding the rows.
-- **Interlude editor** — `interludePanelContainer` was a FrameLayout, so on
-  the Media panel the static image/video drop-zone slots and the panel's
-  detail controls stacked on top of each other (the slots were hidden); it
-  is now a vertical LinearLayout (slots above controls). The pinned
-  `MiniStagePreview` was added with default wrap_content params and
-  measured to zero (empty preview frame); it now fills its 16:9 host.
+- **Interlude editor** — the page rendered entirely blank below the header.
+  Root cause (found by bisecting to `a7ba5db`, the redesign that ported the
+  editor to the inflated layout, and confirmed with a live view dump on the
+  owner's device): `setupChips` added a standalone placeholder `View` to the
+  workspace's weighted column just to carry the `kanta.interlude.panel.rail`
+  tag. That view was measured full column height on device, so the weighted
+  `NestedScrollView` was left a negative share (clamped to 0) and the whole
+  editor — preview card, chip rail, media slots, panel controls — was laid
+  out at zero height behind the header. The rail marker now lives on the
+  first chip row (a real, laid-out view) and the dummy view is gone. Two
+  secondary layout defects were fixed in the same pass: `interludePanelContainer`
+  was a FrameLayout that stacked the Media drop-zone slots under the panel's
+  detail controls (now a vertical LinearLayout), and the pinned
+  `MiniStagePreview` was added with default wrap_content params and measured
+  to zero (now fills its 16:9 host).
 - **Stage art** — the owner's new sticker artwork replaces the countdown
   stickers and the default interlude poster: `countdown_s1..s4.png` and
   `countdown_go.png` (768×768 RGBA, transparent cutouts centered in the

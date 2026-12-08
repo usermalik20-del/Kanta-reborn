@@ -18,7 +18,17 @@ Reconstructing the four fixes:
   `MenuSurface.section(parent, title)` adds the card to `parent` and
   returns the card's content container, so the card's top-level children
   are `[heading row, content]`.
-- **Interlude editor** — `view_interlude_editor_redesigned.xml` declares
+- **Interlude editor (blank page)** — in
+  `InterludeEditorWorkspace.setupChips`, do NOT add a standalone
+  `new View(context)` to the workspace to carry the rail tag: as a child
+  of the weighted column it takes framework-default layout params and was
+  measured full column height on the owner's device, leaving the weighted
+  `NestedScrollView` (`MATCH_PARENT, 0, weight 1`) a negative share that
+  clamps to 0, so the whole editor laid out at zero height behind the
+  header. Instead tag the first chip row:
+  `root.findViewById(chipIds[0]).getParent()` (guarded with
+  `instanceof View`) and `setTag("kanta.interlude.panel.rail")` on it.
+  The secondary fixes: `view_interlude_editor_redesigned.xml` declares
   `interludePanelContainer` as a vertical LinearLayout (media slots
   `panelSectionMedia` above `interludePanelDynamic`);
   `InterludeEditorWorkspace` types it `LinearLayout` and adds the pinned
