@@ -7,6 +7,7 @@ import android.os.SystemClock;
 import android.view.*;
 import android.widget.FrameLayout;
 import ph.kanta.reborn.StageMediaSource;
+import ph.kanta.reborn.stage.ScoreOverlay;
 import ph.kanta.reborn.ui.components.UpNextTicker;
 
 /** Lifecycle-bound visual output. Karaoke state and its clock stay in SessionController. */
@@ -25,6 +26,9 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
   private final ph.kanta.reborn.stage.InterludeVideoHost interludeVideoHost;
   private final UpNextTicker upNextTicker;
   private int topOverlayInset, bottomOverlayInset;
+  private final ScoreOverlay scoreOverlay;
+  private final android.os.Handler scoreHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+  private Runnable pendingScoreReveal;
 
   StageSurface(Context context, SessionController session) { this(context, session, null); }
 
@@ -47,6 +51,10 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     presence.setTag("kanta.fullscreen.presence");
     presence.setInteractive(false);
     addView(presence, new FrameLayout.LayoutParams(-1, -1));
+    // Score overlay for fullscreen score reveal.
+    scoreOverlay = new ScoreOverlay(context);
+    addView(scoreOverlay, new FrameLayout.LayoutParams(-1, -1));
+    scoreOverlay.setVisibility(GONE);
     // Fullscreen places the ticker below its transport, while the normal Stage keeps its inset.
     upNextTicker = suppliedTicker == null ? new UpNextTicker(context) : suppliedTicker;
     FrameLayout.LayoutParams tickerParams = new FrameLayout.LayoutParams(
@@ -73,6 +81,17 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
       closeVideo();
       attempted = null;
     } else refresh();
+  }
+
+  /** Shows the score reveal on the fullscreen surface. */
+  void showScore(ph.kanta.reborn.stage.StagePresenter.ScoreResult score) {
+    scoreHandler.removeCallbacks(pendingScoreReveal);
+    scoreOverlay.setBandVideo(session.scoreVideoFor(score.tier), session.scoreVideoDurationMs(score.tier));
+    long celebration = ph.kanta.reborn.core.score.ScoreCelebrationPlan.durationFor(score.tier);
+    scoreOverlay.show(score, celebration, () -> {
+      // Score dismissed - the celebration has its own bounded duration.
+    });
+    presence.setVisibility(GONE);
   }
 
   void refresh() {

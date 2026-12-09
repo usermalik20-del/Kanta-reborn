@@ -215,10 +215,10 @@ public final class ScoreOverlay extends FrameLayout implements TextureView.Surfa
     final int tierColor = getTierColor(result.tier);
     // ScoreSink maps matchedSlots into bonusScore and coverage (0..100) * 100
     // into timingScore. These are NOT bonus/timing scores. The source's reportability
-    // requires >=20 matched slots and >=10% coverage; use exactly those mapped units.
+    // requires >=3 matched slots and >=3% coverage; use exactly those mapped units.
     // The presenter does not carry the original reportable flag, so this cannot replace
     // source-side eligibility or prevent its already-triggered sound effects.
-    boolean reportable = result.bonusScore >= 20 && result.timingScore >= 10 * 100;
+    boolean reportable = result.bonusScore >= 3 && result.timingScore >= 3 * 100;
     String presetKey = result.tier.name();
     String customLabel = presetSettings.getScorePresetText(presetKey);
     tierLabelView.setText(reportable

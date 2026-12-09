@@ -1253,6 +1253,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     final List<Button> pads = new ArrayList<>();
     final String tagPrefix;
     Button anchor, microphone, monitor, scoring, pitchPractice, voiceCoach;
+    SeekBar intermissionVolume, monitorGain;
+    TextView intermissionVolumeLabel, monitorGainLabel;
     int maxHeight = Integer.MAX_VALUE;
 
     StageControlsPanel(boolean full) {
@@ -1322,6 +1324,50 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             handler.postDelayed(() -> refreshStageControls(result), 400);
           }
         });
+    // Volume sliders row (works for both fullscreen and embedded)
+    LinearLayout volumeRow = row();
+    volumeRow.setOrientation(LinearLayout.HORIZONTAL);
+    panel.addView(volumeRow);
+
+    // Intermission music volume slider
+    LinearLayout intermissionCell = column();
+    intermissionCell.setGravity(Gravity.CENTER_HORIZONTAL);
+    result.intermissionVolumeLabel = text(getString(R.string.controls_intermission_volume), 11, KantaTheme.TEXT_SECONDARY);
+    result.intermissionVolumeLabel.setGravity(Gravity.CENTER);
+    intermissionCell.addView(result.intermissionVolumeLabel);
+    result.intermissionVolume = KantaTheme.adjustmentSlider(this);
+    result.intermissionVolume.setTag(result.tagPrefix + ".control.intermission-volume");
+    result.intermissionVolume.setMax(100);
+    result.intermissionVolume.setProgress(Math.round(session.party.loopVolume * 100f));
+    result.intermissionVolume.setContentDescription(getString(R.string.controls_intermission_volume));
+    result.intermissionVolume.setOnSeekBarChangeListener(seekListener(progress -> {
+      float v = progress / 100f;
+      session.partyVolumes(session.party.sfxVolume, v);
+      refreshStageControls(result);
+    }));
+    intermissionCell.addView(result.intermissionVolume, new LinearLayout.LayoutParams(-1, dp(40)));
+    volumeRow.addView(intermissionCell, new LinearLayout.LayoutParams(0, -1, 1));
+
+    // Monitor / voice output level slider
+    LinearLayout monitorCell = column();
+    monitorCell.setGravity(Gravity.CENTER_HORIZONTAL);
+    result.monitorGainLabel = text(getString(R.string.controls_monitor_gain), 11, KantaTheme.TEXT_SECONDARY);
+    result.monitorGainLabel.setGravity(Gravity.CENTER);
+    monitorCell.addView(result.monitorGainLabel);
+    result.monitorGain = KantaTheme.adjustmentSlider(this);
+    result.monitorGain.setTag(result.tagPrefix + ".control.monitor-gain");
+    result.monitorGain.setMax(100);
+    int monitorPercent = Math.round(session.monitor.gain() * 100f);
+    result.monitorGain.setProgress(monitorPercent);
+    result.monitorGain.setContentDescription(getString(R.string.controls_monitor_gain));
+    result.monitorGain.setOnSeekBarChangeListener(seekListener(progress -> {
+      float v = progress / 100f;
+      session.monitor.gain(v);
+      refreshStageControls(result);
+    }));
+    monitorCell.addView(result.monitorGain, new LinearLayout.LayoutParams(-1, dp(40)));
+    volumeRow.addView(monitorCell, new LinearLayout.LayoutParams(0, -1, 1));
+
     if (!full) {
       LinearLayout practiceActions = row();
       panel.addView(practiceActions);
@@ -1428,6 +1474,16 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         stagePresenter != null && stagePresenter.isPitchPracticeActive());
     setStageControlState(panel.voiceCoach, R.string.stage_voice_coach,
         stagePresenter != null && stagePresenter.isVoiceCoachActive());
+    // Sync intermission music volume slider
+    if (panel.intermissionVolume != null) {
+      panel.intermissionVolume.setProgress(Math.round(session.party.loopVolume * 100f));
+      panel.intermissionVolumeLabel.setText(getString(R.string.controls_intermission_volume));
+    }
+    // Sync monitor / voice output level slider
+    if (panel.monitorGain != null) {
+      panel.monitorGain.setProgress(Math.round(session.monitor.gain() * 100f));
+      panel.monitorGainLabel.setText(getString(R.string.controls_monitor_gain));
+    }
     for (int slot = 0; slot < panel.pads.size(); slot++) {
       refreshPartyPadTrigger(panel.pads.get(slot), slot, false);
     }

@@ -123,7 +123,8 @@ public class ControlHarness {
   static class R { static class string {
     static final int stage_mic=1, stage_monitor=2, stage_scoring=3,
       stage_pitch_practice=4, stage_voice_coach=5, stage_control_state=6,
-      stage_state_on=7, stage_state_off=8;
+      stage_state_on=7, stage_state_off=8,
+      controls_intermission_volume=9, controls_monitor_gain=10;
   }}
   static class GradientDrawable {
     static final int OVAL=1;
@@ -144,6 +145,12 @@ public class ControlHarness {
       }
       throw new AssertionError("no matching drawable");
     }
+  }
+  static class SeekBar {
+    int progress; int getProgress(){return progress;} void setProgress(int v){progress=v;}
+  }
+  static class TextView {
+    String text; String getText(){return text;} void setText(String v){text=v;}
   }
   static class KantaTheme {
     static final int SURFACE_ELEVATED=10,SURFACE=11,PRIMARY_CYAN=12;
@@ -179,10 +186,13 @@ public class ControlHarness {
     boolean open=true;
     Button microphone=new Button(),monitor=new Button(),scoring=new Button(),
       pitchPractice=new Button(),voiceCoach=new Button();
+    SeekBar intermissionVolume=new SeekBar(), monitorGain=new SeekBar();
+    TextView intermissionVolumeLabel=new TextView(), monitorGainLabel=new TextView();
     List<Button> pads=new ArrayList<>();
   }
-  static class Input { boolean on; boolean capturing(){return on;} boolean audible(){return on;} }
-  static class Session { Input microphone=new Input(),monitor=new Input(); boolean scoringEnabled; }
+  static class Input { boolean on; float gain = .16f; boolean capturing(){return on;} boolean audible(){return on;} float gain(){return gain;} void gain(float v){gain=v;} }
+  static class Session { Input microphone=new Input(),monitor=new Input(); boolean scoringEnabled; Party party = new Party(); }
+  static class Party { float loopVolume = .35f; float sfxVolume = .6f; }
   static class Overlay { boolean active; boolean isVisible() {return active;} }
   static class Presenter {
     Overlay pitchGameOverlay, learningAssistantOverlay;
@@ -194,7 +204,7 @@ public class ControlHarness {
   Resources getResources(){return new Resources();}
   int dp(int v){return v;}
   String getString(int id){return new String[]{"","Mic","Monitor","Scoring","Pitch Guide",
-      "Voice Coach","","On","Off"}[id];}
+      "Voice Coach","","On","Off","Between-song music","Hear my voice level"}[id];}
   String getString(int id,Object... values){
     if(id==R.string.stage_control_state) return values[0]+" \u00b7 "+values[1];
     return getString(id);

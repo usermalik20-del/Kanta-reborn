@@ -19,7 +19,8 @@ public final class MelodyScoreSession {
       this.coverage = coverage;
       this.matchedSlots = matchedSlots;
       overall = pitchAccuracy * .85 + coverage * .15;
-      reportable = matchedSlots >= 20 && coverage >= 10 && Double.isFinite(overall);
+      // More lenient for fun karaoke: only 3 matched slots and 3% coverage needed
+      reportable = matchedSlots >= 3 && coverage >= 3 && Double.isFinite(overall);
     }
   }
 

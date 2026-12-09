@@ -34,4 +34,6 @@
     <string name="stage_key_raise">Raise key one semitone</string>
     <string name="stage_tempo_slower">Slow tempo by five percent</string>
     <string name="stage_tempo_faster">Speed up tempo by five percent</string>
+    <string name="controls_intermission_volume">Between-song music</string>
+    <string name="controls_monitor_gain">Hear my voice level</string>
 </resources>
