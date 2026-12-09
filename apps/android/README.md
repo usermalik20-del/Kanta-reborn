@@ -1,3 +1,15 @@
+## 2026-12-10 — Stage now-playing glass badge
+
+The Main Stage (`StagePresenterImpl`) and fullscreen/external Stage
+(`StageSurface`) each project the current `SessionController.currentSong()`
+into the same read-only `StageSongBadge`. The bottom-left glass badge shows
+song title and artist as separate lines, enables marquee for long titles,
+and remains visible while idle with “Ready to Sing” / “Select a song from
+K-Book”. Its margins include system-bar/display-cutout insets and the measured
+bottom-stage dock/ticker obstruction. Song metadata and the lyrics preferences
+remain controller-owned; the former centered lyric title is no longer drawn,
+so it cannot duplicate the badge.
+
 ## 2026-12-10 — Unified Up Next split screen + Stage search cards
 
 Redesigned the Up Next destination from a plain list (+ Add Songs CTA) into
@@ -21,7 +33,14 @@ the split command center from the search & queue UI package:
   bookmark pills) in a 118 dp dock — two cards — above the Key/Tempo strip.
   The reserve/play/playlist tags, content descriptions and generation guards
   are unchanged, so the Stage runtime contract (exactly one reservable view
-  per row) holds.
+  per row) holds. The action pills are text-based views with explicit compact
+  dimensions (52 dp row; 36 dp controls), avoiding the framework Button
+  minimums that made the device layout overflow and clip.
+- **Reserve crash repair (device report 1.0.0.1061-preview):** queue rows
+  carry their reservation UUID in the declared `@id/kanta_queue_entry_id`
+  keyed tag. A literal tag key of `0` is invalid in `View.setTag(int,Object)`
+  and threw `IllegalArgumentException` when a reservation caused `setQueue`
+  to render; reorder collection reads the same declared key.
 
 Chips map to data the library actually carries: OPM/Pop/Duets/90s/Rock are
 keyword predicates over normalized title/artist/filename, Favorites over the

@@ -1,87 +1,70 @@
 # Session Handoff
 
-Updated: 2026-12-10 01:30 PH (UTC+08:00)
-Source revision: main @ 8005503 + local Uncommitted (do not assume pushed)
-Branch: main (local working tree, NOT pushed)
+Updated: 2026-12-10 04:58 PH (UTC+08:00)
+Source revision: `566cab0` + uncommitted queue/layout repair and Stage badge
+Branch: `main` (local working tree; no post-566cab0 changes pushed)
 
-## Current objective
+## Owner reports and objectives
 
-Implement the owner's "search & queue UI package v2" (zip:
-kanta_search_and_queue_ui_package_v2.zip) — refactor it into the current
-codebase: (1) the Up Next tab becomes the 54/46 split command center
-(search capsule + 7 chips + result cards above the reserved queue with
-NEXT UP spotlight and drag reorder), (2) the Stage search results become
-compact karaoke cards with RESERVE / PLAY / bookmark pills.
+1. Sony SO-51A / Android 12, KANTA 1.0.0.1061-preview: Up Next crashed on
+   Reserve with `IllegalArgumentException` at `KantaQueueScreen.queueRow:516`.
+   Stage search result rows are clipped/oversized vs the supplied mockup.
+2. Before pushing, add the supplied `Kanta_iOS27_Stage_Song_Badge_Package`
+   to display the current song title and artist on both Main Stage and
+   fullscreen Stage.
 
-## Completed work (local, validated)
+## Changes in the local tree (not committed/pushed)
 
-- **KantaQueueScreen rewritten** (ui/KantaQueueScreen.java,
-  programmatic-only as before): 0.54 search pane / divider bar / 0.46 queue
-  pane. Search capsule `kanta.queue.search` with 200 ms debounce, seven
-  single-select chips (`kanta.queue.chip.*`), result cards with code badge
-  + artwork + mic + format/genre pills + bright `+ RESERVE` that flashes
-  `✓ ADDED` 800 ms before committing. Reserved rows: 6-dot drag handle
-  (350 ms long-press, drop commits a full id order), index-0 gets
-  `bg_reserved_next_up` + `01 NEXT UP` + sing-now, `Reserved by <singer>`
-  (Me when empty). Legacy `kanta.screen.queue.back` header and the
-  `kanta.queue.add-songs` CTA are removed (host-pinned negation).
-- **MainActivity wiring**: fields `queueEntry`/`queueFilter`/
-  `queueSearchGeneration`/`queueScreenRef`; `queueLookup()` mirrors the
-  Stage lookup (same `searchWorker` + numeric ranking) with token/tab/
-  instance/catalog fences; chips are keyword predicates over
-  title/artist/filename plus saved-playlist membership for Favorites;
-  `onReordered` finds the displaced entry and calls `session.move`.
-- **HomeScreen Stage cards**: `stageMatchCard()` (code badge, mic +
-  uppercase title, artist + pills) with the same
-  `kanta.stage.match.*` tags, content descriptions and generation guards;
-  dock sized to two cards (118 dp). `R.string.stage_playlist` and
-  `label_add_songs_to_queue` removed with the CTA they labelled;
-  `kanta_remove_color` removed (orphaned by the old queue rows).
-- **Resources**: the ten package drawables copied verbatim (names kept);
-  `queue_*` strings + `queue_song_count` plural added. The package's
-  colors XML is NOT referenced (programmatic build; lint would flag it
-  unused) — its values are private ints in the screen.
-- **Device walk updated** (RuntimeChecks.java): Queue step types the
-  fixture code into `kanta.queue.search`, clicks the card RESERVE (found
-  by the Stage-shared content description) and asserts the queue append,
-  then removes the entry. Stage dock tab is the back path.
-- **Host pins**: new `tools/tests/test_android_queue_search_screen.py`
-  (7 tests, negation-proof); updated pins in test_android_home_layout,
-  test_android_stage_result_actions, test_android_playlists (behavior
-  still pinned; only the old row-design source strings changed).
-- **Docs synced**: README.md (user note), apps/android/README.md,
-  docs/ARCHITECTURE.md, docs/TESTING.md, this handoff.
+- **Reserve crash:** added `@id/kanta_queue_entry_id` to
+  `res/values/queue_ids.xml`; queue row `setTag` and drag reorder `getTag`
+  both use `R.id.kanta_queue_entry_id`. The old `setTag(0, entry.id)` keyed
+  tag call caused Android's invalid resource-ID exception.
+- **Stage search layout:** compact Stage match cards use fixed 52 dp row
+  height and clickable/focusable TextViews (not framework-sized Buttons) for
+  36 dp action pills; 4 dp spacing, 64 dp minimum reserve width, short
+  `+ RESERVE` and `▶ PLAY` labels.
+- **New StageSongBadge:** shared read-only Android view under
+  `stage/StageSongBadge.java` with supplied glass background/mic well/vector;
+  separate title/artist labels; long-title marquee; persistent idle text
+  (“Ready to Sing” / “Select a song from K-Book”); 20dp start/24dp bottom
+  safe margins plus system-bars/cutout and bottom ticker/dock obstruction.
+- `StagePresenterImpl` embeds/binds the badge from current `Song`.
+  `StageSurface` does the same in fullscreen and external-display projection.
+  Removed the old centered title drawing in `StageView` and `LyricStage`;
+  countdown spacing still honors the lyric-show-title setting.
+- Added resources/strings and updated host regression pins. Updated
+  apps/android README, architecture/testing docs and this handoff.
 
-## Validation (this environment: PRoot Alpine, no device/emulator)
+## Validation
 
-- `:app:assembleDebug :app:lintDebug :app:coreRegression
-  :app:assembleDebugAndroidTest` → BUILD SUCCESSFUL; coreRegression
-  73997 checks; lint gate (verifyDebugLintDebt) 0 new findings.
-- `:app:assembleRelease :app:lintRelease` → BUILD SUCCESSFUL.
-- `python3 -m unittest discover -s tools/tests` → OK (466 tests).
-- `check-product-branding.py` 4 checks PASS; `check-java-structure.py`
-  214 files clean.
-
-## Unverified / known risks
-
-- **No CI run, no device/emulator**: the RuntimeChecks rewrite is
-  compile-validated (`assembleDebugAndroidTest`) but not device-executed.
-  The drag-reorder and chip UI have never run on a device.
-- Chips are keyword predicates (no genre metadata in the library); a
-  library without "rock"/"pop" text in title/artist/file will show empty
-  chips — by design, not a bug.
-- RESERVE feedback delays the commit 800 ms (package behavior); a publish
-  within that window rebuilds the screen but the queued commit still lands
-  (fenced on song id, not view).
-- `test_android_music_sources.py::test_imports_keep_filename_index_and_
-  source_local_duplicates` still fails on main (pre-existing, from merged
-  #229) — NOT caused by this work.
+- Successful: `:app:compileDebugJavaWithJavac`,
+  `:app:compileDebugAndroidTestJavaWithJavac`, `:app:lintDebug`,
+  `:app:verifyDebugLintDebt` (0 new findings). `:app:coreRegression` passes
+  73,997 checks.
+- Targeted Stage/badge/queue host tests: 26 passed; earlier relevant focus
+  group 28 passed before badge addition.
+- Before badge addition, full host suite: 547 passed, 2 stale unrelated
+  expectations failed (`test_android_music_sources` old code-label string;
+  `test_android_score_presets` old score threshold). Both mismatch current
+  committed `HEAD`, not these edits. Re-run full suite after combined changes.
+- Debug APK previously built/verified after the queue/layout-only fix;
+  rebuild/verify it again after badge changes.
+- SO-51A reachable through Shizuku. Existing installed signer is not yet
+  verified against the debug APK signer; no install/uninstall attempted.
+  Device visual, Reserve crash, fullscreen and idle acceptance not run.
+- Documentation sync must use base `566cab0` and the new implementation
+  commit SHA; an earlier uncommitted-tree check passed HEAD as both endpoints
+  and therefore did not test the diff.
 
 ## Exact next action
 
-Owner device-acceptance on a fresh build: (1) open Up Next → type a code,
-check chips, RESERVE from a card, drag-reorder, Clear All; (2) Stage
-search → card layout + RESERVE/PLAY/bookmark. Then push to main and
-let android-validation run (the emulator walk exercises the new Queue
-device-walk code). If the owner wants a signed preview, that happens
-after a green android-validation.
+Run full host suite, complete Android debug/release build + lint gates,
+`git diff --check`, and documentation sync once the local changes are
+committed (or use a temporary tree object/appropriate diff endpoint). Review
+whether the configured badge should also overlay an active interlude/score
+surface, then build and verify APK. Device acceptance: reserve in Up Next;
+check Stage card clipping; play a song and verify title + artist on Main Stage;
+open fullscreen and verify the same song identity, long-title marquee and
+safe bottom-left placement; return to stage and verify idle state. Do not push
+until owner is satisfied with device appearance; never uninstall to bypass
+signer mismatch.

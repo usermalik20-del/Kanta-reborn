@@ -1,3 +1,28 @@
+## Device-reported Reserve crash, compact Stage cards, and shared song badge (2026-12-10)
+
+- **Up Next Reserve crash:** device diagnostics showed
+  `IllegalArgumentException` in `KantaQueueScreen.queueRow` at `row.setTag(0,
+  entry.id)`. Android keyed view tags require a declared resource ID; added
+  `values/queue_ids.xml` (`kanta_queue_entry_id`) and use that same ID for
+  writing each reservation UUID and reading it back during drag reorder.
+- **Stage search card clipping:** the original card combined three
+  framework `Button`s and their enforced minimum sizes into the narrow results
+  dock. It now uses a 52 dp fixed row and compact clickable/focusable TextView
+  action pills (36 dp height, shorter labels, small margins) to retain room for
+  song code, title, artist and metadata.
+- **Shared now-playing badge:** new `stage/StageSongBadge` is mounted above
+  lyrics on `StagePresenterImpl` (Main Stage) and `StageSurface` (fullscreen
+  and external display), each binding from the authoritative
+  `SessionController.currentSong()`. It uses the supplied glass/microphone
+  resources, separate title/artist labels, long-title marquee, persistent
+  “Ready to Sing” idle state and safe-area margins. A measured lower-dock
+  obstruction keeps it clear of the Up Next ticker or fullscreen dock.
+  Centered title rendering was removed from `StageView` and `LyricStage`;
+  countdown-dot spacing still follows the existing lyric-show-title setting.
+- Added host pins for the keyed queue ID, compact card dimensions, both badge
+  bindings and absence of duplicate centered song-title text. This is source
+  and compile evidence only; device visual/Reserve acceptance has not yet run.
+
 ## Unified search & queue UI (2026-12-10)
 
 - Start from `ui/KantaQueueScreen` (programmatic-only, no XML): a vertical
@@ -18,7 +43,7 @@
 - Reserved row: 20×24 drag dots; 350 ms long-press schedules
   `startDrag`, the row listens for moves, recomputes the target index
   from row midpoints, re-inserts live, and on drop emits the full id
-  order (keyed tag slot 0 carries the entry `UUID`). Index-0 row uses
+  order (keyed `R.id.kanta_queue_entry_id` tag carries the entry `UUID`). Index-0 row uses
   `bg_reserved_next_up`, `01 NEXT UP` and a sing-now button.
 - `MainActivity`: fields `queueEntry`/`queueFilter`/`queueSearchGeneration`/
   `queueScreenRef`; `queueScreen()` builds the screen with the artwork

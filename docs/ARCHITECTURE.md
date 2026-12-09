@@ -1,3 +1,16 @@
+## Shared Stage song badge (2026-12-10)
+
+`StageSongBadge` is a read-only projection of `SessionController.currentSong()`.
+`StagePresenterImpl` mounts and binds it for embedded Main Stage; `StageSurface`
+mounts and binds the same component for fullscreen and external displays. The
+badge contains metadata title and artist as distinct lines, uses the provided
+glass/mic resources, marquee title text, and system-bar/display-cutout insets.
+It stays visible in idle with a localized-ready/select-song prompt. The old
+centered title line has been removed from both `StageView` and `LyricStage`;
+lyric-show-title no longer creates duplicate text (its countdown spacing
+behavior remains). A bottom-obstruction inset keeps the badge above the ticker
+or fullscreen dock. Neither stage surface owns playback/song state.
+
 ## Unified search & queue UI (2026-12-10)
 
 - **Up Next split screen** — `ui/KantaQueueScreen` (programmatic-only, as
@@ -23,7 +36,15 @@
   text row. The three actions keep their tags (`kanta.stage.match.*`),
   content descriptions and generation guards, so the runtime walk's
   one-reservable-view-per-row contract is unchanged; the dock is sized for
-  two compact cards (118 dp).
+  two compact cards (118 dp). Device acceptance found the original action
+  controls clipped: framework `Button` minimums exceeded the narrow row.
+  The card now has an explicit 52 dp height and 36 dp text-view action pills.
+- **Queue row identity tag** — reorder uses `R.id.kanta_queue_entry_id`
+  declared in `values/queue_ids.xml` for both `setTag` and `getTag`. Never
+  use a literal integer (especially 0) as a keyed tag: Android requires a
+  valid resource ID and `setTag(0, value)` throws `IllegalArgumentException`
+  on first reservation render. Reservation UUIDs remain presentation tags;
+  queue ownership/order remains in `SessionController`.
 
 ## Duet lanes and vocal saving (2026-12-08)
 

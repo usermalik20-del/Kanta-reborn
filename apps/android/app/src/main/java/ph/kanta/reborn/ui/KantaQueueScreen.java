@@ -513,7 +513,7 @@ public class KantaQueueScreen extends LinearLayout {
     row.setPadding(dp(10), dp(10), dp(10), dp(10));
     row.setBackgroundResource(nextUp ? R.drawable.bg_reserved_next_up : R.drawable.bg_reserved_standard);
     row.setTag("kanta.queue.item");
-    row.setTag(0, entry.id);
+    row.setTag(R.id.kanta_queue_entry_id, entry.id);
     row.setClickable(true);
     final int position = index;
     row.setOnClickListener(v -> { if (listener != null) listener.onItemClicked(position); });
@@ -643,7 +643,7 @@ public class KantaQueueScreen extends LinearLayout {
           ViewGroup container = (ViewGroup) row.getParent();
           ArrayList<UUID> order = new ArrayList<>();
           for (int i = 0; i < container.getChildCount(); i++) {
-            Object id = container.getChildAt(i).getTag(0);
+            Object id = container.getChildAt(i).getTag(R.id.kanta_queue_entry_id);
             if (id instanceof UUID) order.add((UUID) id);
           }
           if (listener != null && order.size() == container.getChildCount())

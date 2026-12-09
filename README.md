@@ -32,6 +32,7 @@ not ask for your Apple password.
 - **Sing a duet.** When a MIDI/KAR file marks its two singers, KANTA shows the parts in
   separate lanes — Singer 1 and Singer 2 — or both together. You can dim the other
   part to practise your own.
+- **See what’s playing.** The Main Stage and fullscreen Stage show the current song title and artist together in a glass-style badge, including a ready-to-sing prompt when no track is loaded.
 - **Plan your session.** Search your library by title, artist or song code, line up
   songs, name who sings next and keep saved song sets. Reserved songs appear above the
   keypad, and the stage shows an Up next hint.

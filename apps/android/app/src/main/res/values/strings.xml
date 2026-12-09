@@ -8,6 +8,9 @@
     <string name="stage_idle_instruction">Enter a song code to begin</string>
     <string name="stage_idle_explore">or explore K-Book</string>
     <string name="stage_idle_code">SONG CODE</string>
+    <string name="stage_badge_ready">Ready to Sing</string>
+    <string name="stage_badge_idle_artist">Select a song from K-Book</string>
+    <string name="stage_badge_description">Now singing</string>
     <!-- Displayed labels and formatted values (lint hardening). -->
     <string name="label_enter_the_host_s_private_ipv4_address_and_exact_64_char">Enter the host\'s private IPv4 address and exact 64-character certificate fingerprint.</string>
     <string name="label_view_all">View all</string>

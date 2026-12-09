@@ -1,3 +1,14 @@
+## Stage title-and-artist badge (2026-12-10)
+
+- `test_lyric_two_rows_and_cleanup.py::TitleAndSingerPlacementContractTests`
+  pins a shared badge on the embedded and fullscreen/external renderers, live
+  current-song binding, bottom-corner placement, safe-area/dock insets,
+  marquee/idle copy/assets, and removal of the duplicate centered lyric title.
+- Runtime device acceptance remains required for title/artist updates across
+  song changes, fullscreen entry/exit, very long title marquee, edge insets,
+  and idle state. Compiling the androidTest target does not prove those visual
+  cases ran on-device.
+
 ## Unified search & queue UI regressions (2026-12-10)
 
 - `tools/tests/test_android_queue_search_screen.py` (new, 7 tests) pins the
@@ -10,11 +21,20 @@
   device walk, and the string/plural surface — including the negation that
   the legacy `kanta.queue.add-songs` CTA and the queue header back button
   are gone.
-- Updated pins, not weakened: `test_android_home_layout` now pins the 118 dp
+- Updated pins, not weakened: `test_android_home_layout` pins the 118 dp
   dock and the `stageMatchCard` row; `test_android_stage_result_actions`
   pins the separate reserve/play pills; `test_android_playlists` pins the
   bookmark playlist action (tag + content description + generation guard, no
-  legacy label).
+  legacy label). Device screenshot acceptance later showed those rows clipping;
+  the cards now pin 52 dp height and use compact TextView action pills instead
+  of theme-sized Android Buttons.
+- Device report 1.0.0.1061-preview captured `IllegalArgumentException` at
+  `KantaQueueScreen.queueRow:516` while rendering the reserved queue. The
+  failure was `setTag(0, entry.id)`: keyed tags require a declared resource ID.
+  The fix uses `@id/kanta_queue_entry_id` for both writes and reorder reads;
+  `test_android_queue_search_screen` pins the declared id and rejects the
+  literal-zero key. Android device execution is still needed to confirm the
+  fix on the Sony SO-51A.
 - RuntimeChecks device walk: the Queue step now types the fixture code into
   `kanta.queue.search`, clicks the card's RESERVE (located by the
   Stage-shared "Reserve <title>, song <code>" content description) and

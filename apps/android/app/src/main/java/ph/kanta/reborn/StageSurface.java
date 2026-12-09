@@ -17,6 +17,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
   private final SessionController session;
   private final TextureView video;
   private final StageView lyrics;
+  private final ph.kanta.reborn.stage.StageSongBadge songBadge;
   private MediaPlayer player;
   private Surface surface;
   private StageMediaSource attempted;
@@ -45,6 +46,15 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     lyrics = new StageView(context, session);
     lyrics.setTag("kanta.fullscreen.lyrics");
     addView(lyrics, new FrameLayout.LayoutParams(-1, -1));
+    songBadge = new ph.kanta.reborn.stage.StageSongBadge(context);
+    songBadge.setTag("kanta.fullscreen.song-badge");
+    FrameLayout.LayoutParams badgeParams = new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+        Gravity.BOTTOM | Gravity.START);
+    float density = getResources().getDisplayMetrics().density;
+    badgeParams.setMargins(Math.round(20 * density), 0, Math.round(20 * density),
+        Math.round(24 * density));
+    addView(songBadge, badgeParams);
     // Fullscreen karaoke standby: the same code prompt the main stage shows when no song
     // is up, plus a live frame counter that proves the background video is really playing.
     presence = new ph.kanta.reborn.stage.StagePresenceOverlay(context);
@@ -100,6 +110,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     // Fullscreen standby: shown while no song is on the stage. It sits above the rendered
     // video, so the moving background stays the evidence of a live stage.
     boolean standby = session.current == null && !session.isPlaying();
+    songBadge.bind(session.currentSong());
     if (presence != null) {
       presence.setVisibility(standby ? VISIBLE : GONE);
       if (standby) presence.bind(null);
@@ -135,6 +146,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     topOverlayInset = top;
     bottomOverlayInset = bottom;
     if (upNextTicker.getParent() == this) setVerticalMargins(upNextTicker, 0, bottom);
+    songBadge.setBottomObstruction(bottom);
     updateTickerInsets();
   }
 

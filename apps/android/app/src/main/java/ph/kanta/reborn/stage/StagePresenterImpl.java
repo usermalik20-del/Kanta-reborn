@@ -54,6 +54,7 @@ public final class StagePresenterImpl extends FrameLayout
 
   // Stage overlays
   private final LyricStage lyricStage;
+  private final StageSongBadge songBadge;
   private final InterludeVideoHost interludeVideoHost;
   private boolean oledArmed;
   private final android.os.Handler oledHandler =
@@ -119,6 +120,7 @@ public final class StagePresenterImpl extends FrameLayout
 
     // Initialize stage overlays
     lyricStage = new LyricStage(context);
+    songBadge = new StageSongBadge(context);
     lyricStage.setPitchSource(session);
     countdownStage = new CountdownStage(context);
     scoreOverlay = new ScoreOverlay(context);
@@ -171,6 +173,12 @@ public final class StagePresenterImpl extends FrameLayout
     // overlay, so live lyrics, countdown, score and search always win.
     addView(presenceOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     addView(lyricStage, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    LayoutParams songBadgeParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+        Gravity.BOTTOM | Gravity.START);
+    float badgeDensity = getResources().getDisplayMetrics().density;
+    songBadgeParams.setMargins(Math.round(20 * badgeDensity), 0,
+        Math.round(20 * badgeDensity), Math.round(24 * badgeDensity));
+    addView(songBadge, songBadgeParams);
     // Up next ticker: sits above lyrics, below countdown/score/search/controls
     LayoutParams tickerParams = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
     tickerParams.gravity = android.view.Gravity.BOTTOM;
@@ -739,6 +747,7 @@ public final class StagePresenterImpl extends FrameLayout
     // Standby presence: shown only when no song is on the stage. A reserved song keeps
     // the lyric stage, so the prompt never covers a real performance.
     Song current = session.currentSong();
+    songBadge.bind(current);
     boolean standby = current == null && !session.isPlaying();
     presenceOverlay.bind(standby ? null : current);
     // A 100 ms session refresh can run throughout the score card's lifetime.
@@ -814,6 +823,7 @@ public final class StagePresenterImpl extends FrameLayout
     int inset = upNextTicker.getVisibility() == VISIBLE
         ? upNextTicker.getMeasuredHeight()
         : tickerRestingHeight();
+    songBadge.setBottomObstruction(inset);
     LayoutParams params = (LayoutParams) lyricStage.getLayoutParams();
     if (params.bottomMargin != inset) {
       params.bottomMargin = inset;

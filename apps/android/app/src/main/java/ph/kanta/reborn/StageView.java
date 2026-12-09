@@ -389,7 +389,6 @@ final class StageView extends View {
         }
         canvas.restore();
       }
-      if (session.lyricShowTitle() && session.current != null) drawSongTitle(canvas, w);
       if (session.lyricShowCountdown() && session.countdownRemainingMs() >= 0) {
         drawCountdownDots(canvas, w);
       }
@@ -608,21 +607,6 @@ final class StageView extends View {
       p.lineTo(x, y);
     }
     canvas.drawPath(p, paint);
-  }
-
-  /** Optional song title header above the lyric block. */
-  private void drawSongTitle(Canvas canvas, float w) {
-    String title = ph.kanta.reborn.stage.StagePresenterImpl.songTitleHeader(session.current);
-    paint.setTextSize(dp(14));
-    paint.setTextAlign(Paint.Align.CENTER);
-    paint.setColor(0xCCFFFFFF);
-    float max = w - dp(48);
-    if (paint.measureText(title) > max) {
-      while (title.length() > 1 && paint.measureText(title + "\u2026") > max)
-        title = title.substring(0, title.length() - 1);
-      title += "\u2026";
-    }
-    canvas.drawText(title, w / 2f + burnShiftX, contentTop + safeInset + dp(24) + burnShiftY, paint);
   }
 
   /** Vocal countdown dots: one per remaining second, centered above the stage. */

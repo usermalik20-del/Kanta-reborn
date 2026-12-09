@@ -651,10 +651,10 @@ public class HomeScreen extends LinearLayout {
     LinearLayout card = new LinearLayout(context);
     card.setOrientation(HORIZONTAL);
     card.setGravity(Gravity.CENTER_VERTICAL);
-    card.setPadding(dp(8), dp(2), dp(8), dp(2));
+    card.setPadding(dp(8), 0, dp(8), 0);
     card.setBackground(KantaTheme.backgroundDrawable(0xFF101B33, 10, 0xFF1E293B, 1, density));
     card.setTag("kanta.stage.match.card");
-    LayoutParams cardParams = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+    LayoutParams cardParams = new LayoutParams(LayoutParams.MATCH_PARENT, dp(52));
     cardParams.setMargins(0, dp(3), 0, dp(3));
     card.setLayoutParams(cardParams);
 
@@ -708,10 +708,10 @@ public class HomeScreen extends LinearLayout {
     info.addView(subRow, subParams);
     card.addView(info, new LayoutParams(0, -2, 1f));
 
-    addMatchAction(card, context.getString(R.string.queue_reserve_button),
+    addMatchAction(card, "+ RESERVE",
         context.getString(R.string.stage_reserve_result, song.title, song.code),
         "reserve", true, () -> { if (generation == activeSongLookupGeneration()) reserve.accept(song); });
-    addMatchAction(card, context.getString(R.string.stage_play),
+    addMatchAction(card, "▶ PLAY",
         context.getString(R.string.stage_play_result, song.title, song.code),
         "play", false, () -> { if (generation == activeSongLookupGeneration()) play.accept(song); });
     if (addToPlaylist != null) {
@@ -745,19 +745,25 @@ public class HomeScreen extends LinearLayout {
 
   private void addMatchAction(LinearLayout row, String label, String description, String action,
       boolean bright, Runnable click) {
-    Button button = new Button(context);
+    TextView button = new TextView(context);
     button.setText(label);
-    button.setAllCaps(false);
-    button.setTextSize(10);
+    button.setTextSize("reserve".equals(action) ? 10 : 9);
     button.setTypeface(null, Typeface.BOLD);
     button.setGravity(Gravity.CENTER);
+    button.setIncludeFontPadding(false);
+    button.setMinWidth(0);
+    button.setMinimumWidth(0);
+    button.setMinHeight(0);
+    button.setMinimumHeight(0);
     button.setContentDescription(description);
     button.setTag("kanta.stage.match." + action);
+    button.setClickable(true);
+    button.setFocusable(true);
     if (bright) {
       button.setTextColor(0xFF041024);
       button.setBackground(KantaTheme.backgroundDrawable(0xFF67E8F9, 14, 0, 0, density));
-      button.setMinWidth(dp(74));
-      button.setMinimumWidth(dp(74));
+      button.setMinWidth(dp(64));
+      button.setMinimumWidth(dp(64));
     } else {
       button.setTextColor(KantaTheme.TEXT_PRIMARY);
       button.setBackgroundResource(R.drawable.bg_stage_secondary_pill);
@@ -773,8 +779,8 @@ public class HomeScreen extends LinearLayout {
       }
     }
     button.setOnClickListener(v -> { if (v.isEnabled()) click.run(); });
-    LayoutParams params = new LayoutParams(-2, dp(40));
-    params.setMarginStart(dp(5));
+    LayoutParams params = new LayoutParams(-2, dp(36));
+    params.setMarginStart(dp(4));
     row.addView(button, params);
   }
 

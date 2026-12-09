@@ -157,7 +157,7 @@ class LyricsStyleContractTests(unittest.TestCase):
             'applyOutline(lyricPaint, session.lyricOutline())',
             'Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER',
             '"bottom".equals(align)',
-            'session.lyricShowTitle() && session.current != null',
+            'session.lyricShowTitle() ? dp(48) : dp(32)',
             'drawCountdownDots(canvas, w)',
             'session.countdownRemainingMs()',
             'session.interludeShowWatermark() : session.lyricShowWatermark()',
@@ -363,8 +363,12 @@ class SoundFontBudgetContractTests(unittest.TestCase):
         header = presenter.split('public static String songTitleHeader', 1)[1].split('}', 1)[0]
         self.assertIn('song.title', header)
         self.assertIn('song.artist', header)
-        surface = (JAVA / 'StageView.java').read_text(encoding='utf-8')
-        self.assertIn('StagePresenterImpl.songTitleHeader(session.current)', surface)
+        surface = (JAVA / 'stage/StageSongBadge.java').read_text(encoding='utf-8')
+        self.assertIn('song.title.trim()', surface)
+        self.assertIn('song.artist.trim()', surface)
+        self.assertIn('StagePresenterImpl.songTitleHeader(song)',
+                      (JAVA / 'MainActivity.java').read_text(encoding='utf-8'))
+        self.assertIn('title.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE)', surface)
         activity = (JAVA / 'MainActivity.java').read_text(encoding='utf-8')
         self.assertIn('StagePresenterImpl.songTitleHeader(song)', activity)
 

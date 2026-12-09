@@ -41,8 +41,11 @@ class QueueSearchScreenTests(unittest.TestCase):
         self.assertIn('R.string.queue_next_up', source)
         # Drag commits a full id order; the controller re-applies it to the queue.
         self.assertIn('listener.onReordered(order);', source)
-        self.assertIn('row.setTag(0, entry.id);', source)
-        self.assertIn('container.getChildAt(i).getTag(0)', source)
+        self.assertIn('row.setTag(R.id.kanta_queue_entry_id, entry.id);', source)
+        self.assertIn('container.getChildAt(i).getTag(R.id.kanta_queue_entry_id)', source)
+        self.assertNotIn('setTag(0, entry.id)', source)
+        ids = (ROOT / 'apps/android/app/src/main/res/values/queue_ids.xml').read_text()
+        self.assertIn('<item name="kanta_queue_entry_id" type="id" />', ids)
         # Long-press pickup is a scheduled callback that detach cancels.
         self.assertIn('DRAG_PICKUP_MS = 350L', source)
         detached = block(source, 'onDetachedFromWindow()', '}')
@@ -81,7 +84,8 @@ class QueueSearchScreenTests(unittest.TestCase):
         source = (JAVA / 'ui/HomeScreen.java').read_text()
         card = block(source, 'private LinearLayout stageMatchCard(', 'private void addMatchAction(')
         for marker in ('kanta.stage.match.card', 'R.drawable.bg_song_code_badge',
-                       'R.drawable.ic_mic_badge', 'R.drawable.bg_tag_pill',
+                       'R.drawable.ic_mic_badge', 'new LayoutParams(LayoutParams.MATCH_PARENT, dp(52))',
+                       'R.drawable.bg_tag_pill',
                        'R.string.stage_reserve_result, song.title, song.code',
                        'R.string.stage_play_result, song.title, song.code',
                        'R.string.playlist_add_result, song.title, song.code'):

@@ -71,15 +71,33 @@ class LyricSyncRemovalContractTests(unittest.TestCase):
 
 
 class TitleAndSingerPlacementContractTests(unittest.TestCase):
-    def test_stage_header_is_the_only_song_identity_surface(self):
+    def test_song_badge_is_bound_on_primary_and_fullscreen_stages(self):
+        presenter = src('stage/StagePresenterImpl.java')
+        self.assertIn('songBadge = new StageSongBadge(context);', presenter)
+        self.assertIn('songBadge.bind(current);', presenter)
+        self.assertIn('songBadge.setBottomObstruction(inset);', presenter)
+        self.assertIn('Gravity.BOTTOM | Gravity.START', presenter)
+        surface = src('StageSurface.java')
+        self.assertIn('songBadge = new ph.kanta.reborn.stage.StageSongBadge(context);', surface)
+        self.assertIn('songBadge.bind(session.currentSong());', surface)
+        self.assertIn('kanta.fullscreen.song-badge', surface)
+        self.assertIn('songBadge.setBottomObstruction(bottom);', surface)
+        # The former centered lyric header is gone from both stage renderers.
+        self.assertNotIn('drawSongTitle(canvas, w)', src('StageView.java'))
+        self.assertNotIn('canvas.drawText(header, getWidth() / 2f',
+                         src('stage/LyricStage.java'))
+        badge = src('stage/StageSongBadge.java')
+        for marker in ('R.drawable.bg_ios27_liquid_glass_pill',
+                       'R.drawable.ic_stage_mic_glass', 'setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE)',
+                       'R.string.stage_badge_ready', 'R.string.stage_badge_idle_artist',
+                       'WindowInsetsCompat.Type.systemBars()',
+                       'WindowInsetsCompat.Type.displayCutout()'):
+            self.assertIn(marker, badge)
+        # Fullscreen dock retains transport/time; identity is projected by the badge.
         activity = src('MainActivity.java')
+        self.assertIn('kanta.fullscreen.time', activity)
         self.assertNotIn('kanta.fullscreen.title', activity)
         self.assertNotIn('kanta.fullscreen.artist', activity)
-        # The fullscreen dock keeps the time and transport only.
-        self.assertIn('kanta.fullscreen.time', activity)
-        # The stage-top header keeps "Title · Singer".
-        self.assertIn('StagePresenterImpl.songTitleHeader(session.current)',
-                      src('StageView.java'))
 
     def test_artist_is_parsed_at_import(self):
         library = src('LibraryRepository.java')

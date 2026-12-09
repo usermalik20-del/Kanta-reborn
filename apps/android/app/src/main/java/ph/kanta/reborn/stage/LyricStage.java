@@ -34,7 +34,6 @@ public final class LyricStage extends View {
   private final FontStore fontStore;
   private Typeface appliedTypeface;
   private boolean appliedBold = true;
-  private final Paint titlePaint;
   private final Paint scrimPaint;
   private StageStyle style = new StageStyle(0xFFFFFFFF, 0.8f, false, true, 1, "center", true,
       false, "", 0xFFFFFFFF, "static", 0, 1f, "above", 0,
@@ -113,10 +112,6 @@ public final class LyricStage extends View {
     placeholderPaint.setTextAlign(Paint.Align.CENTER);
     sparkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     sparkPaint.setStyle(Paint.Style.FILL);
-    titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    titlePaint.setTextSize(14 * density);
-    titlePaint.setColor(0xCCFFFFFF);
-    titlePaint.setTextAlign(Paint.Align.CENTER);
     scrimPaint = new Paint();
     scrimPaint.setColor(0x9904070C);
   }
@@ -217,19 +212,6 @@ public final class LyricStage extends View {
     super.onDraw(canvas);
     if (standby) return;
     if (cues.length == 0) {
-      // The current song's title and singer still own the header line while the
-      // stage has no timed lyrics to render.
-      if (style.showTitle && !style.title.isEmpty()) {
-        float d = getResources().getDisplayMetrics().density;
-        String header = style.title;
-        float max = getWidth() - 40 * d;
-        if (titlePaint.measureText(header) > max) {
-          while (!header.isEmpty() && titlePaint.measureText(header + "\u2026") > max)
-            header = header.substring(0, header.length() - 1);
-          header += "\u2026";
-        }
-        canvas.drawText(header, getWidth() / 2f + burnShiftX, 18 * d + burnShiftY, titlePaint);
-      }
       canvas.drawText("No timed lyrics for this song", getWidth() / 2f, getHeight() / 2f,
           placeholderPaint);
       return;
@@ -285,16 +267,6 @@ public final class LyricStage extends View {
     applyOutline(activePaint, style.outline, density);
     upcomingPaint.setColor(argb(Math.round(style.upcomingAlpha * 255), 0xB9, 0xD8, 0xE8));
     applyOutline(upcomingPaint, style.outline, density);
-    if (style.showTitle && !style.title.isEmpty()) {
-      String header = style.title;
-      float max = width;
-      if (titlePaint.measureText(header) > max) {
-        while (!header.isEmpty() && titlePaint.measureText(header + "\u2026") > max)
-          header = header.substring(0, header.length() - 1);
-        header += "\u2026";
-      }
-      canvas.drawText(header, getWidth() / 2f + burnShiftX, 18 * density + burnShiftY, titlePaint);
-    }
     // Only songs carrying explicit duet tags take the duet path; legacy lyrics keep
     // the existing ping-pong slots and pay no extra per-frame work.
     ph.kanta.reborn.core.DuetState duet = duetCues == cues
