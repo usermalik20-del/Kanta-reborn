@@ -112,8 +112,8 @@ def publish():
         import json as _json
         apk_meta_path = ROOT / "verified-downloads" / "android" / "apk-metadata.json"
         entries = info.get("artifacts")
-        if not isinstance(entries, list) or len(entries) != 3 or {x.get("abi") for x in entries if isinstance(x, dict)} != {"arm64-v8a", "armeabi-v7a", "x86_64"}:
-            raise ValueError("Android publication requires verified arm64-v8a, armeabi-v7a and x86_64 artifacts")
+        if not isinstance(entries, list) or len(entries) != 2 or {x.get("abi") for x in entries if isinstance(x, dict)} != {"arm64-v8a", "armeabi-v7a"}:
+            raise ValueError("Android publication requires verified arm64-v8a and armeabi-v7a artifacts")
         if apk_meta_path.exists():
             apk_meta = _json.loads(apk_meta_path.read_text())
             if isinstance(apk_meta.get("artifacts"), list):

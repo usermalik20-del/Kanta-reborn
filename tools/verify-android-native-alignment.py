@@ -7,7 +7,7 @@ import sys
 import zipfile
 
 PAGE = 16384
-ABIS = {'arm64-v8a': 183, 'x86_64': 62}
+ABIS = {'arm64-v8a': 183}
 
 def verify_elf(data, machine):
     if len(data) < 64 or data[:6] != b'\x7fELF\x02\x01':

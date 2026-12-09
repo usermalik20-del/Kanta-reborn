@@ -82,10 +82,7 @@ The embedded renderer gates notification on active BGV media; the fullscreen ren
 requires an active foreground prepared player. Frozen/absent video cannot pass merely
 because a timer runs. Playback, queue and media selection stay controller-owned.
 
-The Android emulator runtime step is now blocking: instrumentation failure fails the
-job. Diagnostic collection and artifact upload retain `if: always()` so failures still
-preserve logs and available artifacts. This supersedes the historical non-blocking
-runtime-step description below; no signing, merge or publication authority is changed.
+Android validation no longer runs the emulator runtime step (x86_64 dropped from the release in 2026-12-09; the owner device-tests via `tools/run-android-runtime.py` in `KANTA_RUNTIME_TARGET=device` mode). The blocking CI gates are the build/lint/core-regression step and the publishing gates; failures preserve diagnostic artifacts (build log, lint reports, APKs) with `if: always()` on the upload step.
 
 Three source-contract regression guards failed before this repair and pass afterward:
 first-launch activation order, actual-texture frame evidence, and CI failure propagation.
@@ -201,6 +198,6 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
 
 ## 2026-12-05 — GeckoView baseline and ABI-aware updater v2
 
-The public Android build moved to the GeckoView 153 baseline. The owner-signed release build now runs `:app:assembleRelease -PkantaAbiSplits=true`, producing standalone `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk` and `app-x86_64-release.apk`; debug stays universal. `platform-download-publishing.yml` verifies all three splits (`tools/verify-ota-publication.py`), uploads them as immutable release assets under `v<version>-preview-<sha8>` and publishes a `formatVersion` 2 update feed whose root `android` field is the 1..3 artifact list. The app selects one artifact locally from `Build.SUPPORTED_ABIS` (no cross-ABI fallback, no device data sent); the APK hard cap is 400 MiB. The first v2 publication migrates the legacy v1 feed in place (monotonic versionCode + signer continuity still enforced). Owner docs: `apps/android/README.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/RECONSTRUCTION.md`.
+The public Android build moved to the GeckoView 153 baseline. The owner-signed release build now runs `:app:assembleRelease -PkantaAbiSplits=true`, producing standalone `app-arm64-v8a-release.apk` and `app-armeabi-v7a-release.apk` (x86_64 was dropped from the release in 2026-12-09, and android-validation no longer runs the x86_64 emulator runtime walk — the owner device-tests via `tools/run-android-runtime.py` in `KANTA_RUNTIME_TARGET=device` mode); debug stays universal. `platform-download-publishing.yml` verifies both splits (`tools/verify-ota-publication.py`), uploads them as immutable release assets under `v<version>-preview-<sha8>` and publishes a `formatVersion` 2 update feed whose root `android` field is the 1..2 artifact list. The app selects one artifact locally from `Build.SUPPORTED_ABIS` (no cross-ABI fallback, no device data sent); the APK hard cap is 400 MiB. The first v2 publication migrates the legacy v1 feed in place (monotonic versionCode + signer continuity still enforced). Owner docs: `apps/android/README.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/RECONSTRUCTION.md`.
 
 The ABI publisher is retry-safe: if a first attempt creates the source-SHA release tag and uploads some or all immutable APK assets before a later contract fails, a retry must skip `gh release create` for the existing tag and verify each asset digest instead. Never replace an existing asset with different bytes.

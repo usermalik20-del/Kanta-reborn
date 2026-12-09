@@ -71,7 +71,7 @@ jobs:
         if: env.PLATFORM == 'android'
         run: |
           set -euo pipefail
-          abis="arm64-v8a armeabi-v7a x86_64"
+          abis="arm64-v8a armeabi-v7a"
           apks=""
           flags=""
           for abi in $abis; do
@@ -101,7 +101,7 @@ jobs:
           else
             gh release create "$tag" --title "KANTA Android ${SOURCE_SHA:0:8}" --notes-file "$notes_file" --repo "${GITHUB_REPOSITORY}" --target "${SOURCE_SHA}"
           fi
-          for abi in arm64-v8a armeabi-v7a x86_64; do
+          for abi in arm64-v8a armeabi-v7a; do
             apk="verified-downloads/android/app-${abi}-release.apk"
             digest="$(sha256sum "$apk" | cut -d' ' -f1)"
             for attempt in 1 2 3; do
@@ -113,7 +113,7 @@ jobs:
               sleep $((attempt * 2))
             done
           done
-          for abi in arm64-v8a armeabi-v7a x86_64; do
+          for abi in arm64-v8a armeabi-v7a; do
             apk="verified-downloads/android/app-${abi}-release.apk"
             digest="$(sha256sum "$apk" | cut -d' ' -f1)"
             gh release view "$tag" --repo "${GITHUB_REPOSITORY}" --json assets | jq -e --arg n "$(basename "$apk")" --arg d "sha256:$digest" '.assets[] | select(.name==$n and .digest==$d)' >/dev/null

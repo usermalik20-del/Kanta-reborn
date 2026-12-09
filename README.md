@@ -71,6 +71,9 @@ See the guide for setup.
 - **Download access varies by platform and build.** Each download page shows whether a
   GitHub account is required and any expiry limits; always use the current page rather
   than an old build link.
+- **Android previews support arm64 and 32-bit ARM devices.** The Android build ships
+  `arm64-v8a` and `armeabi-v7a` APKs; x86 (Intel/AMD) Android devices are not covered
+  by these previews, and validation is on physical ARM devices.
 - **Real-device testing is not complete.** Voice quality, microphone delay, camera use
   and external displays still need testing on physical devices. Passing automated
   tests does not guarantee they work on your device.

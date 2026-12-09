@@ -84,14 +84,14 @@ class PlatformPublisherTests(unittest.TestCase):
             "artifacts": [{"abi": abi, "source": self.new_source,
                            "file": "app-" + abi + "-release.apk",
                            "sha256": ("c" * 64 if abi == "arm64-v8a" else chr(ord(abi[0])) * 64),
-                           "bytes": 123} for abi in ("arm64-v8a", "armeabi-v7a", "x86_64")],
+                           "bytes": 123} for abi in ("arm64-v8a", "armeabi-v7a")],
             "signed": "release",
         }))
         (self.root / "verified-downloads/android/apk-metadata.json").write_text(json.dumps({
             "artifacts": [{"abi": abi, "source": self.new_source, "versionCode": 702,
                            "versionName": "0.10.0-reconstruction", "minSdk": 26,
                            "signerSha256": "b" * 64, "apkSha256": "d" * 64,
-                           "apkBytes": 123} for abi in ("arm64-v8a", "armeabi-v7a", "x86_64")]
+                           "apkBytes": 123} for abi in ("arm64-v8a", "armeabi-v7a")]
         }))
 
     def git(self, *args):
@@ -127,7 +127,7 @@ class PlatformPublisherTests(unittest.TestCase):
         android_page = (self.root / "apps/web/android.html").read_text()
         self.assertIn("Keep page content", android_page)
         self.assertIn("SHA256.txt covers every artifact", android_page)
-        self.assertIn('href="https://github.com/usermalik20-del/Kanta-reborn/releases/download/v0.10.0-preview-' + self.new_source[:8] + '/app-x86_64-release.apk">', android_page)
+        self.assertIn('href="https://github.com/usermalik20-del/Kanta-reborn/releases/download/v0.10.0-preview-' + self.new_source[:8] + '/app-armeabi-v7a-release.apk">', android_page)
 
     def test_android_publish_handles_redesigned_section_reveal_class(self):
         # The website redesign renders the download section as class="section reveal".
@@ -268,18 +268,17 @@ class AndroidReleaseNotesTests(unittest.TestCase):
         pr={"number":155,"title":"Android stage changes","html_url":"https://github.com/x/pull/155","body":"## What it adds\n- Detailed vocal-monitor controls\n- Party pads\nValidation: Earlier candidate passed"}
         base={"versionName":"0.10.0-reconstruction","versionCode":702,"minSdk":26,"apkBytes":81800964,"signerSha256":self.SIGNER,"signerTransition":False,"file":"app-arm64-v8a-release.apk"}
         meta={"artifacts":[{**base,"abi":"arm64-v8a","apkSha256":"c"*64},
-                           {**base,"abi":"armeabi-v7a","apkSha256":"d"*64,"file":"app-armeabi-v7a-release.apk"},
-                           {**base,"abi":"x86_64","apkSha256":"e"*64,"file":"app-x86_64-release.apk"}]}
+                           {**base,"abi":"armeabi-v7a","apkSha256":"d"*64,"file":"app-armeabi-v7a-release.apk"}]}
         previous={"tag_name":"v0.10.0-preview-deadbee"}
         text=release_notes.render_notes(self.REPO,self.SHA,{"id":123,"run_number":456},"789",meta,previous,"d"*40,[pr],[])
-        for value in (self.SHA,"v0.10.0-preview-deadbee","#155 — Android stage changes","Detailed vocal-monitor controls","Run #456","Run #789","81,800,964","c"*64,"d"*64,"e"*64,self.SIGNER,"same signing identity","not physical-device acceptance"):
+        for value in (self.SHA,"v0.10.0-preview-deadbee","#155 — Android stage changes","Detailed vocal-monitor controls","Run #456","Run #789","81,800,964","c"*64,"d"*64,self.SIGNER,"same signing identity","not physical-device acceptance"):
             self.assertIn(value,text)
         self.assertLess(text.index("What changed"),text.index("Validation and limits"))
         self.assertNotIn("Earlier candidate passed",text)
 
     def test_signer_transition_warns_of_required_reinstall(self):
         base={"versionName":"0.10.0-reconstruction","versionCode":702,"minSdk":26,"apkSha256":"c"*64,"apkBytes":800,"signerSha256":self.SIGNER,"signerTransition":True,"file":"a.apk"}
-        meta={"artifacts":[{**base,"abi":"arm64-v8a"},{**base,"abi":"armeabi-v7a","file":"b.apk"},{**base,"abi":"x86_64","file":"c.apk"}]}
+        meta={"artifacts":[{**base,"abi":"arm64-v8a"},{**base,"abi":"armeabi-v7a","file":"b.apk"}]}
         text=release_notes.render_notes(self.REPO,self.SHA,{"id":1,"run_number":2},"3",meta,None,None,[],[])
         self.assertIn("new signing identity",text)
         self.assertIn("cannot update in place",text)

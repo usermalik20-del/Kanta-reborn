@@ -103,11 +103,13 @@ class AndroidRuntimeRunnerContractTests(unittest.TestCase):
 
     def test_runtime_failure_fails_ci_but_diagnostics_are_preserved(self) -> None:
         workflow = (REPO_ROOT / ".github/workflows/android-validation.yml").read_text()
-        runtime = workflow.split("- name: Android emulator runtime checks", 1)[1].split("- name:", 1)[0]
-        self.assertNotIn("continue-on-error: true", runtime)
-        diagnostics = workflow.split("- name: Preserve Android runtime diagnostics", 1)[1]
-        self.assertIn("if: always()", diagnostics)
-        self.assertIn("name: android-reconstruction-checks", diagnostics)
+        # The emulator runtime walk is no longer part of android-validation (owner
+        # device-tests instead; x86_64 was dropped from the release). The build/lint/
+        # core-regression step must still fail hard on a broken build.
+        build = workflow.split("- name: Build debug and unsigned release, lint and domain regression tests", 1)[1].split("- name: Upload build log on failure", 1)[0]
+        self.assertNotIn("continue-on-error: true", build)
+        self.assertIn("name: android-build-failure-log", workflow)
+        self.assertIn("name: android-reconstruction-checks", workflow)
 
     def test_standby_checks_run_after_the_stage_view_is_resolved(self) -> None:
         """The standby checks read persistentPrimaryStage, so it must already be assigned.

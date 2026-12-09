@@ -37,7 +37,7 @@ android {
             abi {
                 enable abiSplitsEnabled
                 reset()
-                include "arm64-v8a", "armeabi-v7a", "x86_64"
+                include "arm64-v8a", "armeabi-v7a"
                 universalApk !abiSplitsEnabled
             }
         }
@@ -254,12 +254,12 @@ gatedVariants.each { variant, reportName ->
                     project.exec {
                         workingDir rootProject.projectDir.parentFile.parentFile
                         def repo = rootProject.projectDir.parentFile.parentFile
-                        def abi = apk.name.contains('arm64-v8a') ? 'arm64-v8a' : apk.name.contains('x86_64') ? 'x86_64' : null
+                        def abi = apk.name.contains('arm64-v8a') ? 'arm64-v8a' : null
                         if (abi != null) {
                             commandLine 'python3', new File(repo, 'tools/verify-android-native-alignment.py'), '--abi', abi, apk
                         } else {
-                            // armeabi-v7a has no ELF64/16-KiB gate; its presence is
-                            // validated by the release ABI matrix instead.
+                            // armeabi-v7a is 32-bit and has no ELF64/16-KiB gate; its
+                            // presence is validated by the release ABI matrix instead.
                             commandLine 'python3', '-c', 'print("32-bit ABI alignment gate: not applicable")'
                         }
                     }

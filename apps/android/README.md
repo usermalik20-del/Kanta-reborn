@@ -775,7 +775,7 @@ and the old Change-font/Save-message strings were removed with the buttons
 they styled.
 
 The native SoundFont library (`soundfont.c`, built by the CMake step into
-`libkanta_audio.so` for arm64-v8a/armeabi-v7a/x86_64) now caps tracked
+`libkanta_audio.so` for arm64-v8a/armeabi-v7a) now caps tracked
 allocations at 3072 MiB; `tests/soundfont-test.c` pins the constant and its
 boundary accounting. Local validation note: the host unit-test compile needs
 a JDK whose module set includes `javax.sound.sampled` and the Java 11 file
@@ -1652,7 +1652,7 @@ My Set exposes `Import legacy idx + blob`: choose the paired index, then the blo
 
 ## Android OTA self-update (branch feat/android-ota-update)
 
-The Android app includes a framework-free OTA update subsystem. **Gecko baseline (formatVersion 2):** the root `android` field is now a non-empty list of at most three artifacts, uniquely keyed by `abi` (`arm64-v8a`, `armeabi-v7a`, `x86_64`). Every artifact requires `abi`, `versionCode`, `versionName`, `minSdk`, `apkUrl`, `apkBytes`, `apkSha256`, `signingCertSha256`, `notes` (may be empty), and `mandatory`; unknown fields and v1 feeds are rejected. All artifacts share versionCode/versionName and the root-only sourceCommit. The Android layer selects by `Build.SUPPORTED_ABIS` preference order; no match means no update, never a cross-ABI fallback. The hard APK cap is 400 MiB for bundled Gecko. Downloads check remaining disk space and restart byte accounting at zero when HTTP 200 ignores Range.
+The Android app includes a framework-free OTA update subsystem. **Gecko baseline (formatVersion 2):** the root `android` field is now a non-empty list of at most two artifacts, uniquely keyed by `abi` (`arm64-v8a`, `armeabi-v7a`; x86_64 dropped from the release in 2026-12-09). Every artifact requires `abi`, `versionCode`, `versionName`, `minSdk`, `apkUrl`, `apkBytes`, `apkSha256`, `signingCertSha256`, `notes` (may be empty), and `mandatory`; unknown fields and v1 feeds are rejected. All artifacts share versionCode/versionName and the root-only sourceCommit. The Android layer selects by `Build.SUPPORTED_ABIS` preference order; no match means no update, never a cross-ABI fallback. The hard APK cap is 400 MiB for bundled Gecko. Downloads check remaining disk space and restart byte accounting at zero when HTTP 200 ignores Range.
 
 The v2 publisher requires `build-info.json` to contain root `platform: android`, `source`, and an `artifacts` list; each artifact supplies `abi`, `source`, `file`, `sha256`, and `bytes`. `apk-metadata.json` must contain an `artifacts` list with each artifact's `abi`, `source`, `versionCode`, `versionName`, `minSdk`, and `signerSha256`, extracted from that exact APK. Missing ABI evidence is a publication refusal, not inferred or duplicated metadata. The existing public v1 feed and single-APK CI evidence need a deliberate release migration before publication; the generator will not invent verified split artifacts or silently overwrite an existing v1 feed.
 
@@ -1677,7 +1677,7 @@ Historical subsystem details (superseded by v2 above where noted):
 - **Privacy**: "Optional Android self-update" disclosure added to all four privacy files (`apps/android/app/src/main/assets/privacy.txt`, `apps/web/privacy.html`, `apps/ios/PRIVACY.md`, `apps/ios/PublicSite/privacy.html`).
 
 **Honesty notes:**
-- The feed endpoint is served through `vercel.json` and is read from Controls → App update, but the currently checked-in `apps/web/updates.json` is legacy single-APK v1 and is **invalid for the new ABI-aware parser**. It will be replaced only after a three-ABI signed build produces complete, verified artifact evidence; the v2 migration remains open.
+- The feed endpoint is served through `vercel.json` and is read from Controls → App update, but the currently checked-in `apps/web/updates.json` is legacy single-APK v1 and is **invalid for the new ABI-aware parser**. It will be replaced only after a two-ABI signed build produces complete, verified artifact evidence; the v2 migration remains open.
 - `signingCertSha256` is emitted from `apksigner` metadata for the exact signed APK and is checked against the app manifest contract; the published certificate fingerprint is `04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc`.
 - Local Gradle builds and physical-device instrumentation were also exercised during the 2026-11-25 repair loop. Hosted Android validation remains the release gate; full physical-device acceptance and update-install flow remain open.
 - The GitHub Release asset creation makes every post-merge Android build a public release asset automatically; this is a publication side effect, not a release claim.

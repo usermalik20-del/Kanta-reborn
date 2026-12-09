@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse, hashlib, json, re, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
 PACKAGE="ph.kanta.reborn"; HEX64=re.compile(r"[0-9a-f]{64}")
-ABIS=("arm64-v8a","armeabi-v7a","x86_64")
+ABIS=("arm64-v8a","armeabi-v7a")
 APPROVED_RELEASE_SIGNER_SHA256="04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc"
 class OtaError(ValueError): pass
 def run(cmd):

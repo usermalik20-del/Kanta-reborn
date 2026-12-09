@@ -101,7 +101,7 @@ def change_summary(repo,head,previous,token):
 
 def render_notes(repo,source,source_run,publisher_run,meta,previous,previous_sha,prs,commits):
     entries=meta.get("artifacts")
-    if not isinstance(entries,list) or len(entries)!=3 or {x.get("abi") for x in entries if isinstance(x,dict)}!={"arm64-v8a","armeabi-v7a","x86_64"} or any(not re.fullmatch(r"[A-Za-z0-9._+-]+\.apk",x.get("file","")) for x in entries):
+    if not isinstance(entries,list) or len(entries)!=2 or {x.get("abi") for x in entries if isinstance(x,dict)}!={"arm64-v8a","armeabi-v7a"} or any(not re.fullmatch(r"[A-Za-z0-9._+-]+\.apk",x.get("file","")) for x in entries):
         raise NotesError("release notes require three verified ABI artifacts")
     if len({(x.get("versionName"),x.get("versionCode"),x.get("minSdk"),x.get("signerSha256")) for x in entries})!=1:
         raise NotesError("ABI APK metadata differs")

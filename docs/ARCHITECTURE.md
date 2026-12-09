@@ -1699,7 +1699,7 @@ The Android app includes a framework-free OTA update subsystem with a strict cor
 Pure JDK package compiled by the existing empty-classpath `compileCoreRegression`/`coreRegression` tasks (no Android imports):
 
 - **UpdateJson**: strict bounded JSON parser — rejects duplicate keys, raw control characters, unpaired surrogates, leading zeros, over-nesting; max 256 KiB feed.
-- **UpdateManifest**: validates `kanta-update-feed` version 2 (legacy v1 rejected), channel "stable-reconstruction", publishedAt ISO-8601 UTC, root sourceCommit 40-hex SHA, and a 1..3 artifact `android` list keyed by `abi` (`arm64-v8a`, `armeabi-v7a`, `x86_64`). Every artifact requires `versionCode >= 1`, `versionName` shape, `minSdk >= 26`, `apkUrl` policy, `apkBytes` 1..400 MiB, `apkSha256` 64-hex, `signingCertSha256` 64-hex, a string `notes` of at most 1024 chars, and boolean `mandatory`. Artifacts must share versionCode/versionName, and unknown/duplicate/per-artifact source fields are rejected.
+- **UpdateManifest**: validates `kanta-update-feed` version 2 (legacy v1 rejected), channel "stable-reconstruction", publishedAt ISO-8601 UTC, root sourceCommit 40-hex SHA, and a 1..2 artifact `android` list keyed by `abi` (`arm64-v8a`, `armeabi-v7a`). Every artifact requires `versionCode >= 1`, `versionName` shape, `minSdk >= 26`, `apkUrl` policy, `apkBytes` 1..400 MiB, `apkSha256` 64-hex, `signingCertSha256` 64-hex, a string `notes` of at most 1024 chars, and boolean `mandatory`. Artifacts must share versionCode/versionName, and unknown/duplicate/per-artifact source fields are rejected.
 - **UpdatePolicy**: pinned feed URL `https://kanta-public.vercel.app/updates.json`; HTTPS-only durable-artifact host allowlist: `https://github.com/usermalik20-del/Kanta-reborn/releases/download/<tag>/<file>` canonical URLs plus redirect targets `release-assets.githubusercontent.com` and `objects.githubusercontent.com`; refuses GitHub Actions artifact URLs, `http`, `userinfo`, query/fragment on the canonical host; path case-sensitive.
 - **UpdateDigest**: SHA-256 hex + ".part" staging file naming.
 - **UpdateDecision**: pure decision matrix — `NOTHING_PUBLISHED`, `DEVICE_TOO_OLD`, `ARTIFACT_NOT_DURABLE`, `OLDER_OR_SAME_VERSION_PUBLISHED`, `DIGEST_MISMATCH`, `DOWNLOAD_REFUSED`, `APPLY`.
@@ -1734,7 +1734,7 @@ Generates `apps/web/updates.json` as `formatVersion` 2 from `apps/web/downloads.
 
 ### CI integration (`.github/workflows/platform-download-publishing.yml`)
 
-Android validation builds owner-signed standalone splits with `-PkantaAbiSplits=true`. The publishing step verifies all three ABIs, creates release tag `v<version>-preview-<sha8>`, and uploads `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`, and `app-x86_64-release.apk` as immutable assets; an existing asset with a different digest is refused. The publish step then runs `tools/prepare-update-feed.py` for Android and stages `apps/web/updates.json` into the downloads commit.
+Android validation builds owner-signed standalone splits with `-PkantaAbiSplits=true`. The release produces two device ABIs — `arm64-v8a` and `armeabi-v7a` (x86_64 was dropped from the release in 2026-12-09; android-validation no longer runs an x86_64 emulator runtime walk — the owner device-tests instead). The publishing step verifies both ABIs, creates release tag `v<version>-preview-<sha8>`, and uploads `app-arm64-v8a-release.apk` and `app-armeabi-v7a-release.apk` as immutable assets; an existing asset with a different digest is refused. The publish step then runs `tools/prepare-update-feed.py` for Android and stages `apps/web/updates.json` into the downloads commit.
 
 ### Privacy
 
@@ -1750,7 +1750,7 @@ Android validation builds owner-signed standalone splits with `-PkantaAbiSplits=
 
 ### Honesty notes
 
-- The feed is committed in `apps/web/updates.json` and served through the `vercel.json` routing table. The current checked-in entry is still legacy v1 and therefore rejected by the v2 parser. The v2 publisher only regenerates it after a successful three-ABI signed build supplies complete artifact evidence; the v1-to-v2 live-feed migration is still open.
+- The feed is committed in `apps/web/updates.json` and served through the `vercel.json` routing table. The current checked-in entry is still legacy v1 and therefore rejected by the v2 parser. The v2 publisher only regenerates it after a successful two-ABI signed build supplies complete artifact evidence; the v1-to-v2 live-feed migration is still open.
 - `signingCertSha256` is emitted from `apksigner` metadata for the exact signed APK and is checked against the app manifest contract.
 - No local JVM/Gradle build was possible in this environment (JVM cannot start on iSH: `getcpu(2)` unsupported) and no APK, emulator, runtime or physical-device acceptance ran. Java correctness is guarded by CI (`coreRegression` + `android-validation`) only.
 - The GitHub Release asset creation makes every post-merge Android build a public release asset automatically; this is a publication side effect, not a release claim.

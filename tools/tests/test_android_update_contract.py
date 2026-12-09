@@ -135,7 +135,7 @@ class FeedContractTests(unittest.TestCase):
             )
         )
 
-    def test_three_abi_artifacts_and_strict_evidence(self):
+    def test_two_abi_artifacts_and_strict_evidence(self):
         info = build_info(source=self.source_sha)
         base = info["artifacts"][0]
         info["artifacts"] = [{**base, "abi": abi, "file": "KANTA-" + abi + ".apk"}
@@ -147,7 +147,7 @@ class FeedContractTests(unittest.TestCase):
         path.write_text(json.dumps(metadata))
         rendered = feed.render_feed(downloads_manifest(), info, self.source_sha, NOW, self.root)
         self.assertEqual([entry["abi"] for entry in rendered["android"]], list(feed.SUPPORTED_ABIS))
-        self.assertEqual(len({entry["apkUrl"] for entry in rendered["android"]}), 3)
+        self.assertEqual(len({entry["apkUrl"] for entry in rendered["android"]}), 2)
         for change in ({"abi": "x86"}, {"source": "f" * 40}, {"bytes": True},
                        {"bytes": 419430401}):
             bad = {**info, "artifacts": [{**base, **change}]}

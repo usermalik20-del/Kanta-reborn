@@ -1537,7 +1537,7 @@ The framework-free OTA update subsystem (`ph.kanta.reborn.core.update` + `ph.kan
 
 ### Explicit non-claims
 
-- Feed state: the current `apps/web/updates.json` entry `v0.10.0.947-preview-bac94877` (source `bac94877`) is legacy single-APK v1 and rejected by the new parser. The endpoint is served through `vercel.json`, but the v2 live-feed migration remains open until a three-ABI signed build and verified artifact evidence publish a valid replacement.
+- Feed state: the current `apps/web/updates.json` entry `v0.10.0.947-preview-bac94877` (source `bac94877`) is legacy single-APK v1 and rejected by the new parser. The endpoint is served through `vercel.json`, but the v2 live-feed migration remains open until a two-ABI signed build and verified artifact evidence publish a valid replacement.
 - `signingCertSha256` is emitted and verified for the exact signed APK; the published certificate fingerprint is `04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc`.
 - Local Gradle builds, APK validation, and physical-device instrumentation were exercised during the 2026-11-25 repair loop. Hosted Android validation is the release gate; full physical-device acceptance and update-install flow remain open.
 - The GitHub Release asset creation makes every post-merge Android build a public release asset automatically.

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Run clean-install Android acceptance with bounded startup and retained diagnostics.
 
-By default this spins up a throwaway x86_64 emulator. Set
-KANTA_RUNTIME_TARGET=device to run the identical acceptance walk on an
-already-connected, unlocked phone (adb pair / wireless debugging) instead —
-useful to validate against a real device without the emulator boot overhead.
+This is the device-mode acceptance walk: x86_64 is no longer a release ABI and
+android-validation no longer provisions an emulator. Set KANTA_RUNTIME_TARGET=device
+to run the identical acceptance walk on an already-connected, unlocked phone
+(adb pair / wireless debugging) instead — the owner validates on a real device.
+The legacy emulator boot path below is retained only for local/temporary use.
 """
 from __future__ import annotations
 import os

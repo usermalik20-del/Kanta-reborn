@@ -80,16 +80,16 @@ class NativeGateTests(unittest.TestCase):
             apk = Path(directory) / 'app.apk'
             with zipfile.ZipFile(apk, 'w') as archive:
                 archive.writestr('lib/arm64-v8a/a.so', elf())
-                archive.writestr('lib/x86_64/a.so', elf(machine=62))
             with self.assertRaisesRegex(ValueError, 'ZIP-aligned'):
                 native.verify_archive(apk)
 
-    def test_checks_each_packaged_library_and_requires_both_abis(self):
+    def test_checks_each_packaged_library_and_requires_the_abi(self):
+        # The alignment verifier is 64-bit only (arm64-v8a; x86_64 dropped from
+        # the release). 32-bit armeabi-v7a libraries are skipped by verify_archive.
         with tempfile.TemporaryDirectory() as directory:
             apk = Path(directory) / 'app.apk'
             with zipfile.ZipFile(apk, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr('lib/arm64-v8a/good.so', elf())
-                archive.writestr('lib/x86_64/good.so', elf(machine=62))
             with contextlib.redirect_stdout(io.StringIO()):
                 native.verify_archive(apk)
             with zipfile.ZipFile(apk, 'a', compression=zipfile.ZIP_DEFLATED) as archive:
@@ -98,6 +98,11 @@ class NativeGateTests(unittest.TestCase):
                 native.verify_archive(apk)
             with zipfile.ZipFile(apk, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr('lib/arm64-v8a/good.so', elf())
+            with contextlib.redirect_stdout(io.StringIO()):
+                native.verify_archive(apk)
+            # A lone unsupported (non-64-bit) library cannot satisfy the required ABI.
+            with zipfile.ZipFile(apk, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr('lib/armeabi-v7a/only.so', elf(machine=40))
             with self.assertRaises(ValueError):
                 native.verify_archive(apk)
 

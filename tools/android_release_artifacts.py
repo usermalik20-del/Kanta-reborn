@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import zipfile
 
-ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
+ABIS = ("arm64-v8a", "armeabi-v7a")
 MAX_APK_BYTES = 400 * 1024 * 1024
 
 
