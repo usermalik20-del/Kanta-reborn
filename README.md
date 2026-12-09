@@ -90,6 +90,11 @@ See the guide for setup.
   the Android companion or the newer Browser Remote.
 - **YouTube streaming and ad removal are not built in.** The stage browser helps you
   reach a backing-track page, but KANTA does not stream YouTube itself.
+- **Stage Controls sliders (2026-12-09):** the expanded Stage Controls tray now includes
+  two chunky sliders — "Between-song music" for intermission loop volume and "Hear my
+  voice level" for microphone monitor output gain — with labels above each slider.
+  Both use the KANTA adjustment slider style (48 dp minimum height, 28 dp thumb) and
+  fit in the expanded tray without scrolling.
 - **Imports page crash fixed (2026-12-09):** opening the Imports tab with unloaded albums
   no longer throws `IllegalStateException`; the card template is now properly detached
   from its temporary parent before being added to the page.
