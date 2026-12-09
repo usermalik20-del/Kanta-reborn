@@ -1,65 +1,62 @@
 # Session Handoff
 
 Updated: 2026-12-10 05:54 PH (UTC+08:00)
-Source baseline: `6c2f0e2` + local UI refinement (not committed or pushed)
+Source: `2d1cdc9` on local `main`, based on pushed `6c2f0e2`
+Remote status: **not pushed**, `main` ahead by one commit
 
-## Owner's current request
+## Owner request
 
-- Move the Main Stage title/artist badge adjacent to the KANTA logo.
-- In fullscreen, place it below the fullscreen close/toggle icon.
-- Compact badge height.
-- Up Next: fixed search/chip header, fixed Next Up row, independently
-  scrollable results and rest of setlist; navigation stays fixed and the
-  page itself does not move.
-- Selectively incorporate the provided `Kanta_iOS27_LiquidGlass_Stage_Refactor`
-  package, without discarding stable app contracts.
+- Put compact song title + artist badge beside the KANTA logo on Main Stage;
+  in fullscreen put it below the close/toggle control.
+- Refactor Up Next from references `67005.png` and `67006.png`: search/chips
+  fixed, result list scrolls, Next Up stays pinned as more songs are reserved,
+  the rest of reserved items scroll independently, and navigation stays fixed.
+- Selectively use `Kanta_iOS27_LiquidGlass_Stage_Refactor.zip`.
 
-## Local changes (not committed/pushed)
+## Local implementation in `2d1cdc9`
 
-- `StageSongBadge` is now compact: 24 dp mic well, 4 dp vertical padding,
-  13/11 sp title/artist. Main Stage uses top-left anchoring after the KANTA
-  mark; fullscreen uses top-left anchoring below the close icon, both respect
-  system/cutout insets. Existing current-song and idle bindings remain.
-- Up Next result/search header and filter chips stay fixed over a result-only
-  ScrollView. Divider and queue frame remain fixed. Next Up is in a separate
-  fixed row; only later reservations scroll in the second ScrollView. Queue
-  root disables nested scrolling. Drag can cross the fixed-row boundary and
-  submits the full UUID order; MainActivity applies every reorder move.
-- Queue tab moves its body out of the generic page NestedScrollView and into a
-  bounded fixed viewport, leaving the bottom nav outside. Ordinary utility
-  pages restore the body to the original stable parent.
-- Integrated selective package visuals: `KantaLiquidGlass` helper; glass
-  queue search/result/reserved cards, compact floating Up Next ticker,
-  liquid transport capsules and jewel/slim keyboard surfaces. Removed three
-  queue drawable resources made unused by the new styling. Did NOT replace
-  StagePresenceOverlay wholesale or add package's idle Play Now action; those
-  changes were not requested and would change tested standby behavior.
-- Docs updated: README, Android README, ARCHITECTURE, TESTING and this handoff.
+- `StageSongBadge` compacted (24 dp mic well, 4 dp vertical padding, 13/11 sp
+  title/artist) and has top-anchor APIs respecting system/cutout insets.
+  MainActivity places the badge adjacent to the KANTA mark; fullscreen places
+  it under the close/toggle. The old fullscreen bottom-left mount was removed.
+- Up Next is fixed to a non-nested-scrolling frame; its result ScrollView is
+  below fixed search/chips, and the queue pane has a fixed Next Up row above
+  the independent remaining-items ScrollView. Queue tab body moves out of the
+  generic page NestedScrollView into a fixed utility viewport; bottom nav stays
+  outside. Drag handles can cross the fixed Next Up boundary and emit the full
+  combined reservation UUID order; MainActivity applies all ID moves.
+- Selectively integrated provided `KantaLiquidGlass` factories for queue
+  search/result/reserved cards, Stage transport buttons, compact keypad action
+  row/jewel buttons and Up Next ticker. Three unused legacy queue drawables
+  removed. Did not wholesale replace `StagePresenceOverlay` or add package's
+  unrequested standby Play Now action; kept existing standby APIs/behavior.
 
-## Validation
+## Validation and blockers
 
-- Android debug/release assemble, debug/release lint and lint-debt checks,
-  `coreRegression` (73,997), debug androidTest compile/assemble — all passed
-  after the main UI changes. Latest rerun after the full-order callback change:
-  Java compile + androidTest compile + lintDebug + verifyDebugLintDebt +
-  coreRegression passed.
-- Focused UI tests most recently: 48 passed. Earlier package/Stage-focused
-  set: 73 passed before the last callback expectation update.
-- Full host suite: 548 passed, 3 failed. Two are known stale committed-base
-  expectations (`test_android_music_sources` expects obsolete song-code text;
-  `test_android_score_presets` expects old score threshold). The third,
-  `test_android_transport_icons`, was updated to assert pressed/focused states
-  in the new helper; rerun full suite after that change.
-- `git diff --check` passes. No device/emulator visual acceptance or APK install.
-  User's prior SO-51A signer mismatch caution still applies.
-- Documentation sync remains to run against the exact committed final SHA;
-  uncommitted `HEAD` as base and head is not valid evidence.
+- `:app:assembleDebug`, `:app:assembleRelease`, `:app:lintDebug`,
+  `:app:lintRelease`, debug/release lint-debt checks, `:app:coreRegression`
+  (73,997), and `:app:assembleDebugAndroidTest` all passed before checkpoint.
+  Latest debug compile + androidTest compile + lint debt + coreRegression
+  passed. No device/emulator rendering or installation was performed.
+- Focused UI suite: 73 passed. Full host suite: 549 passed, 2 known stale
+  expectations remain: imports test expects retired song-code expression;
+  score-presets test expects old threshold. Both are present against pushed
+  base and unrelated.
+- `git diff --check` passed. **Documentation sync result is not reliable:**
+  the checker received short base `6c2f0e2`, which is not present as a local
+  commit object, and likely resolved it to HEAD; rerun with fetched full
+  `origin/main` SHA (after `git fetch origin main`) versus `2d1cdc9`.
+- Local commit: `2d1cdc9 fix(android): pin Stage badge and Up Next lists`.
+  Repo status after commit: clean, `main...origin/main [ahead 1]`.
+  No push, no CI run on this commit.
 
-## Exact next action
+## Acceptance still open
 
-Run full host suite, the complete Android debug/release build+lint gates,
-`coreRegression`, androidTest compile, APK verification and docs-sync after
-commit. Review the staged diff, then commit and push the requested refinement;
-run exact-head Android CI. Owner/device acceptance still needed for badge
-placement/height, logo collision, multi-song pinned Next Up, independent
-scrolling, drag crossing the Next Up boundary, and fixed nav on the SO-51A.
+No device check on the SO-51A. Verify queue screen geometry, whether the
+reference's single fixed Next Up row or multi-visible queue composition is
+preferred (the supplied images show different states), independent scrolling,
+drag across the pinned row, badge alignment by the KANTA mark, compact height,
+fullscreen position under close, and long title. Do not describe this UI as
+accepted until device review. Next: fetch `origin/main`, run docs sync using
+full SHAs, review final diff, then push only after owner accepts the view;
+run Android CI on the exact pushed SHA.
