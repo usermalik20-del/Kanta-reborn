@@ -41,9 +41,9 @@ def main() -> int:
             run("sudo", "chmod", "666", "/dev/kvm", timeout=10)
             with (ROOT / "emulator.log").open("wb") as log:
                 emulator = subprocess.Popen([str(sdk / "emulator/emulator"), "-avd", "kanta-test", "-no-window",
-                    # Audio enabled with QEMU dummy backend so AudioTrack clock advances.
-                    # "-no-audio" removed; -qemu -audiodev none,id=snd0 forces QEMU dummy backend.
-                    "-qemu", "-audiodev", "none,id=snd0",
+                    # Audio enabled with emulator's built-in none backend so AudioTrack clock advances.
+                    # "-no-audio" removed; "-audio none" uses emulator's internal dummy backend.
+                    "-audio", "none",
                     "-no-snapshot", "-no-boot-anim", "-gpu", "swiftshader", "-accel", "on",
                     # 4 GiB guest RAM: the GeckoView x86_64 engine (libxul + content
                     # process) needs real headroom on top of the app and the system,
