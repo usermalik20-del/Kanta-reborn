@@ -1,0 +1,122 @@
+"""Up Next split screen (search pane + reserved queue) and Stage match card contracts.
+
+These guards complement RuntimeChecks; they do not prove on-device geometry.
+"""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+JAVA = ROOT / 'apps/android/app/src/main/java/ph/kanta/reborn'
+ANDROID_TEST = ROOT / 'apps/android/app/src/androidTest/java/ph/kanta/reborn'
+
+
+def block(source, start, end):
+    return source.split(start, 1)[1].split(end, 1)[0]
+
+
+class QueueSearchScreenTests(unittest.TestCase):
+    def test_split_screen_pane_structure(self):
+        source = (JAVA / 'ui/KantaQueueScreen.java').read_text()
+        for tag in ('kanta.queue.search', 'kanta.queue.chips', 'kanta.queue.results',
+                    'kanta.queue.header', 'kanta.queue.clear', 'kanta.queue.list',
+                    'kanta.queue.items', 'kanta.queue.drag', 'kanta.queue.reserve'):
+            self.assertIn('setTag("' + tag + '"', source)
+        # 54/46 split: weighted top search pane and bottom queue pane.
+        self.assertIn('new LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.54f)', source)
+        self.assertIn('new LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.46f)', source)
+        # Seven category chips exactly as the design ships them.
+        for chip in ('queue_filter_all', 'queue_filter_opm', 'queue_filter_pop',
+                     'queue_filter_duets', 'queue_filter_90s', 'queue_filter_rock',
+                     'queue_filter_favorites'):
+            self.assertIn(chip, source)
+        # Debounced search with the package-specified delay.
+        self.assertIn('SEARCH_DEBOUNCE_MS = 200L', source)
+        self.assertIn('mainHandler.postDelayed(pendingSearch, SEARCH_DEBOUNCE_MS)', source)
+
+    def test_next_up_spotlight_and_drag_commit(self):
+        source = (JAVA / 'ui/KantaQueueScreen.java').read_text()
+        # Index 0 gets the glowing NEXT UP card; the rest use the standard fill.
+        self.assertIn('row.setBackgroundResource(nextUp ? R.drawable.bg_reserved_next_up'
+                      ' : R.drawable.bg_reserved_standard);', source)
+        self.assertIn('R.string.queue_next_up', source)
+        # Drag commits a full id order; the controller re-applies it to the queue.
+        self.assertIn('listener.onReordered(order);', source)
+        self.assertIn('row.setTag(0, entry.id);', source)
+        self.assertIn('container.getChildAt(i).getTag(0)', source)
+        # Long-press pickup is a scheduled callback that detach cancels.
+        self.assertIn('DRAG_PICKUP_MS = 350L', source)
+        detached = block(source, 'onDetachedFromWindow()', '}')
+        self.assertIn('mainHandler.removeCallbacks(pendingDrag)', detached)
+
+    def test_reserve_feedback_then_commit(self):
+        source = (JAVA / 'ui/KantaQueueScreen.java').read_text()
+        feedback = block(source, 'private void reserveFeedback(Button reserve, Song song)', '}')
+        self.assertIn('R.string.queue_added', feedback)
+        self.assertIn('mainHandler.postDelayed(() -> {', feedback)
+        self.assertIn('listener.onReserve(song)', feedback)
+        # The card shares the Stage accessibility contract for its reserve action.
+        self.assertIn('R.string.stage_reserve_result, song.title, song.code', source)
+        # The legacy bottom CTA is gone from the redesign.
+        self.assertNotIn('kanta.queue.add-songs', source)
+        self.assertNotIn('showAddSongsCTA', source)
+
+    def test_main_activity_wires_queue_screen(self):
+        activity = (JAVA / 'MainActivity.java').read_text()
+        screen = block(activity, 'private void queueScreen()', 'private void queueLookup(')
+        self.assertIn('new ph.kanta.reborn.ui.KantaQueueScreen(', screen)
+        self.assertIn('this::artworkResourceForSong', screen)
+        self.assertIn('screen.restoreSearch(queueEntry, queueFilter);', screen)
+        self.assertIn('queueScreenRef = screen;', screen)
+        self.assertIn('session.move(current.get(i).id, i);', screen)
+        self.assertIn('reserveFromSearch(song);', screen)
+        lookup = block(activity, 'private void queueLookup(', 'private boolean queueFilterMatches(')
+        for fence in ('token != queueSearchGeneration', '"Queue".equals(tab)',
+                      'queueScreenRef != target', 'library != session.songs'):
+            self.assertIn(fence, lookup)
+        self.assertIn('target.setMatches(matches);', lookup)
+        # The removed CTA string must not resurface in the activity.
+        self.assertNotIn('label_add_songs_to_queue', activity)
+
+    def test_stage_match_cards_keep_runtime_contract(self):
+        source = (JAVA / 'ui/HomeScreen.java').read_text()
+        card = block(source, 'private LinearLayout stageMatchCard(', 'private void addMatchAction(')
+        for marker in ('kanta.stage.match.card', 'R.drawable.bg_song_code_badge',
+                       'R.drawable.ic_mic_badge', 'R.drawable.bg_tag_pill',
+                       'R.string.stage_reserve_result, song.title, song.code',
+                       'R.string.stage_play_result, song.title, song.code',
+                       'R.string.playlist_add_result, song.title, song.code'):
+            self.assertIn(marker, card)
+        actions = block(source, 'private void addMatchAction(LinearLayout row,', 'private void setReservedSongs(')
+        self.assertIn('button.setTag("kanta.stage.match." + action);', actions)
+        self.assertIn('0xFF67E8F9', actions)
+        self.assertIn('R.drawable.bg_stage_secondary_pill', actions)
+        # RuntimeChecks finds exactly one view per row with the reserve description;
+        # the generation guard and the results tag stay pinned.
+        self.assertIn('reservedSongs.setTag("kanta.stage.search-results")', source)
+        self.assertIn('generation == activeSongLookupGeneration()) reserve.accept(song)', source)
+        # Docked on Stage the list holds two compact cards.
+        self.assertIn('lookupDocked ? dp(118)', source)
+
+    def test_device_walk_exercises_new_queue_contract(self):
+        runtime = (ANDROID_TEST / 'RuntimeChecks.java').read_text()
+        self.assertIn('kanta.queue.search', runtime)
+        self.assertIn('queueReserveControl(upNextFixture)', runtime)
+        self.assertIn('Up Next RESERVE did not append the fixture to the queue', runtime)
+        self.assertIn('session.remove(session.queue.snapshot().get(queueBefore).id)', runtime)
+        # Legacy contract removed with the redesign: no header back, no bottom CTA.
+        self.assertNotIn('kanta.queue.add-songs', runtime)
+        self.assertNotIn('kanta.screen.queue.back', runtime)
+
+    def test_queue_strings_and_removed_cta_string(self):
+        strings = (ROOT / 'apps/android/app/src/main/res/values/strings.xml').read_text()
+        for name in ('queue_search_hint', 'queue_reserved_header',
+                     'queue_clear_all', 'queue_reserve_button', 'queue_added',
+                     'queue_next_up', 'queue_reserved_subtitle', 'queue_sing_now',
+                     'queue_remove_song', 'queue_drag_handle', 'queue_empty_queue'):
+            self.assertIn('name="' + name + '"', strings)
+        # The song count is a proper plural (lint PluralsCandidate).
+        plurals = (ROOT / 'apps/android/app/src/main/res/values/plurals.xml').read_text()
+        self.assertIn('<plurals name="queue_song_count">', plurals)
+        self.assertNotIn('label_add_songs_to_queue', strings)
+        actions = (ROOT / 'apps/android/app/src/main/res/values/stage_actions_strings.xml').read_text()
+        self.assertNotIn('name="stage_playlist"', actions)

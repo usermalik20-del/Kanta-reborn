@@ -1,3 +1,35 @@
+## 2026-12-10 — Unified Up Next split screen + Stage search cards
+
+Redesigned the Up Next destination from a plain list (+ Add Songs CTA) into
+the split command center from the search & queue UI package:
+
+- **Top pane (54%)** — cyan-stroked search capsule (`kanta.queue.search`,
+  200 ms debounce), seven single-select category chips, scrollable result
+  cards: monospace song-code badge, 24 dp artwork + mic badge, bold title,
+  artist, KAR/MIDI format pill and a detected genre pill, and a bright
+  `+ RESERVE` pill that flashes `✓ ADDED` for 800 ms before the reservation
+  commits (`KantaQueueScreen.reserveFeedback`).
+- **Divider bar** — drag-handle pill, live `RESERVED QUEUE (N)` header, a
+  plural `N songs` summary and `Clear All`.
+- **Bottom pane (46%)** — reserved rows with a six-dot drag handle (350 ms
+  long-press pickup, drop commits a full id order through `onReordered`);
+  the index-0 row gets the glowing `bg_reserved_next_up` card, the
+  `01 NEXT UP` badge and a sing-now button, and every row shows
+  `Reserved by <singer>` (Me when unattributed).
+- **Stage** — `HomeScreen.showMatches` renders compact karaoke cards (code
+  badge, mic + uppercase title, artist + pills, `+ RESERVE` / `▶ PLAY` /
+  bookmark pills) in a 118 dp dock — two cards — above the Key/Tempo strip.
+  The reserve/play/playlist tags, content descriptions and generation guards
+  are unchanged, so the Stage runtime contract (exactly one reservable view
+  per row) holds.
+
+Chips map to data the library actually carries: OPM/Pop/Duets/90s/Rock are
+keyword predicates over normalized title/artist/filename, Favorites over the
+saved playlist song ids, the format pill from the media extension. No new
+persistence and no new core state — `MainActivity.queueLookup` mirrors the
+Stage lookup's worker + fence pattern, and `queueEntry`/`queueFilter` restore
+the in-progress search and chip across the publish-driven render.
+
 ## 2026-12-08 — Duet-lane melody guide and optional vocal saving
 
 Two additions to the KTV AI Auto-Tune branch:

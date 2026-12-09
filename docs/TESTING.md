@@ -1,3 +1,26 @@
+## Unified search & queue UI regressions (2026-12-10)
+
+- `tools/tests/test_android_queue_search_screen.py` (new, 7 tests) pins the
+  split-screen structure (pane tags, 54/46 weights, seven chips, the 200 ms
+  debounce), the NEXT UP spotlight and the drag commit (full id order via
+  keyed tag slot 0, detach-safe pending runnables), reserve-then-commit
+  feedback, the `MainActivity` wiring (artwork resolver, `restoreSearch`,
+  `onReordered` → `session.move`, the lookup fences), the Stage card
+  contract (code badge, content descriptions, two-card dock), the rewritten
+  device walk, and the string/plural surface — including the negation that
+  the legacy `kanta.queue.add-songs` CTA and the queue header back button
+  are gone.
+- Updated pins, not weakened: `test_android_home_layout` now pins the 118 dp
+  dock and the `stageMatchCard` row; `test_android_stage_result_actions`
+  pins the separate reserve/play pills; `test_android_playlists` pins the
+  bookmark playlist action (tag + content description + generation guard, no
+  legacy label).
+- RuntimeChecks device walk: the Queue step now types the fixture code into
+  `kanta.queue.search`, clicks the card's RESERVE (located by the
+  Stage-shared "Reserve <title>, song <code>" content description) and
+  asserts the queue append, then removes the entry. The Stage dock tab is
+  the back path — the split screen has no header of its own.
+
 ## Duet lanes and vocal saving regressions (2026-12-08)
 
 New host coverage, all synthetic and device-free:

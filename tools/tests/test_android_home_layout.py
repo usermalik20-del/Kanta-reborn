@@ -113,8 +113,9 @@ class HomeLayoutTests(unittest.TestCase):
         screen = (JAVA / 'ui/HomeScreen.java').read_text()
         self.assertIn('stagePane.addView(queuePanel, 0,', screen)
         self.assertIn('queuePanel.setBackground(null)', screen)
-        self.assertIn('lookupDocked ? dp(96)', screen)
-        self.assertIn('reservedSongs.addView(result, new LayoutParams(-1, -2))', screen)
+        # Two compact result cards fit above the Key/Tempo strip (search package v2).
+        self.assertIn('lookupDocked ? dp(118)', screen)
+        self.assertIn('reservedSongs.addView(stageMatchCard(song, generation, reserve, play, addToPlaylist))', screen)
         # Batch F (959): the keypad is fixed (weight 0) in every configuration;
         # the queue absorbs spare height instead of the keyboard growing.
         self.assertIn('keyboardParams.weight = 0', screen)

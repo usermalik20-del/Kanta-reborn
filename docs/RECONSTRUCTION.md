@@ -1,3 +1,42 @@
+## Unified search & queue UI (2026-12-10)
+
+- Start from `ui/KantaQueueScreen` (programmatic-only, no XML): a vertical
+  root with three children — a weight-0.54 top pane (search capsule row:
+  search icon + single-line `EditText` tagged `kanta.queue.search` + clear
+  `×`; a horizontal row of seven 32 dp chip pills, active state cyan
+  stroke on `#16325C`; a `ScrollView` of result cards), a divider bar
+  (36×4 handle pill, header `kanta.queue.header`, plural song summary,
+  `Clear All`), and a weight-0.46 `ScrollView` of reserved rows
+  (`kanta.queue.items`). The palette tokens live as private ints in the
+  screen (the package's colors file is deliberately not referenced — the
+  repo builds views programmatically and the lint gate forbids unused
+  resources).
+- Result card: 56 dp code column (monospace badge over 24 dp artwork +
+  mic badge), weighted title/artist/pill column, 34 dp `+ RESERVE` pill
+  tagged `kanta.queue.reserve`. Reserve click disables the button, shows
+  `✓ ADDED` in green and posts the commit to the listener after 800 ms.
+- Reserved row: 20×24 drag dots; 350 ms long-press schedules
+  `startDrag`, the row listens for moves, recomputes the target index
+  from row midpoints, re-inserts live, and on drop emits the full id
+  order (keyed tag slot 0 carries the entry `UUID`). Index-0 row uses
+  `bg_reserved_next_up`, `01 NEXT UP` and a sing-now button.
+- `MainActivity`: fields `queueEntry`/`queueFilter`/`queueSearchGeneration`/
+  `queueScreenRef`; `queueScreen()` builds the screen with the artwork
+  resolver method reference and calls `restoreSearch`; `queueLookup` runs
+  on `searchWorker` with the same numeric-ranking logic as
+  `refreshStageEntry`, applies the chip predicate
+  (`queueFilterMatches`) and posts `setMatches` behind the
+  token/tab/instance/catalog fences.
+- Stage: `HomeScreen.stageMatchCard` + `addMatchPill` + the rewritten
+  `addMatchAction(label, description, action, bright, click)` (bright
+  cyan pill for reserve, `bg_stage_secondary_pill` for play/bookmark with
+  compound-drawable icons). Dock height 118 dp in `arrangeMatchPanel`.
+- Resources: the ten package drawables are copied verbatim (names kept);
+  strings under the `queue_*` namespace plus the `queue_song_count`
+  plural; `stage_playlist` and `label_add_songs_to_queue` removed with
+  the CTA they labelled; `kanta_remove_color` removed (orphaned by the
+  old queue rows).
+
 ## Duet lanes and vocal saving (2026-12-08)
 
 Reconstructing the two additions:

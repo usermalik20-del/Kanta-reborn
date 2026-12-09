@@ -4,4 +4,8 @@
         <item quantity="one">%1$d connected</item>
         <item quantity="other">%1$d connected</item>
     </plurals>
+    <plurals name="queue_song_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
 </resources>

@@ -4,7 +4,6 @@
     <string name="stage_next">Next</string>
     <string name="stage_stop">Stop</string>
     <string name="stage_restart">Restart</string>
-    <string name="stage_playlist">Playlist</string>
     <string name="stage_exit_fullscreen">Exit fullscreen stage</string>
     <string name="stage_reserve_match">Reserve matching song</string>
     <string name="stage_next_song">Play the next reserved song</string>

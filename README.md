@@ -98,3 +98,9 @@ See the guide for setup.
 - **Imports page crash fixed (2026-12-09):** opening the Imports tab with unloaded albums
   no longer throws `IllegalStateException`; the card template is now properly detached
   from its temporary parent before being added to the page.
+- **Up Next is now a split search-and-queue screen (2026-12-10):** search your library
+  by title, artist, or song code, narrow it with category chips (OPM, Pop, Duets,
+  90s Hits, Rock, Favorites), and reserve straight from the result cards. Below the
+  divider sits your reserved setlist — drag the six dots to reorder it, and the next
+  song up gets the glowing highlight. On the Stage screen, search results are now
+  compact cards with Reserve, Play, and add-to-playlist right on the line.

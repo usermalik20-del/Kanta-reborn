@@ -141,6 +141,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private int workspaceSearchGeneration = 0;
   private int referenceSearchGeneration = 0;
   private String homeEntry = "";
+  // Up Next pane state: restored into the rebuilt split screen on every render.
+  private String queueEntry = "";
+  private String queueFilter = "all";
+  private int queueSearchGeneration = 0;
+  private ph.kanta.reborn.ui.KantaQueueScreen queueScreenRef;
   private Future<?> homeLookup;
   private String lastHomeLookup = "";
   private long lastHomeLookupGeneration;
@@ -4431,29 +4436,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private void queueScreen() {
     java.util.List<ReservationQueue.Entry> entries = session.queue.snapshot();
-    String[][] rows = new String[entries.size()][6];
-    for (int i = 0; i < entries.size(); i++) {
-      ReservationQueue.Entry entry = entries.get(i);
-      rows[i][0] = String.valueOf(i + 1);
-      rows[i][1] = entry.song.title;
-      rows[i][2] = entry.singer.isEmpty() ? entry.song.artist : entry.singer;
-      rows[i][3] = "false";
-      rows[i][4] = "#30245B";
-      rows[i][5] = String.valueOf(artworkResourceForSong(entry.song));
-    }
+    java.util.Set<String> playlistIds = new java.util.HashSet<>();
+    for (LibraryRepository.SavedSet set : session.savedSets) playlistIds.addAll(set.songs);
     ph.kanta.reborn.ui.KantaQueueScreen screen =
         new ph.kanta.reborn.ui.KantaQueueScreen(
             this,
             new ph.kanta.reborn.ui.KantaQueueScreen.Listener() {
-              @Override public void onBack() { navigateBack(); }
               @Override public void onClear() {
                 session.queue.clear();
                 session.saveQueue();
                 session.publish();
                 render();
-              }
-              @Override public void onAddSongs() {
-                openStageSearch();
               }
               @Override public void onRemove(int position) {
                 java.util.List<ReservationQueue.Entry> current = session.queue.snapshot();
@@ -4471,14 +4464,81 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 ReservationQueue.Entry selected = current.get(position);
                 session.move(selected.id, 0);
                 session.next();
+              }
+              @Override public void onReserve(Song song) {
+                if (isBrowserActive()) return;
+                reserveFromSearch(song);
+              }
+              @Override public void onReordered(java.util.List<java.util.UUID> order) {
+                java.util.List<ReservationQueue.Entry> current = session.queue.snapshot();
+                if (order.size() != current.size()) return;
+                for (int i = 0; i < current.size(); i++) {
+                  if (!current.get(i).id.equals(order.get(i))) {
+                    session.move(current.get(i).id, i);
+                    break;
+                  }
+                }
                 render();
               }
-            });
+              @Override public void onSearchEdited(String query, String filter) {
+                queueEntry = query == null ? "" : query;
+                queueFilter = filter == null ? "all" : filter;
+              }
+              @Override public void onQueryChanged(String query, String filter) {
+                onSearchEdited(query, filter);
+                queueLookup(query, filter, playlistIds);
+              }
+            }, this::artworkResourceForSong);
     screen.setTag("kanta.screen.queue");
-    screen.setCount(entries.size());
-    screen.setItems(rows);
-    screen.showAddSongsCTA();
+    queueScreenRef = screen;
+    screen.setQueue(entries);
+    screen.restoreSearch(queueEntry, queueFilter);
     body.addView(screen, new LinearLayout.LayoutParams(-1, -1));
+  }
+
+  /** Up Next pane search: same catalog and ranking as the Stage lookup, plus the chip filter. */
+  private void queueLookup(String query, String filter, java.util.Set<String> playlistIds) {
+    final ph.kanta.reborn.ui.KantaQueueScreen target = queueScreenRef;
+    if (target == null) return;
+    final String requested = query == null ? "" : query.trim();
+    final int token = ++queueSearchGeneration;
+    final List<Song> library = session.songs;
+    searchWorker.execute(() -> {
+      boolean numeric = !requested.isEmpty() && SongCodes.isDigits(requested);
+      String[] terms = numeric ? null : Song.searchTerms(requested);
+      ArrayList<Song> matches = new ArrayList<>();
+      for (Song song : library) {
+        if (Thread.currentThread().isInterrupted()) return;
+        int rank = numeric
+            ? song.numericPreviewRank(requested)
+            : (requested.isEmpty() || song.matchesTerms(terms) ? 0 : -1);
+        if (rank < 0 || !queueFilterMatches(song, filter, playlistIds)) continue;
+        int index = matches.size();
+        if (numeric)
+          while (index > 0 && matches.get(index - 1).numericPreviewRank(requested) > rank) index--;
+        matches.add(index, song);
+        if (matches.size() > 60) matches.remove(matches.size() - 1);
+      }
+      handler.post(() -> {
+        if (token != queueSearchGeneration || !"Queue".equals(tab)
+            || queueScreenRef != target || library != session.songs) return;
+        target.setMatches(matches);
+      });
+    });
+  }
+
+  private boolean queueFilterMatches(Song song, String filter, java.util.Set<String> playlistIds) {
+    if (filter == null || "all".equals(filter)) return true;
+    if ("favorites".equals(filter)) return playlistIds.contains(song.id);
+    String hay = ph.kanta.reborn.ui.KantaQueueScreen.haystack(song);
+    switch (filter) {
+      case "opm": return hay.contains("opm") || hay.contains("filipino");
+      case "pop": return hay.contains("pop");
+      case "duets": return hay.contains("duet") || hay.contains("duo");
+      case "90s": return hay.contains("90s") || hay.contains("nineties") || hay.contains("1990");
+      case "rock": return hay.contains("rock");
+      default: return true;
+    }
   }
 
 

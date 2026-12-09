@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -557,7 +558,8 @@ public class HomeScreen extends LinearLayout {
 
   private void arrangeMatchPanel() {
     if (!lookupDocked) bringChildToFront(compact && !liveMatchesVisible ? queuePanel : keyboard);
-    matchesScroll.getLayoutParams().height = lookupDocked ? dp(96)
+    // Docked on Stage: two compact result cards above the Key/Tempo strip.
+    matchesScroll.getLayoutParams().height = lookupDocked ? dp(118)
         : liveMatchesVisible ? dp(compact ? 68 : 120) : LayoutParams.WRAP_CONTENT;
     matchesScroll.requestLayout();
   }
@@ -637,27 +639,102 @@ public class HomeScreen extends LinearLayout {
       return;
     }
     for (ph.kanta.reborn.core.Song song : songs) {
-      LinearLayout result = new LinearLayout(context);
-      result.setBackgroundColor(0);
-      result.setGravity(Gravity.CENTER_VERTICAL);
-      String matchLabel = (song.code.isEmpty() ? "" : song.code + " · ") + song.title
-          + (song.artist == null || song.artist.isEmpty() ? "" : " · " + song.artist);
-      TextView title = reservationText(matchLabel);
-      title.setMaxLines(2);
-      title.setTextColor(KantaTheme.TEXT_PRIMARY);
-      title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      result.addView(title, new LayoutParams(0, -2, 1));
-      addMatchAction(result, R.string.stage_reserve, context.getString(R.string.stage_reserve_result, song.title, song.code),
-          "reserve", () -> { if (generation == activeSongLookupGeneration()) reserve.accept(song); });
-      addMatchAction(result, R.string.stage_play, context.getString(R.string.stage_play_result, song.title, song.code),
-          "play", () -> { if (generation == activeSongLookupGeneration()) play.accept(song); });
-      if (addToPlaylist != null) {
-        addMatchAction(result, R.string.stage_playlist,
-            context.getString(R.string.playlist_add_result, song.title, song.code), "playlist",
-            () -> { if (generation == activeSongLookupGeneration()) addToPlaylist.accept(song); });
-      }
-      reservedSongs.addView(result, new LayoutParams(-1, -2));
+      reservedSongs.addView(stageMatchCard(song, generation, reserve, play, addToPlaylist));
     }
+  }
+
+  /** Compact karaoke card: code badge, title, artist + format pills, instant actions. */
+  private LinearLayout stageMatchCard(ph.kanta.reborn.core.Song song, long generation,
+      java.util.function.Consumer<ph.kanta.reborn.core.Song> reserve,
+      java.util.function.Consumer<ph.kanta.reborn.core.Song> play,
+      java.util.function.Consumer<ph.kanta.reborn.core.Song> addToPlaylist) {
+    LinearLayout card = new LinearLayout(context);
+    card.setOrientation(HORIZONTAL);
+    card.setGravity(Gravity.CENTER_VERTICAL);
+    card.setPadding(dp(8), dp(2), dp(8), dp(2));
+    card.setBackground(KantaTheme.backgroundDrawable(0xFF101B33, 10, 0xFF1E293B, 1, density));
+    card.setTag("kanta.stage.match.card");
+    LayoutParams cardParams = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+    cardParams.setMargins(0, dp(3), 0, dp(3));
+    card.setLayoutParams(cardParams);
+
+    TextView code = new TextView(context);
+    code.setText(song.code.isEmpty() ? "· · ·" : song.code);
+    code.setTextSize(11);
+    code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+    code.setTextColor(0xFF38BDF8);
+    code.setGravity(Gravity.CENTER);
+    code.setMinWidth(dp(56));
+    code.setMinimumWidth(dp(56));
+    code.setBackgroundResource(R.drawable.bg_song_code_badge);
+    card.addView(code, new LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)));
+
+    LinearLayout info = new LinearLayout(context);
+    info.setOrientation(VERTICAL);
+    LinearLayout titleRow = new LinearLayout(context);
+    titleRow.setOrientation(HORIZONTAL);
+    titleRow.setGravity(Gravity.CENTER_VERTICAL);
+    ImageView mic = new ImageView(context);
+    mic.setImageResource(R.drawable.ic_mic_badge);
+    mic.setContentDescription("");
+    titleRow.addView(mic, new LayoutParams(dp(12), dp(12)));
+    TextView title = new TextView(context);
+    title.setText(song.title.toUpperCase(java.util.Locale.ROOT));
+    title.setTextSize(12.5f);
+    title.setTypeface(null, Typeface.BOLD);
+    title.setTextColor(KantaTheme.TEXT_PRIMARY);
+    title.setSingleLine(true);
+    title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    titleRow.addView(title, new LayoutParams(0, -2, 1));
+    info.addView(titleRow, new LayoutParams(-1, -2));
+    LinearLayout subRow = new LinearLayout(context);
+    subRow.setOrientation(HORIZONTAL);
+    subRow.setGravity(Gravity.CENTER_VERTICAL);
+    if (!song.artist.isEmpty()) {
+      TextView artist = new TextView(context);
+      artist.setText(song.artist);
+      artist.setTextSize(10.5f);
+      artist.setTextColor(KantaTheme.TEXT_SECONDARY);
+      artist.setSingleLine(true);
+      artist.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      artist.setMaxWidth(dp(105));
+      subRow.addView(artist, new LayoutParams(-2, -2));
+    }
+    addMatchPill(subRow, ph.kanta.reborn.ui.KantaQueueScreen.formatPill(song), dp(5));
+    String genre = ph.kanta.reborn.ui.KantaQueueScreen.genrePill(song);
+    if (genre != null) addMatchPill(subRow, genre, dp(4));
+    LinearLayout.LayoutParams subParams = new LayoutParams(-2, -2);
+    subParams.setMargins(0, dp(2), 0, 0);
+    info.addView(subRow, subParams);
+    card.addView(info, new LayoutParams(0, -2, 1f));
+
+    addMatchAction(card, context.getString(R.string.queue_reserve_button),
+        context.getString(R.string.stage_reserve_result, song.title, song.code),
+        "reserve", true, () -> { if (generation == activeSongLookupGeneration()) reserve.accept(song); });
+    addMatchAction(card, context.getString(R.string.stage_play),
+        context.getString(R.string.stage_play_result, song.title, song.code),
+        "play", false, () -> { if (generation == activeSongLookupGeneration()) play.accept(song); });
+    if (addToPlaylist != null) {
+      addMatchAction(card, "",
+          context.getString(R.string.playlist_add_result, song.title, song.code),
+          "playlist", false,
+          () -> { if (generation == activeSongLookupGeneration()) addToPlaylist.accept(song); });
+    }
+    return card;
+  }
+
+  private void addMatchPill(LinearLayout row, String label, int leftMargin) {
+    TextView pill = new TextView(context);
+    pill.setText(label);
+    pill.setTextSize(8.5f);
+    pill.setTypeface(null, Typeface.BOLD);
+    pill.setTextColor(0xFFCBD5E1);
+    pill.setGravity(Gravity.CENTER);
+    pill.setPadding(dp(5), dp(1), dp(5), dp(1));
+    pill.setBackgroundResource(R.drawable.bg_tag_pill);
+    LinearLayout.LayoutParams params = new LayoutParams(-2, -2);
+    params.setMargins(leftMargin, 0, 0, 0);
+    row.addView(pill, params);
   }
 
   public void showMatches(long generation, java.util.List<ph.kanta.reborn.core.Song> songs,
@@ -666,17 +743,38 @@ public class HomeScreen extends LinearLayout {
     showMatches(generation, songs, reserve, play, null);
   }
 
-  private void addMatchAction(LinearLayout row, int label, String description, String action, Runnable click) {
-    Button button = stageAction(label, label, action, false, click);
-    button.setTextSize(12);
+  private void addMatchAction(LinearLayout row, String label, String description, String action,
+      boolean bright, Runnable click) {
+    Button button = new Button(context);
+    button.setText(label);
+    button.setAllCaps(false);
+    button.setTextSize(10);
+    button.setTypeface(null, Typeface.BOLD);
+    button.setGravity(Gravity.CENTER);
     button.setContentDescription(description);
     button.setTag("kanta.stage.match." + action);
-    button.setMinHeight(dp(48));
-    button.setMinWidth(dp(48));
-    button.setMinimumWidth(dp(48));
-    button.setPadding(dp(5), 0, dp(5), 0);
-    LayoutParams params = new LayoutParams(-2, -2);
-    params.setMarginStart(dp(2));
+    if (bright) {
+      button.setTextColor(0xFF041024);
+      button.setBackground(KantaTheme.backgroundDrawable(0xFF67E8F9, 14, 0, 0, density));
+      button.setMinWidth(dp(74));
+      button.setMinimumWidth(dp(74));
+    } else {
+      button.setTextColor(KantaTheme.TEXT_PRIMARY);
+      button.setBackgroundResource(R.drawable.bg_stage_secondary_pill);
+      if ("play".equals(action)) {
+        Drawable icon = context.getDrawable(R.drawable.kanta_play_color).mutate();
+        icon.setBounds(0, 0, dp(11), dp(11));
+        button.setCompoundDrawablesRelative(icon, null, null, null);
+        button.setCompoundDrawablePadding(dp(3));
+      } else if ("playlist".equals(action)) {
+        Drawable icon = context.getDrawable(R.drawable.ic_bookmark_playlist).mutate();
+        icon.setBounds(0, 0, dp(16), dp(16));
+        button.setCompoundDrawablesRelative(icon, null, null, null);
+      }
+    }
+    button.setOnClickListener(v -> { if (v.isEnabled()) click.run(); });
+    LayoutParams params = new LayoutParams(-2, dp(40));
+    params.setMarginStart(dp(5));
     row.addView(button, params);
   }
 

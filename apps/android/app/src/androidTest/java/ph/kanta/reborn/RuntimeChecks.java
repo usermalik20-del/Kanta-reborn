@@ -477,20 +477,37 @@ public final class RuntimeChecks extends Instrumentation {
       check(state(() -> ((Button) activity.getWindow().getDecorView()
           .findViewWithTag("kanta.nav.Queue")).isSelected()), "Up Next dock was not selected");
       capture("queue_screen.png", "kanta.screen.queue");
+      // The split screen is a dock destination: back is the Stage dock tab, not a header.
       runOnMainSync(() -> {
-        View back = activity.getWindow().getDecorView().findViewWithTag("kanta.screen.queue.back");
-        check(back != null, "Queue back control missing");
-        checkIconBack(back, "Queue");
-        back.performClick();
+        View stage = activity.getWindow().getDecorView().findViewWithTag("kanta.nav.Stage");
+        check(stage != null && stage.performClick(), "Stage dock did not respond from Up Next");
       });
       await(() -> visibleOnScreen("kanta.home.search"), "Queue did not return to Stage");
       runOnMainSync(this::openStageQueueShortcut);
       await(() -> visibleOnScreen("kanta.screen.queue"), "Queue did not reopen");
+      // The pane owns its search: type the fixture code, reserve from the result card.
+      Song fixture = null;
+      for (Song candidate : session.songs)
+        if (!candidate.starter) { fixture = candidate; break; }
+      check(fixture != null, "Up Next fixture song missing");
+      final Song upNextFixture = fixture;
+      int queueBefore = session.queue.snapshot().size();
       runOnMainSync(() -> {
-        View add = activity.getWindow().getDecorView().findViewWithTag("kanta.queue.add-songs");
-        check(add != null && add.performClick(), "Queue Add songs did not respond");
+        EditText queueSearch = (EditText) activity.getWindow().getDecorView()
+            .findViewWithTag("kanta.queue.search");
+        check(queueSearch != null, "Up Next search capsule missing");
+        queueSearch.setText(upNextFixture.code);
       });
-      awaitStageSearch("Queue Add songs");
+      await(() -> queueReserveControl(upNextFixture) != null,
+          "Up Next pane did not show the fixture match");
+      runOnMainSync(() -> check(queueReserveControl(upNextFixture).performClick(),
+          "Up Next RESERVE did not respond"));
+      await(() -> {
+        java.util.List<ReservationQueue.Entry> after = session.queue.snapshot();
+        return after.size() == queueBefore + 1
+            && after.get(queueBefore).song.id.equals(upNextFixture.id);
+      }, "Up Next RESERVE did not append the fixture to the queue");
+      runOnMainSync(() -> session.remove(session.queue.snapshot().get(queueBefore).id));
       openStagePracticeShortcut();
       runOnMainSync(() -> openMenuGroup("settings"));
       await(this::hasSettingsWithoutDuplicateControls, "Key & Tempo belongs on Stage, not in Settings");
@@ -1879,6 +1896,18 @@ public final class RuntimeChecks extends Instrumentation {
     if (matches.size() != 1) return null;
     View match = matches.get(0);
     return match.isShown() && match.isClickable() && match.getHeight() > 0 ? match : null;
+  }
+
+  /** The RESERVE pill on the Up Next result card for this song. */
+  private View queueReserveControl(Song song) {
+    View results = activity.getWindow().getDecorView().findViewWithTag("kanta.queue.results");
+    if (results == null) return null;
+    java.util.ArrayList<View> matches = new java.util.ArrayList<>();
+    results.findViewsWithText(matches, "Reserve " + song.title + ", song " + song.code,
+        View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+    if (matches.size() != 1) return null;
+    View control = matches.get(0);
+    return control.isShown() && control.isClickable() && control.getHeight() > 0 ? control : null;
   }
 
   private void stageSearchReservationChecks() throws IOException {

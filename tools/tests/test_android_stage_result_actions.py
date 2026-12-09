@@ -16,8 +16,9 @@ class StageResultActionsTest(unittest.TestCase):
         self.assertIn('if (queued) queue.remove(entry.id);', prepare)
         self.assertIn('if (queued) saveQueue();', prepare)
         home = (JAVA / 'ui/HomeScreen.java').read_text()
-        self.assertIn('addMatchAction(result, R.string.stage_reserve', home)
-        self.assertIn('addMatchAction(result, R.string.stage_play', home)
+        # The Stage result card dispatches reserve and play through separate pills.
+        self.assertIn('addMatchAction(card, context.getString(R.string.queue_reserve_button),', home)
+        self.assertIn('addMatchAction(card, context.getString(R.string.stage_play),', home)
 
     def test_inline_keyboard_keeps_space_and_adjustment_actions(self):
         keyboard = (JAVA / 'ui/components/InlineKeyboard.java').read_text()

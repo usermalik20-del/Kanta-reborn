@@ -19,9 +19,12 @@ class AndroidPlaylistsTest(unittest.TestCase):
             self.assertIn(method + '(song', callback)
             self.assertIn('session.foreground', callback)
         home = (JAVA / 'ui/HomeScreen.java').read_text()
-        self.assertIn('addMatchAction(result, R.string.stage_playlist,', home)
-        self.assertIn('"playlist",', home)
+        # The Stage card's playlist action is the bookmark pill: icon-only button,
+        # same tag and content-description contract, generation-guarded callback.
+        self.assertIn('"playlist", false,', home)
+        self.assertIn('R.string.playlist_add_result, song.title, song.code', home)
         self.assertIn('generation == activeSongLookupGeneration()) addToPlaylist.accept(song)', home)
+        self.assertNotIn('R.string.stage_playlist', home)
 
     def test_playlist_writes_do_not_dispatch_transport_or_reservations(self):
         controller = (JAVA / 'SessionController.java').read_text()

@@ -1,3 +1,30 @@
+## Unified search & queue UI (2026-12-10)
+
+- **Up Next split screen** — `ui/KantaQueueScreen` (programmatic-only, as
+  before) now owns the whole destination: a weight-0.54 search pane
+  (capsule, chips, result cards) over a weight-0.46 reserved pane with a
+  divider bar between. It stays a pure projection: the authoritative queue
+  is still `SessionController.queue`. Reserve commits through
+  `reserveFromSearch` (→ `session.reserve` → publish → render), remove and
+  move through the existing `session.remove/move`, and a drag drop commits a
+  full id order via `onReordered`, where `MainActivity` finds the one
+  displaced entry and calls `session.move(id, index)`. The screen carries no
+  reservation state itself.
+- **Rebuild-state restoration** — like `homeEntry` on Stage, `queueEntry` and
+  `queueFilter` live on `MainActivity` and are re-applied by `restoreSearch`
+  on every render, so a publish-driven rebuild keeps the in-progress query
+  and chip (the debounced `queueLookup` then re-fires).
+- **Chip semantics** — keyword predicates over normalized title/artist/
+  filename (OPM, Pop, Duets, 90s Hits, Rock) and saved-playlist membership
+  (Favorites); the format pill (KAR/MIDI) comes from the media extension.
+  The library has no genre metadata, so chips never invent data — they
+  filter what the text proves.
+- **Stage match cards** — `HomeScreen.stageMatchCard` replaces the plain
+  text row. The three actions keep their tags (`kanta.stage.match.*`),
+  content descriptions and generation guards, so the runtime walk's
+  one-reservable-view-per-row contract is unchanged; the dock is sized for
+  two compact cards (118 dp).
+
 ## Duet lanes and vocal saving (2026-12-08)
 
 - **Duet lanes** — `core/MelodyLanes` is a read-only, guide-only projection.

@@ -19,7 +19,26 @@
     <string name="label_tempo">Tempo</string>
     <string name="label_semitone_scale_lower_0_original_higher">Semitone scale · ♭♭ lower  ·  0 original  ·  ♯♯ higher</string>
     <string name="label_50_200" formatted="false">50%                                      200%</string>
-    <string name="label_add_songs_to_queue">+ Add Songs to Queue</string>
+    <!-- Up Next split screen (unified search + reserved queue) -->
+    <string name="queue_search_hint">Search title, artist, or song code (#)…</string>
+    <string name="queue_clear_search">Clear search</string>
+    <string name="queue_filter_all">All</string>
+    <string name="queue_filter_opm">OPM</string>
+    <string name="queue_filter_pop">Pop</string>
+    <string name="queue_filter_duets">Duets</string>
+    <string name="queue_filter_90s">90s Hits</string>
+    <string name="queue_filter_rock">Rock</string>
+    <string name="queue_filter_favorites">Favorites</string>
+    <string name="queue_reserved_header">RESERVED QUEUE (%1$d)</string>
+    <string name="queue_clear_all">Clear All</string>
+    <string name="queue_reserve_button">+ RESERVE</string>
+    <string name="queue_added">✓ ADDED</string>
+    <string name="queue_next_up">NEXT UP</string>
+    <string name="queue_reserved_subtitle">%1$s • Reserved by %2$s</string>
+    <string name="queue_sing_now">Sing now</string>
+    <string name="queue_remove_song">Remove %1$s from queue</string>
+    <string name="queue_drag_handle">Drag to reorder</string>
+    <string name="queue_empty_queue">No songs reserved yet. Tap + RESERVE to add songs to your setlist.</string>
     <string name="label_no_songs_found">No songs found</string>
     <string name="label_section">Section</string>
     <string name="updater_current_version">Current version\n%1$s</string>
