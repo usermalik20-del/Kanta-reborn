@@ -86,6 +86,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private SettingsBackupActions settingsBackup;
   private LinearLayout root, body, stagePane, navigationTabs, mainContent;
   private NestedScrollView pageScroll;
+  private LinearLayout pageBodyHost;
+  private FrameLayout utilityContent;
+  private NestedScrollView queueViewport;
   private LinearLayout editorHost;
   private String interludeEditorPanel = InterludeEditorWorkspace.MESSAGE;
   private View appHeader;
@@ -834,8 +837,30 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (editorHost != null) {
       editorHost.removeAllViews();
       boolean pinnedInterlude = MENU_INTERMISSION.equals(tab) && lowerUtilityAccessory == null;
+      boolean pinnedQueue = "Queue".equals(tab) && lowerUtilityAccessory == null;
       editorHost.setVisibility(pinnedInterlude ? View.VISIBLE : View.GONE);
-      if (pageScroll != null) pageScroll.setVisibility(pinnedInterlude ? View.GONE : View.VISIBLE);
+      if (pinnedInterlude || pinnedQueue) {
+        pageScroll.setVisibility(View.GONE);
+        if (body.getParent() instanceof ViewGroup) ((ViewGroup) body.getParent()).removeView(body);
+        if (queueViewport == null) {
+          queueViewport = new NestedScrollView(this);
+          queueViewport.setTag("kanta.queue.fixed-viewport");
+          queueViewport.setFillViewport(true);
+          queueViewport.setClipToPadding(false);
+          queueViewport.setVerticalScrollBarEnabled(false);
+          queueViewport.setOverScrollMode(View.OVER_SCROLL_NEVER);
+          utilityContent.addView(queueViewport, new FrameLayout.LayoutParams(-1, -1));
+        }
+        if (body.getParent() == queueViewport) queueViewport.removeAllViews();
+        if (body.getParent() == null)
+          queueViewport.addView(body, new NestedScrollView.LayoutParams(-1, -1));
+        queueViewport.setVisibility(pinnedQueue ? View.VISIBLE : View.GONE);
+      } else {
+        if (body.getParent() instanceof ViewGroup) ((ViewGroup) body.getParent()).removeView(body);
+        pageBodyHost.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+        pageScroll.setVisibility(View.VISIBLE);
+        if (queueViewport != null) queueViewport.setVisibility(View.GONE);
+      }
     }
     intermissionState = null;
     micVoiceScreen = null;
@@ -1013,6 +1038,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     body = column();
     body.setPadding(0, 0, 0, dp(landscape ? 4 : 14));
     LinearLayout utilities = column();
+    pageBodyHost = utilities;
     utilities.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
     scroll.addView(utilities);
     // The Home tab pins its search row, transport and keypad: the pane viewport clamps the
@@ -1032,12 +1058,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       LinearLayout utilityPane = column();
       utilityPane.addView(embeddedControls, new LinearLayout.LayoutParams(-1, -2));
       FrameLayout utilityContent = new FrameLayout(this);
+      this.utilityContent = utilityContent;
       utilityContent.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
       utilityContent.addView(editorHost, new FrameLayout.LayoutParams(-1, -1));
       utilityPane.addView(utilityContent, new LinearLayout.LayoutParams(-1, 0, 1));
       main.addView(utilityPane, contentParams);
     } else {
       FrameLayout utilityContent = new FrameLayout(this);
+      this.utilityContent = utilityContent;
       utilityContent.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
       utilityContent.addView(editorHost, new FrameLayout.LayoutParams(-1, -1));
       main.addView(utilityContent, contentParams);
@@ -1113,12 +1141,21 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout stageIdentity = column();
     stageIdentity.setGravity(Gravity.CENTER_HORIZONTAL);
     stageIdentity.addView(mark, new LinearLayout.LayoutParams(dp(48), dp(48)));
+    ph.kanta.reborn.stage.StageSongBadge songBadge = stagePresenter.songBadge();
+    songBadge.setTag("kanta.stage.song-badge");
+    songBadge.anchorBesideStageLogo(dp(48) + dp(12));
     View badge = stagePresenter.remoteStatusBadge();
     badge.setTag("kanta.stage.remote-status");
     stageIdentity.addView(badge, new LinearLayout.LayoutParams(-2, -2));
     LinearLayout stageHeader = row();
+    stageHeader.setGravity(Gravity.TOP | Gravity.START);
+    stageHeader.setPadding(dp(12), dp(8), dp(12), 0);
     stageHeader.addView(stageIdentity, new LinearLayout.LayoutParams(-2, -2));
-    stageLayers.addView(stageHeader, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+    LinearLayout.LayoutParams songBadgeParams = new LinearLayout.LayoutParams(-2, -2);
+    songBadgeParams.setMarginStart(dp(8));
+    songBadgeParams.topMargin = dp(6);
+    stageHeader.addView(songBadge, songBadgeParams);
+    stageLayers.addView(stageHeader, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START));
     // Controls/search/fullscreen are mounted together above Home's transport row.
     // Keep this surface for video/lyrics and noninteractive playback readouts.
 
@@ -4472,11 +4509,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
               @Override public void onReordered(java.util.List<java.util.UUID> order) {
                 java.util.List<ReservationQueue.Entry> current = session.queue.snapshot();
                 if (order.size() != current.size()) return;
-                for (int i = 0; i < current.size(); i++) {
-                  if (!current.get(i).id.equals(order.get(i))) {
-                    session.move(current.get(i).id, i);
-                    break;
-                  }
+                for (int i = 0; i < order.size(); i++) {
+                  ReservationQueue.Entry entry = current.get(i);
+                  if (!entry.id.equals(order.get(i))) session.move(order.get(i), i);
                 }
                 render();
               }
@@ -6350,6 +6385,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     close.setTag("kanta.fullscreen.close");
     MenuSurface.setLeadingIcon(close, R.drawable.kanta_stage_action_exit_fullscreen);
     header.addView(close);
+    fullscreenStage.songBadge().anchorBelowFullscreenToggle(dp(12) + dp(48) + dp(6));
+    fullscreenStage.songBadge().setTag("kanta.fullscreen.song-badge");
     fullscreenAdjustments = makeStageAdjustments("kanta.fullscreen.adjustments");
     fullscreenAdjustments.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
     header.addView(fullscreenAdjustments, new LinearLayout.LayoutParams(0, -2, 1));

@@ -41,8 +41,10 @@ class TransportIconsTest(unittest.TestCase):
         for color in ('PRIMARY_CYAN', 'ACCENT_GOLD', 'PRIMARY_BLUE', 'DANGER'):
             self.assertIn(f'public static final int {color} = 0xFF',
                           (MAIN / 'java/ph/kanta/reborn/ui/KantaTheme.java').read_text())
+        glass = (MAIN / 'java/ph/kanta/reborn/ui/KantaLiquidGlass.java').read_text()
         for state in ('state_pressed', 'state_focused'):
-            self.assertIn(state, source)
+            self.assertIn(state, glass)
+        self.assertIn('KantaLiquidGlass.transportCapsule(accent, density)', source)
 
     def test_play_pause_artwork_tracks_the_existing_state(self):
         source = HOME.read_text()

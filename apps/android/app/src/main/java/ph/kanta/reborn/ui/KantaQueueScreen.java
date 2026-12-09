@@ -25,6 +25,7 @@ import java.util.UUID;
 import java.util.function.ToIntFunction;
 
 import ph.kanta.reborn.R;
+import ph.kanta.reborn.ui.KantaLiquidGlass;
 import ph.kanta.reborn.core.ReservationQueue;
 import ph.kanta.reborn.core.Song;
 
@@ -80,6 +81,7 @@ public class KantaQueueScreen extends LinearLayout {
   private LinearLayout resultCards;
   private TextView reservedHeader;
   private TextView queueSummary;
+  private LinearLayout nextUpRows;
   private LinearLayout queueRows;
   private String activeFilter = "all";
   private String lastEmitted = null;
@@ -112,7 +114,7 @@ public class KantaQueueScreen extends LinearLayout {
     capsule.setOrientation(HORIZONTAL);
     capsule.setGravity(Gravity.CENTER_VERTICAL);
     capsule.setPadding(dp(14), 0, dp(8), 0);
-    capsule.setBackgroundResource(R.drawable.bg_search_capsule);
+    capsule.setBackground(KantaLiquidGlass.floatingPill(density));
     capsule.setTag("kanta.queue.search-capsule");
     ImageView searchIcon = new ImageView(context);
     searchIcon.setImageResource(R.drawable.kanta_stage_search);
@@ -229,19 +231,29 @@ public class KantaQueueScreen extends LinearLayout {
     addView(divider, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
     // Bottom pane: the reserved setlist (~46%).
+    LinearLayout queuePane = new LinearLayout(context);
+    queuePane.setOrientation(VERTICAL);
+    queuePane.setBackgroundColor(BG_RESERVED_PANE);
+    queuePane.setPadding(dp(16), dp(8), dp(16), 0);
+    queuePane.setTag("kanta.queue.list");
+    nextUpRows = new LinearLayout(context);
+    nextUpRows.setOrientation(VERTICAL);
+    nextUpRows.setTag("kanta.queue.next-up");
+    queuePane.addView(nextUpRows, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     ScrollView queueScroll = new ScrollView(context);
     queueScroll.setFillViewport(true);
     queueScroll.setOverScrollMode(OVER_SCROLL_NEVER);
-    queueScroll.setBackgroundColor(BG_RESERVED_PANE);
-    queueScroll.setPadding(dp(16), dp(8), dp(16), dp(12));
-    queueScroll.setTag("kanta.queue.list");
+    queueScroll.setVerticalScrollBarEnabled(false);
+    queueScroll.setTag("kanta.queue.items.scroll");
     queueRows = new LinearLayout(context);
     queueRows.setOrientation(VERTICAL);
     queueRows.setTag("kanta.queue.items");
     queueScroll.addView(queueRows, new ScrollView.LayoutParams(
         LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    queuePane.addView(queueScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
     LayoutParams queueParams = new LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.46f);
-    addView(queueScroll, queueParams);
+    addView(queuePane, queueParams);
+    setNestedScrollingEnabled(false);
 
     showEmptyResults();
   }
@@ -344,7 +356,7 @@ public class KantaQueueScreen extends LinearLayout {
     card.setOrientation(HORIZONTAL);
     card.setGravity(Gravity.CENTER_VERTICAL);
     card.setPadding(dp(10), dp(10), dp(10), dp(10));
-    card.setBackground(KantaTheme.backgroundDrawable(SURFACE_CARD, 12, STROKE_SUBTLE, 1, density));
+    card.setBackground(KantaLiquidGlass.heroCard(density));
     card.setTag("kanta.queue.result");
     LayoutParams cardParams = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
     cardParams.setMargins(0, dp(4), 0, dp(4));
@@ -489,6 +501,7 @@ public class KantaQueueScreen extends LinearLayout {
     reservedHeader.setText(context.getString(R.string.queue_reserved_header, entries.size()));
     queueSummary.setText(context.getResources().getQuantityString(
         R.plurals.queue_song_count, entries.size(), entries.size()));
+    nextUpRows.removeAllViews();
     queueRows.removeAllViews();
     if (entries.isEmpty()) {
       TextView empty = new TextView(context);
@@ -497,11 +510,12 @@ public class KantaQueueScreen extends LinearLayout {
       empty.setTextColor(TEXT_MUTED);
       empty.setGravity(Gravity.CENTER);
       empty.setTag("kanta.queue.items.empty");
-      empty.setPadding(0, dp(24), 0, dp(24));
-      queueRows.addView(empty);
+      empty.setPadding(0, dp(12), 0, dp(12));
+      nextUpRows.addView(empty);
       return;
     }
-    for (int i = 0; i < entries.size(); i++) queueRows.addView(queueRow(entries.get(i), i));
+    nextUpRows.addView(queueRow(entries.get(0), 0));
+    for (int i = 1; i < entries.size(); i++) queueRows.addView(queueRow(entries.get(i), i));
   }
 
   @SuppressLint("ClickableViewAccessibility") // Long-press pickup is a drag, not a click.
@@ -511,7 +525,7 @@ public class KantaQueueScreen extends LinearLayout {
     row.setOrientation(HORIZONTAL);
     row.setGravity(Gravity.CENTER_VERTICAL);
     row.setPadding(dp(10), dp(10), dp(10), dp(10));
-    row.setBackgroundResource(nextUp ? R.drawable.bg_reserved_next_up : R.drawable.bg_reserved_standard);
+    row.setBackground(KantaLiquidGlass.heroCard(density));
     row.setTag("kanta.queue.item");
     row.setTag(R.id.kanta_queue_entry_id, entry.id);
     row.setClickable(true);
@@ -605,10 +619,17 @@ public class KantaQueueScreen extends LinearLayout {
 
   // Drag reorder: long-press the 6-dot handle, then drag the row to a new slot. --
 
+  private ArrayList<View> orderedQueueRows() {
+    ArrayList<View> ordered = new ArrayList<>();
+    for (int i = 0; i < nextUpRows.getChildCount(); i++) ordered.add(nextUpRows.getChildAt(i));
+    for (int i = 0; i < queueRows.getChildCount(); i++) ordered.add(queueRows.getChildAt(i));
+    return ordered;
+  }
+
   @SuppressLint("ClickableViewAccessibility") // A drop commits order; it must not fire the row click.
   private void startDrag(final View row) {
     dragArmed = false;
-    final ViewGroup scroll = (ViewGroup) row.getParent().getParent();
+    final ViewGroup scroll = (ViewGroup) queueRows.getParent();
     row.setElevation(dp(12));
     row.setAlpha(0.92f);
     row.setOnTouchListener((view, event) -> {
@@ -617,20 +638,20 @@ public class KantaQueueScreen extends LinearLayout {
           scroll.requestDisallowInterceptTouchEvent(true);
           return true;
         case MotionEvent.ACTION_MOVE: {
-          ViewGroup container = (ViewGroup) row.getParent();
-          int[] loc = new int[2];
-          container.getLocationOnScreen(loc);
-          float y = event.getRawY() - loc[1] - row.getHeight() / 2f;
           int target = 0;
-          for (int i = 0; i < container.getChildCount(); i++) {
-            View child = container.getChildAt(i);
+          ArrayList<View> orderedRows = orderedQueueRows();
+          for (View child : orderedRows) {
             if (child == row) continue;
-            if (child.getTop() + child.getHeight() / 2f <= y) target++;
+            int[] childLocation = new int[2];
+            child.getLocationOnScreen(childLocation);
+            if (event.getRawY() >= childLocation[1] + child.getHeight() / 2f) target++;
           }
-          int current = container.indexOfChild(row);
+          int current = orderedRows.indexOf(row);
           if (target != current) {
-            container.removeView(row);
-            container.addView(row, Math.min(target, container.getChildCount()));
+            ViewGroup oldParent = (ViewGroup) row.getParent();
+            oldParent.removeView(row);
+            if (target == 0) nextUpRows.addView(row, 0);
+            else queueRows.addView(row, Math.min(target - 1, queueRows.getChildCount()));
           }
           return true;
         }
@@ -640,13 +661,12 @@ public class KantaQueueScreen extends LinearLayout {
           row.setElevation(0);
           row.setAlpha(1f);
           scroll.requestDisallowInterceptTouchEvent(false);
-          ViewGroup container = (ViewGroup) row.getParent();
           ArrayList<UUID> order = new ArrayList<>();
-          for (int i = 0; i < container.getChildCount(); i++) {
-            Object id = container.getChildAt(i).getTag(R.id.kanta_queue_entry_id);
+          for (View item : orderedQueueRows()) {
+            Object id = item.getTag(R.id.kanta_queue_entry_id);
             if (id instanceof UUID) order.add((UUID) id);
           }
-          if (listener != null && order.size() == container.getChildCount())
+          if (listener != null && order.size() == orderedQueueRows().size())
             listener.onReordered(order);
           return true;
         }

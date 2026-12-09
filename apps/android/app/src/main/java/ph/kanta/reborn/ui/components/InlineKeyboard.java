@@ -23,6 +23,7 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import ph.kanta.reborn.R;
 import ph.kanta.reborn.ui.KantaTheme;
+import ph.kanta.reborn.ui.KantaLiquidGlass;
 
 /** Persistent number row and QWERTY keyboard with KEY/TEM; never opens the system IME. */
 @android.annotation.SuppressLint("ViewConstructor")
@@ -36,6 +37,7 @@ public final class InlineKeyboard extends LinearLayout {
   }
 
   private static final int ROW_HEIGHT_DP = 48;
+  private static final int ACTION_ROW_HEIGHT_DP = 36;
   private static final int COMPACT_ROW_HEIGHT_DP = 38;
   private static final int KEY_GAP_DP = 2;
 
@@ -110,6 +112,7 @@ public final class InlineKeyboard extends LinearLayout {
 
     // Bottom row: − + KEY | Space | TEM − +, without an oversized center key.
     LinearLayout actions = row();
+    actions.getLayoutParams().height = dp(ACTION_ROW_HEIGHT_DP);
     addAdjustments(actions, R.string.stage_key_short, "key", true, R.string.stage_key_lower,
         R.string.stage_key_raise, listener::onKeyStep);
     String spaceLabel = context.getString(R.string.keyboard_space);
@@ -300,7 +303,11 @@ public final class InlineKeyboard extends LinearLayout {
     key.setMinimumHeight(0);
     key.setBackgroundTintList(null);
     key.setStateListAnimator(null);
-    key.setBackground(keyBackground(tone));
+    boolean actionTone = tone == Tone.ACTION_BLUE || tone == Tone.ACTION_VIOLET
+        || tone == Tone.SPACE || tone == Tone.DELETE;
+    key.setBackground(actionTone
+        ? KantaLiquidGlass.slimControlPill(density)
+        : KantaLiquidGlass.jewelKeyTile(tone.top, tone.bottom, tone.rim, density));
     key.setPadding(0, 0, 0, 0);
     if (icon != 0) {
       key.setForeground(getContext().getDrawable(icon));

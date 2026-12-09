@@ -173,12 +173,6 @@ public final class StagePresenterImpl extends FrameLayout
     // overlay, so live lyrics, countdown, score and search always win.
     addView(presenceOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     addView(lyricStage, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-    LayoutParams songBadgeParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
-        Gravity.BOTTOM | Gravity.START);
-    float badgeDensity = getResources().getDisplayMetrics().density;
-    songBadgeParams.setMargins(Math.round(20 * badgeDensity), 0,
-        Math.round(20 * badgeDensity), Math.round(24 * badgeDensity));
-    addView(songBadge, songBadgeParams);
     // Up next ticker: sits above lyrics, below countdown/score/search/controls
     LayoutParams tickerParams = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
     tickerParams.gravity = android.view.Gravity.BOTTOM;
@@ -604,6 +598,9 @@ public final class StagePresenterImpl extends FrameLayout
   public ScoreResultTier celebrationTier() {
     return celebration.currentTier();
   }
+
+  /** Read-only song identity badge shared with MainActivity stage chrome. */
+  public StageSongBadge songBadge() { return songBadge; }
 
   /** Exposes the live renderer state for acceptance checks without owning session state. */
   public BackgroundStage.Source backgroundSource() {

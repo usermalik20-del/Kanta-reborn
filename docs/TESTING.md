@@ -1,3 +1,17 @@
+## Fixed Up Next viewport and badge placement (2026-12-10)
+
+- `test_android_queue_search_screen.py::QueueScreenFixedFrameTests` pins the
+  logo-adjacent Main Stage badge, fullscreen badge below close/toggle, compact
+  dimensions, fixed Next Up slot, independent result/rest-of-queue list
+  scrolling, full-order drag behavior across the slot boundary and disabled
+  root nested scrolling.
+- `test_android_transport_icons.py` now verifies pressed/focused glass states
+  in `KantaLiquidGlass` rather than the old inline `HomeScreen` state drawable.
+- Android source/host checks are not visual acceptance. Device review must
+  verify that only result/reservation rows scroll, Next Up remains visible with
+  a long queue, navigation remains fixed, badge clears logo/toggle, and its
+  reduced height is visually acceptable.
+
 ## Stage title-and-artist badge (2026-12-10)
 
 - `test_lyric_two_rows_and_cleanup.py::TitleAndSingerPlacementContractTests`

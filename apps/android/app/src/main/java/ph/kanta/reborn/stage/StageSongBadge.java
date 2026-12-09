@@ -23,15 +23,19 @@ public final class StageSongBadge extends LinearLayout {
   private final int baseStart;
   private final int baseBottom;
   private int bottomObstruction;
+  private int topObstruction;
+  private int horizontalInset;
+  private boolean fullscreenTopAnchor;
+  private boolean mainStageAnchor;
 
   public StageSongBadge(Context context) {
     super(context);
     density = context.getResources().getDisplayMetrics().density;
-    baseStart = dp(20);
-    baseBottom = dp(24);
+    baseStart = dp(16);
+    baseBottom = dp(16);
     setOrientation(HORIZONTAL);
     setGravity(Gravity.CENTER_VERTICAL);
-    setPadding(dp(10), dp(9), dp(16), dp(9));
+    setPadding(dp(8), dp(4), dp(10), dp(4));
     setBackgroundResource(R.drawable.bg_ios27_liquid_glass_pill);
     setElevation(dp(8));
     setTag("kanta.stage.song-badge");
@@ -45,35 +49,35 @@ public final class StageSongBadge extends LinearLayout {
     ImageView mic = new ImageView(context);
     mic.setImageResource(R.drawable.ic_stage_mic_glass);
     mic.setContentDescription(null);
-    micWell.addView(mic, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
-    addView(micWell, new LayoutParams(dp(34), dp(34)));
+    micWell.addView(mic, new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
+    addView(micWell, new LayoutParams(dp(24), dp(24)));
 
     LinearLayout labels = new LinearLayout(context);
     labels.setOrientation(VERTICAL);
     LayoutParams labelsParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-    labelsParams.setMarginStart(dp(10));
+    labelsParams.setMarginStart(dp(7));
     addView(labels, labelsParams);
 
     title = new TextView(context);
     title.setTextColor(0xFFFFFFFF);
-    title.setTextSize(14);
+    title.setTextSize(13);
     title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     title.setSingleLine(true);
     title.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
     title.setMarqueeRepeatLimit(-1);
     title.setHorizontallyScrolling(true);
     title.setSelected(true);
-    title.setMaxWidth(dp(190));
+    title.setMaxWidth(dp(220));
     title.setShadowLayer(dp(2), 0, dp(1), 0x66000000);
     title.setTag("kanta.stage.song-badge.title");
     labels.addView(title, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
 
     artist = new TextView(context);
     artist.setTextColor(0xB8FFFFFF);
-    artist.setTextSize(12);
+    artist.setTextSize(11);
     artist.setSingleLine(true);
     artist.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    artist.setMaxWidth(dp(190));
+    artist.setMaxWidth(dp(220));
     artist.setTag("kanta.stage.song-badge.artist");
     labels.addView(artist, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
 
@@ -83,11 +87,17 @@ public final class StageSongBadge extends LinearLayout {
       android.view.ViewGroup.LayoutParams raw = view.getLayoutParams();
       if (raw instanceof FrameLayout.LayoutParams) {
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) raw;
-        int start = baseStart + safe.left;
+        int start = baseStart + safe.left + horizontalInset;
+        int top = safe.top + topObstruction;
         int bottom = baseBottom + safe.bottom + bottomObstruction;
-        if (params.getMarginStart() != start || params.bottomMargin != bottom) {
+        int gravity = fullscreenTopAnchor || mainStageAnchor
+            ? Gravity.TOP | Gravity.START : Gravity.BOTTOM | Gravity.START;
+        if (params.getMarginStart() != start || params.topMargin != top
+            || params.bottomMargin != bottom || params.gravity != gravity) {
           params.setMarginStart(start);
+          params.topMargin = top;
           params.bottomMargin = bottom;
+          params.gravity = gravity;
           view.setLayoutParams(params);
         }
       }
@@ -108,6 +118,39 @@ public final class StageSongBadge extends LinearLayout {
     title.setSelected(false);
     title.setSelected(true);
     setVisibility(VISIBLE);
+  }
+
+  public void anchorBesideStageLogo(int startInsetPixels) {
+    mainStageAnchor = true;
+    fullscreenTopAnchor = false;
+    horizontalInset = Math.max(0, startInsetPixels);
+    topObstruction = dp(10);
+    bottomObstruction = 0;
+    ViewCompat.requestApplyInsets(this);
+  }
+
+  public void anchorBelowFullscreenToggle(int topInsetPixels) {
+    fullscreenTopAnchor = true;
+    mainStageAnchor = false;
+    horizontalInset = 0;
+    topObstruction = Math.max(0, topInsetPixels);
+    bottomObstruction = 0;
+    ViewCompat.requestApplyInsets(this);
+  }
+
+  public void anchorDefaultBottomLeft() {
+    fullscreenTopAnchor = false;
+    mainStageAnchor = false;
+    horizontalInset = 0;
+    topObstruction = 0;
+    ViewCompat.requestApplyInsets(this);
+  }
+
+  public void setTopObstruction(int pixels) {
+    int next = Math.max(0, pixels);
+    if (topObstruction == next) return;
+    topObstruction = next;
+    ViewCompat.requestApplyInsets(this);
   }
 
   public void setBottomObstruction(int pixels) {

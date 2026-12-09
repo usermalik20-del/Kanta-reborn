@@ -48,13 +48,6 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     addView(lyrics, new FrameLayout.LayoutParams(-1, -1));
     songBadge = new ph.kanta.reborn.stage.StageSongBadge(context);
     songBadge.setTag("kanta.fullscreen.song-badge");
-    FrameLayout.LayoutParams badgeParams = new FrameLayout.LayoutParams(
-        FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-        Gravity.BOTTOM | Gravity.START);
-    float density = getResources().getDisplayMetrics().density;
-    badgeParams.setMargins(Math.round(20 * density), 0, Math.round(20 * density),
-        Math.round(24 * density));
-    addView(songBadge, badgeParams);
     // Fullscreen karaoke standby: the same code prompt the main stage shows when no song
     // is up, plus a live frame counter that proves the background video is really playing.
     presence = new ph.kanta.reborn.stage.StagePresenceOverlay(context);
@@ -75,6 +68,8 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
 
     setMinimumHeight((int) (220 * getResources().getDisplayMetrics().density));
   }
+
+  ph.kanta.reborn.stage.StageSongBadge songBadge() { return songBadge; }
 
   void setEnteredCode(String entry) {
     presence.setEnteredCode(entry);
@@ -146,6 +141,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     topOverlayInset = top;
     bottomOverlayInset = bottom;
     if (upNextTicker.getParent() == this) setVerticalMargins(upNextTicker, 0, bottom);
+    songBadge.setTopObstruction(top);
     songBadge.setBottomObstruction(bottom);
     updateTickerInsets();
   }

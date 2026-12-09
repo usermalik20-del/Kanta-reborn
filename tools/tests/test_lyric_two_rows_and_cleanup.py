@@ -76,11 +76,13 @@ class TitleAndSingerPlacementContractTests(unittest.TestCase):
         self.assertIn('songBadge = new StageSongBadge(context);', presenter)
         self.assertIn('songBadge.bind(current);', presenter)
         self.assertIn('songBadge.setBottomObstruction(inset);', presenter)
-        self.assertIn('Gravity.BOTTOM | Gravity.START', presenter)
+        self.assertIn('songBadge()', presenter)
         surface = src('StageSurface.java')
         self.assertIn('songBadge = new ph.kanta.reborn.stage.StageSongBadge(context);', surface)
         self.assertIn('songBadge.bind(session.currentSong());', surface)
-        self.assertIn('kanta.fullscreen.song-badge', surface)
+        self.assertIn('songBadge().setTag("kanta.fullscreen.song-badge")',
+                      src('MainActivity.java'))
+        self.assertNotIn('addView(songBadge, badgeParams)', surface)
         self.assertIn('songBadge.setBottomObstruction(bottom);', surface)
         # The former centered lyric header is gone from both stage renderers.
         self.assertNotIn('drawSongTitle(canvas, w)', src('StageView.java'))
@@ -95,6 +97,12 @@ class TitleAndSingerPlacementContractTests(unittest.TestCase):
             self.assertIn(marker, badge)
         # Fullscreen dock retains transport/time; identity is projected by the badge.
         activity = src('MainActivity.java')
+        chrome = activity.split('private void addStageChrome(', 1)[1].split(
+            'private void refreshStagePlaybackTime(', 1)[0]
+        self.assertIn('songBadge.anchorBesideStageLogo(dp(48) + dp(12));', chrome)
+        fullscreen = activity.split('void fullscreen()', 1)[1].split(
+            'private Button transportButton(', 1)[0]
+        self.assertIn('anchorBelowFullscreenToggle(dp(12) + dp(48) + dp(6))', fullscreen)
         self.assertIn('kanta.fullscreen.time', activity)
         self.assertNotIn('kanta.fullscreen.title', activity)
         self.assertNotIn('kanta.fullscreen.artist', activity)

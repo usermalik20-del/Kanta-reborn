@@ -1,70 +1,65 @@
 # Session Handoff
 
-Updated: 2026-12-10 04:58 PH (UTC+08:00)
-Source revision: `566cab0` + uncommitted queue/layout repair and Stage badge
-Branch: `main` (local working tree; no post-566cab0 changes pushed)
+Updated: 2026-12-10 05:54 PH (UTC+08:00)
+Source baseline: `6c2f0e2` + local UI refinement (not committed or pushed)
 
-## Owner reports and objectives
+## Owner's current request
 
-1. Sony SO-51A / Android 12, KANTA 1.0.0.1061-preview: Up Next crashed on
-   Reserve with `IllegalArgumentException` at `KantaQueueScreen.queueRow:516`.
-   Stage search result rows are clipped/oversized vs the supplied mockup.
-2. Before pushing, add the supplied `Kanta_iOS27_Stage_Song_Badge_Package`
-   to display the current song title and artist on both Main Stage and
-   fullscreen Stage.
+- Move the Main Stage title/artist badge adjacent to the KANTA logo.
+- In fullscreen, place it below the fullscreen close/toggle icon.
+- Compact badge height.
+- Up Next: fixed search/chip header, fixed Next Up row, independently
+  scrollable results and rest of setlist; navigation stays fixed and the
+  page itself does not move.
+- Selectively incorporate the provided `Kanta_iOS27_LiquidGlass_Stage_Refactor`
+  package, without discarding stable app contracts.
 
-## Changes in the local tree (not committed/pushed)
+## Local changes (not committed/pushed)
 
-- **Reserve crash:** added `@id/kanta_queue_entry_id` to
-  `res/values/queue_ids.xml`; queue row `setTag` and drag reorder `getTag`
-  both use `R.id.kanta_queue_entry_id`. The old `setTag(0, entry.id)` keyed
-  tag call caused Android's invalid resource-ID exception.
-- **Stage search layout:** compact Stage match cards use fixed 52 dp row
-  height and clickable/focusable TextViews (not framework-sized Buttons) for
-  36 dp action pills; 4 dp spacing, 64 dp minimum reserve width, short
-  `+ RESERVE` and `▶ PLAY` labels.
-- **New StageSongBadge:** shared read-only Android view under
-  `stage/StageSongBadge.java` with supplied glass background/mic well/vector;
-  separate title/artist labels; long-title marquee; persistent idle text
-  (“Ready to Sing” / “Select a song from K-Book”); 20dp start/24dp bottom
-  safe margins plus system-bars/cutout and bottom ticker/dock obstruction.
-- `StagePresenterImpl` embeds/binds the badge from current `Song`.
-  `StageSurface` does the same in fullscreen and external-display projection.
-  Removed the old centered title drawing in `StageView` and `LyricStage`;
-  countdown spacing still honors the lyric-show-title setting.
-- Added resources/strings and updated host regression pins. Updated
-  apps/android README, architecture/testing docs and this handoff.
+- `StageSongBadge` is now compact: 24 dp mic well, 4 dp vertical padding,
+  13/11 sp title/artist. Main Stage uses top-left anchoring after the KANTA
+  mark; fullscreen uses top-left anchoring below the close icon, both respect
+  system/cutout insets. Existing current-song and idle bindings remain.
+- Up Next result/search header and filter chips stay fixed over a result-only
+  ScrollView. Divider and queue frame remain fixed. Next Up is in a separate
+  fixed row; only later reservations scroll in the second ScrollView. Queue
+  root disables nested scrolling. Drag can cross the fixed-row boundary and
+  submits the full UUID order; MainActivity applies every reorder move.
+- Queue tab moves its body out of the generic page NestedScrollView and into a
+  bounded fixed viewport, leaving the bottom nav outside. Ordinary utility
+  pages restore the body to the original stable parent.
+- Integrated selective package visuals: `KantaLiquidGlass` helper; glass
+  queue search/result/reserved cards, compact floating Up Next ticker,
+  liquid transport capsules and jewel/slim keyboard surfaces. Removed three
+  queue drawable resources made unused by the new styling. Did NOT replace
+  StagePresenceOverlay wholesale or add package's idle Play Now action; those
+  changes were not requested and would change tested standby behavior.
+- Docs updated: README, Android README, ARCHITECTURE, TESTING and this handoff.
 
 ## Validation
 
-- Successful: `:app:compileDebugJavaWithJavac`,
-  `:app:compileDebugAndroidTestJavaWithJavac`, `:app:lintDebug`,
-  `:app:verifyDebugLintDebt` (0 new findings). `:app:coreRegression` passes
-  73,997 checks.
-- Targeted Stage/badge/queue host tests: 26 passed; earlier relevant focus
-  group 28 passed before badge addition.
-- Before badge addition, full host suite: 547 passed, 2 stale unrelated
-  expectations failed (`test_android_music_sources` old code-label string;
-  `test_android_score_presets` old score threshold). Both mismatch current
-  committed `HEAD`, not these edits. Re-run full suite after combined changes.
-- Debug APK previously built/verified after the queue/layout-only fix;
-  rebuild/verify it again after badge changes.
-- SO-51A reachable through Shizuku. Existing installed signer is not yet
-  verified against the debug APK signer; no install/uninstall attempted.
-  Device visual, Reserve crash, fullscreen and idle acceptance not run.
-- Documentation sync must use base `566cab0` and the new implementation
-  commit SHA; an earlier uncommitted-tree check passed HEAD as both endpoints
-  and therefore did not test the diff.
+- Android debug/release assemble, debug/release lint and lint-debt checks,
+  `coreRegression` (73,997), debug androidTest compile/assemble — all passed
+  after the main UI changes. Latest rerun after the full-order callback change:
+  Java compile + androidTest compile + lintDebug + verifyDebugLintDebt +
+  coreRegression passed.
+- Focused UI tests most recently: 48 passed. Earlier package/Stage-focused
+  set: 73 passed before the last callback expectation update.
+- Full host suite: 548 passed, 3 failed. Two are known stale committed-base
+  expectations (`test_android_music_sources` expects obsolete song-code text;
+  `test_android_score_presets` expects old score threshold). The third,
+  `test_android_transport_icons`, was updated to assert pressed/focused states
+  in the new helper; rerun full suite after that change.
+- `git diff --check` passes. No device/emulator visual acceptance or APK install.
+  User's prior SO-51A signer mismatch caution still applies.
+- Documentation sync remains to run against the exact committed final SHA;
+  uncommitted `HEAD` as base and head is not valid evidence.
 
 ## Exact next action
 
-Run full host suite, complete Android debug/release build + lint gates,
-`git diff --check`, and documentation sync once the local changes are
-committed (or use a temporary tree object/appropriate diff endpoint). Review
-whether the configured badge should also overlay an active interlude/score
-surface, then build and verify APK. Device acceptance: reserve in Up Next;
-check Stage card clipping; play a song and verify title + artist on Main Stage;
-open fullscreen and verify the same song identity, long-title marquee and
-safe bottom-left placement; return to stage and verify idle state. Do not push
-until owner is satisfied with device appearance; never uninstall to bypass
-signer mismatch.
+Run full host suite, the complete Android debug/release build+lint gates,
+`coreRegression`, androidTest compile, APK verification and docs-sync after
+commit. Review the staged diff, then commit and push the requested refinement;
+run exact-head Android CI. Owner/device acceptance still needed for badge
+placement/height, logo collision, multi-song pinned Next Up, independent
+scrolling, drag crossing the Next Up boundary, and fixed nav on the SO-51A.

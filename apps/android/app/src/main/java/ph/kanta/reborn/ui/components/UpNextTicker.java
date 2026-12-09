@@ -8,6 +8,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import java.util.List;
 import ph.kanta.reborn.core.ReservationQueue;
+import ph.kanta.reborn.ui.KantaLiquidGlass;
 
 /** Read-only queue hint. Native marquee owns scrolling; the controller owns the FIFO. */
 public final class UpNextTicker extends FrameLayout {
@@ -22,7 +23,10 @@ public final class UpNextTicker extends FrameLayout {
     setTag("kanta.stage.up-next");
     setClickable(false);
     setFocusable(false);
-    setBackgroundColor(0xCC070C17);
+    float density = getResources().getDisplayMetrics().density;
+    setBackground(KantaLiquidGlass.floatingPill(density));
+    setPadding(Math.round(12 * density), Math.round(3 * density),
+        Math.round(12 * density), Math.round(3 * density));
     text = new TextView(context);
     text.setTag("kanta.stage.up-next.text");
     text.setSingleLine(true);
@@ -33,7 +37,6 @@ public final class UpNextTicker extends FrameLayout {
     text.setGravity(Gravity.CENTER_VERTICAL);
     text.setTextColor(0xFFF3F6FF);
     text.setTextSize(14);
-    float density = getResources().getDisplayMetrics().density;
     text.setPadding((int)(12 * density), (int)(6 * density),
         (int)(12 * density), (int)(6 * density));
     addView(text, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));

@@ -24,6 +24,19 @@ class QueueSearchScreenTests(unittest.TestCase):
         # 54/46 split: weighted top search pane and bottom queue pane.
         self.assertIn('new LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.54f)', source)
         self.assertIn('new LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.46f)', source)
+        self.assertIn('queuePane.addView(nextUpRows,', source)
+        self.assertIn('setNestedScrollingEnabled(false);', source)
+        self.assertIn('queuePane.addView(queueScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))', source)
+        self.assertIn('nextUpRows.addView(queueRow(entries.get(0), 0));', source)
+        self.assertIn('queueRows.addView(queueRow(entries.get(i), i));', source)
+        self.assertIn('if (target != current)', source)
+        self.assertIn('if (target == 0) nextUpRows.addView(row, 0);', source)
+        self.assertIn('private ArrayList<View> orderedQueueRows()', source)
+        self.assertIn('kanta.queue.items.scroll', source)
+        self.assertIn('KantaLiquidGlass.heroCard(density)', source)
+        self.assertNotIn('R.drawable.bg_reserved_next_up', source)
+        self.assertNotIn('R.drawable.bg_reserved_standard', source)
+        self.assertNotIn('R.drawable.bg_search_capsule', source)
         # Seven category chips exactly as the design ships them.
         for chip in ('queue_filter_all', 'queue_filter_opm', 'queue_filter_pop',
                      'queue_filter_duets', 'queue_filter_90s', 'queue_filter_rock',
@@ -36,13 +49,14 @@ class QueueSearchScreenTests(unittest.TestCase):
     def test_next_up_spotlight_and_drag_commit(self):
         source = (JAVA / 'ui/KantaQueueScreen.java').read_text()
         # Index 0 gets the glowing NEXT UP card; the rest use the standard fill.
-        self.assertIn('row.setBackgroundResource(nextUp ? R.drawable.bg_reserved_next_up'
-                      ' : R.drawable.bg_reserved_standard);', source)
+        self.assertIn('row.setBackground(KantaLiquidGlass.heroCard(density));', source)
+        self.assertIn('nextUpRows.addView(queueRow(entries.get(0), 0));', source)
         self.assertIn('R.string.queue_next_up', source)
         # Drag commits a full id order; the controller re-applies it to the queue.
         self.assertIn('listener.onReordered(order);', source)
         self.assertIn('row.setTag(R.id.kanta_queue_entry_id, entry.id);', source)
-        self.assertIn('container.getChildAt(i).getTag(R.id.kanta_queue_entry_id)', source)
+        self.assertIn('private ArrayList<View> orderedQueueRows()', source)
+        self.assertIn('item.getTag(R.id.kanta_queue_entry_id)', source)
         self.assertNotIn('setTag(0, entry.id)', source)
         ids = (ROOT / 'apps/android/app/src/main/res/values/queue_ids.xml').read_text()
         self.assertIn('<item name="kanta_queue_entry_id" type="id" />', ids)
@@ -70,7 +84,8 @@ class QueueSearchScreenTests(unittest.TestCase):
         self.assertIn('this::artworkResourceForSong', screen)
         self.assertIn('screen.restoreSearch(queueEntry, queueFilter);', screen)
         self.assertIn('queueScreenRef = screen;', screen)
-        self.assertIn('session.move(current.get(i).id, i);', screen)
+        self.assertIn('session.move(order.get(i), i)', screen)
+        self.assertNotIn('break;\n                }\n                render();', screen)
         self.assertIn('reserveFromSearch(song);', screen)
         lookup = block(activity, 'private void queueLookup(', 'private boolean queueFilterMatches(')
         for fence in ('token != queueSearchGeneration', '"Queue".equals(tab)',
@@ -124,3 +139,30 @@ class QueueSearchScreenTests(unittest.TestCase):
         self.assertNotIn('label_add_songs_to_queue', strings)
         actions = (ROOT / 'apps/android/app/src/main/res/values/stage_actions_strings.xml').read_text()
         self.assertNotIn('name="stage_playlist"', actions)
+
+class QueueScreenFixedFrameTests(unittest.TestCase):
+    def test_queue_root_fills_viewport_and_only_lists_own_vertical_scrolling(self):
+        activity = (JAVA / 'MainActivity.java').read_text()
+        screen = block(activity, 'private void queueScreen()', 'private void queueLookup(')
+        self.assertIn('new LinearLayout.LayoutParams(-1, -1)', screen)
+        queue = (JAVA / 'ui/KantaQueueScreen.java').read_text()
+        self.assertIn('resultScroll.setTag("kanta.queue.results")', queue)
+        self.assertIn('queueScroll.setTag("kanta.queue.items.scroll")', queue)
+        self.assertIn('topPane.addView(resultScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))', queue)
+        self.assertIn('queuePane.addView(nextUpRows,', queue)
+        self.assertIn('queuePane.addView(queueScroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))', queue)
+        self.assertIn('nextUpRows.addView(queueRow(entries.get(0), 0));', queue)
+        self.assertIn('for (int i = 1; i < entries.size(); i++) queueRows.addView(queueRow(entries.get(i), i));', queue)
+
+    def test_main_and_fullscreen_badge_anchors_and_compact_dimensions(self):
+        activity = (JAVA / 'MainActivity.java').read_text()
+        chrome = block(activity, 'private void addStageChrome(', 'private void refreshStagePlaybackTime(')
+        self.assertIn('songBadge.anchorBesideStageLogo(dp(48) + dp(12));', chrome)
+        self.assertIn('stageHeader.addView(songBadge, songBadgeParams);', chrome)
+        fullscreen = block(activity, 'void fullscreen()', 'private Button transportButton(')
+        self.assertIn('anchorBelowFullscreenToggle(dp(12) + dp(48) + dp(6))', fullscreen)
+        badge = (JAVA / 'stage/StageSongBadge.java').read_text()
+        self.assertIn('setPadding(dp(8), dp(4), dp(10), dp(4))', badge)
+        self.assertIn('new LayoutParams(dp(24), dp(24))', badge)
+        self.assertIn('title.setTextSize(13)', badge)
+        self.assertIn('artist.setTextSize(11)', badge)

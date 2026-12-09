@@ -1,3 +1,26 @@
+## Compact badge, pinned Up Next frame, and selected Liquid Glass refactor (2026-12-10)
+
+- Main Stage `StageSongBadge` is moved beside the KANTA logo in the Stage
+  header; fullscreen places the same badge immediately beneath the close/toggle
+  control. Both anchors use the same controller-owned current-song projection
+  and window/system inset accounting. Badge inner height reduced to a 24 dp
+  mic well, 4 dp vertical padding, and 13/11 sp title/artist.
+- Up Next root is a bounded fixed frame: search capsule and horizontal chips
+  remain at the top, result cards alone scroll in their pane, the divider/header
+  stays fixed, and the fixed `kanta.queue.next-up` first item sits above its
+  independent `kanta.queue.items.scroll`. The app's page `NestedScrollView` is
+  detached from Queue and body mounts in `kanta.queue.fixed-viewport`; bottom
+  navigation stays a sibling.
+- Reservations remain one FIFO in `SessionController`. Drag reorder computes
+  across the pinned first row and scrollable remaining list, and sends the full
+  ID order. `MainActivity` applies each requested identity move in sequence.
+- Reused selected visual factories from the supplied Stage refactor package:
+  `KantaLiquidGlass` now paints queue search/result/reserved cards, Stage
+  transport capsules, keyboard jewel/slim buttons, and floating Up Next ticker.
+  Did not wholesale replace StagePresenceOverlay or change its standby/play
+  behavior; this package's large standby card/action was not part of the asked
+  layout.
+
 ## Device-reported Reserve crash, compact Stage cards, and shared song badge (2026-12-10)
 
 - **Up Next Reserve crash:** device diagnostics showed

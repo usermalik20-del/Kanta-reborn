@@ -1,3 +1,17 @@
+## Stage badge placement and fixed Up Next frame (2026-12-10)
+
+The Stage badge remains one `StageSongBadge` bound from `SessionController`.
+`MainActivity.addStageChrome` places it alongside the KANTA logo; fullscreen
+anchors the same badge below its close/toggle control. The badge is compact
+(24 dp mic well, 4 dp vertical padding) and respects system/cutout insets.
+Up Next owns a fixed root frame: the search capsule/chips/result-list viewport,
+divider/header, and reserved pane do not move with list length. Results and
+remaining reservations have independent `ScrollView`s; slot 01 is a separate
+fixed row above the reservation scroll area. The Queue destination is hosted
+in a bounded viewport rather than the global utility `NestedScrollView`, and
+bottom navigation remains outside it. Drag uses reservation IDs to reorder
+across the fixed slot boundary without introducing a second queue owner.
+
 ## Shared Stage song badge (2026-12-10)
 
 `StageSongBadge` is a read-only projection of `SessionController.currentSong()`.

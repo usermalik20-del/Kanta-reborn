@@ -1,3 +1,12 @@
+## 2026-12-10 — Compact Stage badge and fixed Up Next frame
+
+The now-playing title/artist badge is compact and positioned by Stage chrome:
+next to the KANTA mark on Main Stage and below the fullscreen close/toggle
+control in fullscreen. Up Next keeps its search and chip controls, divider,
+Next Up reservation and bottom navigation pinned; only result cards and the
+remaining reserved setlist scroll, independently. Drag reordering continues
+to commit the complete reservation-ID order across the fixed Next Up slot.
+
 ## 2026-12-10 — Stage now-playing glass badge
 
 The Main Stage (`StagePresenterImpl`) and fullscreen/external Stage

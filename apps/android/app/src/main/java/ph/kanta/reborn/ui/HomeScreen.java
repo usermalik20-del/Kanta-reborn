@@ -6,7 +6,6 @@ import ph.kanta.reborn.ui.components.InlineKeyboard;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.StateListDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -408,14 +407,8 @@ public class HomeScreen extends LinearLayout {
     button.setFocusable(true);
     button.setContentDescription(context.getString(description));
     button.setTag("kanta.stage.song-action." + tag);
-    StateListDrawable background = new StateListDrawable();
-    for (int state : new int[]{android.R.attr.state_pressed, android.R.attr.state_focused}) {
-      background.addState(new int[]{state}, KantaTheme.backgroundDrawable(
-          KantaTheme.SURFACE, 12, KantaTheme.PRIMARY_CYAN, 1, density));
-    }
-    background.addState(new int[]{}, fieldAction ? new android.graphics.drawable.ColorDrawable(0)
-        : KantaTheme.backgroundDrawable(KantaTheme.SURFACE_ELEVATED, 12, KantaTheme.BORDER, 1, density));
-    button.setBackground(background);
+    button.setBackground(fieldAction ? new android.graphics.drawable.ColorDrawable(0)
+        : KantaLiquidGlass.slimControlPill(density));
     button.setOnClickListener(v -> { if (v.isEnabled()) action.run(); });
     return button;
   }
@@ -460,16 +453,7 @@ public class HomeScreen extends LinearLayout {
     button.setCompoundDrawablePadding(dp(6));
     button.setMinimumHeight(dp(48));
     button.setBackgroundTintList(null);
-    StateListDrawable background = new StateListDrawable();
-    background.addState(new int[]{-android.R.attr.state_enabled},
-        KantaTheme.backgroundDrawable(KantaTheme.SURFACE, 12, KantaTheme.BORDER, 1, density));
-    for (int state : new int[]{android.R.attr.state_pressed, android.R.attr.state_focused}) {
-      background.addState(new int[]{state}, KantaTheme.backgroundDrawable(
-          KantaTheme.SURFACE_ELEVATED, 12, accent, 2, density));
-    }
-    background.addState(new int[]{}, KantaTheme.backgroundDrawable(
-        KantaTheme.SURFACE, 12, accent, 1, density));
-    button.setBackground(background);
+    button.setBackground(KantaLiquidGlass.transportCapsule(accent, density));
     LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, 1);
     params.setMargins(dp(1), 0, dp(1), 0);
     row.addView(button, params);
