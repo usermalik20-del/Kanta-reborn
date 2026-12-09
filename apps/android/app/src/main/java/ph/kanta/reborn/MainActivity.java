@@ -2108,6 +2108,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       ConstraintLayout card = source.isActive
           ? albumTemplate : (ConstraintLayout) getLayoutInflater().inflate(
               R.layout.view_imports_tab_redesigned, actions, false).findViewById(R.id.cardLoadedAlbum);
+      // For inactive sources, the card is attached to the temporary inflated container;
+      // detach it so actions.addView() doesn't throw IllegalStateException.
+      if (!source.isActive) {
+        ((android.view.ViewGroup) card.getParent()).removeView(card);
+      }
       
       card.setTag("kanta.imports.card." + source.id);
       TextView tvName = card.findViewById(R.id.tvLoadedAlbumName);

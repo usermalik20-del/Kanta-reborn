@@ -283,6 +283,8 @@ CI repair (2026-12-05, continued): the runtime runner now gives the x86_64 emula
 
 CI repair (2026-12-09): the Android release is now two device ABIs — `arm64-v8a` and `armeabi-v7a` — and android-validation no longer runs the headless x86_64 emulator runtime walk (that walk intermittently stalled on the runner's audio clock / GPU renderer and could not be made deterministic; the owner device-tests the full walk instead via `tools/run-android-runtime.py` in `KANTA_RUNTIME_TARGET=device` mode). An earlier `-no-audio`/`-audio none`/`QEMU_AUDIO_DRV=none` emulator-audio experiment did not hold up and was reverted; the runner file is retained only for the device-test mode. The build, lint and `coreRegression` (73,997 checks) gates remain the blocking CI validation for Android.
 
+Bug fix (2026-12-09): the Imports page crashed with `IllegalStateException` when displaying an unloaded album (non-active source) because the card template was inflated from the full page layout while still attached to its temporary parent, so `actions.addView(card)` threw "child already has a parent". Fixed by detaching the card from the inflated container before adding. Also fixed a stale host pin test `test_imports_keep_filename_index_and_source_local_duplicates` that expected `return importBatch(...)` but the code assigns to `result` for post-processing — updated to match the actual `result = importBatch(...)` pattern.
+
 1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a GeckoView
    that fills the Stage area inside the existing stage layers (embedded, not a dialog), so the
    shared stage chrome stays visible. It lands on the Sing King Karaoke channel

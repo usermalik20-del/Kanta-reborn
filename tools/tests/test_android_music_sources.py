@@ -50,7 +50,7 @@ def test_imports_keep_filename_index_and_source_local_duplicates():
     assert 'if (isolated) { title = baseName; artist = ""; }' in source
     assert '!MusicSource.DEFAULT.equals(sourceOf(song))) continue' in source
     assert 'folder ? UUID.randomUUID().toString() : "INDIVIDUAL"' in source
-    assert 'return importBatch(files, cancellation)' in source
+    assert 'result = importBatch(files, cancellation)' in source
     assert 'oldSources = new HashMap<>(songSources)' in source
     assert 'songSources.putAll(oldSources)' in source
 
