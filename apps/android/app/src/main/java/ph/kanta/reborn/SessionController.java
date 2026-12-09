@@ -261,6 +261,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   MelodyScoreSession score;
   private MelodyTarget currentTarget;
   private MelodyTarget currentGuideTarget;
+  private MelodyLanes currentLanes;
   private long currentDuration;
   private long currentMelodyStartMillis;
   private boolean currentKeyPresent, currentKeyMinor;
@@ -782,6 +783,9 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   /** Scenic video library; null when its private storage cannot be opened. */
   final BgvLibrary bgvLibrary;
   final MicrophoneMonitor monitor;
+  /** Optional local vocal clip: the voice the monitor would play, raw and with the preset. */
+  private final ph.kanta.reborn.core.VocalCapture vocalCapture =
+      new ph.kanta.reborn.core.VocalCapture(48000, 480, 10 * 60_000);
   String microphoneNotice, monitorNotice;
   public final android.content.SharedPreferences options;
   boolean foreground, loopEnabled = true, auxiliaryInterrupted, assigningPad;
@@ -977,7 +981,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     });
     monitor =
         new MicrophoneMonitor(
-            context, this::publish, this::setMonitorNotice, this::inputReading);
+            context, this::publish, this::setMonitorNotice, this::inputReading, vocalCapture);
     microphone =
         new MicrophoneInput(context, this::publish, this::setMicrophoneNotice, monitor::offer);
     options = context.getSharedPreferences("stage-options-v1", Context.MODE_PRIVATE);
@@ -1765,6 +1769,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   void observeMicrophone() {
+    publishTuneTarget();
     if (!foreground || !playing || !scoringEnabled || score == null || playbackIdentity == null)
       return;
     if (!player.controlsSettled()) {
@@ -1826,6 +1831,111 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   void setMonitorNotice(String notice) {
     monitorNotice = notice;
     if (notice != null) message = notice;
+  }
+
+  /**
+   * Publishes the key-transposed melody note the live tuner should lock to. Runs on the session
+   * tick (main thread) so the monitor's audio loop reads a volatile note instead of querying
+   * playback position from the audio thread.
+   */
+  private void publishTuneTarget() {
+    if (!playing || !monitor.autoTunePreset().enabled()) {
+      monitor.tuneTarget(-1);
+      return;
+    }
+    MelodyLanes lanes = currentLanes;
+    DuetTag.Focus focus = duetFocus();
+    DuetTag.SingerRole role =
+        focus == DuetTag.Focus.S1_FOCUS ? DuetTag.SingerRole.S1
+            : focus == DuetTag.Focus.S2_FOCUS ? DuetTag.SingerRole.S2
+                : DuetTag.SingerRole.BOTH;
+    int note = lanes == null ? -1 : lanes.noteAt(role, position());
+    monitor.tuneTarget(note < 0 ? -1 : Math.max(0, Math.min(127, note + pitch)));
+  }
+
+  /** Selects a KTV vocal preset; OFF bypasses. Enabling needs a verified monitor route. */
+  void autoTunePreset(KtvAutoTunePreset preset) {
+    if (monitor.autoTune(preset)) publish();
+  }
+
+  KtvAutoTunePreset autoTunePreset() {
+    return monitor.autoTunePreset();
+  }
+
+  void autoTuneStrength(float value) {
+    monitor.autoTuneStrength(value);
+  }
+
+  float autoTuneStrength() {
+    return monitor.autoTuneStrength();
+  }
+
+  /**
+   * Arms or closes the optional vocal clip. Armed means: record from the first real audio block
+   * while the monitor is live. Closing keeps what was captured so the user can still save it.
+   */
+  void setVocalSaveEnabled(boolean enabled) {
+    if (enabled) vocalCapture.arm();
+    else vocalCapture.end();
+    publish();
+  }
+
+  boolean vocalSaveArmed() {
+    int state = vocalCapture.state();
+    return state == ph.kanta.reborn.core.VocalCapture.ARMED
+        || state == ph.kanta.reborn.core.VocalCapture.RECORDING;
+  }
+
+  int vocalCaptureState() {
+    return vocalCapture.state();
+  }
+
+  /**
+   * Writes the closed clip to app-private storage as a shareable ZIP (raw + tuned + note) and
+   * reports the file. Runs on the IO worker; the consumer runs on the main thread. A capture
+   * that never closed, or one with no audible singing, reports a null file.
+   */
+  void saveVocalCapture(java.util.function.Consumer<java.io.File> completed) {
+    io.execute(
+        () -> {
+          final File[] result = new File[1];
+          try {
+            // The audio loop stops feeding within one block of end(); two blocks is a safe
+            // read barrier before the worker touches the buffers.
+            Thread.sleep(60);
+          } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+          }
+          try {
+            File directory =
+                new File(context.getFilesDir(), "vocals/" + System.currentTimeMillis());
+            if (vocalCapture.save(directory) != null) result[0] = vocalCapture.exportZip(directory);
+          } catch (java.io.IOException | RuntimeException unavailable) {
+            result[0] = null;
+          }
+          main.post(() -> {
+            if (completed != null) completed.accept(result[0]);
+            publish();
+          });
+        });
+  }
+
+  /** Removes every saved vocal clip from app-private storage. */
+  void deleteSavedVocals() {
+    io.execute(
+        () -> {
+          File directory = new File(context.getFilesDir(), "vocals");
+          File[] files = directory.listFiles();
+          if (files != null)
+            for (File child : files) {
+              File[] nested = child.listFiles();
+              if (nested != null)
+                for (File leaf : nested)
+                  if (!leaf.delete()) leaf.deleteOnExit();
+              if (!child.delete()) child.deleteOnExit();
+            }
+          main.post(this::publish);
+        });
   }
 
   void microphoneParameters(int gain, int gate) {
@@ -2401,6 +2511,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                     : null;
             MelodyTarget melody = MelodyTarget.extract(midi);
             MelodyTarget guideMelody = MelodyTarget.extractGuide(midi);
+            MelodyLanes lanes = MelodyLanes.extract(midi);
             boolean keyPresent = midi != null && midi.keyPresent;
             int keySharpsFlats = keyPresent ? midi.keySharpsFlats : 0;
             boolean keyMinor = keyPresent && midi.keyMinor;
@@ -2535,6 +2646,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                           playbackIdentity = entry.id;
                           currentTarget = melody;
                           currentGuideTarget = guideMelody;
+                          currentLanes = lanes;
                           currentDuration = midi == null ? 0 : midi.durationMilliseconds;
                           currentMelodyStart = melodyStart;
                           currentKeyPresent = keyPresent;
@@ -3135,6 +3247,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     playbackIdentity = null;
     currentTarget = null;
     currentGuideTarget = null;
+    currentLanes = null;
     currentDuration = 0;
     currentKeyPresent = false;
     currentKeySharpsFlats = 0;

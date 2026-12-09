@@ -1,3 +1,73 @@
+## Duet lanes and vocal saving regressions (2026-12-08)
+
+New host coverage, all synthetic and device-free:
+
+- `core/MelodyLanesRegressionTests` (17 checks) builds synthetic MIDI files and
+  proves the assignment rule: track *order* does not decide the role (S1's notes
+  on the second track still map to S1), a file with no duet cues keeps a shared
+  guide target, a single-melody song serves both roles from one target, equal
+  evidence on both tracks is not proof (fallback, no invented lane), a null or
+  no-candidate document is unavailable, and scoring still refuses a two-track
+  melody while the visual guide still resolves.
+- `core/VocalCaptureRegressionTests` (29 checks) pins the WAV codec
+  (header fields, sample round trip, corrupted/truncated rejection) and the
+  capture: raw vs tuned recorded in parallel and in order, duration follows
+  blocks, late feed after `end` is ignored, `save` writes both clips, the ZIP
+  carries both clips plus the note, `discard` removes every file, a sub-100 ms
+  window is discarded rather than written, the 10-min cap bounds the clip,
+  `begin` after `save` restarts clean, and nonfinite samples clamp to PCM range
+  instead of poisoning a clip.
+
+`tools/tests/test_android_ktv_autotune.py` compiles and runs both classes in
+the host suite and pins the wiring at source level: the raw capture precedes the
+tuner and the tuned capture follows the monitor effects, a run loss always
+closes the window, the save path is app-private with no network, the UI exposes
+the vocal toggle/save/delete tags, the `VOCALS` request code and `my-vocal.zip`
+title exist, and the privacy/README disclosure wording stays truthful.
+
+Validation this session: `coreRegression` 73,997 checks passed;
+`compileDebugJavaWithJavac` and `lint` clean; `verify-android-lint.py` 0
+findings. Device acceptance of listening, latency, and the actual save-to-Files
+flow remains open.
+
+## KTV AI Auto-Tune regressions (2026-12-08)
+
+New host coverage, all synthetic and device-free:
+
+- `apps/android/app/src/test/java/ph/kanta/reborn/core/KtvAutoTuneRegressionTests.java`
+  (called from `CoreRegressionTests.main`) pins
+  - melody lock: a 45-cent-flat 440 Hz voice with ±40 cents / 5.5 Hz vibrato
+    lands within 12 cents of A4 and keeps at least 45% of its vibrato
+    deviation (the humanized `target − smoothed centre` behaviour, not a
+    flat snap);
+  - chromatic fallback with no melody note, a harmony 7 semitones away, and
+    zero strength (bypass keeps the singer's own pitch);
+  - octave equivalence (A3 melody → an A4 singer corrects to 440 Hz);
+  - the 90 ms attack bypass: the onset is measurably less corrected than the
+    settled note;
+  - preset table values (retune 35/12/0/55 ms, wet .28/.22/.20/.42, space
+    identities) and label round-trip;
+  - channel strip: loud-vs-quiet levelling, −2.5/+3/air shelf gains,
+    de-esser reaction to 6.5 kHz but not 200 Hz, nonfinite input bounded and
+    reset clearing every detector;
+  - `VocalMonitorEffects.space` applying wet and a wet-only 25 ms pre-delay.
+
+- `tools/tests/test_android_ktv_autotune.py` compiles and runs that class in
+  the host suite and pins the wiring at source level: melody note from
+  `tuneNote` (never `position()` in `MicrophoneMonitor`), tuner configure +
+  channel + `space(mode, wet, 25f)` order, preset-change reset, the
+  key-transposed publish from the session tick, the UI tags
+  (`kanta.autotune.toggle`, `kanta.autotune.preset.*`,
+  `kanta.autotune.strength`, `kanta.autotune.status`), the headphone hint,
+  and no allocation inside the per-sample channel path. Each new pin fails
+  on the pre-change source (the classes and controls do not exist).
+
+Validation run this session: `./gradlew --offline compileCoreRegression
+coreRegression` → 73,952 checks passed; `compileDebugJavaWithJavac` and
+`lint` successful; `tools/verify-android-lint.py` → 0 findings. Voice
+quality, latency, feedback and the KTV sound itself remain device-acceptance
+items; the emulator cannot hear the chain.
+
 ## 1031 device-defect regression pins (2026-12-08)
 
 Five new host pins (each negation-proven against the broken code):

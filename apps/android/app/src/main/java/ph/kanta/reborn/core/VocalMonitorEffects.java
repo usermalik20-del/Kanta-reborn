@@ -74,6 +74,7 @@ public final class VocalMonitorEffects {
   private static final float ALLPASS_FEEDBACK = 0.5f;
   /** 1/sqrt(8): keeps the summed combs at roughly unity RMS instead of +9 dB. */
   private static final float COMB_NORMALISATION = 0.35355339f;
+  private static final int RATE = 48000;
   private static final int PREDELAY_FRAMES = 2880; // 60 ms at 48 kHz
   private static final int ECHO_FRAMES = 14400; // 300 ms at 48 kHz
 
@@ -110,6 +111,30 @@ public final class VocalMonitorEffects {
   /** The active preset. */
   public Mode mode() {
     return mode;
+  }
+
+  /**
+   * Applies a KTV preset's space: effect identity, wet amount and pre-delay as one change.
+   *
+   * <p>Only the reverberated send is pre-delayed, so the dry voice stays aligned. The mode
+   * switch still clears the tail, which keeps a preset change from leaking the old space.
+   */
+  public synchronized void space(Mode value, float wet, float preDelayMs) {
+    if (value == null) throw new IllegalArgumentException();
+    mode(value);
+    wetMix = Float.isFinite(wet) ? Math.max(0f, Math.min(1f, wet)) : wetMix;
+    if (Float.isFinite(preDelayMs))
+      preDelayFrames = Math.max(0, Math.min(PREDELAY_FRAMES, Math.round(preDelayMs * RATE / 1000f)));
+  }
+
+  /** Restores the active mode's own wet/pre-delay after a preset override is retired. */
+  public synchronized void modeDefaults() {
+    apply(mode);
+  }
+
+  /** Current wet mix, for a truthful UI/diagnostic readout. */
+  public synchronized float wetMix() {
+    return wetMix;
   }
 
   /** Clears every delay line and filter state. */

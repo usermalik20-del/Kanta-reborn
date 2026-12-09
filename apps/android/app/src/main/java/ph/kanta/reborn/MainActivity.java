@@ -65,6 +65,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private static final int IMPORT_LYRIC_FONT = 29;
   private static final int VOICE = 11;
   private static final int EXPORT = 12;
+  private static final int VOCALS = 13;
   private static final int PHOTO = 14;
   private static final int VIDEO = 15;
   private static final int CAMERA = 16;
@@ -196,6 +197,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private final ArrayList<String> navigationParents = new ArrayList<>();
   private boolean preparingExport = false;
   private byte[] exportBytes;
+  private File vocalsExportFile;
+  private boolean vocalsExportPending;
   private String exportCode;
   private final Runnable tick =
       new Runnable() {
@@ -4055,6 +4058,27 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 session.monitor.mode(monitorModeFor(mode));
                 session.publish();
               }
+              @Override public void onAutoTuneToggle() {
+                session.autoTunePreset(session.monitor.correctionEnabled()
+                    ? ph.kanta.reborn.core.KtvAutoTunePreset.OFF
+                    : ph.kanta.reborn.core.KtvAutoTunePreset.KTV_AI_NATURAL);
+              }
+              @Override public void onAutoTunePreset(String preset) {
+                session.autoTunePreset(ph.kanta.reborn.core.KtvAutoTunePreset.forLabel(preset));
+              }
+              @Override public void onAutoTuneStrength(float value) {
+                session.autoTuneStrength(value);
+              }
+              @Override public void onVocalSaveToggle() {
+                session.setVocalSaveEnabled(!session.vocalSaveArmed());
+              }
+              @Override public void onVocalExport() {
+                exportVocalCapture();
+              }
+              @Override public void onVocalDelete() {
+                session.deleteSavedVocals();
+                Toast.makeText(MainActivity.this, "Saved vocal clips deleted", Toast.LENGTH_SHORT).show();
+              }
               @Override public void onScoringToggle(boolean enabled) {
                 session.setScoring(enabled);
               }
@@ -4118,10 +4142,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     micCorrection.setTag("kanta.pitchcorrection.toggle");
     options.addView(micCorrection);
     options.addView(text(
-        "Pitch correction becomes available after the headphone output is verified. It nudges"
-            + " stable notes toward the nearest semitone, not the song melody. It may add delay"
-            + " or change your voice tone. It does not affect scoring and turns off with"
-            + " monitoring. Your singing is not saved or uploaded.",
+        "AI Auto-Tune becomes available after the headphone output is verified. It follows the"
+            + " song's melody when a MIDI song is playing, and the nearest note otherwise, while"
+            + " leaving vibrato and note attacks natural. It may add delay or change your voice"
+            + " tone. It does not affect scoring and turns off with monitoring. Your singing is"
+            + " not saved unless you turn on “Save my vocal”, and any clip stays on this device.",
         13, KantaTheme.TEXT_SECONDARY));
 
     options.addView(KantaTheme.titleText(this, "Song Scoring · Timing & last result", 16));
@@ -5508,6 +5533,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           session.monitor.mode().name(),
           session.monitorNotice);
       micVoiceScreen.setScoreState(session.scoringEnabled, session.scoreStatus());
+      micVoiceScreen.setAutoTuneState(
+          session.monitor.correctionEnabled(),
+          session.monitor.correctionAvailable(),
+          session.autoTunePreset().label(),
+          session.autoTuneStrength());
+      micVoiceScreen.setVocalState(session.vocalCaptureState());
     }
   }
 
@@ -6355,6 +6386,30 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         .show());
   }
 
+  private void exportVocalCapture() {
+    if (vocalsExportPending) return;
+    vocalsExportPending = true;
+    session.saveVocalCapture(
+        file -> {
+          vocalsExportPending = false;
+          if (file == null) {
+            Toast.makeText(
+                    this,
+                    "No singing was captured. Keep monitoring on, sing, then turn vocal saving off.",
+                    Toast.LENGTH_LONG)
+                .show();
+            return;
+          }
+          vocalsExportFile = file;
+          Intent intent =
+              new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                  .addCategory(Intent.CATEGORY_OPENABLE)
+                  .setType("application/zip")
+                  .putExtra(Intent.EXTRA_TITLE, "my-vocal.zip");
+          startActivityForResult(intent, VOCALS);
+        });
+  }
+
   private void export(boolean encrypted) {
     if (exportBytes != null || preparingExport) return;
     preparingExport = true;
@@ -6528,6 +6583,34 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         openStageSearch();
         if (homeScreen != null) homeScreen.setSearchText(homeEntry);
       }
+    } else if (request == VOCALS) {
+      Uri uri = data.getData();
+      File file = vocalsExportFile;
+      vocalsExportFile = null;
+      if (uri == null || file == null || !file.isFile()) return;
+      session.io.execute(
+          () -> {
+            try (InputStream in = new FileInputStream(file);
+                OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+              if (out == null) throw new IOException();
+              byte[] buffer = new byte[65536];
+              int count;
+              while ((count = in.read(buffer)) > 0) out.write(buffer, 0, count);
+              handler.post(
+                  () -> {
+                    if (!isDestroyed())
+                      Toast.makeText(this, "Vocal clips saved", Toast.LENGTH_LONG).show();
+                  });
+            } catch (Exception e) {
+              handler.post(
+                  () -> {
+                    if (!isDestroyed())
+                      Toast.makeText(
+                              this, "Could not save the vocal clips", Toast.LENGTH_LONG)
+                          .show();
+                  });
+            }
+          });
     } else if (request == EXPORT) {
       Uri uri = data.getData();
       byte[] bytes = exportBytes;
