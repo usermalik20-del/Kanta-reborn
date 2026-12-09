@@ -431,6 +431,8 @@ The exact `29b5e7b` Android run `47122528731` reached import completion and fail
 
 The Interlude Editor panel selector below the Mini Stage now uses two fixed rows instead of horizontal scrolling. Shared primary/secondary/menu buttons use the Imports-style blue divider outline, with the existing pressed-state emphasis retained. Fullscreen no longer mounts the redundant “Reserve a song to begin” standby TextView; the fullscreen presence overlay and normal Stage standby behavior remain intact. Local contracts, Android compilation, core regression and lint pass; emulator and physical-device visual acceptance remain pending.
 
+Bug fix (2026-12-09): the Imports page crashed with `IllegalStateException` when rendering an unloaded album because the card template was inflated from the full page while still attached to its temporary parent. Fixed in `MainActivity.importsPage()` by detaching the card before adding to the page. A stale host pin test `test_imports_keep_filename_index_and_source_local_duplicates` expecting `return importBatch(...)` was also updated to match the actual `result = importBatch(...)` pattern.
+
 ## 2026-12-03 — Practice-lane runtime contract correction
 
 Run `47111431051` at `2e3a282` failed `openStagePracticeShortcut` with “Practice lane must stay bottom-anchored inside the visible Stage”. The old assertion expected three presenter-parent hops, but `KantaWorkspace.addPersistentLayer` adds the presenter directly: presenter → workspace → stageLayers (two hops). Its fixed 32dp maximum gap also contradicted `updateStagePracticeInsets`, which uses `max(8dp, visible ticker measured height + 10dp)`. No log evidence supported the earlier compositor/top-coordinate explanation; it is withdrawn.
