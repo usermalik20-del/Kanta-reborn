@@ -156,4 +156,19 @@ class AndroidRuntimeRunnerContractTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    def test_emulator_audio_clock_not_frozen(self) -> None:
+        # The audible playback clock is driven by AudioTrack.getPlaybackHeadPosition().
+        # The headless emulator must keep its guest audio backend alive so the playhead
+        # advances. "-no-audio" disables the audio backend entirely and freezes the
+        # playback head; QEMU_AUDIO_DRV=none uses QEMU's internal timer-driven dummy
+        # sink which keeps the clock advancing without any host audio hardware.
+        source = (ROOT / "run-android-runtime.py").read_text(encoding="utf-8")
+        launch = source.split("subprocess.Popen([", 1)[1].split("], env=env", 1)[0]
+        # Strip comments so explanatory text is not mistaken for flags.
+        launch_args = "\n".join(line.split("#", 1)[0] for line in launch.splitlines())
+        self.assertNotIn('"-no-audio"', launch_args)
+        # QEMU_AUDIO_DRV=none selects QEMU's internal timer-driven dummy audio backend
+        # which keeps the guest audio clock advancing without any host audio device.
+        self.assertIn('env["QEMU_AUDIO_DRV"] = "none"', source)
+
     unittest.main()

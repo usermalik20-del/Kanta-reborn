@@ -27,6 +27,9 @@ def main() -> int:
     env = dict(os.environ)
     env["ANDROID_AVD_HOME"] = tempfile.mkdtemp(prefix="kanta-avd-")
     env["QT_QPA_PLATFORM"] = "offscreen"
+    # Keep guest audio backend live with QEMU's internal dummy sink.
+    # This lets AudioTrack.getPlaybackHeadPosition() advance without needing a host speaker.
+    env["QEMU_AUDIO_DRV"] = "none"
     emulator = None
     try:
         if not device_mode:
@@ -38,7 +41,9 @@ def main() -> int:
             run("sudo", "chmod", "666", "/dev/kvm", timeout=10)
             with (ROOT / "emulator.log").open("wb") as log:
                 emulator = subprocess.Popen([str(sdk / "emulator/emulator"), "-avd", "kanta-test", "-no-window",
-                    "-no-audio", "-no-snapshot", "-no-boot-anim", "-gpu", "swiftshader", "-accel", "on",
+                    # Audio enabled with QEMU dummy backend so AudioTrack clock advances.
+                    # "-no-audio" removed; QEMU_AUDIO_DRV=none (set below) routes to internal null sink.
+                    "-no-snapshot", "-no-boot-anim", "-gpu", "swiftshader", "-accel", "on",
                     # 4 GiB guest RAM: the GeckoView x86_64 engine (libxul + content
                     # process) needs real headroom on top of the app and the system,
                     # and the 2 GiB default let the emulator OOM the app process.
