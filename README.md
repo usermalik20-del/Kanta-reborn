@@ -72,7 +72,7 @@ See the guide for setup.
 - **Download access varies by platform and build.** Each download page shows whether a
   GitHub account is required and any expiry limits; always use the current page rather
   than an old build link.
-- **Android previews support arm64 and 32-bit ARM devices.** The Android build ships
+- **Android builds use a verified Gradle wrapper.** The checked-in Android wrapper is pinned to Gradle 8.14.9 with its distribution checksum.\n- **Android previews support arm64 and 32-bit ARM devices.** The Android build ships
   `arm64-v8a` and `armeabi-v7a` APKs; x86 (Intel/AMD) Android devices are not covered
   by these previews, and validation is on physical ARM devices.
 - **Real-device testing is not complete.** Voice quality, microphone delay, camera use
