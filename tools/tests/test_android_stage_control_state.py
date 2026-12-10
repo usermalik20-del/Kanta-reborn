@@ -191,7 +191,7 @@ public class ControlHarness {
     List<Button> pads=new ArrayList<>();
   }
   static class Input { boolean on; float gain = .16f; boolean capturing(){return on;} boolean audible(){return on;} float gain(){return gain;} void gain(float v){gain=v;} }
-  static class Session { Input microphone=new Input(),monitor=new Input(); boolean scoringEnabled; Party party = new Party(); }
+  static class Session { Input microphone=new Input(),monitor=new Input(); boolean scoringEnabled; float volume = 1f; Party party = new Party(); }
   static class Party { float loopVolume = .35f; float sfxVolume = .6f; }
   static class Overlay { boolean active; boolean isVisible() {return active;} }
   static class Presenter {
@@ -204,7 +204,7 @@ public class ControlHarness {
   Resources getResources(){return new Resources();}
   int dp(int v){return v;}
   String getString(int id){return new String[]{"","Mic","Monitor","Scoring","Pitch Guide",
-      "Voice Coach","","On","Off","Between-song music","Hear my voice level"}[id];}
+      "Voice Coach","","On","Off","Music Volume","Hear my voice level"}[id];}
   String getString(int id,Object... values){
     if(id==R.string.stage_control_state) return values[0]+" \u00b7 "+values[1];
     return getString(id);

@@ -1380,13 +1380,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     result.intermissionVolumeLabel.setGravity(Gravity.CENTER);
     intermissionCell.addView(result.intermissionVolumeLabel);
     result.intermissionVolume = KantaTheme.adjustmentSlider(this);
-    result.intermissionVolume.setTag(result.tagPrefix + ".control.intermission-volume");
+    result.intermissionVolume.setTag(result.tagPrefix + ".control.music-volume");
     result.intermissionVolume.setMax(100);
-    result.intermissionVolume.setProgress(Math.round(session.party.loopVolume * 100f));
+    result.intermissionVolume.setProgress(Math.round(session.volume * 100f));
     result.intermissionVolume.setContentDescription(getString(R.string.controls_intermission_volume));
     result.intermissionVolume.setOnSeekBarChangeListener(seekListener(progress -> {
-      float v = progress / 100f;
-      session.partyVolumes(session.party.sfxVolume, v);
+      session.setVolume(progress / 100f);
       refreshStageControls(result);
     }));
     intermissionCell.addView(result.intermissionVolume, new LinearLayout.LayoutParams(-1, dp(40)));
@@ -1518,9 +1517,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         stagePresenter != null && stagePresenter.isPitchPracticeActive());
     setStageControlState(panel.voiceCoach, R.string.stage_voice_coach,
         stagePresenter != null && stagePresenter.isVoiceCoachActive());
-    // Sync intermission music volume slider
+    // Sync master music volume slider
     if (panel.intermissionVolume != null) {
-      panel.intermissionVolume.setProgress(Math.round(session.party.loopVolume * 100f));
+      panel.intermissionVolume.setProgress(Math.round(session.volume * 100f));
       panel.intermissionVolumeLabel.setText(getString(R.string.controls_intermission_volume));
     }
     // Sync monitor / voice output level slider
