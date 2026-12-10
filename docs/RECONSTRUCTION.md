@@ -1,3 +1,11 @@
+## Kotlin-first Android transition (2026-12-11)
+
+Enabled Kotlin 2.2.21 with Java 17 interoperability, added a minimal
+`KotlinInteropSmoke.kt` seam against the existing Java glass factory, and recorded
+the design/architecture rules in `docs/DESIGN_SYSTEM.md` and `AGENTS.md`.
+The transition intentionally preserves the Java-first runtime architecture; it
+is not evidence of a completed MVVM, DI, logging, or snapshot-testing migration.
+
 ## M3 menu, centered fullscreen badge, and feed rollback (2026-12-10)
 
 - Ported the M3 menu design into the programmatic Java `MenuSurface`

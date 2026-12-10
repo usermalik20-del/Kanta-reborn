@@ -1,3 +1,16 @@
+## Android Kotlin-first transition
+
+The module supports mixed Java/Kotlin source sets with Java 17 interoperability.
+New Android features, UI binders, and refactors use Kotlin; existing Java remains
+supported and is not rewritten by this transition. `KotlinInteropSmoke.kt` is a
+minimal compile-time seam against the Java `KantaLiquidGlass` factory. Local
+verification is `./gradlew :app:compileDebugKotlin :app:compileDebugJavaWithJavac`
+followed by `:app:assembleDebug`; `ktlintCheck` and `detekt` run in Android CI.
+
+The design and architecture contract is [../../docs/DESIGN_SYSTEM.md](../../docs/DESIGN_SYSTEM.md).
+This is a toolchain and guardrail migration, not proof that every legacy screen
+already uses ViewModel/StateFlow, Timber, or snapshot testing.
+
 ## 2026-12-10 — M3 menu, centered fullscreen badge, and feed rollback
 
 Three updates from the Menu M3 Redesign package plus device feedback:

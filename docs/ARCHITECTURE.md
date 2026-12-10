@@ -1,3 +1,13 @@
+## Kotlin-first Android transition (2026-12-11)
+
+The Android module now enables Kotlin 2.2.21 alongside the existing Java 17
+source set. New work is Kotlin-first, but the current Activity/custom-view UI,
+controller, repositories, and native audio engine remain Java-compatible and are
+not wholesale-rewritten. `KotlinInteropSmoke.kt` verifies the Kotlin-to-Java seam
+against `KantaLiquidGlass`. `docs/DESIGN_SYSTEM.md` defines the incremental Glass
+UI and architecture contract; it does not claim that ViewModel/StateFlow or DI
+has been retrofitted across legacy screens.
+
 ## Stage badge placement and fixed Up Next frame (2026-12-10)
 
 The Stage badge remains one `StageSongBadge` bound from `SessionController`.

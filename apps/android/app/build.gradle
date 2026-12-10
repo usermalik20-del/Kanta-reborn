@@ -1,6 +1,23 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jlleitschuh.gradle.ktlint'
+    id 'io.gitlab.arturbosch.detekt'
+}
 
-// Only a local opt-in build can package this asset. Never use it in public CI.
+// Kotlin quality gates apply to the incremental Kotlin surface. Existing Java remains
+// governed by Android Lint and the repository contract tests.
+ktlint {
+    android = true
+    version = '1.5.0'
+}
+detekt {
+    buildUponDefaultConfig = true
+    allRules = false
+    config = files("${rootProject.projectDir.parentFile.parentFile}/config/detekt.yml")
+}
+
+// Only a local opt-in build can package this asset.
 def privateLegacyAssets = providers.gradleProperty('kantaPrivateLegacyAssets').orNull
 if (privateLegacyAssets != null) {
     if (System.getenv('CI') || System.getenv('GITHUB_ACTIONS')) {
@@ -17,10 +34,10 @@ if (privateLegacyAssets != null) {
 
 android {
     buildFeatures { buildConfig = true }
-    namespace 'ph.kanta.reborn'
-    compileSdk 36
-    ndkVersion "27.2.12479018"
-    externalNativeBuild { cmake { path file("src/main/cpp/CMakeLists.txt"); version "3.22.1" } }
+    namespace = 'ph.kanta.reborn'
+    compileSdk = 36
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     defaultConfig {
         buildConfigField 'boolean', 'PRIVATE_LEGACY_IMPORT', 'false'
         // A separate reviewed change may enable this only after private infrastructure approval.
@@ -35,10 +52,10 @@ android {
             .map { it == 'true' }.orElse(false).get()
         splits {
             abi {
-                enable abiSplitsEnabled
+                enable = abiSplitsEnabled
                 reset()
                 include "arm64-v8a", "armeabi-v7a"
-                universalApk !abiSplitsEnabled
+                universalApk = !abiSplitsEnabled
             }
         }
         // NDK r27 does not opt into 16 KB ELF alignment by default.
@@ -73,6 +90,7 @@ android {
         jniLibs { useLegacyPackaging = true }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
     signingConfigs {
         releaseOwner {
             def storePath = System.getenv('KANTA_ANDROID_SIGNING_STORE_FILE')
@@ -146,6 +164,8 @@ tasks.register('coreRegression', JavaExec) {
 
 dependencies {
     implementation 'androidx.activity:activity:1.10.1'
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.21'
     implementation 'androidx.camera:camera-camera2:1.5.3'
     implementation 'androidx.camera:camera-lifecycle:1.5.3'
     implementation 'androidx.camera:camera-view:1.5.3'
@@ -227,6 +247,7 @@ tasks.named('preBuild').configure { dependsOn noticesTask }
 // warnings without hiding existing warnings from the normal HTML/XML reports.
 // Python 3 is required for local APK builds as well as hosted validation.
 def repositoryRoot = rootProject.projectDir.parentFile.parentFile
+def execOperations = project.services.get(org.gradle.process.ExecOperations)
 def lintContracts = tasks.register('verifyAndroidLintContracts', Exec) {
     workingDir repositoryRoot
     commandLine 'python3', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_android_lint*.py'
@@ -251,7 +272,7 @@ gatedVariants.each { variant, reportName ->
                 def apks = fileTree(apkDirectory) { include '*.apk' }.files
                 if (apks.empty) throw new GradleException('No assembled APK for alignment validation')
                 apks.each { apk ->
-                    project.exec {
+                    execOperations.exec {
                         workingDir rootProject.projectDir.parentFile.parentFile
                         def repo = rootProject.projectDir.parentFile.parentFile
                         def abi = apk.name.contains('arm64-v8a') ? 'arm64-v8a' : null

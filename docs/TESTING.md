@@ -2783,6 +2783,23 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
   and teardown ordering. ABI debug/release prototypes build with 16-KiB alignment; physical
   browser rendering, Google sign-in persistence, fullscreen and real YouTube media remain
   device acceptance items.
+## Kotlin-first toolchain gate (2026-12-11)
+
+The Android module uses Kotlin 2.2.21 with Java 17 interoperability. Local
+verification for Kotlin changes is:
+
+```text
+./gradlew :app:compileDebugKotlin :app:compileDebugJavaWithJavac
+./gradlew :app:assembleDebug
+./gradlew :app:ktlintCheck :app:detekt
+```
+
+Android CI runs the Kotlin static-analysis tasks in addition to the established
+Android Lint, core regression, native, and host-contract gates. The repository
+currently has no configured Paparazzi/Roborazzi golden-image gate, Timber-only
+logging migration, LeakCanary gate, or project-wide ViewModel/StateFlow retrofit;
+those require separate scoped implementation and device/snapshot acceptance.
+
   `tools/tests/test_android_stage_control_state.py` executes `setStageControlState`
   and `refreshStageControls` against host UI doubles: red/green status dot, selected-state
   glow background, practice state from the real overlay getters, and no visible On/Off
