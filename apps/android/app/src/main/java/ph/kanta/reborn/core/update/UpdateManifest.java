@@ -29,15 +29,17 @@ public final class UpdateManifest {
   private final String publishedAt;
   private final String sourceCommit;
   private final List<AndroidBuild> android;
+  private final List<AndroidBuild> previousAndroid;
 
   private UpdateManifest(
       String format, String channel, String publishedAt, String sourceCommit,
-      List<AndroidBuild> android) {
+      List<AndroidBuild> android, List<AndroidBuild> previousAndroid) {
     this.format = format;
     this.channel = channel;
     this.publishedAt = publishedAt;
     this.sourceCommit = sourceCommit;
     this.android = android;
+    this.previousAndroid = previousAndroid;
   }
 
   public String format() {
@@ -63,11 +65,31 @@ public final class UpdateManifest {
     return android;
   }
 
+  /**
+   * Immutable ABI-specific artifacts of the prior release (rollback target),
+   * or an empty list when the feed carries none. Each artifact is validated
+   * exactly like the current {@link #android} set.
+   */
+  public List<AndroidBuild> previousAndroid() {
+    return previousAndroid;
+  }
+
   /** Returns the first published ABI in caller preference order, or null. */
   public AndroidBuild selectAndroid(String... supportedAbis) {
     if (supportedAbis == null) return null;
     for (String abi : supportedAbis) {
       for (AndroidBuild artifact : android) {
+        if (artifact.abi().equals(abi)) return artifact;
+      }
+    }
+    return null;
+  }
+
+  /** Returns the rollback (previous release) build in caller ABI preference, or null. */
+  public AndroidBuild selectPreviousAndroid(String... supportedAbis) {
+    if (supportedAbis == null || previousAndroid == null) return null;
+    for (String abi : supportedAbis) {
+      for (AndroidBuild artifact : previousAndroid) {
         if (artifact.abi().equals(abi)) return artifact;
       }
     }
@@ -193,7 +215,7 @@ public final class UpdateManifest {
     if (feed == null) {
       throw new Malformed("feed object is absent");
     }
-    requireOnly(feed, List.of("format", "formatVersion", "channel", "publishedAt", "sourceCommit", "android"), "feed");
+    requireOnly(feed, List.of("format", "formatVersion", "channel", "publishedAt", "sourceCommit", "android", "previousAndroid"), "feed");
     String format = requireString(feed, "format");
     if (!FORMAT.equals(format)) {
       throw new Malformed("unsupported feed format: " + format);
@@ -214,36 +236,49 @@ public final class UpdateManifest {
     if (!sourceCommit.matches("[0-9a-f]{40}")) {
       throw new Malformed("sourceCommit must be a lowercase 40-hex SHA");
     }
-    Object rawAndroid = feed.get("android");
-    if (!(rawAndroid instanceof List)) {
-      throw new Malformed("android must be a non-empty artifacts list");
+    List<AndroidBuild> artifacts = parseAndroidSet(feed.get("android"), "android");
+    List<AndroidBuild> previousAndroid = parseAndroidSet(feed.get("previousAndroid"), "previousAndroid");
+    if (!previousAndroid.isEmpty()) {
+      long current = artifacts.get(0).versionCode();
+      if (previousAndroid.get(0).versionCode() >= current) {
+        throw new Malformed("previousAndroid versionCode must be older than the current release");
+      }
     }
-    List<?> entries = (List<?>) rawAndroid;
+    // sourceCommit is root-only: every artifact belongs to this one source revision.
+    return new UpdateManifest(format, channel, publishedAt, sourceCommit,
+        List.copyOf(artifacts), List.copyOf(previousAndroid));
+  }
+
+  private static List<AndroidBuild> parseAndroidSet(Object raw, String what) throws Malformed {
+    java.util.ArrayList<AndroidBuild> parsed = new java.util.ArrayList<>();
+    if (raw == null) return parsed;
+    if (!(raw instanceof List)) {
+      throw new Malformed(what + " must be an artifacts list");
+    }
+    List<?> entries = (List<?>) raw;
     if (entries.isEmpty() || entries.size() > 3) {
-      throw new Malformed("android must contain 1..3 ABI artifacts");
+      throw new Malformed(what + " must contain 1..3 ABI artifacts");
     }
-    java.util.ArrayList<AndroidBuild> artifacts = new java.util.ArrayList<>();
     java.util.HashSet<String> abis = new java.util.HashSet<>();
     for (Object entry : entries) {
       if (!(entry instanceof Map)) {
-        throw new Malformed("android artifact must be an object");
+        throw new Malformed(what + " artifact must be an object");
       }
       @SuppressWarnings("unchecked")
       AndroidBuild artifact = parseAndroid((Map<String, Object>) entry);
       if (!abis.add(artifact.abi())) {
         throw new Malformed("duplicate android ABI: " + artifact.abi());
       }
-      if (!artifacts.isEmpty()) {
-        AndroidBuild first = artifacts.get(0);
+      if (!parsed.isEmpty()) {
+        AndroidBuild first = parsed.get(0);
         if (first.versionCode() != artifact.versionCode()
             || !first.versionName().equals(artifact.versionName())) {
-          throw new Malformed("android artifacts must share the same release version");
+          throw new Malformed(what + " artifacts must share the same release version");
         }
       }
-      artifacts.add(artifact);
+      parsed.add(artifact);
     }
-    // sourceCommit is root-only: every artifact belongs to this one source revision.
-    return new UpdateManifest(format, channel, publishedAt, sourceCommit, List.copyOf(artifacts));
+    return parsed;
   }
 
   private static AndroidBuild parseAndroid(Map<String, Object> android) throws Malformed {
@@ -362,6 +397,7 @@ public final class UpdateManifest {
   /** Field-name guard used by tooling to keep feed generation aligned. */
   static List<String> requiredFields() {
     return List.of(
-        "format", "formatVersion", "channel", "publishedAt", "sourceCommit", "android");
+        "format", "formatVersion", "channel", "publishedAt", "sourceCommit", "android",
+        "previousAndroid");
   }
 }

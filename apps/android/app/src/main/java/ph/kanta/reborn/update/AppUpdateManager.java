@@ -50,6 +50,9 @@ public final class AppUpdateManager {
     /** An eligible feed entry is available; the UI decides whether to download it. */
     void onAvailable(UpdateManifest.AndroidBuild build);
 
+    /** A prior build carried by the feed is eligible as a rollback target, or null. */
+    default void onPreviousAvailable(UpdateManifest.AndroidBuild previous) {}
+
     /** Stage transitions; {@code detail} is a short human-readable failure text on FAILED. */
     void onState(State state, String detail);
 
@@ -93,6 +96,46 @@ public final class AppUpdateManager {
     worker.execute(() -> runDownload(listener));
   }
 
+  /**
+   * Downloads, verifies and stages the prior release (rollback target) carried by
+   * the feed's {@code previousAndroid}, if one is eligible for this device's ABI.
+   * The result is delivered through {@link Listener#onReady}; rollback installs go
+   * through the exact same digest + signer + size gates as a forward update.
+   */
+  public void rollbackToPrevious(Listener listener) {
+    if (active) return;
+    active = true;
+    cancelled.set(false);
+    worker.execute(() -> runRollback(listener));
+  }
+
+  private void runRollback(Listener listener) {
+    try {
+      UpdateManifest manifest = fetchFeed();
+      UpdateManifest.AndroidBuild previous = manifest.selectPreviousAndroid(android.os.Build.SUPPORTED_ABIS);
+      if (previous == null) {
+        listener.onState(State.FAILED, "no previous build is published for this device");
+        return;
+      }
+      if (previous.minSdk() > platformApiLevel) {
+        listener.onState(State.FAILED, "previous build requires a newer Android version");
+        return;
+      }
+      if (previous.versionCode() >= installedVersionCode) {
+        listener.onState(State.FAILED, "no older build is available to roll back to");
+        return;
+      }
+      String stagedSha = stagedDigest(previous.apkSha256());
+      deliver(previous, stagedSha, listener);
+    } catch (Exception failure) {
+      if (cancelled.get() || worker.isShutdown()) listener.onState(State.CANCELLED, null);
+      else listener.onState(State.FAILED, failure.getMessage() == null
+          ? failure.getClass().getSimpleName() : failure.getMessage());
+    } finally {
+      active = false;
+    }
+  }
+
   /** Cancels an in-flight fetch; any retained partial file stays for resume. */
   public void cancel() {
     cancelled.set(true);
@@ -109,6 +152,7 @@ public final class AppUpdateManager {
     try {
       UpdateManifest manifest = fetchFeed();
       UpdateManifest.AndroidBuild build = manifest.selectAndroid(android.os.Build.SUPPORTED_ABIS);
+      listener.onPreviousAvailable(manifest.selectPreviousAndroid(android.os.Build.SUPPORTED_ABIS));
       String stagedSha = build == null ? null : stagedDigest(build.apkSha256());
       UpdateDecision.Reason reason =
           UpdateDecision.decide(build, installedVersionCode, platformApiLevel, stagedSha);

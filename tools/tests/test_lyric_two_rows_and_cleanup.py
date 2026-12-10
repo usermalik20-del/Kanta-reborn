@@ -82,8 +82,10 @@ class TitleAndSingerPlacementContractTests(unittest.TestCase):
         self.assertIn('songBadge.bind(session.currentSong());', surface)
         self.assertIn('songBadge().setTag("kanta.fullscreen.song-badge")',
                       src('MainActivity.java'))
-        self.assertNotIn('addView(songBadge, badgeParams)', surface)
-        self.assertIn('songBadge.setBottomObstruction(bottom);', surface)
+        self.assertIn('addView(songBadge, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL))', surface)
+        self.assertIn('// Fullscreen: dead-centre below the close/toggle row, both orientations.', src('stage/StageSongBadge.java'))
+        self.assertIn('gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;', src('stage/StageSongBadge.java'))
+        self.assertIn('songBadge.noteTopObstruction(top);', surface)
         # The former centered lyric header is gone from both stage renderers.
         self.assertNotIn('drawSongTitle(canvas, w)', src('StageView.java'))
         self.assertNotIn('canvas.drawText(header, getWidth() / 2f',

@@ -184,6 +184,7 @@ def render_feed(downloads: dict, build_info: dict, source_sha: str,
             "signingCertSha256": identity["signerSha256"],
             "notes": "KANTA built from " + source_sha[:8], "mandatory": False,
         })
+    previous_artifacts = []
     previous_path = root / "apps/web/updates.json"
     if previous_path.is_file():
         previous = load_json(previous_path)
@@ -219,6 +220,14 @@ def render_feed(downloads: dict, build_info: dict, source_sha: str,
                 raise FeedError("cannot verify update source ancestry") from failure
             if ancestry.returncode != 0:
                 raise FeedError("update source is not a descendant of the published source")
+            # Rollback support: carry the previously published v2 android artifacts as
+            # the previousAndroid set (the app re-installs it, gated by the same SHA-256
+            # + signer checks as a forward update). A v1 baseline has no v2 prior.
+            previous_artifacts = [entry for entry in previous_android
+                                  if isinstance(entry, dict) and entry.get("versionCode") is not None]
+            if previous_artifacts and artifacts[0]["versionCode"] <= max(
+                    entry["versionCode"] for entry in previous_artifacts):
+                raise FeedError("previousAndroid must be strictly older than the new feed")
     feed = {
         "format": FORMAT,
         "formatVersion": FORMAT_VERSION,
@@ -227,6 +236,8 @@ def render_feed(downloads: dict, build_info: dict, source_sha: str,
         "sourceCommit": source_sha,
         "android": artifacts,
     }
+    if previous_artifacts:
+        feed["previousAndroid"] = previous_artifacts
     return feed
 
 

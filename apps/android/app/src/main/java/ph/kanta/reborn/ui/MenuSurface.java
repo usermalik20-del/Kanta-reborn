@@ -26,6 +26,19 @@ public final class MenuSurface {
   public static final int SECONDARY = KantaTheme.TEXT_SECONDARY;
   private static final int ACCENT = KantaTheme.PRIMARY_CYAN;
   private static final int RIPPLE = 0x4029D9FF;
+  // Material 3 (M3) tokens ported from the Kanta Menu M3 Redesign package.
+  public static final int M3_BG = 0xFF080E1A;
+  public static final int M3_CARD = 0xFF0B1424;
+  public static final int M3_HAIRLINE = 0x1AFFFFFF;
+  public static final int M3_DIVIDER = 0xFF1E293B;
+  public static final int M3_HEADLINE = 0xFFF1F5F9;
+  public static final int M3_SECONDARY = 0xFF94A3B8;
+  public static final int M3_MUTED = 0xFF64748B;
+  public static final int M3_CYAN = 0xFF22D3EE;
+  public static final int M3_EMERALD = 0xFF34D399;
+  public static final int M3_AMBER = 0xFFFBBF24;
+  public static final int M3_BLUE = 0xFF60A5FA;
+  public static final int M3_VIOLET = 0xFFA78BFA;
 
   private MenuSurface() {}
 
@@ -155,6 +168,45 @@ public final class MenuSurface {
     return row;
   }
 
+  /** M3 squircle tint well (40dp, 12% tint) around a 24dp monochrome icon. */
+  public static LinearLayout squircle(Context context, int iconResource, int tint) {
+    LinearLayout well = new LinearLayout(context);
+    well.setGravity(Gravity.CENTER);
+    GradientDrawable fill = new GradientDrawable();
+    fill.setColor(((int) (0.12f * 255) << 24) | (tint & 0x00FFFFFF));
+    fill.setCornerRadius(dp(context, 12));
+    well.setBackground(fill);
+    ImageView icon = icon(context, iconResource, 0);
+    icon.setColorFilter(tint);
+    icon.setPadding(0, 0, 0, 0);
+    well.addView(icon, new LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)));
+    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(context, 40), dp(context, 40));
+    params.setMarginEnd(dp(context, 12));
+    well.setLayoutParams(params);
+    return well;
+  }
+
+  /** M3 emerald/cyan status pill (dot + label) used on hub value rows. */
+  public static LinearLayout statusPill(Context context, int dotColor, int pillResource, String label) {
+    LinearLayout pill = new LinearLayout(context);
+    pill.setGravity(Gravity.CENTER_VERTICAL);
+    pill.setPadding(dp(context, 8), dp(context, 4), dp(context, 10), dp(context, 4));
+    pill.setBackgroundResource(pillResource);
+    View dot = new View(context);
+    GradientDrawable dotShape = new GradientDrawable();
+    dotShape.setColor(dotColor);
+    dotShape.setShape(GradientDrawable.OVAL);
+    pill.addView(dot, new LinearLayout.LayoutParams(dp(context, 6), dp(context, 6)));
+    TextView text = new TextView(context);
+    text.setText(label);
+    text.setTextSize(10.5f);
+    text.setTextColor(0xFFD1D5DB);
+    LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+    tp.leftMargin = dp(context, 6);
+    pill.addView(text, tp);
+    return pill;
+  }
+
   public static ImageView icon(Context context, int resource, int inset) {
     ImageView icon = new ImageView(context);
     icon.setImageResource(resource);
@@ -165,6 +217,33 @@ public final class MenuSurface {
     icon.setPadding(padding, padding, padding, padding);
     icon.setBackground(shape(context, KantaTheme.SURFACE_ELEVATED, 10, 0));
     return icon;
+  }
+
+  /** M3 hub row: squircle tint well + title/detail + muted chevron, 64dp tap target. */
+  public static LinearLayout m3Row(Context context, String title, String detail, int iconResource,
+      int tint, String tag, Runnable action) {
+    LinearLayout row = new LinearLayout(context);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    row.setMinimumHeight(dp(context, 64));
+    row.setPaddingRelative(dp(context, 4), dp(context, 10), dp(context, 6), dp(context, 10));
+    row.setBackground(ripple(surface(context, 12, Color.TRANSPARENT, 0),
+        shape(context, Color.WHITE, 12, 0)));
+    row.setTag(tag);
+    row.setContentDescription(title + ". " + detail);
+    row.setFocusable(true);
+    row.setOnClickListener(v -> action.run());
+    row.addView(squircle(context, iconResource, tint));
+    LinearLayout labels = column(context);
+    labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+    labels.addView(label(context, title, 16, M3_HEADLINE, true));
+    labels.addView(label(context, detail, 13, M3_SECONDARY, false));
+    row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+    ImageView chevron = new ImageView(context);
+    chevron.setImageResource(R.drawable.kanta_submenu_next);
+    chevron.setColorFilter(M3_MUTED);
+    chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    row.addView(chevron, new LinearLayout.LayoutParams(dp(context, 16), dp(context, 16)));
+    return row;
   }
 
   /** Optional compound glyph: the existing label remains the only spoken label. */

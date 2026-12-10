@@ -291,12 +291,13 @@ class FeedContractTests(unittest.TestCase):
             feed.ROOT = original
         self.assertFalse((self.root / "apps/web/updates.json").exists())
 
-    def _publish(self, previous_feed=None):
-        published = {"android": {"source": self.source_sha, "run": 100},
-                     "platforms": {"android": {"source": self.source_sha, "run": 100}}}
+    def _publish(self, previous_feed=None, new_source=None):
+        source = new_source or self.source_sha
+        published = {"android": {"source": source, "run": 100},
+                     "platforms": {"android": {"source": source, "run": 100}}}
         (self.root / "apps/web/downloads.json").write_text(json.dumps(published))
         (self.root / "verified-downloads/android/build-info.json").write_text(
-            json.dumps(build_info(source=self.source_sha)))
+            json.dumps(build_info(source=source)))
         if previous_feed is not None:
             (self.root / "apps/web/updates.json").write_text(json.dumps(previous_feed))
         original = feed.ROOT
@@ -324,6 +325,27 @@ class FeedContractTests(unittest.TestCase):
         parsed = json.loads((self.root / "apps/web/updates.json").read_text(encoding="utf-8"))
         self.assertEqual(parsed["formatVersion"], 2)
         self.assertEqual(parsed["android"][0]["versionCode"], 10)
+        # A v1 baseline has no v2 prior to carry forward.
+        self.assertNotIn("previousAndroid", parsed)
+
+    def test_v2_feed_carries_prior_android_as_previousAndroid(self):
+        import subprocess as _subprocess
+        head = _subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+        prior = {
+            "format": "kanta-update-feed", "formatVersion": 2,
+            "channel": "stable-reconstruction", "publishedAt": "2026-12-04T06:00:00Z",
+            "sourceCommit": head,
+            "android": [{"abi": "arm64-v8a", "versionCode": 5, "versionName": "0.5.0-preview",
+                         "minSdk": 26, "apkUrl": "https://example.invalid/x.apk",
+                         "apkBytes": 1, "apkSha256": SHA64,
+                         "signingCertSha256": "b" * 64, "notes": "", "mandatory": False}],
+        }
+        self._publish(prior, new_source=head)
+        parsed = json.loads((self.root / "apps/web/updates.json").read_text(encoding="utf-8"))
+        self.assertIn("previousAndroid", parsed)
+        self.assertEqual(parsed["previousAndroid"][0]["versionCode"], 5)
+        self.assertNotIn("previousAndroid", parsed["android"][0])
 
     def test_v1_legacy_baseline_refused_when_version_not_strictly_higher(self):
         for old_code in (10, 20):

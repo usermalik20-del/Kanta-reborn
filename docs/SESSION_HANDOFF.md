@@ -1,3 +1,11 @@
+# Session Handoff — 2026-12-10 (M3 menu, centered fullscreen badge, rollback)
+
+Implements the Kanta Menu M3 Redesign package (programmatic Java port), fixes
+the fullscreen song-badge not showing in landscape by mounting it top-centre
+below the close toggle, and adds a feed-carried "Roll back to previous
+version" (previousAndroid) with full OTA verification. Committed locally;
+pushed to main for validation. Device visual/rollback acceptance remains open.
+
 # Session Handoff
 
 Updated: 2026-12-10 05:54 PH (UTC+08:00)

@@ -18,6 +18,7 @@ class AndroidUpdaterUiContractTests(unittest.TestCase):
         self.assertIn('button("Check for updates"', panel)
         self.assertIn('button("Download"', panel)
         self.assertIn('button("Install"', panel)
+        self.assertIn('button("Roll back to previous version"', panel)
         self.assertNotIn("UpdatePolicy.FEED_URL", panel)
         self.assertNotIn('button("Close"', panel)
         self.assertNotIn('button("Install update"', panel)
@@ -39,6 +40,19 @@ class AndroidUpdaterUiContractTests(unittest.TestCase):
         self.assertIn("stagingDir.getUsableSpace() < build.apkBytes() - existing", manager)
         self.assertIn("long written = resume ? existing : 0;", manager)
         self.assertIn("availableBuild = null;\n    try {", manager)
+
+    def test_rollback_reuses_the_previous_build_and_update_gates(self):
+        source = MAIN.read_text(encoding="utf-8")
+        self.assertIn("private UpdateManifest.AndroidBuild updatePreviousBuild;", source)
+        self.assertIn("button(\"Roll back to previous version\", this::rollbackToPreviousUpdate)", source)
+        self.assertIn("onPreviousAvailable(UpdateManifest.AndroidBuild previous)", source)
+        self.assertIn("updateManager.rollbackToPrevious(", source)
+        manager = MANAGER.read_text(encoding="utf-8")
+        self.assertIn("public void rollbackToPrevious(Listener listener)", manager)
+        self.assertIn("manifest.selectPreviousAndroid(android.os.Build.SUPPORTED_ABIS)", manager)
+        self.assertIn("previous.versionCode() >= installedVersionCode", manager)
+        self.assertIn("listener.onPreviousAvailable(", manager)
+        self.assertIn("deliver(previous, stagedSha, listener)", manager)
 
 
 if __name__ == "__main__":

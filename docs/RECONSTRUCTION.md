@@ -1,3 +1,20 @@
+## M3 menu, centered fullscreen badge, and feed rollback (2026-12-10)
+
+- Ported the M3 menu design into the programmatic Java `MenuSurface`
+  (squircle tint wells, m3Row, status pills) instead of copying the package's
+  Material3/XML resources, which would have been dead code in this
+  dependency-free UI.
+- `StageSongBadge` is mounted top-center in `StageSurface`; fullscreen centres
+  it below the close toggle in both orientations (was bottom-left and
+  previously unmounted in landscape). `noteTopObstruction` merges the overlay
+  and anchor insets.
+- Rollback: `prepare-update-feed.py` carries the prior v2 android artifacts
+  into an optional `previousAndroid`; `UpdateManifest` validates it strictly;
+  `AppUpdateManager.rollbackToPrevious` re-downloads and verifies it with the
+  same SHA-256 + signer + size gates; the Settings dialog exposes
+  "Roll back to previous version". The current live feed has a single build, so
+  the first rollback entry appears on the next publish.
+
 ## Compact badge, pinned Up Next frame, and selected Liquid Glass refactor (2026-12-10)
 
 - Main Stage `StageSongBadge` is moved beside the KANTA logo in the Stage

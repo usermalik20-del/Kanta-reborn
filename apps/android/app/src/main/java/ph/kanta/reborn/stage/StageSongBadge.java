@@ -87,14 +87,27 @@ public final class StageSongBadge extends LinearLayout {
       android.view.ViewGroup.LayoutParams raw = view.getLayoutParams();
       if (raw instanceof FrameLayout.LayoutParams) {
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) raw;
-        int start = baseStart + safe.left + horizontalInset;
+        int gravity;
+        int start;
+        if (fullscreenTopAnchor) {
+          // Fullscreen: dead-centre below the close/toggle row, both orientations.
+          gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+          start = 0;
+        } else if (mainStageAnchor) {
+          gravity = Gravity.TOP | Gravity.START;
+          start = baseStart + safe.left + horizontalInset;
+        } else {
+          gravity = Gravity.BOTTOM | Gravity.START;
+          start = baseStart + safe.left;
+        }
         int top = safe.top + topObstruction;
         int bottom = baseBottom + safe.bottom + bottomObstruction;
-        int gravity = fullscreenTopAnchor || mainStageAnchor
-            ? Gravity.TOP | Gravity.START : Gravity.BOTTOM | Gravity.START;
+        int end = fullscreenTopAnchor ? 0 : -1;
         if (params.getMarginStart() != start || params.topMargin != top
-            || params.bottomMargin != bottom || params.gravity != gravity) {
+            || params.bottomMargin != bottom || params.gravity != gravity
+            || (end != -1 && params.getMarginEnd() != end)) {
           params.setMarginStart(start);
+          if (end != -1) params.setMarginEnd(end);
           params.topMargin = top;
           params.bottomMargin = bottom;
           params.gravity = gravity;
@@ -151,6 +164,11 @@ public final class StageSongBadge extends LinearLayout {
     if (topObstruction == next) return;
     topObstruction = next;
     ViewCompat.requestApplyInsets(this);
+  }
+
+  /** Keeps the larger of the anchor inset and a surface overlay inset. */
+  public void noteTopObstruction(int pixels) {
+    setTopObstruction(Math.max(topObstruction, Math.max(0, pixels)));
   }
 
   public void setBottomObstruction(int pixels) {

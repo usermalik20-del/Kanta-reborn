@@ -1,3 +1,26 @@
+## 2026-12-10 — M3 menu, centered fullscreen badge, and feed rollback
+
+Three updates from the Menu M3 Redesign package plus device feedback:
+
+- **M3 menu restyle** — `MenuSurface` gains Material-3-style components for the
+  programmatic Java UI: `squircle` tint wells (40dp, 12% fill, 24dp icon),
+  `m3Row` hub rows (64dp tap target, muted chevron), and status-pill helpers.
+  The Main menu hub rows now use per-item accent tint wells. The package's XML
+  drawables were not copied; the design tokens are re-implemented so nothing
+  becomes dead resources.
+- **Fullscreen badge** — the now-playing title/artist badge is mounted as a
+  top-center overlay in `StageSurface`, centred below the fullscreen close
+  toggle in both orientations. It keeps the window-inset margins and marquee
+  title. Main Stage keeps its badge beside the KANTA mark.
+- **Roll back to previous version** — the update feed now carries the prior
+  release as an optional `previousAndroid` set (`prepare-update-feed.py`
+  carries the previous v2 `android` artifacts forward; `UpdateManifest`
+  validates them). The App update dialog shows a "Roll back to previous
+  version" action when a previous build is present; `AppUpdateManager`
+  downloads and verifies it with the same SHA-256 + signer + size gates as a
+  forward update before offering install. The current live feed has one build,
+  so the first rollback entry appears on the next publish.
+
 ## 2026-12-10 — Compact Stage badge and fixed Up Next frame
 
 The now-playing title/artist badge is compact and positioned by Stage chrome:

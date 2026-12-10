@@ -12,6 +12,17 @@
   a long queue, navigation remains fixed, badge clears logo/toggle, and its
   reduced height is visually acceptable.
 
+## M3 menu, centered fullscreen badge, and feed rollback (2026-12-10)
+
+- `test_android_menu_finish.py` and `test_menu_ui_redesigns.py` pin the hub
+  squircle/m3Row structure; badge tests pin the top-center fullscreen mount and
+  gravity; `test_android_updater_ui.py` pins the rollback button and previous
+  build wiring; `test_android_update_contract.py` pins the feed carry-forward
+  of `previousAndroid` and the v1 no-prior case.
+- Rollback is gated end-to-end by the existing OTA verification; device review
+  is still required to confirm the fullscreen badge renders centred in
+  landscape and the rollback install works on-device.
+
 ## Stage title-and-artist badge (2026-12-10)
 
 - `test_lyric_two_rows_and_cleanup.py::TitleAndSingerPlacementContractTests`

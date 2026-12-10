@@ -65,6 +65,9 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     tickerParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
     if (suppliedTicker == null) addView(upNextTicker, tickerParams);
     upNextTicker.addOnLayoutChangeListener((v, l, t, right, bottom, oldL, oldT, oldR, oldB) -> updateTickerInsets());
+    // The song badge sits above every stage overlay; its anchor insets are applied on the
+    // first window-insets pass after attach.
+    addView(songBadge, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
     setMinimumHeight((int) (220 * getResources().getDisplayMetrics().density));
   }
@@ -141,7 +144,7 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     topOverlayInset = top;
     bottomOverlayInset = bottom;
     if (upNextTicker.getParent() == this) setVerticalMargins(upNextTicker, 0, bottom);
-    songBadge.setTopObstruction(top);
+    songBadge.noteTopObstruction(top);
     songBadge.setBottomObstruction(bottom);
     updateTickerInsets();
   }

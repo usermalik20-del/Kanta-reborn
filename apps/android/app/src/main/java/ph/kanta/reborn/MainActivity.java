@@ -140,7 +140,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private ProgressBar updateProgress;
   private Button updateDownloadButton, updateInstallButton;
   private UpdateManifest.AndroidBuild updateAvailableBuild;
+  private UpdateManifest.AndroidBuild updatePreviousBuild;
   private File updateReadyApk;
+  private Button updateRollbackButton;
   private int workspaceSearchGeneration = 0;
   private int referenceSearchGeneration = 0;
   private String homeEntry = "";
@@ -4891,24 +4893,29 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         "kanta.group.back", this::navigateBack));
     LinearLayout core = MenuSurface.section(body, "KANTA");
     addMenuRow(core, "my-songs", getString(R.string.menu_presets), getString(R.string.menu_presets_summary),
-        R.drawable.kanta_menu_presets);
+        R.drawable.kanta_menu_presets, MenuSurface.M3_CYAN);
     addMenuRow(core, "stage-visual", getString(R.string.menu_stage_visual), getString(R.string.menu_visuals_summary),
-        R.drawable.kanta_menu_visual);
+        R.drawable.kanta_menu_visual, MenuSurface.M3_EMERALD);
     addMenuRow(core, "intermission", getString(R.string.menu_intermission), getString(R.string.menu_intermission_summary),
-        R.drawable.kanta_menu_music_list);
+        R.drawable.kanta_menu_music_list, MenuSurface.M3_VIOLET);
     addMenuRow(core, "party-pads", getString(R.string.intermission_pads_heading), getString(R.string.menu_party_pads_summary),
-        R.drawable.kanta_menu_party_pads);
+        R.drawable.kanta_menu_party_pads, MenuSurface.M3_AMBER);
     addMenuRow(core, "voice-scoring", getString(R.string.menu_voice_scoring), getString(R.string.menu_voice_summary),
-        R.drawable.kanta_menu_music_mic);
+        R.drawable.kanta_menu_music_mic, MenuSurface.M3_BLUE);
     addMenuRow(core, "settings", getString(R.string.menu_settings), getString(R.string.menu_settings_summary),
-        R.drawable.kanta_menu_gear);
+        R.drawable.kanta_menu_gear, MenuSurface.M3_CYAN);
     LinearLayout remotes = MenuSurface.section(body, getString(R.string.menu_remotes));
     addMenuRow(remotes, "browser-remote", getString(R.string.browser_remote_title),
-        getString(R.string.browser_remote_summary), R.drawable.kanta_menu_phone_radio);
+        getString(R.string.browser_remote_summary), R.drawable.kanta_menu_phone_radio, MenuSurface.M3_EMERALD);
   }
 
   private void addMenuRow(LinearLayout section, String id, String title, String detail, int icon) {
-    section.addView(MenuSurface.row(this, title, detail, icon, "kanta.group." + id,
+    addMenuRow(section, id, title, detail, icon, MenuSurface.M3_CYAN);
+  }
+
+  private void addMenuRow(LinearLayout section, String id, String title, String detail, int icon,
+      int tint) {
+    section.addView(MenuSurface.m3Row(this, title, detail, icon, tint, "kanta.group." + id,
         () -> handleGroupAction(id)));
   }
 
@@ -6957,6 +6964,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     content.addView(check);
     content.addView(updateDownloadButton);
     content.addView(updateInstallButton);
+    updateRollbackButton = button("Roll back to previous version", this::rollbackToPreviousUpdate);
+    updateRollbackButton.setEnabled(updatePreviousBuild != null && !updateBusy);
+    content.addView(updateRollbackButton);
     updateDialog = new AlertDialog.Builder(this).setView(content).create();
     if (updateDialog.getWindow() != null) {
       updateDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
@@ -6988,6 +6998,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (updateDownloadButton != null) updateDownloadButton.setEnabled(
         updateAvailableBuild != null && !updateBusy);
     if (updateInstallButton != null) updateInstallButton.setEnabled(updateReadyApk != null);
+    if (updateRollbackButton != null) updateRollbackButton.setEnabled(
+        updatePreviousBuild != null && !updateBusy);
   }
 
   private void checkForUpdate() {
@@ -6996,6 +7008,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     updateBusy = true;
     updateAvailableBuild = null;
+    updatePreviousBuild = null;
     updateReadyApk = null;
     updateStatusText = "Checking for updates…";
     if (updateStatus != null) updateStatus.setText(updateStatusText);
@@ -7003,6 +7016,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     refreshUpdateControls();
     updateManager.checkForUpdate(
         new AppUpdateManager.Listener() {
+          @Override
+          public void onPreviousAvailable(UpdateManifest.AndroidBuild previous) {
+            handler.post(() -> updatePreviousBuild = previous);
+          }
+
           @Override
           public void onAvailable(UpdateManifest.AndroidBuild build) {
             handler.post(() -> {
@@ -7105,6 +7123,44 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           updateBusy = false;
           updateReadyApk = apk;
           updateStatusText = "Download verified. Ready to install.";
+          if (updateProgress != null) updateProgress.setVisibility(View.GONE);
+          if (updateStatus != null) updateStatus.setText(updateStatusText);
+          refreshUpdateControls();
+        });
+      }
+    });
+  }
+
+  private void rollbackToPreviousUpdate() {
+    if (updateManager == null || updatePreviousBuild == null || updateBusy) return;
+    updateBusy = true;
+    updateStatusText = "Rolling back to the previous version…";
+    if (updateStatus != null) updateStatus.setText(updateStatusText);
+    if (updateProgress != null) updateProgress.setVisibility(View.VISIBLE);
+    refreshUpdateControls();
+    updateManager.rollbackToPrevious(new AppUpdateManager.Listener() {
+      @Override public void onAvailable(UpdateManifest.AndroidBuild build) { }
+      @Override public void onState(AppUpdateManager.State state, String detail) {
+        handler.post(() -> {
+          updateBusy = state == AppUpdateManager.State.DOWNLOADING
+              || state == AppUpdateManager.State.VERIFYING;
+          if (state == AppUpdateManager.State.VERIFYING) updateStatusText = "Verifying the previous build…";
+          else if (state == AppUpdateManager.State.CANCELLED) updateStatusText = "Rollback cancelled.";
+          else if (state == AppUpdateManager.State.FAILED)
+            updateStatusText = "Rollback failed: " + (detail == null ? "unknown reason" : detail);
+          if (updateProgress != null) updateProgress.setVisibility(updateBusy ? View.VISIBLE : View.GONE);
+          if (updateStatus != null) updateStatus.setText(updateStatusText);
+          refreshUpdateControls();
+        });
+      }
+      @Override public void onProgress(long bytes, long total) {
+        handler.post(() -> showUpdateProgress(bytes, total));
+      }
+      @Override public void onReady(UpdateManifest.AndroidBuild build, File apk) {
+        handler.post(() -> {
+          updateBusy = false;
+          updateReadyApk = apk;
+          updateStatusText = "Previous build verified. Ready to roll back.";
           if (updateProgress != null) updateProgress.setVisibility(View.GONE);
           if (updateStatus != null) updateStatus.setText(updateStatusText);
           refreshUpdateControls();

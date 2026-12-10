@@ -12,6 +12,22 @@ in a bounded viewport rather than the global utility `NestedScrollView`, and
 bottom navigation remains outside it. Drag uses reservation IDs to reorder
 across the fixed slot boundary without introducing a second queue owner.
 
+## M3 menu, centered fullscreen badge, and feed rollback (2026-12-10)
+
+- **M3 menu** — `MenuSurface` re-implements the M3 tokens programmatically
+  (squircle tint wells, 64dp m3Row tap rows, status pills) since this app is
+  dependency-free Java without Material. The hub assigns per-row accent tints.
+- **Fullscreen badge** — `StageSongBadge` is mounted top-center in
+  `StageSurface` and centres below the close toggle in both orientations.
+  `anchorBelowFullscreenToggle` keeps the badge inset; the surface overlay
+  inset is merged via `noteTopObstruction`.
+- **Rollback** — `updates.json` gains an optional `previousAndroid` artifact
+  list (the prior v2 release). `prepare-update-feed.py` carries it forward;
+  `UpdateManifest` validates it and refuses a non-older version; the Settings
+  App-update dialog adds "Roll back to previous version", and
+  `AppUpdateManager.rollbackToPrevious` downloads/verifies/installs it with
+  the same SHA-256 + signer + size gates as a forward update.
+
 ## Shared Stage song badge (2026-12-10)
 
 `StageSongBadge` is a read-only projection of `SessionController.currentSong()`.
