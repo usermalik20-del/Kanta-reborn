@@ -52,6 +52,15 @@ icon-only and does not render the old `Offline` caption; the retired resource is
 cannot be constructed, it falls back to PCM16 rendering/output through the
 existing native synth without changing the primary float path.
 
+The Interlude editor uses a shared two-line-safe pill geometry for wrapped
+labels, and its Lyrics panel drives `MiniStagePreview` with sample current and
+upcoming lines so font/style changes are visible immediately. Up Next is mounted
+without an outer page scroll; its search/results and reserved queue panes retain
+independent scrolling while both remain visible. Countdown visibility is owned
+by an active explicit countdown rather than a periodic style refresh, and the
+embedded stage keeps logo/key/tempo at the upper-left while centering only the
+song badge.
+
 ## Unified search & queue UI (2026-12-10)
 
 - **Up Next split screen** — `ui/KantaQueueScreen` (programmatic-only, as

@@ -84,7 +84,9 @@ See the guide for setup.
   untappable assign buttons on the Party Pads soundboard, a duplicated export list
   on the K-Book screen, and a completely blank Interlude editor page (plus hidden
   media slots and an empty stage preview in it); the song countdown and the
-  default between-song picture now use new KANTA sticker artwork.
+  default between-song picture now use new KANTA sticker artwork. Up Next now keeps
+  search/results and reserved songs visible together in independently scrollable panes.
+  Interlude lyric styling shows a live sample in its Mini Stage preview.
 - **Remote control is experimental.** Compatibility and setup differ between
   platforms; use a trusted private network and share pairing codes only with people
   you trust. The legacy iOS Bonjour remote is unencrypted and is not the same path as

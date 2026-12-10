@@ -75,6 +75,9 @@ public final class CountdownStage extends View {
   private boolean visualsEnabled = true;
 
   public void setVisualsEnabled(boolean enabled) {
+    // A countdown is an explicit playback cue. Do not let the periodic stage
+    // refresh hide it after start(); cancellation owns its lifetime.
+    if (!enabled && running) return;
     if (visualsEnabled == enabled) return;
     visualsEnabled = enabled;
     if (!enabled) release();
@@ -222,6 +225,9 @@ public final class CountdownStage extends View {
   public void start(int countdownSeconds, CountdownListener listener) {
     cancel();
     this.listener = listener;
+    // SessionController only calls this for an explicit playback countdown;
+    // the cue must be visible even if a prior style refresh disabled artwork.
+    visualsEnabled = true;
     this.maxSeconds =
         countdownSeconds <= 0 ? 4 : Math.min(9, Math.max(1, countdownSeconds));
     this.currentStep = this.maxSeconds;

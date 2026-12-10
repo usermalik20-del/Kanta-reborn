@@ -9,7 +9,7 @@ JAVA = (Path(__file__).resolve().parents[2]
 class StageReadoutsAndLegacyFolderTest(unittest.TestCase):
     def test_stage_readout_is_mounted_on_stage_and_both_modes_refresh(self):
         activity = (JAVA / 'MainActivity.java').read_text()
-        self.assertIn('stageHeader.addView(stageAdjustments, adjustmentParams);', activity)
+        self.assertIn('stageIdentity.addView(stageAdjustments, new LinearLayout.LayoutParams(-2, -2));', activity)
         self.assertIn('overlayFrame.addView(fullscreenAdjustments, fullscreenAdjustmentParams);', activity)
         self.assertNotIn('stagePane.addView(stageAdjustments,', activity)
         self.assertIn('refreshStageAdjustments(stageAdjustments);', activity)

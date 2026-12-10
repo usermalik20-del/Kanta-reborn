@@ -844,19 +844,26 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       if (pinnedInterlude || pinnedQueue) {
         pageScroll.setVisibility(View.GONE);
         if (body.getParent() instanceof ViewGroup) ((ViewGroup) body.getParent()).removeView(body);
-        if (queueViewport == null) {
-          queueViewport = new NestedScrollView(this);
-          queueViewport.setTag("kanta.queue.fixed-viewport");
-          queueViewport.setFillViewport(true);
-          queueViewport.setClipToPadding(false);
-          queueViewport.setVerticalScrollBarEnabled(false);
-          queueViewport.setOverScrollMode(View.OVER_SCROLL_NEVER);
-          utilityContent.addView(queueViewport, new FrameLayout.LayoutParams(-1, -1));
-        }
-        if (body.getParent() == queueViewport) queueViewport.removeAllViews();
-        if (body.getParent() == null)
+        if (pinnedQueue) {
+          // Up Next owns its two internal ScrollViews. Do not wrap it in the
+          // page NestedScrollView: that makes the reserved pane disappear below
+          // the result list until the user scrolls the whole destination.
+          if (queueViewport != null) queueViewport.setVisibility(View.GONE);
+          utilityContent.addView(body, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+          if (queueViewport == null) {
+            queueViewport = new NestedScrollView(this);
+            queueViewport.setTag("kanta.queue.fixed-viewport");
+            queueViewport.setFillViewport(true);
+            queueViewport.setClipToPadding(false);
+            queueViewport.setVerticalScrollBarEnabled(false);
+            queueViewport.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            utilityContent.addView(queueViewport, new FrameLayout.LayoutParams(-1, -1));
+          }
+          if (queueViewport.getChildCount() > 0) queueViewport.removeAllViews();
           queueViewport.addView(body, new NestedScrollView.LayoutParams(-1, -1));
-        queueViewport.setVisibility(pinnedQueue ? View.VISIBLE : View.GONE);
+          queueViewport.setVisibility(View.VISIBLE);
+        }
       } else {
         if (body.getParent() instanceof ViewGroup) ((ViewGroup) body.getParent()).removeView(body);
         pageBodyHost.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -1141,26 +1148,31 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     stageBrand = mark;
     mark.setOnClickListener(v -> toggleBrowser());
     LinearLayout stageIdentity = column();
-    stageIdentity.setGravity(Gravity.CENTER_HORIZONTAL);
+    stageIdentity.setGravity(Gravity.TOP | Gravity.START);
     stageIdentity.addView(mark, new LinearLayout.LayoutParams(dp(48), dp(48)));
-    ph.kanta.reborn.stage.StageSongBadge songBadge = stagePresenter.songBadge();
-    songBadge.setTag("kanta.stage.song-badge");
-    songBadge.anchorBesideStageLogo(0);
     View badge = stagePresenter.remoteStatusBadge();
     badge.setTag("kanta.stage.remote-status");
     stageIdentity.addView(badge, new LinearLayout.LayoutParams(-2, -2));
-    LinearLayout stageHeader = column();
-    stageHeader.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-    stageHeader.setPadding(dp(12), dp(8), dp(12), 0);
-    stageHeader.addView(stageIdentity, new LinearLayout.LayoutParams(-2, -2));
     stageAdjustments = makeStageAdjustments("kanta.stage.adjustments");
-    LinearLayout.LayoutParams adjustmentParams = new LinearLayout.LayoutParams(-1, -2);
-    adjustmentParams.topMargin = dp(2);
-    stageHeader.addView(stageAdjustments, adjustmentParams);
-    LinearLayout.LayoutParams songBadgeParams = new LinearLayout.LayoutParams(-2, -2);
+    stageAdjustments.setGravity(Gravity.START);
+    stageAdjustments.setPadding(0, dp(2), 0, dp(2));
+    stageIdentity.addView(stageAdjustments, new LinearLayout.LayoutParams(-2, -2));
+
+    // Main Stage identity stays at the upper-left. Only the song badge is centered;
+    // key/tempo belongs directly below the KANTA mark rather than moving with it.
+    FrameLayout stageHeader = new FrameLayout(this);
+    stageHeader.setPadding(dp(12), dp(8), dp(12), 0);
+    stageHeader.addView(stageIdentity, new FrameLayout.LayoutParams(-2, -2,
+        Gravity.TOP | Gravity.START));
+    ph.kanta.reborn.stage.StageSongBadge songBadge = stagePresenter.songBadge();
+    songBadge.setTag("kanta.stage.song-badge");
+    songBadge.anchorBesideStageLogo(0);
+    FrameLayout.LayoutParams songBadgeParams = new FrameLayout.LayoutParams(-2, -2,
+        Gravity.TOP | Gravity.CENTER_HORIZONTAL);
     songBadgeParams.topMargin = dp(4);
     stageHeader.addView(songBadge, songBadgeParams);
-    stageLayers.addView(stageHeader, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+    stageLayers.addView(stageHeader, new FrameLayout.LayoutParams(-1, -2,
+        Gravity.TOP | Gravity.START));
     // Controls/search/fullscreen are mounted together above Home's transport row.
     // Keep this surface for video/lyrics and noninteractive playback readouts.
 
@@ -2652,7 +2664,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           }
           @Override public void onPreviewReady(MiniStagePreview preview) {
             visualsPreview = preview;
-            intermissionSelectedTab = KantaVisualsScreen.INTERLUDE;
+            // The Interlude editor's Lyrics panel edits the lyric sample, while
+            // the other panels edit the interlude presentation itself.
+            intermissionSelectedTab = InterludeEditorWorkspace.LYRICS.equals(interludeEditorPanel)
+                ? KantaVisualsScreen.LYRICS : KantaVisualsScreen.INTERLUDE;
             refreshVisualsPreview();
           }
           @Override public void onMediaAction(int action) {
@@ -3301,8 +3316,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       pill.setTextSize(12);
       pill.setMinWidth(0);
       pill.setMinimumWidth(0);
-      pill.setMinHeight(dp(44));
-      pill.setPadding(dp(6), dp(8), dp(6), dp(8));
+      // Several Interlude labels wrap to two lines. A fixed, shared height keeps
+      // those pills aligned with single-line siblings instead of clipping at the row.
+      pill.setMinHeight(dp(56));
+      pill.setMinimumHeight(dp(56));
+      pill.setGravity(Gravity.CENTER);
+      pill.setMaxLines(2);
+      pill.setEllipsize(null);
+      pill.setPadding(dp(6), dp(4), dp(6), dp(4));
       pill.setSelected(index == selected);
       if (index == selected) pill.setTextColor(KantaTheme.PRIMARY_CYAN);
       LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);

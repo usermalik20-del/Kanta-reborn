@@ -5,10 +5,12 @@ key/tempo overlay repositioning, removal of the Offline caption, Interlude grid
 alignment fixes, and PCM_FLOAT-first playback with PCM16 fallback. Changes are
 local and not yet pushed.
 
-Validation: focused stage/countdown/audio/UI contracts 65 passed; Java/native
-compile and debug lint passed; full host suite 551 passed with 2 known unrelated
-stale failures (music_sources label and score_presets threshold). Physical-device
-visual/listening acceptance remains open.
+Validation: focused stage/countdown/audio/UI contracts 65 passed; the later local
+UI repair batch passed 99 focused tests; Java/native compile, debug lint debt and
+73,997 core checks passed. Full host suite previously passed 551 with 2 known
+unrelated stale failures (music_sources label and score_presets threshold).
+Physical-device visual/listening acceptance remains open. The current batch is
+local and pending owner review/push.
 
 The previous M3/rollback context follows.
 
