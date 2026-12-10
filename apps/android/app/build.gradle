@@ -34,10 +34,10 @@ if (privateLegacyAssets != null) {
 
 android {
     buildFeatures { buildConfig = true }
-    namespace 'ph.kanta.reborn'
-    compileSdk 36
-    ndkVersion "27.2.12479018"
-    externalNativeBuild { cmake { path file("src/main/cpp/CMakeLists.txt"); version "3.22.1" } }
+    namespace = 'ph.kanta.reborn'
+    compileSdk = 36
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     defaultConfig {
         buildConfigField 'boolean', 'PRIVATE_LEGACY_IMPORT', 'false'
         // A separate reviewed change may enable this only after private infrastructure approval.
@@ -52,10 +52,10 @@ android {
             .map { it == 'true' }.orElse(false).get()
         splits {
             abi {
-                enable abiSplitsEnabled
+                enable = abiSplitsEnabled
                 reset()
                 include "arm64-v8a", "armeabi-v7a"
-                universalApk !abiSplitsEnabled
+                universalApk = !abiSplitsEnabled
             }
         }
         // NDK r27 does not opt into 16 KB ELF alignment by default.
@@ -247,6 +247,7 @@ tasks.named('preBuild').configure { dependsOn noticesTask }
 // warnings without hiding existing warnings from the normal HTML/XML reports.
 // Python 3 is required for local APK builds as well as hosted validation.
 def repositoryRoot = rootProject.projectDir.parentFile.parentFile
+def execOperations = project.services.get(org.gradle.process.ExecOperations)
 def lintContracts = tasks.register('verifyAndroidLintContracts', Exec) {
     workingDir repositoryRoot
     commandLine 'python3', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_android_lint*.py'
@@ -271,7 +272,7 @@ gatedVariants.each { variant, reportName ->
                 def apks = fileTree(apkDirectory) { include '*.apk' }.files
                 if (apks.empty) throw new GradleException('No assembled APK for alignment validation')
                 apks.each { apk ->
-                    project.exec {
+                    execOperations.exec {
                         workingDir rootProject.projectDir.parentFile.parentFile
                         def repo = rootProject.projectDir.parentFile.parentFile
                         def abi = apk.name.contains('arm64-v8a') ? 'arm64-v8a' : null
