@@ -54,12 +54,14 @@ existing native synth without changing the primary float path.
 
 The Interlude editor uses a shared two-line-safe pill geometry for wrapped
 labels, and its Lyrics panel drives `MiniStagePreview` with sample current and
-upcoming lines so font/style changes are visible immediately. Up Next is mounted
-without an outer page scroll; its search/results and reserved queue panes retain
-independent scrolling while both remain visible. Countdown visibility is owned
-by an active explicit countdown rather than a periodic style refresh, and the
-embedded stage keeps logo/key/tempo at the upper-left while centering only the
-song badge.
+upcoming lines so font/style changes are visible immediately. Long visualizer
+labels are intentionally compact: Scrolling, Blur BG, Bass Ring and Waveform.
+Up Next is mounted without an outer page scroll; its search/results and reserved
+queue panes retain independent scrolling while both remain visible. Countdown
+visibility is owned by an active explicit countdown rather than a periodic style
+refresh, and the embedded stage keeps logo/key/tempo at the upper-left while
+centering only the song badge. The Intermission timer HUD is visible for the
+active score/interlude transition even while the prior song remains current.
 
 ## Unified search & queue UI (2026-12-10)
 

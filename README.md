@@ -35,7 +35,8 @@ not ask for your Apple password.
 - **See what’s playing.** The Main Stage and fullscreen Stage show the current song title and artist together in a centered glass-style badge, with the fullscreen badge below the fullscreen toggle. Both stages show a ready-to-sing prompt when no track is loaded; disconnected remote status is shown without an extra Offline caption. The Settings App update dialog can roll back to the previous published version.
 - **Plan your session.** In Up Next, search and filter songs while keeping your search controls and the first reserved song in view; result songs and the rest of the setlist scroll independently. The navigation stays put. Search your library by title, artist or song code, line up
   songs, name who sings next and keep saved song sets. Reserved songs appear above the
-  keypad, and the stage shows an Up next hint.
+  keypad, and the stage shows an Up next hint. Intermission visualizer labels stay compact
+  (Scrolling, Blur BG, Bass Ring, Waveform), and its active transition timer remains visible.
 - **Make the stage yours.** Choose backgrounds or use your own photos and videos, pick
   a lyric font, choose the lyric size with clear 20–100% buttons (the sung line stays
   large and easy to read), and set a standby message or image between songs (a KANTA

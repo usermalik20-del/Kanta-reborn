@@ -6349,9 +6349,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private void refreshStageTimerPill() {
     if (stageTimerPill == null) return;
     long remaining = session.interludeTimerRemainingMs();
+    // The previous song can remain authoritative while its score reveal and
+    // interlude countdown run. The timer belongs to the active countdown, not
+    // to the later empty-stage state, so do not gate it on current == null.
     boolean visible = remaining >= 0
-        && session.current == null && !session.loading && session.foreground
-        && session.queue.peek() != null;
+        && session.foreground && session.queue.peek() != null;
     if (!visible) {
       if (stageTimerPill.getVisibility() != View.GONE) stageTimerPill.setVisibility(View.GONE);
       return;

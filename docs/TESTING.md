@@ -357,7 +357,7 @@ Controls enhancement (2026-12-09): the Stage Controls tray now includes two chun
 
 Stage presentation/audio repair (2026-12-10): focused host contracts cover centered embedded/fullscreen stage identity, countdown placement, icon-only disconnected status (including removal of the obsolete Offline resource), symmetric Interlude panel-grid margins, and PCM_FLOAT-first SoundFont output with PCM16 fallback only when float output construction fails.
 
-Local UI repair batch (2026-12-11): focused contracts cover two-line Interlude pill alignment, visible Mini Stage lyric samples during style edits, fixed Up Next dual-pane geometry without an outer scroll wrapper, active countdown visibility across refresh ticks, and restored Main Stage identity placement. The focused batch passed 99 tests; core regression passed 73,997 checks and debug lint debt remained at zero.
+Local UI repair batch (2026-12-11): focused contracts cover two-line Interlude pill alignment, visible Mini Stage lyric samples during style edits, fixed Up Next dual-pane geometry without an outer scroll wrapper, active countdown visibility across refresh ticks, restored Main Stage identity placement, shortened visualizer labels, and timer HUD visibility during score/interlude transitions. The focused batch passed 99 tests; timer/style follow-up tests passed 35; core regression passed 73,997 checks and debug lint debt remained at zero.
 
 1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a GeckoView
    that fills the Stage area inside the existing stage layers (embedded, not a dialog), so the
