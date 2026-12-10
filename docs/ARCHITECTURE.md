@@ -46,7 +46,7 @@ stage surface owns playback/song state.
 The embedded key/tempo readout is mounted below the KANTA identity; fullscreen
 mounts the same readout below the fullscreen control rather than in the header,
 so it cannot obstruct stage content. The disconnected remote indicator is
-icon-only and does not render the old `Offline` caption. The Interlude editor's
+icon-only and does not render the old `Offline` caption; the retired resource is removed. The Interlude editor's
 2×4 panel grid uses symmetric horizontal margins for stable button alignment.
 `SoundFontPlayback` prefers `ENCODING_PCM_FLOAT`; if the float AudioTrack
 cannot be constructed, it falls back to PCM16 rendering/output through the

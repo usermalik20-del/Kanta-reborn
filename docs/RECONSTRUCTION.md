@@ -365,7 +365,7 @@ CI repair (2026-12-05): removed inaccessible Gecko RuntimeSettings.Pref/addPref 
 
 ## 2026-12-10 — Stage presentation and PCM fallback repair
 
-The embedded Main Stage now centers the song badge and mounts the key/tempo readout below the KANTA identity; fullscreen mounts that readout below the fullscreen control. The disconnected remote status is icon-only, with the visible Offline caption removed. The Interlude editor 2×4 tool grid uses symmetric margins so edge buttons align with the interior buttons. `CountdownStage` is centered in the stage content and remains above the stage layers when started. SoundFont playback attempts PCM_FLOAT first and uses the native PCM16 renderer only if the float AudioTrack cannot be constructed. Focused stage/countdown/audio/UI contracts, Java/native compilation and lint passed; physical-device rendering and listening remain unverified.
+The embedded Main Stage now centers the song badge and mounts the key/tempo readout below the KANTA identity; fullscreen mounts that readout below the fullscreen control. The disconnected remote status is icon-only, with the visible Offline caption and obsolete string resource removed. The Interlude editor 2×4 tool grid uses symmetric margins so edge buttons align with the interior buttons. `CountdownStage` is centered in the stage content and remains above the stage layers when started. SoundFont playback attempts PCM_FLOAT first and uses the native PCM16 renderer only if the float AudioTrack cannot be constructed. Focused stage/countdown/audio/UI contracts, Java/native compilation and lint passed; physical-device rendering and listening remain unverified.
 
 ## ## 2026-12-04 — Countdown badge placement and bottom lyrics overlap
 
