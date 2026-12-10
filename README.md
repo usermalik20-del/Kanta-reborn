@@ -1,5 +1,13 @@
 # KANTA — Your music. Your stage.
 
+## Android engineering transition
+
+New Android features are Kotlin-first while the established Java code remains
+interoperable and is migrated incrementally. The version-controlled visual and
+architecture contract is [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md); agent
+workflow rules are in [AGENTS.md](AGENTS.md). Android validation runs the existing
+lint/core gates plus Kotlin `ktlintCheck` and `detekt` checks.
+
 KANTA is a karaoke stage for your own music — for iPhone, iPad and Android. Import
 the files you already own, follow timed lyrics, take turns with a singer queue, and
 keep your songbook private. No forced catalog, no subscription, no account.

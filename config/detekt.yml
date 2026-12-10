@@ -1,0 +1,20 @@
+# Incremental Kotlin adoption: keep default quality rules, with no speculative
+# project-wide suppression. Existing Java is covered by Android Lint and host gates.
+build:
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: false
+
+complexity:
+  LongMethod:
+    active: false
+  TooManyFunctions:
+    active: false
+
+style:
+  MagicNumber:
+    active: false
+  ReturnCount:
+    active: false

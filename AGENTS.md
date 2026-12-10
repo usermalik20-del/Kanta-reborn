@@ -103,6 +103,22 @@ Fixed Android validation workflow to properly fetch main branch before ancestor 
 - Ensures git merge-base --is-ancestor check has access to up-to-date main branch history
 # KANTA Reborn — Agent Configuration
 
+## Mandatory UI, Kotlin, and Architecture Contract
+
+Before creating or modifying UI, read [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+
+- **Kotlin-first:** all new Android features, UI binders, and refactors must be written in `.kt`. Keep existing working `.java` files intact unless explicitly requested; use Java–Kotlin interoperability.
+- **Design primitives:** compose new screens from `apps/android/app/src/main/java/ph/kanta/reborn/ui/components/` and `KantaLiquidGlass`. Do not introduce raw `SeekBar`, default framework `Button`, unstyled `CardView`, rectangular outlined controls, thick opaque borders, or arbitrary one-off gradients.
+- **Color hygiene:** use resource/theme tokens; do not hardcode hex colors in new XML or Kotlin/Java UI code.
+- **Liquid Glass:** preserve the dark canvas, layered/translucent surfaces, 20dp card target, 12dp squircle icon badges, 999dp pills, subtle 1dp hairlines, and graceful pre-Android-12 fallback described in `docs/DESIGN_SYSTEM.md`.
+- **Architecture:** UI renders state and forwards events. Keep audio, network, durable file I/O, persistence, and native-engine lifecycles outside UI classes. New complex state should use a presentation boundary with immutable state and flows when appropriate; do not fabricate ViewModels or start a Hilt/Koin migration without an explicit design.
+- **Behavior:** preserve single-source-of-truth controllers, FIFO queue identity, generation fences, cancellation, idempotency, accessibility, and lifecycle ownership.
+- **Logging:** do not add `println` or ad-hoc logging. Follow the existing diagnostics boundary; a future Timber migration requires its own scoped change.
+- **Verification:** run the narrowest relevant host/core tests, `compileDebugKotlin` for Kotlin changes, and `lintDebug` plus lint-contract checks for Android UI/resource changes. Report device, signing, deployment, and release states separately.
+
+The repository is Java-first during this incremental transition; this contract does not authorize a wholesale rewrite.
+
+
 ## Model Groups
 
 | Group | Purpose | Models |
