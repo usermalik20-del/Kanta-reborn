@@ -24,6 +24,12 @@ class InterludePinnedWorkspaceTests(unittest.TestCase):
             'private void addStageChrome', 1)[0]
         self.assertIn('editorHost.setTag("kanta.editor.fixed-host")', window)
         self.assertIn('utilityContent.addView(editorHost', window)
+        render = activity.split('private void render()', 1)[1].split(
+            'private boolean showsPrimaryStage()', 1)[0]
+        intermission_branch = render.split('if (pinnedInterlude || pinnedQueue)', 1)[1].split(
+            '} else {', 1)[0]
+        self.assertNotIn('queueViewport.addView(body', intermission_branch)
+        self.assertIn('Intermission is rendered in editorHost', render)
         loop = activity.split('private void loop()', 1)[1].split(
             'private void partyPadsPage()', 1)[0]
         self.assertIn('interludeEditorWorkspace();', loop)

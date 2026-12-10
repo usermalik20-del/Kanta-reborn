@@ -1,3 +1,11 @@
+## Intermission portrait mount repair (2026-12-11)
+
+The InterludeEditorWorkspace is a fixed sibling host in `utilityContent`; its
+body must not be reparented into the Queue viewport. The portrait renderer now
+leaves the body with the fixed editor host path, while Queue alone receives the
+bounded queue viewport. This preserves the workspace's measured preview/rail/
+panel composition across launch and configuration changes.
+
 ## Kotlin-first Android transition (2026-12-11)
 
 The Android module now enables Kotlin 2.2.21 alongside the existing Java 17

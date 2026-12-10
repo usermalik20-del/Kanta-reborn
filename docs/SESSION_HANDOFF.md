@@ -1,4 +1,19 @@
-# Session Handoff — 2026-12-10 (Stage presentation and PCM fallback repair)
+# Session Handoff — 2026-12-11 (Intermission portrait mount repair)
+
+Owner reported the Intermission editor blank in portrait on Sony SO-51A Android 12;
+landscape rotation made it appear, and diagnostics showed an earlier
+`MainActivity.render:858` IllegalStateException during configuration rebuild.
+
+Root cause traced to `MainActivity.render()`: Intermission's fixed
+`InterludeEditorWorkspace` is mounted in sibling `editorHost`, but the shared
+`body` was also reparented into `queueViewport` for every pinned destination.
+That Queue-only viewport path could steal the body/measurement from the fixed
+Intermission host. The fix leaves body ownership with `editorHost` for
+Intermission and reparents into `queueViewport` only for Queue.
+
+Local changes are uncommitted. Host Android suite: 227 passed; focused Java
+compile and lint passed. Device portrait rendering and exact-SHA CI remain open.
+
 
 Owner requested restored countdown visibility, centered embedded stage identity,
 key/tempo overlay repositioning, removal of the Offline caption, Interlude grid

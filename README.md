@@ -2,6 +2,10 @@
 
 ## Android engineering transition
 
+The Intermission editor keeps its fixed preview and panel workspace visible in
+portrait and landscape; Queue is the only destination using the bounded queue
+viewport. A portrait mount regression is covered by the Android host contracts.
+
 New Android features are Kotlin-first while the established Java code remains
 interoperable and is migrated incrementally. The version-controlled visual and
 architecture contract is [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md); agent

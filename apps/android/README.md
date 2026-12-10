@@ -1,3 +1,12 @@
+## 2026-12-11 — Intermission portrait mount repair
+
+Fixed a portrait-only Intermission blank page. `MainActivity.render()` was
+reparenting the live Intermission body into the queue viewport even though the
+InterludeEditorWorkspace is mounted in its sibling fixed `editorHost`. The
+workspace could therefore measure/render incorrectly until a later orientation
+rebuild. Intermission now stays in the fixed host; only Queue uses the queue
+viewport. Added a host regression pin for this parent invariant.
+
 ## Android Kotlin-first transition
 
 The module supports mixed Java/Kotlin source sets with Java 17 interoperability.

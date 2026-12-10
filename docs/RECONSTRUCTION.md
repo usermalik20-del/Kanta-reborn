@@ -1,3 +1,10 @@
+## Intermission portrait mount repair (2026-12-11)
+
+The portrait blank Intermission page was traced to `MainActivity.render()`
+reparenting `body` into `queueViewport` while the fixed Interlude editor was
+mounted in `editorHost`. The Queue-only reparenting path is now explicit, and a
+host contract prevents the regression.
+
 ## Kotlin-first Android transition (2026-12-11)
 
 Enabled Kotlin 2.2.21 with Java 17 interoperability, added a minimal

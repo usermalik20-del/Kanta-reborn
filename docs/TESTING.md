@@ -2783,6 +2783,13 @@ To stop this class of failure reaching CI: the emulator `MusicSourceChecks` life
   and teardown ordering. ABI debug/release prototypes build with 16-KiB alignment; physical
   browser rendering, Google sign-in persistence, fullscreen and real YouTube media remain
   device acceptance items.
+## Intermission portrait mount regression (2026-12-11)
+
+`test_android_interlude_pinned_workspace.py` now asserts that the Intermission
+body is not added to `queueViewport`; the fixed `editorHost` remains its owner.
+The Android host suite covers this source-level invariant. Physical portrait
+rendering on the SO-51A remains a separate device-acceptance check.
+
 ## Kotlin-first toolchain gate (2026-12-11)
 
 The Android module uses Kotlin 2.2.21 with Java 17 interoperability. Local

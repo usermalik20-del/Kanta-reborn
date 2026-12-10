@@ -843,26 +843,19 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       editorHost.setVisibility(pinnedInterlude ? View.VISIBLE : View.GONE);
       if (pinnedInterlude || pinnedQueue) {
         pageScroll.setVisibility(View.GONE);
-        if (body.getParent() instanceof ViewGroup) ((ViewGroup) body.getParent()).removeView(body);
         if (pinnedQueue) {
           // Up Next owns its two internal ScrollViews. Do not wrap it in the
           // page NestedScrollView: that makes the reserved pane disappear below
           // the result list until the user scrolls the whole destination.
+          if (body.getParent() instanceof ViewGroup) ((ViewGroup) body.getParent()).removeView(body);
           if (queueViewport != null) queueViewport.setVisibility(View.GONE);
           utilityContent.addView(body, new FrameLayout.LayoutParams(-1, -1));
         } else {
-          if (queueViewport == null) {
-            queueViewport = new NestedScrollView(this);
-            queueViewport.setTag("kanta.queue.fixed-viewport");
-            queueViewport.setFillViewport(true);
-            queueViewport.setClipToPadding(false);
-            queueViewport.setVerticalScrollBarEnabled(false);
-            queueViewport.setOverScrollMode(View.OVER_SCROLL_NEVER);
-            utilityContent.addView(queueViewport, new FrameLayout.LayoutParams(-1, -1));
-          }
-          if (queueViewport.getChildCount() > 0) queueViewport.removeAllViews();
-          queueViewport.addView(body, new NestedScrollView.LayoutParams(-1, -1));
-          queueViewport.setVisibility(View.VISIBLE);
+          // Intermission is rendered in editorHost above utilityContent. Its
+          // body is intentionally not reparented into queueViewport: doing so
+          // gives an unrelated body a second parent during portrait rebuilds
+          // and can leave the fixed editor measured at zero until rotation.
+          if (queueViewport != null) queueViewport.setVisibility(View.GONE);
         }
       } else {
         if (body.getParent() instanceof ViewGroup) ((ViewGroup) body.getParent()).removeView(body);
