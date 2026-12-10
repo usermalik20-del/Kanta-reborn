@@ -180,7 +180,7 @@ public final class StagePresenterImpl extends FrameLayout
     upNextTicker.addOnLayoutChangeListener((v, l, t, right, bottom, oldL, oldT, oldR, oldB) -> updateTickerInsets());
     float density = getResources().getDisplayMetrics().density;
     int badgePx = Math.round(CountdownStage.BADGE_SIZE_DP * density);
-    addView(countdownStage, new LayoutParams(badgePx, badgePx, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+    addView(countdownStage, new LayoutParams(badgePx, badgePx, Gravity.CENTER));
     addView(scoreOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     addView(celebration, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     addView(adjustmentOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));

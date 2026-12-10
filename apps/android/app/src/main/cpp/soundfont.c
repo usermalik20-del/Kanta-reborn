@@ -309,3 +309,8 @@ void kanta_sf_render(kanta_soundfont* bank, float* samples, int frames) {
         samples[i] = !isfinite(value) ? 0 : value > 1 ? 1 : value < -1 ? -1 : value;
     }
 }
+
+void kanta_sf_render_short(kanta_soundfont* bank, int16_t* samples, int frames) {
+    if (!bank || !samples || frames < 0 || frames > 4096) return;
+    tsf_render_short(bank->synth, (short*) samples, frames * 2, 0);
+}

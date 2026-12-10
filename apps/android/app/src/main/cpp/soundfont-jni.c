@@ -51,3 +51,11 @@ JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_render(JNIEnv* env, 
     kanta_sf_render((kanta_soundfont*)(intptr_t)id, samples + offset, frames);
     (*env)->ReleaseFloatArrayElements(env, array, samples, 0);
 }
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_renderShort(JNIEnv* env, jclass cls, jlong id, jshortArray array, jint offset, jint frames) {
+    (void)cls;
+    if (frames < 0 || frames > 4096 || offset < 0 || offset > (*env)->GetArrayLength(env, array) - frames * 2) return;
+    jshort* samples = (*env)->GetShortArrayElements(env, array, NULL);
+    if (!samples) return;
+    kanta_sf_render_short((kanta_soundfont*)(intptr_t)id, samples + offset, frames);
+    (*env)->ReleaseShortArrayElements(env, array, samples, 0);
+}

@@ -1,4 +1,16 @@
-# Session Handoff — 2026-12-10 (M3 menu, centered fullscreen badge, rollback)
+# Session Handoff — 2026-12-10 (Stage presentation and PCM fallback repair)
+
+Owner requested restored countdown visibility, centered embedded stage identity,
+key/tempo overlay repositioning, removal of the Offline caption, Interlude grid
+alignment fixes, and PCM_FLOAT-first playback with PCM16 fallback. Changes are
+local and not yet pushed.
+
+Validation: focused stage/countdown/audio/UI contracts 65 passed; Java/native
+compile and debug lint passed; full host suite 551 passed with 2 known unrelated
+stale failures (music_sources label and score_presets threshold). Physical-device
+visual/listening acceptance remains open.
+
+The previous M3/rollback context follows.
 
 Implements the Kanta Menu M3 Redesign package (programmatic Java port), fixes
 the fullscreen song-badge not showing in landscape by mounting it top-centre

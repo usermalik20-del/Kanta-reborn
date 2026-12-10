@@ -157,7 +157,8 @@ class QueueScreenFixedFrameTests(unittest.TestCase):
     def test_main_and_fullscreen_badge_anchors_and_compact_dimensions(self):
         activity = (JAVA / 'MainActivity.java').read_text()
         chrome = block(activity, 'private void addStageChrome(', 'private void refreshStagePlaybackTime(')
-        self.assertIn('songBadge.anchorBesideStageLogo(dp(48) + dp(12));', chrome)
+        self.assertIn('songBadge.anchorBesideStageLogo(0);', chrome)
+        self.assertIn('stageHeader.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);', chrome)
         self.assertIn('stageHeader.addView(songBadge, songBadgeParams);', chrome)
         fullscreen = block(activity, 'void fullscreen()', 'private Button transportButton(')
         self.assertIn('anchorBelowFullscreenToggle(dp(12) + dp(48) + dp(6))', fullscreen)

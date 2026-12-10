@@ -19,6 +19,8 @@ final class SoundFontPlayback implements PlaybackBackend {
   private final MidiLyrics.Document document;
   private final RenderedPlaybackClock clock = new RenderedPlaybackClock(RATE);
   private final float[] buffer = new float[FRAMES * 2];
+  private final short[] shortBuffer = new short[FRAMES * 2];
+  private boolean pcmFloat = true;
   /** Counts down when the worker has finished freeing the native bank and the track. */
   private final java.util.concurrent.CountDownLatch releaseFinished =
       new java.util.concurrent.CountDownLatch(1);
@@ -47,28 +49,14 @@ final class SoundFontPlayback implements PlaybackBackend {
             if (bank == 0) throw new IllegalArgumentException("Unsupported SoundFont");
             if (disposed) return; // release is already queued on the owner thread.
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
-            int min =
-                AudioTrack.getMinBufferSize(
-                    RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT);
-            if (min <= 0) throw new IllegalStateException("Audio output unavailable");
-            output =
-                new AudioTrack.Builder()
-                    .setAudioAttributes(
-                        new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                            .build())
-                    .setAudioFormat(
-                        new AudioFormat.Builder()
-                            .setSampleRate(RATE)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                            .build())
-                    .setBufferSizeInBytes(Math.max(min, FRAMES * 2 * Float.BYTES * BUFFER_BLOCKS))
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build();
-            if (output.getState() != AudioTrack.STATE_INITIALIZED)
-              throw new IllegalStateException();
+            output = buildOutput(AudioFormat.ENCODING_PCM_FLOAT);
+            if (output == null) {
+              // Float PCM is the default. Some device audio routes reject it; only
+              // then use the 16-bit output path as a compatibility fallback.
+              pcmFloat = false;
+              output = buildOutput(AudioFormat.ENCODING_PCM_16BIT);
+            }
+            if (output == null) throw new IllegalStateException("Audio output unavailable");
             main.post(
                 () -> {
                   if (!disposed) callback.ready(this);
@@ -77,6 +65,35 @@ final class SoundFontPlayback implements PlaybackBackend {
             fail();
           }
         });
+  }
+
+  private AudioTrack buildOutput(int encoding) {
+    int min = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, encoding);
+    if (min <= 0) return null;
+    try {
+      AudioTrack track = new AudioTrack.Builder()
+          .setAudioAttributes(new AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_MEDIA)
+              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+              .build())
+          .setAudioFormat(new AudioFormat.Builder()
+              .setSampleRate(RATE)
+              .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+              .setEncoding(encoding)
+              .build())
+          .setBufferSizeInBytes(Math.max(min,
+              FRAMES * 2 * (encoding == AudioFormat.ENCODING_PCM_FLOAT
+                  ? Float.BYTES : Short.BYTES) * BUFFER_BLOCKS))
+          .setTransferMode(AudioTrack.MODE_STREAM)
+          .build();
+      if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+        track.release();
+        return null;
+      }
+      return track;
+    } catch (RuntimeException unavailable) {
+      return null;
+    }
   }
 
   private void enqueue(Runnable work) {
@@ -355,15 +372,31 @@ final class SoundFontPlayback implements PlaybackBackend {
                 (document.messages.get(event).milliseconds - sourceTime) * RATE / (1000.0 * tempo);
             count = Math.min(count, Math.max(1, (int) Math.ceil(until)));
           }
-          NativeSoundFont.render(bank, buffer, offset * 2, count);
+          if (pcmFloat) {
+            NativeSoundFont.render(bank, buffer, offset * 2, count);
+          } else {
+            NativeSoundFont.renderShort(bank, shortBuffer, offset * 2, count);
+            for (int sample = 0; sample < count * 2; sample++) {
+              buffer[offset * 2 + sample] = shortBuffer[offset * 2 + sample] / 32768f;
+            }
+          }
           sourceTime += count * 1000.0 * tempo / RATE;
           offset += count;
         }
         framesRendered += FRAMES;
         buffered = 0;
       }
-      int written =
-          output.write(buffer, buffered, buffer.length - buffered, AudioTrack.WRITE_NON_BLOCKING);
+      int available = buffer.length - buffered;
+      int written;
+      if (pcmFloat) {
+        written = output.write(buffer, buffered, available, AudioTrack.WRITE_NON_BLOCKING);
+      } else {
+        for (int sample = buffered; sample < buffer.length; sample++) {
+          float value = Math.max(-1f, Math.min(1f, buffer[sample]));
+          shortBuffer[sample] = (short) Math.round(value * 32767f);
+        }
+        written = output.write(shortBuffer, buffered, available, AudioTrack.WRITE_NON_BLOCKING);
+      }
       if (written < 0) throw new IllegalStateException("Audio output stopped");
       if (written == 0) return;
       buffered += written;

@@ -593,6 +593,8 @@ The live Stage reserves a measured under-lyrics lane for Pitch Practice and Voic
 
 Controls enhancement (2026-12-09): the Stage Controls tray now includes two chunky sliders — "Music Volume" (master output level) and "Hear my voice level" (monitor output gain) — with labels above each slider. Both use the KANTA adjustment slider style (48 dp minimum height, 28 dp thumb) and fit in the expanded tray without scrolling. `refreshStageControls` keeps them in sync with `session.volume` and `session.monitor.gain()`. The master-volume slider replaces the original "Between-song music" slider (which only set `session.party.loopVolume`); the loop volume remains adjustable on the Intermission screen.
 
+Stage presentation repair (2026-12-10): the embedded Main Stage now centers its song identity and key/tempo readout below the KANTA mark, while fullscreen places the key/tempo readout below the fullscreen control. The disconnected remote indicator is icon-only (no visible "Offline" text). The Interlude editor's two-row tool buttons use symmetric spacing to keep the eight panel buttons aligned. SoundFont playback prefers PCM_FLOAT output and falls back to PCM16 only when the float AudioTrack route cannot be constructed.
+
 Bug fix (2026-12-09): the Imports page crashed with `IllegalStateException` when rendering an unloaded album (non-active source) because the card template was inflated from the full page while still attached to its temporary parent. Fixed by detaching the card before adding to the page. Also fixed a stale host pin test `test_imports_keep_filename_index_and_source_local_duplicates` that expected `return importBatch(...)` but the code assigns to `result` for post-processing.
 
 ## 2026-11-30 — KANTA 989 SoundFont engine pin

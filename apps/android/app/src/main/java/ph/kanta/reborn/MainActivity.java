@@ -1007,8 +1007,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     stagePracticeHost.setFocusable(false);
     stagePracticeHost.setPadding(dp(10), dp(2), dp(10), dp(2));
     stagePracticeHost.setBackgroundColor(Color.TRANSPARENT);
-    stageAdjustments = makeStageAdjustments("kanta.stage.adjustments");
-    stagePane.addView(stageAdjustments, new LinearLayout.LayoutParams(-1, -2));
+    // Stage identity/readouts live on the stage surface so they remain aligned with
+    // the logo in every orientation instead of consuming a separate layout row.
     stagePane.addView(stageLayers, new LinearLayout.LayoutParams(-1, 0, 1));
     FrameLayout.LayoutParams practiceParams = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
     practiceParams.setMargins(dp(8), 0, dp(8), dp(8));
@@ -1145,19 +1145,22 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     stageIdentity.addView(mark, new LinearLayout.LayoutParams(dp(48), dp(48)));
     ph.kanta.reborn.stage.StageSongBadge songBadge = stagePresenter.songBadge();
     songBadge.setTag("kanta.stage.song-badge");
-    songBadge.anchorBesideStageLogo(dp(48) + dp(12));
+    songBadge.anchorBesideStageLogo(0);
     View badge = stagePresenter.remoteStatusBadge();
     badge.setTag("kanta.stage.remote-status");
     stageIdentity.addView(badge, new LinearLayout.LayoutParams(-2, -2));
-    LinearLayout stageHeader = row();
-    stageHeader.setGravity(Gravity.TOP | Gravity.START);
+    LinearLayout stageHeader = column();
+    stageHeader.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
     stageHeader.setPadding(dp(12), dp(8), dp(12), 0);
     stageHeader.addView(stageIdentity, new LinearLayout.LayoutParams(-2, -2));
+    stageAdjustments = makeStageAdjustments("kanta.stage.adjustments");
+    LinearLayout.LayoutParams adjustmentParams = new LinearLayout.LayoutParams(-1, -2);
+    adjustmentParams.topMargin = dp(2);
+    stageHeader.addView(stageAdjustments, adjustmentParams);
     LinearLayout.LayoutParams songBadgeParams = new LinearLayout.LayoutParams(-2, -2);
-    songBadgeParams.setMarginStart(dp(8));
-    songBadgeParams.topMargin = dp(6);
+    songBadgeParams.topMargin = dp(4);
     stageHeader.addView(songBadge, songBadgeParams);
-    stageLayers.addView(stageHeader, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START));
+    stageLayers.addView(stageHeader, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
     // Controls/search/fullscreen are mounted together above Home's transport row.
     // Keep this surface for video/lyrics and noninteractive playback readouts.
 
@@ -6395,7 +6398,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     fullscreenStage.songBadge().setTag("kanta.fullscreen.song-badge");
     fullscreenAdjustments = makeStageAdjustments("kanta.fullscreen.adjustments");
     fullscreenAdjustments.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
-    header.addView(fullscreenAdjustments, new LinearLayout.LayoutParams(0, -2, 1));
+    fullscreenAdjustments.setGravity(Gravity.CENTER);
+    fullscreenAdjustments.setPadding(dp(6), dp(4), dp(6), dp(4));
     // Balance the close button so the readout centers on the screen, not on
     // the remaining width to its right.
     View headerBalance = new View(this);
@@ -6452,6 +6456,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     FrameLayout overlayFrame = new FrameLayout(this);
     overlayFrame.setBackgroundColor(Color.TRANSPARENT);
     overlayFrame.addView(header, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+    FrameLayout.LayoutParams fullscreenAdjustmentParams = new FrameLayout.LayoutParams(-2, -2,
+        Gravity.TOP | Gravity.START);
+    fullscreenAdjustmentParams.leftMargin = dp(16);
+    fullscreenAdjustmentParams.topMargin = dp(12 + 48 + 4);
+    overlayFrame.addView(fullscreenAdjustments, fullscreenAdjustmentParams);
     overlayFrame.addView(details, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
     View.OnLayoutChangeListener updateStageInsets = (v, l, t, r, b, ol, ot, or, ob) ->
         dialogStage.setOverlayInsets(header.getBottom() + overlayFrame.getTop(),

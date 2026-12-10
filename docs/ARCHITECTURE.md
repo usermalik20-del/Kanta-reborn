@@ -35,11 +35,22 @@ across the fixed slot boundary without introducing a second queue owner.
 mounts and binds the same component for fullscreen and external displays. The
 badge contains metadata title and artist as distinct lines, uses the provided
 glass/mic resources, marquee title text, and system-bar/display-cutout insets.
-It stays visible in idle with a localized-ready/select-song prompt. The old
-centered title line has been removed from both `StageView` and `LyricStage`;
-lyric-show-title no longer creates duplicate text (its countdown spacing
-behavior remains). A bottom-obstruction inset keeps the badge above the ticker
-or fullscreen dock. Neither stage surface owns playback/song state.
+It stays visible in idle with a localized-ready/select-song prompt. The title
+and artist are centered on the embedded Main Stage and the fullscreen badge is
+centered below the fullscreen toggle. The old centered title line has been
+removed from both `StageView` and `LyricStage`; lyric-show-title no longer
+creates duplicate text (its countdown spacing behavior remains). A bottom-
+obstruction inset keeps the badge above the ticker or fullscreen dock. Neither
+stage surface owns playback/song state.
+
+The embedded key/tempo readout is mounted below the KANTA identity; fullscreen
+mounts the same readout below the fullscreen control rather than in the header,
+so it cannot obstruct stage content. The disconnected remote indicator is
+icon-only and does not render the old `Offline` caption. The Interlude editor's
+2×4 panel grid uses symmetric horizontal margins for stable button alignment.
+`SoundFontPlayback` prefers `ENCODING_PCM_FLOAT`; if the float AudioTrack
+cannot be constructed, it falls back to PCM16 rendering/output through the
+existing native synth without changing the primary float path.
 
 ## Unified search & queue UI (2026-12-10)
 
@@ -454,7 +465,7 @@ CI repair (2026-12-05): removed inaccessible Gecko RuntimeSettings.Pref/addPref 
 
 Two layout fixes following on-device feedback:
 
-1. **Countdown badge repositioned.** `CountdownStage` is no longer a full-screen `MATCH_PARENT` overlay that blocked the upcoming lyrics. It is now a compact square badge (`BADGE_SIZE_DP` = 152dp) anchored to the top-centre of the stage (`Gravity.TOP | Gravity.CENTER_HORIZONTAL`), well clear of the lyrics at the bottom. `startCountdown()` still calls `bringToFront()` and `dismissFinalCue()`, so the badge pops in and clears exactly as before.
+1. **Countdown badge repositioned.** `CountdownStage` is no longer a full-screen `MATCH_PARENT` overlay that blocked the upcoming lyrics. It is now a compact square badge (`BADGE_SIZE_DP` = 152dp) centered in the stage content, with `startCountdown()` still calling `bringToFront()` and `dismissFinalCue()`, so the cue remains visible above the stage content and clears exactly as before.
 2. **Bottom lyric placement no longer overlaps the Up Next boundary.** `LyricStage` now accepts a `bottomInset` (pushed from `StagePresenterImpl.updateTickerInsets()` using the measured Up Next ticker height) and subtracts it from the bottom-anchored lyric origin. Bottom-aligned lyrics therefore sit above the ticker instead of under it. The default lyric alignment also flips to **"bottom"** (`KEY_LYRIC_ALIGNMENT` default "center"→"bottom" in `SettingsStore`), so out-of-the-box lyrics are anchored to the bottom and stay clear of the ticker.
 
 Users who prefer centre or left can still choose it from the Lyrics tab. No lyrics are cut off: the padding + `bottomInset` keeps the baseline clear of the ticker.

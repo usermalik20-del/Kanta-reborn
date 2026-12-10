@@ -355,6 +355,8 @@ Bug fix (2026-12-09): the Imports page crashed with `IllegalStateException` when
 
 Controls enhancement (2026-12-09): the Stage Controls tray now includes two chunky sliders for quick access without scrolling — "Music Volume" (master output level) and "Hear my voice level" (microphone monitor output gain). Both use the KANTA adjustment slider style (48 dp minimum height, 28 dp thumb) with a label above each slider showing the current setting. The sliders are placed in a horizontal row that fits within the expanded tray without scrolling. `refreshStageControls` keeps them in sync with `session.volume` and `session.monitor.gain()`. The master-volume slider replaces the original "Between-song music" slider (which only set `session.party.loopVolume`); the loop volume remains adjustable on the Intermission screen.
 
+Stage presentation/audio repair (2026-12-10): focused host contracts cover centered embedded/fullscreen stage identity, countdown placement, icon-only disconnected status, symmetric Interlude panel-grid margins, and PCM_FLOAT-first SoundFont output with PCM16 fallback only when float output construction fails.
+
 1. **Stage browser** — tapping the Kanta logo (app header or stage header) toggles a GeckoView
    that fills the Stage area inside the existing stage layers (embedded, not a dialog), so the
    shared stage chrome stays visible. It lands on the Sing King Karaoke channel

@@ -81,13 +81,16 @@ public final class RemoteStatusView extends FrameLayout {
   }
 
   private void updateDisplay() {
+    labelView.setVisibility(VISIBLE);
     switch (currentState) {
       case DISCONNECTED:
         iconView.setImageResource(ph.kanta.reborn.R.drawable.kanta_stage_offline_status);
         iconView.setColorFilter(0xFF999999);
         stopPulse();
-        labelView.setText(ph.kanta.reborn.R.string.label_offline);
-        labelView.setTextColor(0xFF999999);
+        // The disconnected state is intentionally icon-only; the old "Offline"
+        // caption competed with the stage identity and added no actionable detail.
+        labelView.setText("");
+        labelView.setVisibility(GONE);
         break;
       case ADVERTISING:
         iconView.setColorFilter(0xFFFFB03A); // warning

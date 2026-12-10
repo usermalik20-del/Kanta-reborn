@@ -42,4 +42,7 @@ final class NativeSoundFont {
   static native void tune(long handle, float semitones);
 
   static native void render(long handle, float[] output, int offset, int frames);
+
+  /** Fallback only when the device cannot construct the preferred float output path. */
+  static native void renderShort(long handle, short[] output, int offset, int frames);
 }

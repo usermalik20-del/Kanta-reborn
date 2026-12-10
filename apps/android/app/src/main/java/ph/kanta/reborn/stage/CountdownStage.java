@@ -82,6 +82,11 @@ public final class CountdownStage extends View {
     invalidate();
   }
 
+  /** True while a countdown cue is active, including its final GO hold. */
+  public boolean isRunning() {
+    return running || getVisibility() == VISIBLE;
+  }
+
   private int maxSeconds = 4;
   private int currentStep = 0; // counts down: maxSeconds..1, then 0 = "Go", -1 = final hold
   private float stepProgress = 0f;

@@ -7,11 +7,11 @@ JAVA = (Path(__file__).resolve().parents[2]
 
 
 class StageReadoutsAndLegacyFolderTest(unittest.TestCase):
-    def test_docked_readout_precedes_visual_layer_and_both_modes_refresh(self):
+    def test_stage_readout_is_mounted_on_stage_and_both_modes_refresh(self):
         activity = (JAVA / 'MainActivity.java').read_text()
-        self.assertLess(activity.index('stagePane.addView(stageAdjustments,'),
-                        activity.index('stagePane.addView(stageLayers,'))
-        self.assertIn('header.addView(fullscreenAdjustments,', activity)
+        self.assertIn('stageHeader.addView(stageAdjustments, adjustmentParams);', activity)
+        self.assertIn('overlayFrame.addView(fullscreenAdjustments, fullscreenAdjustmentParams);', activity)
+        self.assertNotIn('stagePane.addView(stageAdjustments,', activity)
         self.assertIn('refreshStageAdjustments(stageAdjustments);', activity)
         self.assertIn('refreshStageAdjustments(fullscreenAdjustments);', activity)
         readout = activity.split('private void refreshStageAdjustments(', 1)[1].split('\n  }', 1)[0]

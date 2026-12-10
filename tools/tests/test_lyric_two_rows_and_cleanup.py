@@ -101,7 +101,8 @@ class TitleAndSingerPlacementContractTests(unittest.TestCase):
         activity = src('MainActivity.java')
         chrome = activity.split('private void addStageChrome(', 1)[1].split(
             'private void refreshStagePlaybackTime(', 1)[0]
-        self.assertIn('songBadge.anchorBesideStageLogo(dp(48) + dp(12));', chrome)
+        self.assertIn('songBadge.anchorBesideStageLogo(0);', chrome)
+        self.assertIn('stageHeader.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);', chrome)
         fullscreen = activity.split('void fullscreen()', 1)[1].split(
             'private Button transportButton(', 1)[0]
         self.assertIn('anchorBelowFullscreenToggle(dp(12) + dp(48) + dp(6))', fullscreen)
