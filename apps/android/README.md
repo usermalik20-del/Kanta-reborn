@@ -1,3 +1,7 @@
+## 2026-12-11 — Kotlin UI component wave 2 (KantaStepper)
+
+Migrated `KantaStepper` from Java to Kotlin (slice 3 of wave 2; `KantaTabSelector` and `KantaSearchBar` follow one slice each). The nested `OnChangeListener` interface, 48dp touch targets, value binding, and `kanta.stepper.*` tags are unchanged; Java callers interop without edits.
+
 ## 2026-12-11 — Kotlin UI component wave 2 (KantaProgressBar)
 
 Migrated `KantaProgressBar` from Java to Kotlin (slice 2 of wave 2; `KantaStepper`, `KantaTabSelector`, and `KantaSearchBar` follow one slice each). Public constructors, 0..1 clamped progress, track/progress colors, and rounded-caps drawing are unchanged; Java callers interop without edits.

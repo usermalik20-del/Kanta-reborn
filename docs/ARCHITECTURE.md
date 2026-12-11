@@ -3,10 +3,12 @@
 Wave 2 continues the component-local migration one slice at a time: `KantaCard`,
 `KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, `KantaSearchBar`.
 Migrated so far: `KantaCard` (unchanged `FrameLayout` base, glass background,
-16dp padding, `setContent`) and `KantaProgressBar` (unchanged 0..1 clamped
-progress, track/progress colors, and rounded-caps `onDraw`). The Java sources
-are removed and Java callers interop without change. Controllers,
-repositories, audio, and `MainActivity` remain Java.
+16dp padding, `setContent`), `KantaProgressBar` (unchanged 0..1 clamped
+progress, track/progress colors, and rounded-caps `onDraw`), and
+`KantaStepper` (unchanged `OnChangeListener`, 48dp touch targets, and
+`kanta.stepper.*` tags). The Java sources are removed and Java callers interop
+without change. Controllers, repositories, audio, and `MainActivity` remain
+Java.
 
 ## Kotlin UI component migration (2026-12-11)
 
