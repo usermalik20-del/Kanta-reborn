@@ -6,11 +6,12 @@ Migrated so far: `KantaCard` (unchanged `FrameLayout` base, glass background,
 16dp padding, `setContent`), `KantaProgressBar` (unchanged 0..1 clamped
 progress, track/progress colors, and rounded-caps `onDraw`), and
 `KantaStepper` (unchanged `OnChangeListener`, 48dp touch targets, and
-`kanta.stepper.*` tags), and `KantaTabSelector` (unchanged
+`kanta.stepper.*` tags), `KantaTabSelector` (unchanged
 `OnTabSelectedListener`, weighted tab layout, pressed/selected glass states,
-and content descriptions). The Java sources are removed and Java callers
-interop without change. Controllers, repositories, audio, and `MainActivity`
-remain Java.
+and content descriptions), and `KantaSearchBar` (unchanged hint, focus,
+embedded-keyboard mode, and editor-action/text-watcher forwarding). The Java
+sources are removed and Java callers interop without change. Controllers,
+repositories, audio, and `MainActivity` remain Java.
 
 ## Kotlin UI component migration (2026-12-11)
 

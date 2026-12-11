@@ -1,8 +1,8 @@
 ## Kotlin UI component migration wave 2 (2026-12-11)
 
-`KantaCard`, `KantaProgressBar`, `KantaStepper`, and `KantaTabSelector` are
-now Kotlin (slices 1-4 of the five wave-2 components: `KantaCard`,
-`KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, `KantaSearchBar`).
+All five wave-2 components — `KantaCard`, `KantaProgressBar`, `KantaStepper`,
+`KantaTabSelector`, and `KantaSearchBar` — are now Kotlin (slices 1-5, each
+validated on its own commit).
 Per-slice validation is `compileDebugKotlin`, `compileDebugJavaWithJavac`,
 `ktlintCheck`, `detekt`, `assembleDebug` (with lint debt gates), `coreRegression`,
 the full Android host suite, and documentation sync.

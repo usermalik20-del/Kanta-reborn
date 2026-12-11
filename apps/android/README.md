@@ -1,3 +1,7 @@
+## 2026-12-11 — Kotlin UI component wave 2 (KantaSearchBar)
+
+Migrated `KantaSearchBar` from Java to Kotlin (slice 5 of wave 2, completing the wave). The hint, focus handling, embedded-keyboard mode, editor-action and text-watcher forwarding are unchanged; Java callers interop without edits. Wave 2 (`KantaCard`, `KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, `KantaSearchBar`) is now fully Kotlin.
+
 ## 2026-12-11 — Kotlin UI component wave 2 (KantaTabSelector)
 
 Migrated `KantaTabSelector` from Java to Kotlin (slice 4 of wave 2; `KantaSearchBar` is the final slice). The nested `OnTabSelectedListener` interface, weighted tab layout, pressed/selected glass states, and tab content descriptions are unchanged; Java callers interop without edits.
