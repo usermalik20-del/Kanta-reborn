@@ -7,7 +7,9 @@ pressed/normal glass states, and `View.setEnabled` override) and
 `KantaSongArtwork` (unchanged `setColor`, `setRadiusDp`, and rounded-rect
 drawing), and `KantaTransportControls` (unchanged `Listener`, 264dp fixed
 button layout with weighted spacers, `kanta.transport.*` tags, and
-play/state setters). Core, audio, JNI, and `MainActivity` remain Java.
+play/state setters), and `UpNextTicker` (unchanged snapshot label builder,
+`kanta.stage.up-next` tags, marquee/visibility gating, and window lifecycle
+hooks). Core, audio, JNI, and `MainActivity` remain Java.
 
 ## Kotlin UI component migration wave 2 (2026-12-11)
 

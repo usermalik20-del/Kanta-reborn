@@ -1,3 +1,7 @@
+## 2026-12-11 — Kotlin UI component wave 2.5 (UpNextTicker)
+
+Migrated `UpNextTicker` from Java to Kotlin (slice 4 of wave 2.5; `InlineKeyboard` is the final slice). The snapshot label builder, `kanta.stage.up-next` tags, marquee/visibility gating, and window lifecycle hooks are unchanged; Java callers interop without edits.
+
 ## 2026-12-11 — Kotlin UI component wave 2.5 (KantaTransportControls)
 
 Migrated `KantaTransportControls` from Java to Kotlin (slice 3 of wave 2.5; `UpNextTicker` and `InlineKeyboard` follow one slice each). The nested `Listener`, 264dp fixed button layout with weighted spacers, `kanta.transport.*` tags, and play/state setters are unchanged; Java callers interop without edits.

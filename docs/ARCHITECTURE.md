@@ -7,7 +7,9 @@ time: `KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`,
 `KantaSongArtwork` (unchanged `setColor`, `setRadiusDp`, and rounded-rect
 `onDraw`), and `KantaTransportControls` (unchanged `Listener`, 264dp fixed
 button layout with weighted spacers, `kanta.transport.*` tags, and
-play/state setters). The Java sources are removed and Java callers interop
+play/state setters), and `UpNextTicker` (unchanged snapshot label builder,
+`kanta.stage.up-next` tags, marquee/visibility gating, and window
+lifecycle hooks). The Java sources are removed and Java callers interop
 without change. Controllers, repositories, audio, and `MainActivity` remain
 Java.
 
