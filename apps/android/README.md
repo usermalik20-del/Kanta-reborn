@@ -1,3 +1,7 @@
+## 2026-12-11 — Kotlin UI component wave
+
+Migrated `KantaMediaRow`, `KantaSectionHeader`, and `KantaScreenHeader` to Kotlin. Public constructors, tags, accessibility, and view measurements remain unchanged; lint suppression contracts were extended to accept either Java or Kotlin sources. `MainActivity` and audio remain Java-only.
+
 ## 2026-12-11 — Intermission portrait mount repair
 
 Fixed a portrait-only Intermission blank page. `MainActivity.render()` was
@@ -16,7 +20,7 @@ minimal compile-time seam against the Java `KantaLiquidGlass` factory. Local
 verification is `./gradlew :app:compileDebugKotlin :app:compileDebugJavaWithJavac`
 followed by `:app:assembleDebug`; `ktlintCheck` and `detekt` run in Android CI.
 
-The design and architecture contract is [../../docs/DESIGN_SYSTEM.md](../../docs/DESIGN_SYSTEM.md).
+The design and architecture contract is [../../docs/DESIGN_SYSTEM.md](../../docs/DESIGN_SYSTEM.md). The staged migration sequence is [../../docs/KOTLIN_MIGRATION_PLAN.md](../../docs/KOTLIN_MIGRATION_PLAN.md); it deliberately leaves audio/controller code for last.
 This is a toolchain and guardrail migration, not proof that every legacy screen
 already uses ViewModel/StateFlow, Timber, or snapshot testing.
 

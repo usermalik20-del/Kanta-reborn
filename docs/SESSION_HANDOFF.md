@@ -1,4 +1,10 @@
-# Session Handoff — 2026-12-11 (Intermission portrait mount repair)
+# Session Handoff — 2026-12-11 (Kotlin UI component migration)
+
+First Kotlin production wave migrated `KantaMediaRow`, `KantaSectionHeader`, and `KantaScreenHeader` from Java to Kotlin with unchanged public APIs and lint suppression contracts. The `coreRegression` host harness remains Java-only for now; attempting to compile core Kotlin sources with `KotlinJvmCompile` from the Android Groovy script failed, so no core Java classes were migrated.
+
+Local validation: full Kotlin/Java compile, `assembleDebug`, `ktlintCheck`, `detekt`, 19 lint contracts, 227 Android host tests. Changes are uncommitted in a clean working tree.
+
+## Previous — Intermission portrait mount repair
 
 Owner reported the Intermission editor blank in portrait on Sony SO-51A Android 12;
 landscape rotation made it appear, and diagnostics showed an earlier

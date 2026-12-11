@@ -105,7 +105,7 @@ Fixed Android validation workflow to properly fetch main branch before ancestor 
 
 ## Mandatory UI, Kotlin, and Architecture Contract
 
-Before creating or modifying UI, read [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+Before creating or modifying UI, read [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md). For Kotlin migration work, follow [`docs/KOTLIN_MIGRATION_PLAN.md`](docs/KOTLIN_MIGRATION_PLAN.md).
 
 - **Kotlin-first:** all new Android features, UI binders, and refactors must be written in `.kt`. Keep existing working `.java` files intact unless explicitly requested; use Java–Kotlin interoperability.
 - **Design primitives:** compose new screens from `apps/android/app/src/main/java/ph/kanta/reborn/ui/components/` and `KantaLiquidGlass`. Do not introduce raw `SeekBar`, default framework `Button`, unstyled `CardView`, rectangular outlined controls, thick opaque borders, or arbitrary one-off gradients.
