@@ -124,3 +124,15 @@ See the guide for setup.
   divider sits your reserved setlist — drag the six dots to reorder it, and the next
   song up gets the glowing highlight. On the Stage screen, search results are now
   compact cards with Reserve, Play, and add-to-playlist right on the line.
+
+- **SoundFont engine upgraded to FluidSynth parity (2026-12-12):** the Android
+  synthesis engine (`vendor/tsf.h`) is now pinned to the KANTA fork of
+  TinySoundFont at revision `b7692fe` (`kanta-vendor-b7692fe`). New capabilities
+  include: multi-voice parametric chorus (up to 8 voices, sine/square LFO, GS
+  presets), parametric reverb (roomsize/damping/width/level, GS presets), LFO
+  waveforms (random sample-and-hold, sine, triangle), poly/key pressure (CC25),
+  portamento (CC65 + glissando note-on), sostenuto pedal (CC66), GS key shift
+  (NRPN 127/118), and Roland GS DT1 SysEx reverb/chorus macros. All exposed
+  through `NativeSoundFont` JNI: `setChorus`, `setReverbParams`, `setChorusPreset`,
+  `setReverbPreset`, `keyPressure`, `setSostenuto`, `setKeyShift`,
+  `noteOnGlissando`, `sysexGs`, and their query counterparts.

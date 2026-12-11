@@ -1,3 +1,40 @@
+## Android TinySoundFont vendor sync — pinned fork release b7692fe (2026-12-12)
+
+`apps/android/app/src/main/cpp/vendor/tsf.h` moved from fork revision `99ef916`
+(release `kanta-vendor-99ef916`) to `b7692fe14ad9de8c467f788b02ac39bb8e1ef834`
+(release `kanta-vendor-b7692fe`), vendored byte-identical (LF line endings) with
+no KANTA local delta. This pin adds FluidSynth-parity features to the synthesis
+engine:
+
+- **Multi-voice parametric chorus**: up to 8 independent mono delay lines
+  (FluidSynth default 2), sine or square LFO, configurable speed (0.05–10 Hz)
+  and depth (0–50 ms). `tsf_set_chorus`, `tsf_set_chorus_preset` (GS presets 0–7).
+- **Parametric reverb**: roomsize (0–1), damping (0–1), stereo width (0–100),
+  level (0–1) on the existing 4-comb + 2-allpass Schroeder topology.
+  `tsf_set_reverb_params`, `tsf_set_reverb_preset` (GS presets 0–7).
+- **LFO waveforms**: random (sample-and-hold), sine, triangle per SF2.01 spec
+  (the two low bits of the frequency generator select the type).
+- **Poly/key pressure (CC25)**: per-key 0..127 feeds SF2 modulator source operator 10.
+- **Portamento (CC65 + note-on flag 0xB8–0xBF)**: glides from the channel's
+  from-key over the CC65 time.
+- **Sostenuto pedal (CC66)**: latches currently sounding notes, releases them
+  together on pedal lift.
+- **GS key shift (NRPN 127/118 + data entry)**: −100..+100 semitone offset
+  applied to all channel notes.
+- **GS SysEx (Roland DT1)**: reverb/chorus macro presets per part.
+- New public API: `tsf_set_chorus`, `tsf_set_reverb_params`,
+  `tsf_set_reverb_preset`, `tsf_set_chorus_preset`, `tsf_sysex_gs`,
+  `tsf_channel_key_pressure`, `tsf_channel_set_sostenuto`,
+  `tsf_channel_set_keyshift`, `tsf_channel_note_on_glissando`.
+
+All 9 non-regression hardening tests pass (fuzz, OOM, voice-steal, modulators,
+effects, realtime, threads, PCM16 equivalence, controller reset). Audio
+regression test hash updated (local baseline recorded). KANTA JNI layer
+(`soundfont.c/h`, `soundfont-jni.c`, `NativeSoundFont.java`) wired with
+`setChorus`, `setReverbParams`, `setChorusPreset`, `setReverbPreset`,
+`keyPressure`, `setSostenuto`, `setKeyShift`, `noteOnGlissando`,
+`sysexGs`, and their query counterparts.
+
 ## Intermission portrait mount repair (2026-12-11)
 
 The portrait blank Intermission page was traced to `MainActivity.render()`
