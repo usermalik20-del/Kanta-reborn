@@ -1,3 +1,7 @@
+## 2026-12-11 — Kotlin UI component wave 2.5 (KantaTransportControls)
+
+Migrated `KantaTransportControls` from Java to Kotlin (slice 3 of wave 2.5; `UpNextTicker` and `InlineKeyboard` follow one slice each). The nested `Listener`, 264dp fixed button layout with weighted spacers, `kanta.transport.*` tags, and play/state setters are unchanged; Java callers interop without edits.
+
 ## 2026-12-11 — Kotlin UI component wave 2.5 (KantaSongArtwork)
 
 Migrated `KantaSongArtwork` from Java to Kotlin (slice 2 of wave 2.5; `KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` follow one slice each). `setColor`, `setRadiusDp`, and rounded-rect drawing are unchanged; Java callers interop without edits.

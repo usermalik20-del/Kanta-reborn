@@ -5,8 +5,11 @@ time: `KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`,
 `UpNextTicker`, `InlineKeyboard`. Migrated so far: `KantaImageButton` (unchanged four-argument constructor,
 `setIcon`, and the `View.setEnabled` override with super) and
 `KantaSongArtwork` (unchanged `setColor`, `setRadiusDp`, and rounded-rect
-`onDraw`). The Java sources are removed and Java callers interop without
-change. Controllers, repositories, audio, and `MainActivity` remain Java.
+`onDraw`), and `KantaTransportControls` (unchanged `Listener`, 264dp fixed
+button layout with weighted spacers, `kanta.transport.*` tags, and
+play/state setters). The Java sources are removed and Java callers interop
+without change. Controllers, repositories, audio, and `MainActivity` remain
+Java.
 
 ## Kotlin UI component migration wave 2 (2026-12-11)
 
