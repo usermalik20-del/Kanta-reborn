@@ -45,4 +45,49 @@ final class NativeSoundFont {
 
   /** Fallback only when the device cannot construct the preferred float output path. */
   static native void renderShort(long handle, short[] output, int offset, int frames);
+
+  /** Configure the multi-voice chorus effect stage.
+   * @param nrVoices number of mono delay lines (1..8, default 2)
+   * @param level send level 0..1
+   * @param speedHz LFO rate 0.05..10
+   * @param depthMs LFO depth 0..50
+   * @param type 0=sine, 1=square */
+  static native void setChorus(long handle, int nrVoices, float level, float speedHz, float depthMs, int type);
+
+  /** Configure the parametric reverb stage.
+   * @param roomsize 0..1
+   * @param damping 0..1
+   * @param width 0..100
+   * @param level 0..1 */
+  static native void setReverbParams(long handle, float roomsize, float damping, float width, float level);
+
+  /** Select a GS reverb preset (0..7: Room1/2/3, Hall1/2, Plate, Delay, PanningDelay). */
+  static native void setReverbPreset(long handle, int preset);
+
+  /** Select a GS chorus preset (0..7: Chorus1/2/3/4, Feedback, Flanger, ShortDelay, ShortDelayFB). */
+  static native void setChorusPreset(long handle, int preset);
+
+  /** Process a Roland GS DT1 SysEx message (raw payload, no 0xF0/0xF7). Returns 1 if handled. */
+  static native int sysexGs(long handle, byte[] data, int length);
+
+  /** Poly/key pressure (status 0xA0): per-key 0..127 for SF2 modulator source 10. */
+  static native void keyPressure(long handle, int channel, int key, int pressure);
+
+  /** Sostenuto pedal (CC66): latch/release held notes on the channel. */
+  static native void setSostenuto(long handle, int channel, boolean on);
+
+  /** GS key shift (NRPN 127/118 + data entry): -100..+100 semitone offset. */
+  static native void setKeyShift(long handle, int channel, int semitones);
+
+  /** Get current GS key shift for channel. */
+  static native int getKeyShift(long handle, int channel);
+
+  /** MIDI note-on with portamento flag (status 0xB8-0xBF): glides from from-key using CC65 time. */
+  static native void noteOnGlissando(long handle, int channel, int key, float velocity);
+
+  /** Query current chorus configuration. */
+  static native void getChorusParams(long handle, int[] nrVoices, float[] level, float[] speedHz, float[] depthMs, int[] type);
+
+  /** Query current reverb configuration. */
+  static native void getReverbParams(long handle, float[] roomsize, float[] damping, float[] width, float[] level);
 }

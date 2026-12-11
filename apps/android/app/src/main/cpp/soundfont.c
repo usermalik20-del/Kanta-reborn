@@ -314,3 +314,85 @@ void kanta_sf_render_short(kanta_soundfont* bank, int16_t* samples, int frames) 
     if (!bank || !samples || frames < 0 || frames > 4096) return;
     tsf_render_short(bank->synth, (short*) samples, frames * 2, 0);
 }
+
+void kanta_sf_set_chorus(kanta_soundfont* bank, int nr_voices, float level, float speed_hz, float depth_ms, int type) {
+    if (!bank) return;
+    if (nr_voices < 1) nr_voices = 1;
+    if (nr_voices > 8) nr_voices = 8;
+    if (!(level > 0.0f)) level = 0.0f; else if (level > 1.0f) level = 1.0f;
+    if (speed_hz < 0.05f) speed_hz = 0.05f; else if (speed_hz > 10.0f) speed_hz = 10.0f;
+    if (depth_ms < 0.0f) depth_ms = 0.0f; else if (depth_ms > 50.0f) depth_ms = 50.0f;
+    if (type != 1) type = 0;
+    tsf_set_chorus(bank->synth, nr_voices, level, speed_hz, depth_ms, type);
+}
+
+void kanta_sf_set_reverb_params(kanta_soundfont* bank, float roomsize, float damping, float width, float level) {
+    if (!bank) return;
+    if (roomsize < 0.0f) roomsize = 0.0f; else if (roomsize > 1.0f) roomsize = 1.0f;
+    if (damping < 0.0f) damping = 0.0f; else if (damping > 1.0f) damping = 1.0f;
+    if (width < 0.0f) width = 0.0f; else if (width > 100.0f) width = 100.0f;
+    if (!(level > 0.0f)) level = 0.0f; else if (level > 1.0f) level = 1.0f;
+    tsf_set_reverb_params(bank->synth, roomsize, damping, width, level);
+}
+
+void kanta_sf_set_reverb_preset(kanta_soundfont* bank, int preset) {
+    if (!bank) return;
+    if (preset < 0 || preset > 7) return;
+    tsf_set_reverb_preset(bank->synth, preset);
+}
+
+void kanta_sf_set_chorus_preset(kanta_soundfont* bank, int preset) {
+    if (!bank) return;
+    if (preset < 0 || preset > 7) return;
+    tsf_set_chorus_preset(bank->synth, preset);
+}
+
+int kanta_sf_sysex_gs(kanta_soundfont* bank, const unsigned char* data, int len) {
+    if (!bank || !data || len < 1) return 0;
+    return tsf_sysex_gs(bank->synth, data, len);
+}
+
+void kanta_sf_key_pressure(kanta_soundfont* bank, int channel, int key, int pressure) {
+    if (!bank) return;
+    if (channel < 0 || channel > 15) return;
+    if (key < 0 || key > 127) return;
+    if (pressure < 0) pressure = 0; else if (pressure > 127) pressure = 127;
+    tsf_channel_key_pressure(bank->synth, channel, key, pressure);
+}
+
+void kanta_sf_set_sostenuto(kanta_soundfont* bank, int channel, int flag_sostenuto) {
+    if (!bank) return;
+    if (channel < 0 || channel > 15) return;
+    tsf_channel_set_sostenuto(bank->synth, channel, flag_sostenuto);
+}
+
+void kanta_sf_set_keyshift(kanta_soundfont* bank, int channel, int semitones) {
+    if (!bank) return;
+    if (channel < 0 || channel > 15) return;
+    if (semitones < -100) semitones = -100; else if (semitones > 100) semitones = 100;
+    tsf_channel_set_keyshift(bank->synth, channel, semitones);
+}
+
+int kanta_sf_get_keyshift(kanta_soundfont* bank, int channel) {
+    if (!bank) return 0;
+    if (channel < 0 || channel > 15) return 0;
+    return tsf_channel_get_keyshift(bank->synth, channel);
+}
+
+void kanta_sf_note_on_glissando(kanta_soundfont* bank, int channel, int key, float velocity) {
+    if (!bank) return;
+    if (channel < 0 || channel > 15) return;
+    if (key < 0 || key > 127) return;
+    if (velocity < 0.0f) velocity = 0.0f; else if (velocity > 1.0f) velocity = 1.0f;
+    tsf_channel_note_on_glissando(bank->synth, channel, key, velocity);
+}
+
+void kanta_sf_get_chorus_params(kanta_soundfont* bank, int* nr_voices, float* level, float* speed_hz, float* depth_ms, int* type) {
+    if (!bank) return;
+    tsf_get_chorus_params(bank->synth, nr_voices, level, speed_hz, depth_ms, type);
+}
+
+void kanta_sf_get_reverb_params(kanta_soundfont* bank, float* roomsize, float* damping, float* width, float* level) {
+    if (!bank) return;
+    tsf_get_reverb_params(bank->synth, roomsize, damping, width, level);
+}

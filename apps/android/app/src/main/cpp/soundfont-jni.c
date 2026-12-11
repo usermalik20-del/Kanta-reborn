@@ -59,3 +59,81 @@ JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_renderShort(JNIEnv* 
     kanta_sf_render_short((kanta_soundfont*)(intptr_t)id, samples + offset, frames);
     (*env)->ReleaseShortArrayElements(env, array, samples, 0);
 }
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setChorus(JNIEnv* env, jclass cls, jlong id, jint nrVoices, jfloat level, jfloat speedHz, jfloat depthMs, jint type) {
+    (void)env; (void)cls;
+    kanta_sf_set_chorus((kanta_soundfont*)(intptr_t)id, nrVoices, level, speedHz, depthMs, type);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setReverbParams(JNIEnv* env, jclass cls, jlong id, jfloat roomsize, jfloat damping, jfloat width, jfloat level) {
+    (void)env; (void)cls;
+    kanta_sf_set_reverb_params((kanta_soundfont*)(intptr_t)id, roomsize, damping, width, level);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setReverbPreset(JNIEnv* env, jclass cls, jlong id, jint preset) {
+    (void)env; (void)cls;
+    kanta_sf_set_reverb_preset((kanta_soundfont*)(intptr_t)id, preset);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setChorusPreset(JNIEnv* env, jclass cls, jlong id, jint preset) {
+    (void)env; (void)cls;
+    kanta_sf_set_chorus_preset((kanta_soundfont*)(intptr_t)id, preset);
+}
+
+JNIEXPORT jint JNICALL Java_ph_kanta_reborn_NativeSoundFont_sysexGs(JNIEnv* env, jclass cls, jlong id, jbyteArray data, jint length) {
+    (void)env; (void)cls;
+    if (!data || length < 1) return 0;
+    jbyte* bytes = (*env)->GetByteArrayElements(env, data, NULL);
+    if (!bytes) return 0;
+    int handled = kanta_sf_sysex_gs((kanta_soundfont*)(intptr_t)id, (const unsigned char*)bytes, length);
+    (*env)->ReleaseByteArrayElements(env, data, bytes, JNI_ABORT);
+    return handled;
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_keyPressure(JNIEnv* env, jclass cls, jlong id, jint channel, jint key, jint pressure) {
+    (void)env; (void)cls;
+    kanta_sf_key_pressure((kanta_soundfont*)(intptr_t)id, channel, key, pressure);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setSostenuto(JNIEnv* env, jclass cls, jlong id, jint channel, jboolean on) {
+    (void)env; (void)cls;
+    kanta_sf_set_sostenuto((kanta_soundfont*)(intptr_t)id, channel, on);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setKeyShift(JNIEnv* env, jclass cls, jlong id, jint channel, jint semitones) {
+    (void)env; (void)cls;
+    kanta_sf_set_keyshift((kanta_soundfont*)(intptr_t)id, channel, semitones);
+}
+
+JNIEXPORT jint JNICALL Java_ph_kanta_reborn_NativeSoundFont_getKeyShift(JNIEnv* env, jclass cls, jlong id, jint channel) {
+    (void)env; (void)cls;
+    return kanta_sf_get_keyshift((kanta_soundfont*)(intptr_t)id, channel);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_noteOnGlissando(JNIEnv* env, jclass cls, jlong id, jint channel, jint key, jfloat velocity) {
+    (void)env; (void)cls;
+    kanta_sf_note_on_glissando((kanta_soundfont*)(intptr_t)id, channel, key, velocity);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_getChorusParams(JNIEnv* env, jclass cls, jlong id, jintArray nrVoices, jfloatArray level, jfloatArray speedHz, jfloatArray depthMs, jintArray type) {
+    (void)env; (void)cls;
+    if (!nrVoices || !level || !speedHz || !depthMs || !type) return;
+    int nv[1]; float lv[1], sh[1], dm[1]; int tp[1];
+    kanta_sf_get_chorus_params((kanta_soundfont*)(intptr_t)id, nv, lv, sh, dm, tp);
+    (*env)->SetIntArrayRegion(env, nrVoices, 0, 1, nv);
+    (*env)->SetFloatArrayRegion(env, level, 0, 1, lv);
+    (*env)->SetFloatArrayRegion(env, speedHz, 0, 1, sh);
+    (*env)->SetFloatArrayRegion(env, depthMs, 0, 1, dm);
+    (*env)->SetIntArrayRegion(env, type, 0, 1, tp);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_getReverbParams(JNIEnv* env, jclass cls, jlong id, jfloatArray roomsize, jfloatArray damping, jfloatArray width, jfloatArray level) {
+    (void)env; (void)cls;
+    if (!roomsize || !damping || !width || !level) return;
+    float rs[1], dm[1], wd[1], lv[1];
+    kanta_sf_get_reverb_params((kanta_soundfont*)(intptr_t)id, rs, dm, wd, lv);
+    (*env)->SetFloatArrayRegion(env, roomsize, 0, 1, rs);
+    (*env)->SetFloatArrayRegion(env, damping, 0, 1, dm);
+    (*env)->SetFloatArrayRegion(env, width, 0, 1, wd);
+    (*env)->SetFloatArrayRegion(env, level, 0, 1, lv);
+}
