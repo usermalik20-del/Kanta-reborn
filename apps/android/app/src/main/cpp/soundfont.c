@@ -315,6 +315,62 @@ void kanta_sf_render_short(kanta_soundfont* bank, int16_t* samples, int frames) 
     tsf_render_short(bank->synth, (short*) samples, frames * 2, 0);
 }
 
+kanta_soundfont* kanta_sf_open_lazy(const char* path, int flags) {
+    if (!path) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
+    int descriptor = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    if (descriptor < 0) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
+    kanta_soundfont* bank = kanta_sf_open_lazy_fd(descriptor, flags);
+    close(descriptor);
+    return bank;
+}
+
+kanta_soundfont* kanta_sf_open_lazy_fd(int descriptor, int flags) {
+    size_t size = sf_descriptor_size(descriptor);
+    if (!size) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
+
+    struct sf_descriptor_stream source = { descriptor, 0, size };
+    struct tsf_stream stream = { &source, sf_descriptor_read, sf_descriptor_skip };
+    tsf* synth = tsf_load_internal_ex(&stream, 0, flags);
+
+    if (!synth) { s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
+    if (tsf_get_presetcount(synth) == 0) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE; return NULL; }
+
+    for (int p = 0; p < synth->presetNum; ++p) {
+        for (int r = 0; r < synth->presets[p].regionNum; ++r) {
+            struct tsf_region* region = &synth->presets[p].regions[r];
+            if (region->offset >= region->end ||
+                (long)region->end + 2 > (long)synth->sampleTotal ||
+                (region->loop_mode && region->loop_start < region->loop_end &&
+                 region->loop_end > region->end)) {
+                tsf_close(synth);
+                s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE;
+                return NULL;
+            }
+        }
+    }
+
+    tsf_set_output(synth, TSF_STEREO_INTERLEAVED, 44100, -9.0f);
+    if (!tsf_set_max_voices(synth, 128)) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
+    for (int channel = 0; channel < 16; ++channel) {
+        if (!tsf_channel_set_presetindex(synth, channel, 0)) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
+    }
+    tsf_channel_set_presetnumber(synth, 9, 0, 1);
+
+    kanta_soundfont* result = malloc(sizeof(*result));
+    if (!result) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
+    result->synth = synth;
+    s_last_open_reason = KANTA_SF_OPEN_OK;
+    return result;
+}
+
+void kanta_sf_set_lazy_cache_limit(kanta_soundfont* bank, size_t max_bytes) {
+    if (bank && bank->synth) tsf_set_lazy_cache_limit(bank->synth, max_bytes);
+}
+
+void kanta_sf_prefetch_preset(kanta_soundfont* bank, int preset_index) {
+    if (bank && bank->synth) tsf_prefetch_preset(bank->synth, preset_index);
+}
+
 void kanta_sf_set_chorus(kanta_soundfont* bank, int nr_voices, float level, float speed_hz, float depth_ms, int type) {
     if (!bank) return;
     if (nr_voices < 1) nr_voices = 1;

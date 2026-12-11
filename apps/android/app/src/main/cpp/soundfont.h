@@ -28,3 +28,16 @@ int kanta_sf_get_keyshift(kanta_soundfont* bank, int channel);
 void kanta_sf_note_on_glissando(kanta_soundfont* bank, int channel, int key, float velocity);
 void kanta_sf_get_chorus_params(kanta_soundfont* bank, int* nr_voices, float* level, float* speed_hz, float* depth_ms, int* type);
 void kanta_sf_get_reverb_params(kanta_soundfont* bank, float* roomsize, float* damping, float* width, float* level);
+
+/* Lazy loading flags */
+#define KANTA_SF_LOAD_LAZY_SAMPLES   0x01
+#define KANTA_SF_LOAD_PREFETCH_NEXT  0x02
+
+/* Open a SoundFont with lazy sample loading from a file path */
+kanta_soundfont* kanta_sf_open_lazy(const char* path, int flags);
+/* Open a SoundFont with lazy sample loading from a file descriptor */
+kanta_soundfont* kanta_sf_open_lazy_fd(int descriptor, int flags);
+/* Set the maximum cache size for lazy-loaded samples (0 = unlimited) */
+void kanta_sf_set_lazy_cache_limit(kanta_soundfont* bank, size_t max_bytes);
+/* Prefetch samples for a preset (call on program change) */
+void kanta_sf_prefetch_preset(kanta_soundfont* bank, int preset_index);

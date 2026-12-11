@@ -137,3 +137,27 @@ JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_getReverbParams(JNIE
     (*env)->SetFloatArrayRegion(env, width, 0, 1, wd);
     (*env)->SetFloatArrayRegion(env, level, 0, 1, lv);
 }
+
+JNIEXPORT jlong JNICALL Java_ph_kanta_reborn_NativeSoundFont_openLazy(JNIEnv* env, jclass cls, jstring path, jint flags) {
+    (void)cls;
+    const char* value = (*env)->GetStringUTFChars(env, path, NULL);
+    if (!value) return 0;
+    kanta_soundfont* result = kanta_sf_open_lazy(value, flags);
+    (*env)->ReleaseStringUTFChars(env, path, value);
+    return (jlong)(intptr_t)result;
+}
+
+JNIEXPORT jlong JNICALL Java_ph_kanta_reborn_NativeSoundFont_openLazyFd(JNIEnv* env, jclass cls, jint descriptor, jint flags) {
+    (void)env; (void)cls;
+    return (jlong)(intptr_t)kanta_sf_open_lazy_fd(descriptor, flags);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setLazyCacheLimit(JNIEnv* env, jclass cls, jlong id, jlong maxBytes) {
+    (void)env; (void)cls;
+    kanta_sf_set_lazy_cache_limit((kanta_soundfont*)(intptr_t)id, (size_t)maxBytes);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_prefetchPreset(JNIEnv* env, jclass cls, jlong id, jint presetIndex) {
+    (void)env; (void)cls;
+    kanta_sf_prefetch_preset((kanta_soundfont*)(intptr_t)id, presetIndex);
+}

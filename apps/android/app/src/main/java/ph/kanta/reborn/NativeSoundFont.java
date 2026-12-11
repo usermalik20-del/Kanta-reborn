@@ -90,4 +90,21 @@ final class NativeSoundFont {
 
   /** Query current reverb configuration. */
   static native void getReverbParams(long handle, float[] roomsize, float[] damping, float[] width, float[] level);
+
+  /** Lazy loading flags for {@link #openLazy}. */
+  static final int LOAD_LAZY_SAMPLES = 0x01;   // defer sample loading, mmap file
+  static final int LOAD_PREFETCH_NEXT = 0x02;  // enable background prefetch on program change
+
+  /** Open a SoundFont with lazy sample loading.
+   * @param path file path
+   * @param flags combination of LOAD_LAZY_SAMPLES and LOAD_PREFETCH_NEXT
+   * @return native handle, or 0 on failure (check openReason()) */
+  static native long openLazy(String path, int flags);
+
+  /** Set the maximum cache size for lazy-loaded samples.
+   * @param maxBytes cache limit in bytes (0 = unlimited) */
+  static native void setLazyCacheLimit(long handle, long maxBytes);
+
+  /** Prefetch samples for a preset (call on program change or queue change). */
+  static native void prefetchPreset(long handle, int presetIndex);
 }
