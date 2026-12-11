@@ -1,3 +1,27 @@
+## Android TinySoundFont engine pin b7692fe — FluidSynth parity (2026-12-12)
+
+`vendor/tsf.h` pinned to `usermalik20-del/tinysoundfont` revision `b7692fe`
+(release `kanta-vendor-b7692fe`). New engine capabilities (tested in fork
+hardening suite, not KANTA CI): multi-voice chorus (up to 8, sine/square LFO,
+GS presets), parametric reverb (roomsize/damp/width/level, GS presets), LFO
+waveforms (random/sine/triangle per SF2 spec), poly/key pressure (CC25),
+portamento (CC65 + glissando), sostenuto (CC66), GS key shift (NRPN 127/118),
+Roland GS DT1 SysEx reverb/chorus macros. New API: `tsf_set_chorus`,
+`tsf_set_reverb_params`, `tsf_set_reverb_preset`, `tsf_set_chorus_preset`,
+`tsf_sysex_gs`, `tsf_channel_key_pressure`, `tsf_channel_set_sostenuto`,
+`tsf_channel_set_keyshift`, `tsf_channel_note_on_glissando`.
+
+KANTA native regression (`soundfont-test.c`, `soundfont-file-test.c`) compiles
+with `-Wall -Wextra -Werror` and passes: dynamic cap/budget accounting, SF3
+diag, concurrent worker isolation, HiDef metadata limits, audible tone and
+mutation checks; `soundfont-file-test.c` validates bounded structure, large
+seek, preset expansion, PCM allocation. Audio hash intentionally changed;
+local baseline recorded in fork.
+
+KANTA JNI layer (`soundfont.c/h`, `soundfont-jni.c`, `NativeSoundFont.java`)
+wired with `setChorus`, `setReverbParams`, `setChorusPreset`, `setReverbPreset`,
+`keyPressure`, `setSostenuto`, `setKeyShift`, `noteOnGlissando`, `sysexGs`,
+and query counterparts.
 ## Kotlin UI component migration wave 2.5 (2026-12-11)
 
 All five wave-2.5 components — `KantaImageButton`, `KantaSongArtwork`,
