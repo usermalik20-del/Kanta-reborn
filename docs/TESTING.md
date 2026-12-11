@@ -1,3 +1,19 @@
+## Kotlin phase 4 — KantaQueueScreen (2026-12-12)
+
+`KantaQueueScreen` is now Kotlin (phase 4 slice 2).
+`tools/tests/test_android_queue_search_screen.py` resolves the source as
+`.java` or `.kt` and branches the syntax-dependent pins: the 54/46 weighted
+pane params, the `entries[0]`/`entries[i]` queue-row insertion, the
+`orderedQueueRows`/`relocateRow` drag machinery, the detach callback
+cancellation, and the `reserveFeedback` block (anchored on the guard line
+because the Kotlin signature wraps one-arg-per-line). Shared pins keep
+covering all nine `kanta.queue.*` tags, the `SEARCH_DEBOUNCE_MS`/
+`DRAG_PICKUP_MS` constants, the `kanta_queue_entry_id` keyed row id, the
+removed-CTA negations, and the `MainActivity`/`HomeScreen` wiring.
+Per-slice validation is `compileDebugKotlin`, `compileDebugJavaWithJavac`,
+`ktlintCheck`, `detekt`, `assembleDebug` (with lint debt gates),
+`coreRegression`, the full Android host suite, and documentation sync.
+
 ## Kotlin phase 4 — BrowserFilter (2026-12-12)
 
 `BrowserFilter` is now Kotlin (phase 4 slice 1).

@@ -1,3 +1,15 @@
+## Kotlin phase 4 — KantaQueueScreen (2026-12-12)
+
+Phase 4 slice 2: `KantaQueueScreen`, the Up Next split screen, migrated to
+Kotlin with an unchanged public API. The `Listener` keeps its seven
+members (including the default `onSearchEdited`); `MainActivity`
+constructs it and `HomeScreen` plus `MainActivity` call the static
+`formatPill`/`genrePill`/`haystack` helpers, which now live in a
+`@JvmStatic` companion object. Drag reorder commits the full `UUID` order
+unchanged (keyed by `R.id.kanta_queue_entry_id`); the reserved-pane header
+and plural song count are unchanged. `SessionController` and the
+publish/rebuild fences in `MainActivity` remain Java.
+
 ## Kotlin phase 4 — BrowserFilter (2026-12-12)
 
 Phase 4 (feature-level presenters and screens) starts with `BrowserFilter`,

@@ -1,3 +1,16 @@
+## Kotlin phase 4 — KantaQueueScreen (2026-12-12)
+
+Phase 4 slice 2: `KantaQueueScreen` (686-line Up Next split screen)
+reconstructed in Kotlin. Unchanged: the 54/46 weighted panes, search
+capsule and 200 ms debounce, seven category chips, result cards with
+code badge/artwork/mic/format+genre pills and the 800 ms ADDED reserve
+feedback, reserved queue with the 01 NEXT UP row, long-press drag reorder
+committing the full id order, and every `kanta.queue.*` tag and content
+description. Dropped: the two unused color constants (`SURFACE_CARD`,
+`STROKE_SEARCH`). The static pill/haystack helpers move to a `@JvmStatic`
+companion so the Java call sites keep compiling verbatim. Core, audio,
+JNI, and `MainActivity` remain Java.
+
 ## Kotlin phase 4 — BrowserFilter (2026-12-12)
 
 Phase 4 begins with `BrowserFilter` (stage browser presentation helper):

@@ -1,3 +1,21 @@
+## 2026-12-12 — Kotlin phase 4 (KantaQueueScreen)
+
+Migrated `KantaQueueScreen` from Java to Kotlin (phase 4 slice 2, the
+686-line Up Next split screen: search capsule, category chips, result
+cards, reserved queue with the #01 NEXT UP spotlight and drag reorder).
+The `Listener` (with its `default onSearchEdited`), `setMatches`,
+`setQueue`, `restoreSearch`, all `kanta.queue.*` tags, the 200/800/350 ms
+timing constants, and the row-keyed `kanta_queue_entry_id` drag contract
+are unchanged; `MainActivity` and `HomeScreen` interop without edits —
+the three static helpers (`formatPill`, `genrePill`, `haystack`) sit in a
+`@JvmStatic` companion. The two unused color constants
+(`SURFACE_CARD`, `STROKE_SEARCH`) are dropped; the drag relocation step is
+extracted to `relocateRow` to stay inside the detekt complexity budget.
+ScrollView children are added with `LinearLayout.LayoutParams`, which the
+ScrollView regenerates into an identical `FrameLayout.LayoutParams`.
+`tools/tests/test_android_queue_search_screen.py` resolves `.java`/`.kt`
+and branches the syntax-dependent pins.
+
 ## 2026-12-12 — Kotlin phase 4 (BrowserFilter)
 
 Migrated `BrowserFilter` from Java to Kotlin (phase 4 slice 1, the first
