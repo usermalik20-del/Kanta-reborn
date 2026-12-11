@@ -1,3 +1,17 @@
+## 2026-12-12 — Lazy sample loading wired into the bank-open path
+
+The engine's lazy loading API (metadata-only open, samples faulted in on
+first note-on, LRU sample cache) is now the default bank load. `SoundFontSource.open()`
+— the single choke point for every bank — opens with
+`LOAD_LAZY_SAMPLES | LOAD_PREFETCH_NEXT` and applies a 256 MB cache limit
+(`tsf_set_lazy_cache_limit` is a no-op on a fully-loaded bank). If the lazy
+open returns 0, it falls back to the original full open: the file path
+reopens the same path, and the descriptor path reopens a fresh descriptor
+(the lazy attempt may have advanced the first one). `NativeSoundFont` gains
+the `openLazyFd` Java binding that the JNI already exported, completing the
+surface. Device acceptance of audible lazy playback (a large orchestral
+bank) is still pending.
+
 ## 2026-12-12 — TSF GS effect presets in the SoundFonts page
 
 The playback-effect half of the parity work: the SoundFonts page (mySet)

@@ -1,3 +1,13 @@
+## Lazy sample loading in the bank-open path (2026-12-12)
+
+The change is confined to `SoundFontSource.open()` plus one Java native
+declaration, so it reconstructs from one file: try lazy, fall back to the
+original full open on a 0 handle, then apply the cache ceiling. The two
+subtle points, both pinned by the host test: the descriptor fallback
+reopens a fresh descriptor because the lazy attempt may have advanced the
+first one, and the cache ceiling is a no-op on a fallback (fully-loaded)
+bank, so applying it unconditionally to a non-zero handle is safe.
+
 ## TSF GS effect presets (2026-12-12)
 
 No new subsystem — the existing controls pipeline pattern (state in

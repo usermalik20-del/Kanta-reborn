@@ -1,3 +1,17 @@
+## Lazy sample loading in the bank-open path (2026-12-12)
+
+Bank loading flows through `SoundFontSource.open()`, which now prefers the
+lazy engine path (`openLazy`/`openLazyFd` with
+`LOAD_LAZY_SAMPLES | LOAD_PREFETCH_NEXT`) and applies a bounded 256 MB
+sample cache via `setLazyCacheLimit`. The lazy open is metadata-only —
+samples are faulted in on first note-on — so large banks open in
+milliseconds. The failure contract is preserved: a 0 handle from the lazy
+open falls back to the original full open (file path reopens the same
+path; descriptor path reopens a fresh descriptor), and the 256 MB ceiling
+is applied only to a non-zero handle. `setLazyCacheLimit` is a no-op on a
+non-lazy (fallback) bank, so the fallback is safe. `NativeSoundFont`
+declares `openLazyFd` to match the JNI that already exported it.
+
 ## TSF GS effect presets (2026-12-12)
 
 Effect state lives in `SessionController` (reverb/chorus: mode 0 = engine

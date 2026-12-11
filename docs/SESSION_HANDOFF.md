@@ -13,9 +13,10 @@ migrated with unchanged public APIs; the only remaining phase-4 item is
 the intermission workspace, which stays blocked until the
 portrait/landscape parent-ownership regression is device-accepted. The branch also carries the TSF FluidSynth-parity MIDI wiring: 0xAx poly pressure, 0xDx glissando note-on and Roland GS SysEx now reach the engine via `SoundFontPlayback.deliver`, and `MidiLyrics` gained the 0xDx data-byte fix (the old 0xe0 mask desynced the stream after the first glissando note) plus bounded F0-41 payload capture on `Message.payload`. Note: TSF lazy loading is being implemented in a separate workspace; The SoundFonts page now carries the opt-in GS effect pickers (reverb/chorus
 presets + advanced custom panel) driven by `SessionController` effect state
-applied through `SoundFontPlayback.effects()`. Note: TSF lazy loading is being
-implemented in a separate workspace; the parity MIDI slice deliberately does
-not touch the bank-open path. Before slice 1 the branch merged with main to take
+applied through `SoundFontPlayback.effects()`. Lazy sample loading (originally
+landed on main from a separate workspace) is now wired into `SoundFontSource.open()`
+as the default bank load with a 256 MB cache ceiling and a full-load fallback;
+audible device acceptance of a large lazy bank is still pending. Before slice 1 the branch merged with main to take
 in the TinySoundFont FluidSynth-parity commits (76a37e7, 6518527, 6852d0c);
 doc conflicts resolved newest-first. `testDebugUnitTest` does not compile in
 this environment (pre-existing `src/test` issues), so the 21

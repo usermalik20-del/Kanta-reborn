@@ -1,3 +1,11 @@
+## Lazy sample loading in the bank-open path (2026-12-12)
+
+`tools/tests/test_android_lazy_soundfont_loading.py` pins the integration:
+the `openLazyFd` Java binding matches the JNI, `SoundFontSource.open()`
+opens lazily with both flags, the file path falls back to `open` on a 0
+handle, the descriptor path reopens a fresh descriptor for the fallback,
+and the 256 MB cache ceiling is applied to both non-zero routes.
+
 ## TSF GS effect presets (2026-12-12)
 
 The same test file covers the effect half: the session setters route to
