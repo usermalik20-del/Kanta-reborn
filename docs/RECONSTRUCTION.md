@@ -1,3 +1,12 @@
+## Kotlin UI component migration wave 2 (2026-12-11)
+
+Wave 2 migrates five presentational components one slice at a time: `KantaCard`,
+`KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, `KantaSearchBar`.
+Migrated so far: `KantaCard`, reconstructed in Kotlin with unchanged public
+constructors, background, padding, and `setContent`. Core, audio, JNI, and
+`MainActivity` remain Java. Sequencing is documented in
+`docs/KOTLIN_MIGRATION_PLAN.md`.
+
 ## Kotlin UI component migration (2026-12-11)
 
 First Kotlin production wave: `KantaMediaRow`, `KantaSectionHeader`,

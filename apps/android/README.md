@@ -1,3 +1,7 @@
+## 2026-12-11 — Kotlin UI component wave 2 (KantaCard)
+
+Migrated `KantaCard` from Java to Kotlin (first slice of wave 2; `KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, and `KantaSearchBar` follow one slice each). Public constructors, glass background, 16dp padding, and `setContent` are unchanged; Java callers interop without edits.
+
 ## 2026-12-11 — Kotlin UI component wave
 
 Migrated `KantaMediaRow`, `KantaSectionHeader`, and `KantaScreenHeader` to Kotlin. Public constructors, tags, accessibility, and view measurements remain unchanged; lint suppression contracts were extended to accept either Java or Kotlin sources. `MainActivity` and audio remain Java-only.

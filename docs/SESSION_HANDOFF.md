@@ -1,8 +1,8 @@
-# Session Handoff — 2026-12-11 (Kotlin UI component migration)
+# Session Handoff — 2026-12-11 (Kotlin UI component migration wave 2)
 
-First Kotlin production wave migrated `KantaMediaRow`, `KantaSectionHeader`, and `KantaScreenHeader` from Java to Kotlin with unchanged public APIs and lint suppression contracts. The `coreRegression` host harness remains Java-only for now; attempting to compile core Kotlin sources with `KotlinJvmCompile` from the Android Groovy script failed, so no core Java classes were migrated.
+Draft PR #232 (`feature/kotlin-first-ui-wave`) carries the first wave: `KantaMediaRow`, `KantaSectionHeader`, `KantaScreenHeader`, `KantaIconButton`, `KantaButton` migrated from Java to Kotlin with unchanged public APIs and lint suppression contracts. CI on the draft is green. The `coreRegression` host harness remains Java-only for now.
 
-Local validation: full Kotlin/Java compile, `assembleDebug`, `ktlintCheck`, `detekt`, 19 lint contracts, 227 Android host tests. Changes are uncommitted in a clean working tree.
+Wave 2 migrates five more presentational components one slice at a time with the same per-slice gate (`compileDebugKotlin`, `compileDebugJavaWithJavac`, `ktlintCheck`, `detekt`, `assembleDebug`, `coreRegression`, full Android host suite, doc-sync): `KantaCard` (done), `KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, `KantaSearchBar`. Push to the draft PR happens only after the full wave is validated.
 
 ## Previous — Intermission portrait mount repair
 
