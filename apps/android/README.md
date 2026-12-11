@@ -1,3 +1,24 @@
+## 2026-12-12 — TSF FluidSynth-parity MIDI wiring
+
+The pinned TinySoundFont engine (`vendor/tsf.h` b7692fe) exposes
+FluidSynth-parity APIs that the playback path was not using. The generic
+3-byte `kanta_sf_midi` dispatcher has no 0xAx (poly pressure) or 0xDx
+(portamento note-on) case, and the SMF parser skipped all SysEx, so those
+features were silently dead. Changes:
+- `MidiLyrics` reads two data bytes for 0xDx (the old
+  `(status & 0xe0) == 0xc0` mask treated 0xDx like program change and
+  desynced every subsequent event after the first glissando note) and
+  preserves the raw payload of Roland GS SysEx (`F0 41 ...`, F7 terminator
+  stripped, 5..256 bytes) on `Message.payload`; non-Roland SysEx and F7
+  escape runs are skipped exactly as before.
+- `SoundFontPlayback.deliver` routes 0xAx to `NativeSoundFont.keyPressure`,
+  0xDx to `noteOnGlissando`, a captured payload to `sysexGs`, and everything
+  else to the unchanged 3-byte path; both event loops (live fill and the
+  silent seek replay) go through it.
+- Sostenuto (CC66), NRPN GS key shift and CC65 portamento time are latched
+  inside the engine by the existing CC path — no host dispatch added.
+Engine code is read-only; this slice is Java-only.
+
 ## 2026-12-12 — Kotlin phase 4 (KantaNowPlayingScreen)
 
 Migrated `KantaNowPlayingScreen` from Java to Kotlin (phase 4 slice 3, the

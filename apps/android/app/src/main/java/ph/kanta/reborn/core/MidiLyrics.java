@@ -90,13 +90,20 @@ public final class MidiLyrics {
   public static final class Message {
     public final long milliseconds;
     public final int status, a, b, track;
+    /** Raw Roland GS SysEx payload (F0/F7 stripped) when this is a captured SysEx event. */
+    public final byte[] payload;
 
     Message(long ms, int status, int a, int b, int track) {
+      this(ms, status, a, b, track, null);
+    }
+
+    Message(long ms, int status, int a, int b, int track, byte[] payload) {
       milliseconds = ms;
       this.status = status;
       this.a = a;
       this.b = b;
       this.track = track;
+      this.payload = payload;
     }
   }
 
@@ -179,6 +186,8 @@ public final class MidiLyrics {
     int tempo, type, status, a, b;
     String text;
     int sequence, track;
+    /** Raw Roland GS SysEx payload (F0/F7 stripped); null for non-SysEx events. */
+    byte[] payload;
 
     Event(long t, int tempo, int type, String text, int seq, int track) {
       tick = t;
@@ -488,12 +497,30 @@ public final class MidiLyrics {
             events.add(new Event(tick, 0, type, null, seq++, track));
             break;
           }
-        } else if (status == 0xf0 || status == 0xf7) {
+        } else if (status == 0xf0) {
+          running = 0;
+          long n = t.vlq();
+          if (n > t.remaining()) throw new IOException("Truncated MIDI event");
+          // Roland GS SysEx (F0 41 ...) can carry DT1 reverb/chorus macros, so the raw
+          // payload (F7 terminator stripped) is preserved for the TSF engine; all other
+          // SysEx and escape runs are skipped exactly as before.
+          if (n >= 5 && n <= 256 && t.b.get(t.b.position()) == 0x41) {
+            byte[] raw = new byte[(int) n];
+            t.b.get(raw);
+            if (raw[raw.length - 1] == (byte) 0xf7) raw = Arrays.copyOf(raw, raw.length - 1);
+            Event sysex = new Event(tick, 0, 0, null, seq++, track);
+            sysex.status = 0xf0;
+            sysex.payload = raw;
+            events.add(sysex);
+          } else t.skip(n);
+        } else if (status == 0xf7) {
           running = 0;
           t.skip(t.vlq());
         } else if (status >= 0x80 && status <= 0xef) {
           running = status;
-          int n = (status & 0xe0) == 0xc0 ? 1 : 2;
+          // Program change (0xCx) carries one data byte; every other channel voice
+          // status (0x8x, 0x9x, 0xAx, 0xBx, 0xDx, 0xEx) carries two.
+          int n = (status & 0xf0) == 0xc0 ? 1 : 2;
           int a = t.u8(), b = n == 2 ? t.u8() : 0;
           if (a > 127 || b > 127) throw new IOException("Invalid MIDI data");
           Event message = new Event(tick, 0, 0, null, seq++, track);
@@ -534,7 +561,7 @@ public final class MidiLyrics {
       micros += (e.tick - last) * (double) tempo / ppq;
       last = e.tick;
       if (e.status != 0) {
-        messages.add(new Message((long) (micros / 1000), e.status, e.a, e.b, e.track));
+        messages.add(new Message((long) (micros / 1000), e.status, e.a, e.b, e.track, e.payload));
         continue;
       }
       if (e.tempo > 0) {

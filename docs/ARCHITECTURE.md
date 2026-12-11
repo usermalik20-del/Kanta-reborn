@@ -1,3 +1,17 @@
+## TSF FluidSynth-parity MIDI wiring (2026-12-12)
+
+The MIDI event pipeline is unchanged in shape: `MidiLyrics` decodes SMF
+into a timestamped `Message` list and `SoundFontPlayback` walks it while
+rendering. What changed is what the message stream carries and how the
+worker routes it. `Message` gains an optional `payload` (raw Roland GS
+SysEx, F0/F7 stripped) and 0xDx portamento note-on now parses with two
+data bytes. `SoundFontPlayback.deliver` is the single dispatch point:
+payload → `NativeSoundFont.sysexGs`, 0xAx → `keyPressure`, 0xDx →
+`noteOnGlissando`, default → the existing 3-byte `midi`. The engine
+itself is untouched (read-only vendor code); CC66 sostenuto, NRPN GS key
+shift and CC65 portamento time were already latched by the engine's CC
+path and remain so.
+
 ## Kotlin phase 4 — KantaNowPlayingScreen (2026-12-12)
 
 Phase 4 slice 3: `KantaNowPlayingScreen`, the now-playing projection, is

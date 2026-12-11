@@ -200,8 +200,7 @@ final class SoundFontPlayback implements PlaybackBackend {
     while (sourceTime < target) {
       while (event < document.messages.size()
           && document.messages.get(event).milliseconds <= sourceTime) {
-        MidiLyrics.Message message = document.messages.get(event++);
-        NativeSoundFont.midi(bank, message.status, message.a, message.b);
+        deliver(document.messages.get(event++));
       }
       NativeSoundFont.render(bank, buffer, 0, FRAMES);
       sourceTime += FRAMES * 1000.0 * tempo / RATE;
@@ -222,6 +221,28 @@ final class SoundFontPlayback implements PlaybackBackend {
     for (int channel = 0; channel < 16; channel++) {
       NativeSoundFont.midi(bank, 0xb0 | channel, 123, 0);
       NativeSoundFont.midi(bank, 0xb0 | channel, 64, 0);
+    }
+  }
+
+  /**
+   * Delivers one document message to the engine. The generic 3-byte dispatcher
+   * cannot express the FluidSynth-parity extensions, so those routes are explicit:
+   * poly (key) pressure is status 0xAx, portamento note-on (glissando) is 0xDx,
+   * and a captured Roland GS SysEx payload goes straight to the GS handler.
+   * Everything else keeps the standard path.
+   */
+  private void deliver(MidiLyrics.Message message) {
+    if (message.payload != null) {
+      NativeSoundFont.sysexGs(bank, message.payload, message.payload.length);
+      return;
+    }
+    int base = message.status & 0xf0;
+    if (base == 0xa0) {
+      NativeSoundFont.keyPressure(bank, message.status & 15, message.a, message.b);
+    } else if (base == 0xd0) {
+      NativeSoundFont.noteOnGlissando(bank, message.status & 15, message.a, message.b / 127f);
+    } else {
+      NativeSoundFont.midi(bank, message.status, message.a, message.b);
     }
   }
 
@@ -363,8 +384,7 @@ final class SoundFontPlayback implements PlaybackBackend {
         while (offset < FRAMES) {
           while (event < document.messages.size()
               && document.messages.get(event).milliseconds <= sourceTime) {
-            MidiLyrics.Message message = document.messages.get(event++);
-            NativeSoundFont.midi(bank, message.status, message.a, message.b);
+            deliver(document.messages.get(event++));
           }
           int count = FRAMES - offset;
           if (event < document.messages.size()) {

@@ -1,3 +1,23 @@
+## TSF FluidSynth-parity MIDI wiring (2026-12-12)
+
+Two reconstruction-level repairs plus a dispatch:
+1. `MidiLyrics` channel-voice data count: `(status & 0xe0) == 0xc0` was
+   wrong for 0xDx (0xD0 & 0xE0 == 0xC0), so a portamento note-on consumed
+   one data byte and desynchronized every later event until a stray status
+   byte re-anchored the stream. The check is now `(status & 0xf0) == 0xc0`
+   (program change only) and 0xDx carries two data bytes.
+2. SysEx was `t.skip(t.vlq())` for both F0 and F7. F0 events whose first
+   payload byte is 0x41 (Roland GS) and whose length is 5..256 are now
+   captured as a raw `byte[]` (trailing F7 stripped) and ride
+   `Message.payload` to the playback worker; all other SysEx/escape runs
+   are skipped as before.
+3. `SoundFontPlayback.deliver` routes the parity events to the dedicated
+   native APIs (`keyPressure` 0xAx, `noteOnGlissando` 0xDx, `sysexGs`
+   payload) and keeps the default 3-byte path; both the live fill loop and
+   the silent seek-replay loop call it, so seeks re-play the same events.
+Verified with a synthetic SMF (note-on, 0xA0, 0xD0, CC66, Roland DT1)
+decoded on the JVM: all five messages arrive with correct bytes.
+
 ## Kotlin phase 4 — KantaNowPlayingScreen (2026-12-12)
 
 Phase 4 slice 3: `KantaNowPlayingScreen` (341 lines) reconstructed in

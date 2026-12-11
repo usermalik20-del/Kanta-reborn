@@ -1,3 +1,15 @@
+## TSF FluidSynth-parity MIDI wiring (2026-12-12)
+
+`tools/tests/test_android_tsf_parity_midi_wiring.py` pins the host wiring:
+the 0xDx two-data-byte fix (with a negation pin against the old 0xe0
+mask), the F0-41 payload capture (bounds, F7 strip, `Message.payload`
+pass-through, F7-escape skip preserved), the `deliver` route for each
+parity event, the two-loop dispatch, and the single generic 3-byte call
+remaining only as the else-branch default. The engine-side behavior is
+covered by the C tests (`soundfont-test.c`, `soundfont-file-test.c`);
+audible verification (a KAR with GS reverb/chorus macros, a file with
+aftertouch/portamento) is a device acceptance item.
+
 ## Kotlin phase 4 — KantaNowPlayingScreen (2026-12-12)
 
 `KantaNowPlayingScreen` is now Kotlin (phase 4 slice 3). No host source

@@ -19,7 +19,10 @@ time; all five are completed with unchanged public APIs. Phase 4 continues
 with feature-level presentation: `BrowserFilter` (the stage browser's
 ad-block and URL-validation helper), `KantaQueueScreen` (the Up Next split
 screen), and `KantaNowPlayingScreen` (the now-playing projection) are
-completed with unchanged public APIs.
+completed with unchanged public APIs. The branch also wires the pinned
+FluidSynth-parity TSF engine into the MIDI path: poly key pressure (0xAx),
+glissando note-on (0xDx) and Roland GS SysEx reach the engine instead of
+being dropped, with a parser fix for the 0xDx data-byte desync.
 
 New Android features are Kotlin-first while the established Java code remains
 interoperable and is migrated incrementally. The version-controlled visual and
