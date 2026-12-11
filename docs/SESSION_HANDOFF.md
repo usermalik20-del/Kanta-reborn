@@ -6,6 +6,13 @@ Wave 2 migrates five more presentational components one slice at a time with the
 
 Wave 2.5 (remaining view primitives) is COMPLETE: `KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` are all Kotlin (slices 1-5). All 15 presentational components under `ui/components/` are now Kotlin; the screen classes and `MainActivity` remain Java. Note: another agent has uncommitted M3 menu restructure work in the primary checkout (MainActivity/MenuSurface), so wave-2.5 validation runs in a clean worktree at the branch tip to keep that lint gate honest; commits use explicit pathspecs. Push to the draft PR happens only after the full wave is validated.
 
+Phase 4 (feature-level presenters and screens) is starting: `BrowserFilter`
+(stage browser ad-block/URL-validation helper) is slice 1, migrated with an
+unchanged public API. Before it, the branch merged with main to take in the
+TinySoundFont FluidSynth-parity commits (76a37e7, 6518527, 6852d0c); doc
+conflicts resolved newest-first. The `BrowserFilterTest` JVM assertions now
+run through `testDebugUnitTest` (not part of CI today).
+
 ## Previous — Intermission portrait mount repair
 
 Owner reported the Intermission editor blank in portrait on Sony SO-51A Android 12;

@@ -1,3 +1,14 @@
+## Kotlin phase 4 — BrowserFilter (2026-12-12)
+
+Phase 4 (feature-level presenters and screens) starts with `BrowserFilter`,
+the stage browser's presentation helper, migrated to Kotlin with an
+unchanged public API: `shouldBlock` (null-safe, `Locale.ROOT` lowercase,
+trailing-dot strip, exact or `.`-suffix host match against the 20-host ad
+list) and `isValidUrl` (http/https scheme, non-null host, no userinfo).
+`StageBrowser.java` keeps its field and both call sites unchanged.
+`SessionController`, the browser mount ownership in `MainActivity`, and the
+remaining screens stay Java.
+
 ## Kotlin UI component migration wave 2.5 (2026-12-11)
 
 Wave 2.5 migrates the remaining stateless view primitives one slice at a

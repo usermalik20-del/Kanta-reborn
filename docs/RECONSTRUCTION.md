@@ -1,3 +1,12 @@
+## Kotlin phase 4 — BrowserFilter (2026-12-12)
+
+Phase 4 begins with `BrowserFilter` (stage browser presentation helper):
+reconstructed in Kotlin with the unchanged 20-host ad-block list,
+`shouldBlock` exact/dot-suffix matching with `Locale.ROOT` lowercase and
+trailing-dot strip, and `isValidUrl` http/https + host + no-userinfo
+validation. `StageBrowser` and the `BrowserFilterTest` JVM assertions are
+unchanged. Core, audio, JNI, and `MainActivity` remain Java.
+
 ## Android TinySoundFont vendor sync — pinned fork release b7692fe (2026-12-12)
 
 `apps/android/app/src/main/cpp/vendor/tsf.h` moved from fork revision `99ef916`

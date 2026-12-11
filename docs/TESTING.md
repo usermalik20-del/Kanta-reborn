@@ -1,3 +1,23 @@
+## Kotlin phase 4 — BrowserFilter (2026-12-12)
+
+`BrowserFilter` is now Kotlin (phase 4 slice 1).
+`tools/tests/test_android_stage_browser.py::test_browser_filter_source_contract`
+asserts exactly one `BrowserFilter` source: the `.java` branch compiles the
+production class with `javac` and runs `BrowserFilterTest` on the JVM; the
+`.kt` branch pins all 20 ad hosts and the semantics markers (null guard,
+`Locale.ROOT` lowercase + trailing-dot strip, exact/`.`-suffix match,
+http/https scheme, non-null host, no-userinfo, `URISyntaxException` catch)
+plus a `startsWith` negation. The 21 `BrowserFilterTest` assertions remain
+the behavioral contract: the per-slice gate compiles the Kotlin output and
+runs the `main`-based test against `BrowserFilter.class` on the JVM
+(21/21 pass). `testDebugUnitTest` does not compile in this environment
+(pre-existing `src/test` issues: missing `MusicSourceLifecycleRegressionTests`
+reference, absent `javax.sound.sampled`) and is not in CI today.
+Per-slice validation is `compileDebugKotlin`, `compileDebugJavaWithJavac`,
+`ktlintCheck`, `detekt`, `assembleDebug` (with lint debt gates),
+`coreRegression`, `testDebugUnitTest`, the full Android host suite, and
+documentation sync.
+
 ## Android TinySoundFont engine pin b7692fe — FluidSynth parity (2026-12-12)
 
 `vendor/tsf.h` pinned to `usermalik20-del/tinysoundfont` revision `b7692fe`

@@ -1,6 +1,7 @@
 # KANTA Android Kotlin Migration Plan
 
-**Status:** local planning draft; no migration implementation or push authorized.
+**Status:** waves 1–2.5 complete (all 15 `ui/components/` primitives are
+Kotlin); phase 4 in progress.
 
 This plan intentionally does not change runtime code. It records sequencing and
 acceptance criteria for future owner-approved slices.
@@ -111,3 +112,20 @@ There is no required percentage of Kotlin. The migration is successful when new 
 Migrated `KantaMediaRow`, `KantaSectionHeader`, and `KantaScreenHeader` from Java to Kotlin. The components preserve public constructors, bindings, tags, accessibility descriptions, dimensions, and lint suppression contracts. `KantaScreenHeader` keeps its `Context, title, back description, tag, callback` constructor; `KantaSectionHeader` remains constructor-only; `KantaMediaRow` keeps both `bind` overloads.
 
 The earlier `SoundFontStoragePolicy` candidate was rejected because `coreRegression` compiles a Java-only source subset directly. A second experiment showed that `KotlinJvmCompile` cannot be instantiated directly from this Android app’s Groovy script, so core Java classes remain until the host harness is reviewed as a standalone tooling change.
+
+## Waves 2 and 2.5 — completed
+
+Migrated `KantaCard`, `KantaProgressBar`, `KantaStepper`, `KantaTabSelector`,
+and `KantaSearchBar` (wave 2), then `KantaImageButton`, `KantaSongArtwork`,
+`KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` (wave 2.5),
+one slice at a time with the per-slice gate. All 15 presentational
+components under `ui/components/` are Kotlin; the four host source-pinning
+tests that referenced them resolve `.java` or `.kt`.
+
+## Phase 4 — in progress
+
+`BrowserFilter` (stage browser ad-block/URL-validation helper) is phase 4
+slice 1, completed with an unchanged public API. Next per the phase list:
+queue search/result presentation, then the now-playing projection; the
+intermission workspace stays Java until the portrait/landscape
+parent-ownership regression is device-accepted.

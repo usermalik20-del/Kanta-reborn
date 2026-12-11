@@ -1,3 +1,14 @@
+## 2026-12-12 — Kotlin phase 4 (BrowserFilter)
+
+Migrated `BrowserFilter` from Java to Kotlin (phase 4 slice 1, the first
+feature-level presentation helper). The 20-host ad-block list,
+`shouldBlock` exact/dot-suffix matching, and `isValidUrl` scheme/host/userinfo
+validation are unchanged; `StageBrowser` and the `BrowserFilterTest` JVM
+assertions interop without edits. The host source pin in
+`test_android_stage_browser.py` resolves `.java`/`.kt`; the 21 JVM
+`BrowserFilterTest` assertions are executed per slice by compiling the Kotlin
+output and running the test against `BrowserFilter.class`.
+
 ## 2026-12-11 — Kotlin UI component wave 2.5 (InlineKeyboard)
 
 Migrated `InlineKeyboard` from Java to Kotlin (slice 5 of wave 2.5, completing the wave). The `Listener`, key tags, digit-outline span, KEY/TEM adjustments, and the no-system-IME contract are unchanged; the two long-parameter private helpers keep their Java signatures under a documented `LongParameterList` suppression. Its source-contract pins in `test_android_home_layout.py` and `test_android_stage_result_actions.py` are now whitespace-insensitive. Wave 2.5 (`KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`, `UpNextTicker`, `InlineKeyboard`) is now fully Kotlin.
