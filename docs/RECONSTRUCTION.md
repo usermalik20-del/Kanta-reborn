@@ -1,3 +1,11 @@
+## Kotlin UI component migration (2026-12-11)
+
+First Kotlin production wave: `KantaMediaRow`, `KantaSectionHeader`,
+`KantaScreenHeader`, `KantaIconButton`, and `KantaButton` reconstructed in Kotlin
+with unchanged public constructors, tags, accessibility, and layout dimensions.
+Core, audio, JNI, and `MainActivity` remain Java. Sequencing is documented in
+`docs/KOTLIN_MIGRATION_PLAN.md`.
+
 ## Intermission portrait mount repair (2026-12-11)
 
 The portrait blank Intermission page was traced to `MainActivity.render()`

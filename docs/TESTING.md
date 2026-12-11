@@ -1,3 +1,12 @@
+## Kotlin UI component migration (2026-12-11)
+
+`KantaMediaRow`, `KantaSectionHeader`, `KantaScreenHeader`, `KantaIconButton`,
+and `KantaButton` are now Kotlin. `tools/tests/test_android_lint_security.py`
+resolves each programmatic-only custom view as `.java` or `.kt` before asserting
+the `ViewConstructor` suppression, so the lint contract follows the migrated
+source. Per-slice validation is `compileDebugKotlin`,
+`compileDebugJavaWithJavac`, `ktlintCheck`, `detekt`, and `assembleDebug`.
+
 ## Fixed Up Next viewport and badge placement (2026-12-10)
 
 - `test_android_queue_search_screen.py::QueueScreenFixedFrameTests` pins the

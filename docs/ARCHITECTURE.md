@@ -1,3 +1,11 @@
+## Kotlin UI component migration (2026-12-11)
+
+Five presentational components — `KantaMediaRow`, `KantaSectionHeader`,
+`KantaScreenHeader`, `KantaIconButton`, `KantaButton` — now live in Kotlin
+under `ui/components/`, keeping the Java `LinearLayout`/`Button` APIs so
+Java callers interop without change. Controllers, repositories, audio, and
+`MainActivity` remain Java; the migration is component-local and additive.
+
 ## Intermission portrait mount repair (2026-12-11)
 
 The InterludeEditorWorkspace is a fixed sibling host in `utilityContent`; its
