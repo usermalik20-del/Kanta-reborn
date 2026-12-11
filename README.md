@@ -125,14 +125,12 @@ See the guide for setup.
   song up gets the glowing highlight. On the Stage screen, search results are now
   compact cards with Reserve, Play, and add-to-playlist right on the line.
 
-- **SoundFont engine upgraded to FluidSynth parity (2026-12-12):** the Android
-  synthesis engine (`vendor/tsf.h`) is now pinned to the KANTA fork of
-  TinySoundFont at revision `b7692fe` (`kanta-vendor-b7692fe`). New capabilities
-  include: multi-voice parametric chorus (up to 8 voices, sine/square LFO, GS
-  presets), parametric reverb (roomsize/damping/width/level, GS presets), LFO
-  waveforms (random sample-and-hold, sine, triangle), poly/key pressure (CC25),
-  portamento (CC65 + glissando note-on), sostenuto pedal (CC66), GS key shift
-  (NRPN 127/118), and Roland GS DT1 SysEx reverb/chorus macros. All exposed
-  through `NativeSoundFont` JNI: `setChorus`, `setReverbParams`, `setChorusPreset`,
-  `setReverbPreset`, `keyPressure`, `setSostenuto`, `setKeyShift`,
-  `noteOnGlissando`, `sysexGs`, and their query counterparts.
+- **MIDI sounds richer now (2026-12-12):** the built-in synthesizer got a major upgrade
+  (FluidSynth-level quality). What you'll hear:
+  - **Chorus & Reverb** — pads, strings, and pianos sound wide and spacious.
+    Karaoke MIDI files now play with the correct effects automatically.
+  - **Expressive playing** — press harder on a held note for vibrato (aftertouch),
+    slide between notes (portamento), hold bass with sostenuto pedal while
+    playing melody.
+  - **Half the memory for SoundFonts** — large banks load in ~50% RAM, so bigger
+    sound libraries work on more devices.
