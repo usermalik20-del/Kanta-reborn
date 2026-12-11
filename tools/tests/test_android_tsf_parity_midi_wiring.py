@@ -18,6 +18,7 @@ case) and MIDI SysEx was skipped entirely by the parser, so:
 Sostenuto (CC66), NRPN GS key shift and CC65 portamento time are latched
 inside the engine by the existing CC path and need no host dispatch.
 """
+import re
 import unittest
 from pathlib import Path
 
@@ -25,6 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "apps/android/app/src/main/java/ph/kanta/reborn"
 P = (JAVA / "SoundFontPlayback.java").read_text()
 M = (JAVA / "core/MidiLyrics.java").read_text()
+S = (JAVA / "SessionController.java").read_text()
+A = (JAVA / "MainActivity.java").read_text()
 
 
 class TsfParityMidiWiringTests(unittest.TestCase):
@@ -80,6 +83,65 @@ class TsfParityMidiWiringTests(unittest.TestCase):
             "    }",
             body,
         )
+
+    # --- Playback effect state (GS presets / custom params) ---
+
+    def test_effect_state_drives_the_active_playback(self):
+        for setter in (
+            "public synchronized void setReverbPreset(int preset)",
+            "public synchronized void setReverbCustom(float room, float damp, float width, float level)",
+            "public synchronized void setChorusPreset(int preset)",
+            "public synchronized void setChorusCustom(int voices, float level, float speed, float depth, int type)",
+        ):
+            self.assertIn(setter, S)
+            body = S.split(setter, 1)[1].split("\n  }", 1)[0]
+            self.assertIn("applySoundFontEffects()", body)
+        # Preset values are range-guarded; -1 means "back to the engine defaults".
+        self.assertIn("if (preset < -1 || preset > 7) return;", S)
+        self.assertIn("reverbEffectMode = preset < 0 ? 0 : 1;", S)
+        self.assertIn("chorusEffectMode = preset < 0 ? 0 : 1;", S)
+        self.assertIn("if (p instanceof SoundFontPlayback)", S)
+        # Effects are session state by contract — never written to the settings store.
+        self.assertNotIn("settings.setReverb", S)
+        self.assertNotIn("settings.setChorus", S)
+
+    def test_fresh_playback_receives_stored_effects(self):
+        # A freshly prepared SoundFontPlayback must get the stored state before start.
+        self.assertRegex(S, r"candidate\.controls\(volume, applyTempo, applyPitch\);\s*\n\s*applyStoredEffects\(candidate\);")
+        body = S.split("void applyStoredEffects(PlaybackBackend candidate)", 1)[1]
+        self.assertIn("instanceof SoundFontPlayback", body)
+        self.assertIn(".effects(", body)
+
+    def test_playback_effect_dispatch(self):
+        body = P.split("public void effects(", 1)[1].split("\n  }", 1)[0]
+        self.assertIn("captureEffectDefaults();", body)
+        self.assertIn("NativeSoundFont.setReverbPreset(bank, reverbPreset);", body)
+        self.assertIn("NativeSoundFont.setChorusPreset(bank, chorusPreset);", body)
+        self.assertIn("NativeSoundFont.setReverbParams(\n"
+                      "                  bank, reverbCustom[0], reverbCustom[1], reverbCustom[2], reverbCustom[3]);", body)
+        # "None" restores the captured engine defaults, not hardcoded zeros.
+        self.assertIn("defReverbRoom[0], defReverbDamp[0], defReverbWidth[0], defReverbLevel[0]", body)
+        self.assertIn("defChorusNr[0]", body)
+        capture = P.split("private void captureEffectDefaults()", 1)[1]
+        self.assertIn("if (effectDefaultsCaptured) return;", capture)
+        self.assertIn("NativeSoundFont.getChorusParams(", capture)
+        self.assertIn("NativeSoundFont.getReverbParams(", capture)
+
+    def test_soundfonts_page_carries_the_effect_controls(self):
+        self.assertIn('soundFontSectionLabel("PLAYBACK EFFECTS")', A)
+        self.assertIn('effectPresetRow("REVERB", EFFECTS_REVERB_LABELS, session.reverbPreset(), i -> {', A)
+        self.assertIn('effectPresetRow("CHORUS", EFFECTS_CHORUS_LABELS, session.chorusPreset(), i -> {', A)
+        self.assertIn("session.setReverbPreset(i);", A)
+        self.assertIn("session.setChorusPreset(i);", A)
+        # The advanced panel steps the nine custom parameters.
+        for label in ("Chorus voices", "Chorus level", "Chorus speed", "Chorus depth",
+                      "Chorus type", "Reverb room", "Reverb damp", "Reverb width", "Reverb level"):
+            self.assertIn('effectStepper("' + label + '"', A)
+        self.assertIn("session.setChorusCustom(", A)
+        self.assertIn("session.setReverbCustom(", A)
+        # The picker labels follow the engine's documented preset tables.
+        self.assertIn('{"None", "Room 1", "Room 2", "Room 3", "Hall 1", "Hall 2", "Plate", "Delay", "Panning"};', A)
+        self.assertIn('{"None", "Chorus 1", "Chorus 2", "Chorus 3", "Chorus 4", "Feedback", "Flanger", "Short Delay", "Short Delay FB"};', A)
 
 
 if __name__ == "__main__":

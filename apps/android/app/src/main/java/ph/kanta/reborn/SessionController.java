@@ -2614,6 +2614,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                               applyPitch = settings.getSongPitch(entry.song.id, pitch);
                             }
                             candidate.controls(volume, applyTempo, applyPitch);
+                            applyStoredEffects(candidate);
                             candidate.start();
                             scheduleEqualizerRetry(candidate);
                           } catch (Exception e) {
@@ -2784,6 +2785,87 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
 
   public void setTempo(float tempo) {
     controls(volume, Math.min(2, Math.max(0.5f, tempo)), pitch);
+  }
+
+  // GS playback effects (FluidSynth-parity TSF). Session state, not persisted: the
+  // defaults are the engine's stock levels, and presets are an opt-in performance
+  // choice per the product contract. Modes: 0 = engine defaults, 1 = GS preset,
+  // 2 = custom parameters.
+  private int reverbEffectMode = 0;
+  private int reverbPreset = 0;
+  private final float[] reverbCustom = {0.5f, 0.5f, 100f, 0.5f}; // room, damp, width, level
+  private int chorusEffectMode = 0;
+  private int chorusPreset = 0;
+  private final float[] chorusCustom = {2f, 0.5f, 1f, 10f, 0f}; // voices, level, speed, depth, type
+
+  public synchronized int reverbEffectMode() { return reverbEffectMode; }
+
+  public synchronized int reverbPreset() { return reverbEffectMode == 1 ? reverbPreset : -1; }
+
+  public synchronized float[] reverbCustom() { return reverbCustom.clone(); }
+
+  public synchronized int chorusEffectMode() { return chorusEffectMode; }
+
+  public synchronized int chorusPreset() { return chorusEffectMode == 1 ? chorusPreset : -1; }
+
+  public synchronized float[] chorusCustom() { return chorusCustom.clone(); }
+
+  public synchronized void setReverbPreset(int preset) {
+    if (preset < -1 || preset > 7) return;
+    reverbPreset = Math.max(0, preset);
+    reverbEffectMode = preset < 0 ? 0 : 1;
+    applySoundFontEffects();
+  }
+
+  public synchronized void setReverbCustom(float room, float damp, float width, float level) {
+    reverbCustom[0] = clamp01(room);
+    reverbCustom[1] = clamp01(damp);
+    reverbCustom[2] = Math.min(100f, Math.max(0f, width));
+    reverbCustom[3] = clamp01(level);
+    reverbEffectMode = 2;
+    applySoundFontEffects();
+  }
+
+  public synchronized void setChorusPreset(int preset) {
+    if (preset < -1 || preset > 7) return;
+    chorusPreset = Math.max(0, preset);
+    chorusEffectMode = preset < 0 ? 0 : 1;
+    applySoundFontEffects();
+  }
+
+  public synchronized void setChorusCustom(int voices, float level, float speed, float depth, int type) {
+    chorusCustom[0] = Math.min(8, Math.max(1, voices));
+    chorusCustom[1] = clamp01(level);
+    chorusCustom[2] = Math.min(10f, Math.max(0.05f, speed));
+    chorusCustom[3] = Math.min(50f, Math.max(0f, depth));
+    chorusCustom[4] = type == 1 ? 1 : 0;
+    chorusEffectMode = 2;
+    applySoundFontEffects();
+  }
+
+  private static float clamp01(float v) {
+    return Float.isFinite(v) ? Math.min(1f, Math.max(0f, v)) : 0f;
+  }
+
+  /** Applies the stored effect state to the active MIDI playback, if any. */
+  private void applySoundFontEffects() {
+    PlaybackBackend p = player;
+    if (p instanceof SoundFontPlayback) {
+      ((SoundFontPlayback) p).effects(
+          reverbEffectMode, reverbPreset, reverbCustom.clone(),
+          chorusEffectMode, chorusPreset, chorusCustom.clone());
+    }
+  }
+
+  /** Applies the stored effect state to a freshly prepared MIDI playback. */
+  void applyStoredEffects(PlaybackBackend candidate) {
+    if (candidate instanceof SoundFontPlayback) {
+      synchronized (this) {
+        ((SoundFontPlayback) candidate).effects(
+            reverbEffectMode, reverbPreset, reverbCustom.clone(),
+            chorusEffectMode, chorusPreset, chorusCustom.clone());
+      }
+    }
   }
 
   PlaybackSettingsBackup snapshotPlaybackSettings() {

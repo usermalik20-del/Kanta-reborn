@@ -1,3 +1,15 @@
+## TSF GS effect presets (2026-12-12)
+
+No new subsystem — the existing controls pipeline pattern (state in
+SessionController, clamped setters, worker-routed application to the active
+backend, freshly-prepared playback re-applied at start) is reused for the
+effect state, so behavior is reconstructible from one code path. The
+deliberate choices, pinned by the host test: effect state is session state
+(no `settings.setReverb*`/`settings.setChorus*` writes), preset setters
+guard the 0..7 range with -1 meaning "back to defaults", and the
+"None" path restores the captured engine defaults rather than hardcoded
+zeros.
+
 ## TSF FluidSynth-parity MIDI wiring (2026-12-12)
 
 Two reconstruction-level repairs plus a dispatch:

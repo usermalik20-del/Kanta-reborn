@@ -1,3 +1,18 @@
+## 2026-12-12 — TSF GS effect presets in the SoundFonts page
+
+The playback-effect half of the parity work: the SoundFonts page (mySet)
+gains a PLAYBACK EFFECTS section — one picker each for the engine's eight
+GS reverb and chorus presets (slot 0 "None" restores the engine's stock
+levels) plus an advanced panel of nine steppers for the custom parameters
+(`setReverbParams` / `setChorus`). `SessionController` holds the effect
+state as session state (deliberately not persisted: the defaults are the
+engine's stock levels and presets are an opt-in performance choice) and
+routes it to the active `SoundFontPlayback.effects()`, which applies it on
+the worker after the bank is open; freshly prepared playbacks receive the
+stored state in `startReady` before start. Each picker label carries an
+accessibility description; a tap re-renders the page so the selected chip
+and the custom readouts stay in sync.
+
 ## 2026-12-12 — TSF FluidSynth-parity MIDI wiring
 
 The pinned TinySoundFont engine (`vendor/tsf.h` b7692fe) exposes

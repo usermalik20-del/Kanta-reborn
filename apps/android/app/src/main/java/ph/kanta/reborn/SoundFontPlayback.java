@@ -168,6 +168,77 @@ final class SoundFontPlayback implements PlaybackBackend {
     return controlFence.settled();
   }
 
+  /**
+   * Applies the playback effect state to this bank: reverb and chorus each take
+   * mode 0 (engine defaults), 1 (GS preset) or 2 (custom parameters). Runs on the
+   * worker after the bank is open; the engine defaults are captured once on the
+   * first call so "None" can restore the stock levels no matter how the bank
+   * loading sequence evolves.
+   */
+  public void effects(
+      int reverbMode, int reverbPreset, float[] reverbCustom,
+      int chorusMode, int chorusPreset, float[] chorusCustom) {
+    enqueue(
+        () -> {
+          if (bank == 0) return;
+          captureEffectDefaults();
+          switch (reverbMode) {
+            case 1:
+              NativeSoundFont.setReverbPreset(bank, reverbPreset);
+              break;
+            case 2:
+              NativeSoundFont.setReverbParams(
+                  bank, reverbCustom[0], reverbCustom[1], reverbCustom[2], reverbCustom[3]);
+              break;
+            default:
+              NativeSoundFont.setReverbParams(
+                  bank, defReverbRoom[0], defReverbDamp[0], defReverbWidth[0], defReverbLevel[0]);
+          }
+          switch (chorusMode) {
+            case 1:
+              NativeSoundFont.setChorusPreset(bank, chorusPreset);
+              break;
+            case 2:
+              NativeSoundFont.setChorus(
+                  bank,
+                  (int) chorusCustom[0],
+                  chorusCustom[1],
+                  chorusCustom[2],
+                  chorusCustom[3],
+                  (int) chorusCustom[4]);
+              break;
+            default:
+              NativeSoundFont.setChorus(
+                  bank,
+                  defChorusNr[0],
+                  defChorusLevel[0],
+                  defChorusSpeed[0],
+                  defChorusDepth[0],
+                  defChorusType[0]);
+          }
+        });
+  }
+
+  private void captureEffectDefaults() {
+    if (effectDefaultsCaptured) return;
+    NativeSoundFont.getChorusParams(
+        bank, defChorusNr, defChorusLevel, defChorusSpeed, defChorusDepth, defChorusType);
+    NativeSoundFont.getReverbParams(
+        bank, defReverbRoom, defReverbDamp, defReverbWidth, defReverbLevel);
+    effectDefaultsCaptured = true;
+  }
+
+  private boolean effectDefaultsCaptured;
+  private final int[] defChorusNr = {2};
+  private final float[] defChorusLevel = {0f};
+  private final float[] defChorusSpeed = {0f};
+  private final float[] defChorusDepth = {0f};
+  private final int[] defChorusType = {0};
+  private final float[] defReverbRoom = {0f};
+  private final float[] defReverbDamp = {0f};
+  private final float[] defReverbWidth = {0f};
+  private final float[] defReverbLevel = {0f};
+
   @Override
   public void seekTo(long milliseconds) {
     enqueue(

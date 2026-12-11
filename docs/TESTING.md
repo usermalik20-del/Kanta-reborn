@@ -1,3 +1,13 @@
+## TSF GS effect presets (2026-12-12)
+
+The same test file covers the effect half: the session setters route to
+`applySoundFontEffects`, the range guards and the -1-to-defaults mapping,
+the non-persistence decision (negation pin on the settings store), the
+`startReady` re-application, the `SoundFontPlayback.effects` mode dispatch
+(preset / custom / captured-defaults), and the SoundFonts page controls
+(section label, both pickers, the nine steppers, the engine-documented
+preset label tables).
+
 ## TSF FluidSynth-parity MIDI wiring (2026-12-12)
 
 `tools/tests/test_android_tsf_parity_midi_wiring.py` pins the host wiring:

@@ -1,3 +1,18 @@
+## TSF GS effect presets (2026-12-12)
+
+Effect state lives in `SessionController` (reverb/chorus: mode 0 = engine
+defaults, 1 = GS preset, 2 = custom params) and flows through the existing
+backend boundary: `applySoundFontEffects()` targets the active playback and
+`applyStoredEffects(candidate)` runs in `startReady` after
+`candidate.controls(...)` for every freshly prepared `SoundFontPlayback`.
+`SoundFontPlayback.effects()` enqueues one worker task per change that
+switches reverb then chorus into the requested mode; the first call
+captures the engine's stock parameters so "None" restores the actual
+defaults. Non-SoundFont playbacks are unaffected (the calls are guarded by
+`instanceof`). The UI is the SoundFonts page: `effectPresetRow` renders
+the labeled chip picker and `customEffectsPanel` renders the advanced
+steppers; both route through the session setters.
+
 ## TSF FluidSynth-parity MIDI wiring (2026-12-12)
 
 The MIDI event pipeline is unchanged in shape: `MidiLyrics` decodes SMF
