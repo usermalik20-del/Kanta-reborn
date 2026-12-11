@@ -1,3 +1,15 @@
+## Kotlin phase 4 — KantaNowPlayingScreen (2026-12-12)
+
+Phase 4 slice 3: `KantaNowPlayingScreen` (341 lines) reconstructed in
+Kotlin. Unchanged: the 13-method listener contract, both constructors,
+the header full-screen action and all `kanta.now-playing.*` tags, the
+48dp favorite/overflow buttons, the 6dp progress row, the transport
+viewport, the Key/Tempo steppers with their responsive side-by-side
+container, and the compact-landscape geometry (56/48dp play button under
+264dp, 72dp otherwise). The `setLineSpacing` call moves to `4f` because
+the API 36 stubs expose only the `(float, float)` overload. Core, audio,
+JNI, and `MainActivity` remain Java.
+
 ## Kotlin phase 4 — KantaQueueScreen (2026-12-12)
 
 Phase 4 slice 2: `KantaQueueScreen` (686-line Up Next split screen)

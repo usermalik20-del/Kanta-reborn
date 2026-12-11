@@ -1,3 +1,16 @@
+## Kotlin phase 4 — KantaNowPlayingScreen (2026-12-12)
+
+Phase 4 slice 3: `KantaNowPlayingScreen`, the now-playing projection, is
+now Kotlin with an unchanged public API. `MainActivity` keeps its
+13-method `Listener` anonymous class and `setSongInfo`/`setLyrics`/
+`setProgress`/`setTimes`/`setPlaying`/`setTransportCapabilities`/`setKey`/
+`setTempo` call sites verbatim. The screen remains a read-only projection:
+all playback intents go back through the listener to `SessionController`.
+When no stage view is supplied it renders the idle lyrics prompt; when a
+stage view is supplied it is re-parented into the screen's stage slot.
+The responsive Key/Tempo `onMeasure` container and the
+`CompactLandscape`-driven relayout are unchanged.
+
 ## Kotlin phase 4 — KantaQueueScreen (2026-12-12)
 
 Phase 4 slice 2: `KantaQueueScreen`, the Up Next split screen, migrated to

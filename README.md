@@ -17,8 +17,9 @@ five view primitives (`KantaImageButton`, `KantaSongArtwork`,
 `KantaTransportControls`, `UpNextTicker`, `InlineKeyboard`) one slice at a
 time; all five are completed with unchanged public APIs. Phase 4 continues
 with feature-level presentation: `BrowserFilter` (the stage browser's
-ad-block and URL-validation helper) and `KantaQueueScreen` (the Up Next
-split screen) are completed with unchanged public APIs.
+ad-block and URL-validation helper), `KantaQueueScreen` (the Up Next split
+screen), and `KantaNowPlayingScreen` (the now-playing projection) are
+completed with unchanged public APIs.
 
 New Android features are Kotlin-first while the established Java code remains
 interoperable and is migrated incrementally. The version-controlled visual and

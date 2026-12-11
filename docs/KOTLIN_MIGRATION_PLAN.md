@@ -124,9 +124,11 @@ tests that referenced them resolve `.java` or `.kt`.
 
 ## Phase 4 — in progress
 
-`BrowserFilter` (stage browser ad-block/URL-validation helper) is slice 1
-and `KantaQueueScreen` (the Up Next split screen) is slice 2, both
-completed with unchanged public APIs — `@JvmStatic` companion statics
-preserve the `MainActivity`/`HomeScreen` call sites. Next per the phase
-list: the now-playing projection, then the intermission workspace once the
-portrait/landscape parent-ownership regression is device-accepted.
+`BrowserFilter` (stage browser ad-block/URL-validation helper) is slice 1,
+`KantaQueueScreen` (the Up Next split screen) is slice 2, and
+`KantaNowPlayingScreen` (the now-playing projection) is slice 3, all
+completed with unchanged public APIs — `@JvmStatic` companion statics and
+`@JvmOverloads` constructors preserve the `MainActivity`/`HomeScreen`
+call sites. The only remaining phase-4 item is the intermission workspace,
+which stays Java until the portrait/landscape parent-ownership regression
+is device-accepted.

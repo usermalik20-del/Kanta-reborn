@@ -7,9 +7,11 @@ Wave 2 migrates five more presentational components one slice at a time with the
 Wave 2.5 (remaining view primitives) is COMPLETE: `KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` are all Kotlin (slices 1-5). All 15 presentational components under `ui/components/` are now Kotlin; the screen classes and `MainActivity` remain Java. Note: another agent has uncommitted M3 menu restructure work in the primary checkout (MainActivity/MenuSurface), so wave-2.5 validation runs in a clean worktree at the branch tip to keep that lint gate honest; commits use explicit pathspecs. Push to the draft PR happens only after the full wave is validated.
 
 Phase 4 (feature-level presenters and screens) is in progress: `BrowserFilter`
-(slice 1) and `KantaQueueScreen` (slice 2, the 686-line Up Next split
-screen) are migrated with unchanged public APIs; next per the plan is the
-now-playing projection. Before slice 1 the branch merged with main to take
+(slice 1), `KantaQueueScreen` (slice 2, the 686-line Up Next split screen),
+and `KantaNowPlayingScreen` (slice 3, the now-playing projection) are
+migrated with unchanged public APIs; the only remaining phase-4 item is
+the intermission workspace, which stays blocked until the
+portrait/landscape parent-ownership regression is device-accepted. Before slice 1 the branch merged with main to take
 in the TinySoundFont FluidSynth-parity commits (76a37e7, 6518527, 6852d0c);
 doc conflicts resolved newest-first. `testDebugUnitTest` does not compile in
 this environment (pre-existing `src/test` issues), so the 21

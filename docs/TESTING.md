@@ -1,3 +1,15 @@
+## Kotlin phase 4 — KantaNowPlayingScreen (2026-12-12)
+
+`KantaNowPlayingScreen` is now Kotlin (phase 4 slice 3). No host source
+pins reference the file directly: `tools/tests/test_android_lint_security.py`
+resolves it as `.java` or `.kt` for the `ViewConstructor` suppression and
+class-name checks, and the device-side `RuntimeChecks`/`CompactLandscapeChecks`
+walks keep covering the `kanta.now-playing.*` tags and the
+compact-landscape geometry at runtime. Per-slice validation is
+`compileDebugKotlin`, `compileDebugJavaWithJavac`, `ktlintCheck`, `detekt`,
+`assembleDebug` (with lint debt gates), `coreRegression`, the full Android
+host suite, and documentation sync.
+
 ## Kotlin phase 4 — KantaQueueScreen (2026-12-12)
 
 `KantaQueueScreen` is now Kotlin (phase 4 slice 2).

@@ -1,3 +1,18 @@
+## 2026-12-12 — Kotlin phase 4 (KantaNowPlayingScreen)
+
+Migrated `KantaNowPlayingScreen` from Java to Kotlin (phase 4 slice 3, the
+now-playing projection: branded header with the full-screen action, the
+stage/lyrics area, title/artist row, favorite/overflow actions, progress
+row, transport viewport, and the responsive Key/Tempo stepper container).
+The 13-method `Listener`, both constructors (`@JvmOverloads`, the 2-arg
+form delegates with a null stage view), all `kanta.now-playing.*` and
+`kanta.screen.now-playing.back` tags, and every `set*` projection method
+are unchanged; `MainActivity` interops without edits. The compact-landscape
+relayout logic is preserved (extracted to `applyCompactLayout` for the
+detekt complexity budget). API 36 note: `TextView.setLineSpacing` now only
+has a `(float, float)` overload, so the 4px add is written as `4f` (identical
+value; Java callers would have relied on int-to-float widening).
+
 ## 2026-12-12 — Kotlin phase 4 (KantaQueueScreen)
 
 Migrated `KantaQueueScreen` from Java to Kotlin (phase 4 slice 2, the
