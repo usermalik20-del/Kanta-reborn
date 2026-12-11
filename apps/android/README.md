@@ -1,3 +1,7 @@
+## 2026-12-11 — Kotlin UI component wave 2.5 (KantaImageButton)
+
+Migrated `KantaImageButton` from Java to Kotlin (slice 1 of wave 2.5; `KantaSongArtwork`, `KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` follow one slice each). The four-argument constructor, `setIcon`, pressed/normal glass states, and `View.setEnabled` override are unchanged; Java callers interop without edits.
+
 ## 2026-12-11 — Kotlin UI component wave 2 (KantaSearchBar)
 
 Migrated `KantaSearchBar` from Java to Kotlin (slice 5 of wave 2, completing the wave). The hint, focus handling, embedded-keyboard mode, editor-action and text-watcher forwarding are unchanged; Java callers interop without edits. Wave 2 (`KantaCard`, `KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, `KantaSearchBar`) is now fully Kotlin.

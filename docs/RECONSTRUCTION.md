@@ -1,3 +1,12 @@
+## Kotlin UI component migration wave 2.5 (2026-12-11)
+
+Wave 2.5 migrates the remaining stateless view primitives one slice at a
+time: `KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`,
+`UpNextTicker`, `InlineKeyboard`. Migrated so far: `KantaImageButton`,
+reconstructed in Kotlin with unchanged public constructor, `setIcon`,
+pressed/normal glass states, and `View.setEnabled` override. Core, audio,
+JNI, and `MainActivity` remain Java.
+
 ## Kotlin UI component migration wave 2 (2026-12-11)
 
 Wave 2 migrates five presentational components one slice at a time: `KantaCard`,
