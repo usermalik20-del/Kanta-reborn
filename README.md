@@ -11,8 +11,8 @@ The first Kotlin production wave migrated five presentational UI components
 `KantaIconButton`, `KantaButton`) to Kotlin with unchanged public APIs; core,
 audio, and the activity shell remain Java for now. A second wave migrates five
 more components one slice at a time (`KantaCard`, `KantaProgressBar`,
-`KantaStepper`, `KantaTabSelector`, `KantaSearchBar`); `KantaCard` is
-completed with an unchanged public API.
+`KantaStepper`, `KantaTabSelector`, `KantaSearchBar`); `KantaCard` and
+`KantaProgressBar` are completed with unchanged public APIs.
 
 New Android features are Kotlin-first while the established Java code remains
 interoperable and is migrated incrementally. The version-controlled visual and
