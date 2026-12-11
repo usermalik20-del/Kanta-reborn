@@ -1,9 +1,9 @@
 {
   "repository": "https://github.com/usermalik20-del/tinysoundfont",
-  "revision": "99ef91697feeb1e3c35668bd0b607fea8bdfe3c8",
+  "revision": "b7692fe14ad9de8c467f788b02ac39bb8e1ef834",
   "license": "MIT",
   "files": {
-    "tsf.h": "dd4b97d7538e5424cb0a48cc31cbf3f85bd3bcd682751ec7b73c5e6761d3001e",
+    "tsf.h": "febb8c76696b668aa7531f0bb686ab525b5b766610e2cd6a3e38318d6943e28d",
     "LICENSE": "ef10cb839de73fb6d5d32ea7151979e87809a6df70dc7e7ee8457ae1c9e7aa7e",
     "tsf_playback.h": "7acefcd052e74e6bb76dc720c1119a0b3652508163ae865c86260ffdebebe207",
     "HARDENING.md": "23be1385c4dcd6e24463fa0397d6a6c1e4d8cc83bce8a08c0d5d870cfc274d59",
@@ -11,7 +11,7 @@
   },
   "upstreamRepository": "https://github.com/schellingb/TinySoundFont",
   "upstreamRevision": "853a0a171759f1ddba0de1442133a75912bbeffa",
-  "description": "TinySoundFont v0.9 with the hardening patch and the quality engine defaults (Catmull-Rom interpolation, low-pass ramping, SF2 modulators, chorus/reverb sends, SF3 pad fix, single-owner playback wrapper), native PCM16 SF2 sample storage (halves SF2 sample RAM versus the float path with byte-exact rendering), bounded sample-tail reads (out-of-range taps return silence), controller reset/sustain fixes and the sampleTotal post-decode frame count. Drop-in replacement for apps/android/app/src/main/cpp/vendor/. stb_vorbis.c enables SF3/Ogg banks. Compiled warning-clean under -Wall -Wextra -Werror on 64-bit hosts. See the kanta-vendor-99ef916 release.",
+  "description": "TinySoundFont v0.9 with the hardening patch, quality engine defaults (Catmull-Rom interpolation, low-pass ramping, SF2 modulators, chorus/reverb stages, SF3 pad fix, single-owner playback wrapper), native PCM16 SF2 sample storage (halves SF2 sample RAM versus the float path with byte-exact rendering), bounded sample-tail reads (out-of-range taps return silence), controller reset/sustain fixes and the sampleTotal post-decode frame count. This KANTA vendor pin adds FluidSynth-parity features: multi-voice parametric chorus (up to 8 voices, sine/square LFO, configurable speed/depth), parametric reverb (roomsize, damping, width, level), LFO waveforms (random sample-and-hold, sine, triangle per SF2 spec), poly/key pressure (CC25) as modulator source, portamento (CC65 time + note-on flag glissando), sostenuto pedal (CC66 latches/releases notes), GS key shift (NRPN 127/118 + data entry), GS SysEx (Roland DT1) reverb/chorus macros. New public API: tsf_set_chorus, tsf_set_reverb_params, tsf_set_reverb_preset, tsf_set_chorus_preset, tsf_sysex_gs, tsf_channel_key_pressure, tsf_channel_set_sostenuto, tsf_channel_set_keyshift, tsf_channel_note_on_glissando. Drop-in replacement for apps/android/app/src/main/cpp/vendor/. stb_vorbis.c enables SF3/Ogg banks. Compiled warning-clean under -Wall -Wextra -Werror on 64-bit hosts. See the kanta-vendor-b7692fe release.",
   "stbVorbis": {
     "source": "https://github.com/nothings/stb (stb_vorbis.c v1.22)",
     "pin": "nothings/stb d14d46f6b",
@@ -19,7 +19,7 @@
     "note": "Ogg Vorbis decoder that enables SF3/Ogg banks; compiled inside soundfont.c behind STB_VORBIS_INCLUDE_STB_VORBIS_H."
   },
   "localDelta": {
-    "tsf.h": "None. The KANTA local deltas made at the previous pin (the sampleTotal post-decode frame count and a validated-PCM in-place load path exposed as static tsf_load_internal) are now native features of the fork revision: sampleTotal is set on every load path, and tsf_load_internal(stream, validated_pcm) selects the native PCM16 fast path only after caller-side sample-header validation. The vendored file is byte-identical to the fork revision apart from CRLF-to-LF line-ending normalisation.",
+    "tsf.h": "None. The KANTA local deltas made at previous pins are now native features of the fork. The vendored file is byte-identical to the fork revision (LF line endings).",
     "note": "vendor/tsf.h hashes reflect the LF-normalised file; the fork revision field records the unmodified base."
   }
 }

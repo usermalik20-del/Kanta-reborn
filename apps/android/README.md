@@ -625,6 +625,21 @@ Bug fix (2026-12-09): the Imports page crashed with `IllegalStateException` when
 
 `vendor/tsf.h` is now fork revision `99ef916` (release `kanta-vendor-99ef916`), vendored byte-identical apart from line-ending normalisation and with no KANTA local delta. SF2 sample storage is native PCM16 (half the RAM of the float path; the 4.2 GiB-class banks that needed ~5.85 GiB of available RAM now need roughly half), `tsf_sample_read` returns bounded silence past `sampleTotal`, and controller reset centers pitch bend, clears mod wheel/pressure and releases pedal-held notes. The native regression asserts the PCM16 storage layout and byte-exact PCM16/float rendering for the fixture; `soundfont-file-test` reports 16-bit allocation accounting.
 
+## 2026-12-12 — KANTA 990 FluidSynth-parity engine upgrade
+
+`vendor/tsf.h` is now fork revision `b7692fe` (release `kanta-vendor-b7692fe`), vendored byte-identical (LF line endings) with no KANTA local delta. This pin adds FluidSynth-parity features to the synthesis engine:
+- **Multi-voice parametric chorus**: up to 8 independent mono delay lines (FluidSynth default 2), sine or square LFO, configurable speed (0.05–10 Hz) and depth (0–50 ms). `tsf_set_chorus`, `tsf_set_chorus_preset` (GS presets 0–7).
+- **Parametric reverb**: roomsize (0–1), damping (0–1), stereo width (0–100), level (0–1) on the existing 4-comb + 2-allpass Schroeder topology. `tsf_set_reverb_params`, `tsf_set_reverb_preset` (GS presets 0–7).
+- **LFO waveforms**: random (sample-and-hold), sine, triangle per SF2.01 spec (the two low bits of the frequency generator select the type).
+- **Poly/key pressure (CC25)**: per-key 0..127 feeds SF2 modulator source operator 10.
+- **Portamento (CC65 + note-on flag)**: glides from the channel's from-key over the CC65 time; triggered by MIDI note-on status 0xB8–0xBF.
+- **Sostenuto pedal (CC66)**: latches currently sounding notes, releases them together on pedal lift.
+- **GS key shift (NRPN 127/118 + data entry)**: -100..+100 semitone offset applied to all channel notes.
+- **GS SysEx (Roland DT1)**: reverb/chorus macro presets per part.
+- New public API: `tsf_set_chorus`, `tsf_set_reverb_params`, `tsf_set_reverb_preset`, `tsf_set_chorus_preset`, `tsf_sysex_gs`, `tsf_channel_key_pressure`, `tsf_channel_set_sostenuto`, `tsf_channel_set_keyshift`, `tsf_channel_note_on_glissando`.
+
+The native regression (`soundfont-test.c`, `soundfont-file-test.c`) compiles with `-Wall -Wextra -Werror` and all 9 non-regression hardening lanes pass (fuzz, OOM, voice-steal, modulators, effects, realtime, threads). The audio hash changes intentionally; a new local baseline is recorded.
+
 ## 2026-11-30 — KANTA 988 idle audio validation
 
 Between-song background music is opt-in. The runtime suite temporarily enables it while checking that an imported track loops in idle, then restores the setting.

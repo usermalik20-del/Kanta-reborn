@@ -6,7 +6,7 @@ Process: before substantive changes, follow [the engineering architecture contra
 
 
 ## 2026-11-30 — KANTA 989 SoundFont engine pin
-Vendor pin: TinySoundFont fork `usermalik20-del/tinysoundfont` moved from `a272fe30` (with KANTA local deltas) to `99ef916` (release `kanta-vendor-99ef916`), now vendored with no local delta. Validate engine changes with `apps/android/tests/soundfont-test.c` and `soundfont-file-test.c` (gcc `-Wall -Wextra -Werror` plus Clang UBSan locally; CI adds ASan and the sanitizer battery) before touching playback behaviour.
+Vendor pin: TinySoundFont fork `usermalik20-del/tinysoundfont` moved from `99ef916` (release `kanta-vendor-99ef916`) to `b7692fe` (release `kanta-vendor-b7692fe`), now vendored with no local delta. Validate engine changes with `apps/android/tests/soundfont-test.c` and `soundfont-file-test.c` (gcc `-Wall -Wextra -Werror` plus Clang UBSan locally; CI adds ASan and the sanitizer battery) before touching playback behaviour. New engine features: parametric multi-voice chorus/reverb, LFO waveforms, poly pressure (CC25), portamento (CC65), sostenuto (CC66), GS key shift (NRPN 127/118), GS SysEx reverb/chorus macros.
 
 ## 2026-11-30 — SoundFont allocation is process-wide
 
