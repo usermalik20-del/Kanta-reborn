@@ -1,3 +1,7 @@
+## 2026-12-11 — Kotlin UI component wave 2.5 (InlineKeyboard)
+
+Migrated `InlineKeyboard` from Java to Kotlin (slice 5 of wave 2.5, completing the wave). The `Listener`, key tags, digit-outline span, KEY/TEM adjustments, and the no-system-IME contract are unchanged; the two long-parameter private helpers keep their Java signatures under a documented `LongParameterList` suppression. Its source-contract pins in `test_android_home_layout.py` and `test_android_stage_result_actions.py` are now whitespace-insensitive. Wave 2.5 (`KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`, `UpNextTicker`, `InlineKeyboard`) is now fully Kotlin.
+
 ## 2026-12-11 — Kotlin UI component wave 2.5 (UpNextTicker)
 
 Migrated `UpNextTicker` from Java to Kotlin (slice 4 of wave 2.5; `InlineKeyboard` is the final slice). The snapshot label builder, `kanta.stage.up-next` tags, marquee/visibility gating, and window lifecycle hooks are unchanged; Java callers interop without edits.

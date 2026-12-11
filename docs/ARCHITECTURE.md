@@ -9,9 +9,12 @@ time: `KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`,
 button layout with weighted spacers, `kanta.transport.*` tags, and
 play/state setters), and `UpNextTicker` (unchanged snapshot label builder,
 `kanta.stage.up-next` tags, marquee/visibility gating, and window
-lifecycle hooks). The Java sources are removed and Java callers interop
-without change. Controllers, repositories, audio, and `MainActivity` remain
-Java.
+lifecycle hooks), and `InlineKeyboard` (unchanged `Listener`, key tags,
+digit-outline span, KEY/TEM adjustments, and the no-system-IME contract;
+two private helpers keep the Java signatures under a documented
+`LongParameterList` suppression). The Java sources are removed and Java
+callers interop without change. Controllers, repositories, audio, and
+`MainActivity` remain Java.
 
 ## Kotlin UI component migration wave 2 (2026-12-11)
 

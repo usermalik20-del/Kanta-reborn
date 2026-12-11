@@ -3,6 +3,7 @@
 These guards complement RuntimeChecks; they do not prove on-device geometry.
 """
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,7 +65,15 @@ class HomeLayoutTests(unittest.TestCase):
 
     def test_home_keyboard_rows_and_pill_mode_toggle(self):
         source = (JAVA / 'ui/HomeScreen.java').read_text()
-        keyboard = (JAVA / 'ui/components/InlineKeyboard.java').read_text()
+        keyboard_path = JAVA / 'ui/components/InlineKeyboard.java'
+        if not keyboard_path.exists():
+            keyboard_path = JAVA / 'ui/components/InlineKeyboard.kt'
+        # Whitespace-insensitive: the Kotlin migration wraps the same calls across lines.
+        keyboard = re.sub(r'\s+', '', keyboard_path.read_text())
+
+        def flat(literal):
+            return re.sub(r'\s+', '', literal)
+
         for row in ('12345', '67890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'):
             self.assertIn(f'"{row}"', keyboard)
         # The ABC/123 toggle in the search pill swaps the key sets: 123 keeps
@@ -80,8 +89,12 @@ class HomeLayoutTests(unittest.TestCase):
         settings = (JAVA / 'settings/SettingsStore.java').read_text()
         self.assertIn('KEY_KEYPAD_NUMBERS = "ui.keypad.numbers"', settings)
         self.assertIn('getBoolean(KEY_KEYPAD_NUMBERS, true)', settings)
-        self.assertIn('digit.setVisibility(numbers ? VISIBLE : GONE)', keyboard)
-        self.assertIn('letters.setVisibility(numbers ? GONE : VISIBLE)', keyboard)
+        if keyboard_path.suffix == '.kt':
+            self.assertIn(flat('digit.visibility = if (numbers) VISIBLE else GONE'), keyboard)
+            self.assertIn(flat('letters.visibility = if (numbers) GONE else VISIBLE'), keyboard)
+        else:
+            self.assertIn('digit.setVisibility(numbers ? VISIBLE : GONE)', keyboard)
+            self.assertIn('letters.setVisibility(numbers ? GONE : VISIBLE)', keyboard)
         strings = ROOT / 'apps/android/app/src/main/res/values/inline_keyboard_strings.xml'
         self.assertIn('<string name="keyboard_space">Space</string>', strings.read_text())
         for action in ('PLAY', 'RES', 'CLR'):
@@ -99,13 +112,13 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn('searchParams.setMarginStart(dp(12))', source)
         self.assertIn('searchParams.setMarginEnd(dp(12))', source)
         self.assertLess(source.index('addView(actionScroll,'), source.index('addView(keyboard,'))
-        self.assertIn('addAdjustments(actions, R.string.stage_key_short', keyboard)
-        self.assertIn('R.string.stage_tempo_short', keyboard)
-        self.assertIn('context.getString(R.string.keyboard_space)', keyboard)
-        self.assertIn('listener.onText(" ")', keyboard)
-        self.assertIn('addKey(row, "−"', keyboard)
-        self.assertIn('addKey(row, "+"', keyboard)
-        self.assertIn('listener.onBackspace()', keyboard)
+        for literal in ('addAdjustments(actions, R.string.stage_key_short',
+                        'R.string.stage_tempo_short',
+                        'context.getString(R.string.keyboard_space)',
+                        'listener.onText(" ")',
+                        'addKey(row, "−"', 'addKey(row, "+"',
+                        'listener.onBackspace()'):
+            self.assertIn(flat(literal), keyboard)
         self.assertIn('searchInput.getText().delete(start - 1, start)', source)
         self.assertNotIn('stageSearchClearTask', (JAVA / 'MainActivity.java').read_text())
 
@@ -150,9 +163,13 @@ class HomeLayoutTests(unittest.TestCase):
         transport = activity.split('void onPauseResumeSong()', 1)[1].split('}', 1)[0]
         self.assertIn('playWithCountdown();', transport)
         self.assertIn('homeSubmitGeneration++;\n                session.stop();', activity)
-        keyboard = (JAVA / 'ui/components/InlineKeyboard.java').read_text()
-        self.assertIn('"key", true', keyboard)
-        self.assertIn('"tempo", false', keyboard)
+        keyboard_path = JAVA / 'ui/components/InlineKeyboard.java'
+        if not keyboard_path.exists():
+            keyboard_path = JAVA / 'ui/components/InlineKeyboard.kt'
+        # Whitespace-insensitive: the Kotlin migration wraps the same calls across lines.
+        keyboard = re.sub(r'\s+', '', keyboard_path.read_text())
+        self.assertIn('"key",true', keyboard)
+        self.assertIn('"tempo",false', keyboard)
 
     def test_home_window_cannot_auto_show_system_keyboard_on_launch(self):
         manifest = (ROOT / 'apps/android/app/src/main/AndroidManifest.xml').read_text()

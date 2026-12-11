@@ -1,9 +1,11 @@
 ## Kotlin UI component migration wave 2.5 (2026-12-11)
 
-`KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`, and
-`UpNextTicker` are now Kotlin (slices 1-4 of the five wave-2.5 components:
-`KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`,
-`UpNextTicker`, `InlineKeyboard`). `tools/tests/test_android_lint_security.py`
+All five wave-2.5 components — `KantaImageButton`, `KantaSongArtwork`,
+`KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` — are now
+Kotlin (slices 1-5, each validated on its own commit). The
+`InlineKeyboard` source pins in `test_android_home_layout.py` and
+`test_android_stage_result_actions.py` are whitespace-insensitive so they
+follow the Kotlin wrapping. `tools/tests/test_android_lint_security.py`
 resolves each programmatic-only custom view as `.java` or `.kt` before
 asserting the `ViewConstructor` suppression. Per-slice validation is
 `compileDebugKotlin`, `compileDebugJavaWithJavac`, `ktlintCheck`, `detekt`,
