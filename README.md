@@ -15,7 +15,8 @@ more components one slice at a time (`KantaCard`, `KantaProgressBar`,
 completed with unchanged public APIs. Wave 2.5 continues with the remaining
 five view primitives (`KantaImageButton`, `KantaSongArtwork`,
 `KantaTransportControls`, `UpNextTicker`, `InlineKeyboard`) one slice at a
-time; `KantaImageButton` is completed with an unchanged public API.
+time; `KantaImageButton` and `KantaSongArtwork` are completed with
+unchanged public APIs.
 
 New Android features are Kotlin-first while the established Java code remains
 interoperable and is migrated incrementally. The version-controlled visual and

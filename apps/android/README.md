@@ -1,3 +1,7 @@
+## 2026-12-11 — Kotlin UI component wave 2.5 (KantaSongArtwork)
+
+Migrated `KantaSongArtwork` from Java to Kotlin (slice 2 of wave 2.5; `KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` follow one slice each). `setColor`, `setRadiusDp`, and rounded-rect drawing are unchanged; Java callers interop without edits.
+
 ## 2026-12-11 — Kotlin UI component wave 2.5 (KantaImageButton)
 
 Migrated `KantaImageButton` from Java to Kotlin (slice 1 of wave 2.5; `KantaSongArtwork`, `KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` follow one slice each). The four-argument constructor, `setIcon`, pressed/normal glass states, and `View.setEnabled` override are unchanged; Java callers interop without edits.
