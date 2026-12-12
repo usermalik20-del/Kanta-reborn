@@ -255,6 +255,22 @@ class AndroidReleaseNotesTests(unittest.TestCase):
         ]
         self.assertEqual(release_notes.previous_android_release(releases,self.SHA)["tag_name"],"v0.10.0-preview-deadbee")
 
+    def test_previous_android_release_accepts_current_pipeline_asset_names(self):
+        # The 1.0.0 pipeline uploads app-{abi}-release.apk. The filter must treat
+        # those as Android releases, or it falls back to the last
+        # KANTA-Android-preview-* release and the commit range outgrows the
+        # bounded comparison query.
+        releases = [
+            {"tag_name":"v1.0.0.1074-preview-76a3bedc", "created_at":"2026-12-11T00:00:00Z",
+             "assets":[{"name":"app-arm64-v8a-release.apk"},{"name":"app-armeabi-v7a-release.apk"}]},
+            {"tag_name":"v0.10.0.1015-preview-5a07cd43", "created_at":"2026-11-20T00:00:00Z",
+             "assets":[{"name":"KANTA-Android-preview-5a07cd43.apk"}]},
+            # Same source sha as the current build: must be skipped regardless of naming.
+            {"tag_name":"v1.0.0.1099-preview-" + self.SHA[:8], "created_at":"2026-12-12T00:00:00Z",
+             "assets":[{"name":"app-arm64-v8a-release.apk"}]},
+        ]
+        self.assertEqual(release_notes.previous_android_release(releases,self.SHA)["tag_name"],"v1.0.0.1074-preview-76a3bedc")
+
     def test_pr_body_keeps_detail_and_removes_html_trackers_and_credentials(self):
         body="## What changed\n- Better queue flow\n![pixel](https://tracker.invalid/pixel)\n<iframe src=\"x\"></iframe>\nAPI_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz012345\n"
         text=release_notes.summarize_pr_body(body)

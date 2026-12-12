@@ -1,3 +1,15 @@
+## Release-notes previous-release lookup (2026-12-12)
+
+`generate-android-release-notes.py` resolves the previous Android release by
+tag shape **and** Android APK asset names. The 1.0.0 pipeline uploads
+`app-{abi}-release.apk`, so the lookup now accepts those alongside the legacy
+`KANTA-Android-preview-*.apk` names. Without that, every v1.0.0.x release was
+invisible and the lookup fell back to the last v0.10.0.x release — whose
+commit range outgrew the bounded 100-commit comparison query and refused
+publication. `test_platform_download_publishing.py::test_previous_android_release_accepts_current_pipeline_asset_names`
+pins that a current-named release is selected over an older legacy-named one,
+and that a release matching the current source sha is still skipped.
+
 ## Lazy sample loading in the bank-open path (2026-12-12)
 
 `tools/tests/test_android_lazy_soundfont_loading.py` pins the integration:

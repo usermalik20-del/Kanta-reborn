@@ -15,12 +15,21 @@ def api_json(repo, path, token):
         return json.loads(data)
     except (OSError,urllib.error.URLError,json.JSONDecodeError) as exc: raise NotesError("GitHub release-note evidence request failed") from exc
 
+def has_android_release_apk(release):
+    for asset in release.get("assets",[]):
+        name=asset.get("name") if isinstance(asset,dict) else None
+        if not isinstance(name,str) or not name.endswith(".apk"): continue
+        # Current pipeline uploads app-{abi}-release.apk; older releases used KANTA-Android-preview-*.apk.
+        if name in ("app-arm64-v8a-release.apk","app-armeabi-v7a-release.apk") or name.startswith("KANTA-Android-preview-"):
+            return True
+    return False
+
 def previous_android_release(releases,current_sha,repo=None,token=None):
     valid=[]
     for rel in releases:
         tag=rel.get("tag_name",""); match=TAG_RE.fullmatch(tag) if isinstance(tag,str) else None
         if not match or current_sha.startswith(match.group(1)) or rel.get("draft"): continue
-        if not any(isinstance(a.get("name"),str) and a["name"].startswith("KANTA-Android-preview-") and a["name"].endswith(".apk") for a in rel.get("assets",[])): continue
+        if not has_android_release_apk(rel): continue
         if repo is None or token is None:
             valid.append(rel)
             continue
