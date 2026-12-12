@@ -1,3 +1,13 @@
+## 2026-12-12 — Android app and in-app KANTA mark artwork
+
+The owner-provided square neon microphone / Philippine-sun KANTA artwork now
+replaces `drawable-nodpi/kanta_mark.png`. The same asset is used by both the
+adaptive launcher foreground and the app's menu and embedded-stage brand marks,
+so launcher and in-app identity stay aligned; the word label and existing header
+layout remain unchanged. The adaptive icon keeps its monochrome mask resource
+for themed launchers. The artwork was center-cropped from the supplied square
+image for icon use, retaining the microphone and sun as the small-size motif.
+
 ## 2026-12-12 — Lazy sample loading wired into the bank-open path
 
 The engine's lazy loading API (metadata-only open, samples faulted in on

@@ -77,6 +77,17 @@ list) and `isValidUrl` (http/https scheme, non-null host, no userinfo).
 `SessionController`, the browser mount ownership in `MainActivity`, and the
 remaining screens stay Java.
 
+## Up Next ticker short-metadata bounds fix (2026-12-12)
+
+`UpNextTicker.bounded()` must return strings already within the code-point limit
+before calling `offsetByCodePoints(0, max)`. The previous order computed the
+truncation endpoint unconditionally, so every short title or singer (common in
+normal queues) could throw `IndexOutOfBoundsException` during stage rendering.
+Truncation still uses Unicode code points for values over the limit. The
+`test_android_up_next_ticker.py::test_short_metadata_returns_before_codepoint_truncation`
+contract pins the ordering, while the existing `RuntimeChecks.upNextTickerChecks()`
+uses short title/singer values and exercises the UI projection when run on device.
+
 ## Kotlin UI component migration wave 2.5 (2026-12-11)
 
 Wave 2.5 migrates the remaining stateless view primitives one slice at a

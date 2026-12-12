@@ -10,6 +10,15 @@ publication. `test_platform_download_publishing.py::test_previous_android_releas
 pins that a current-named release is selected over an older legacy-named one,
 and that a release matching the current source sha is still skipped.
 
+## Up Next ticker short-metadata bounds regression (2026-12-12)
+
+`UpNextTicker.bounded()` returns text within the code-point limit before
+calculating the truncation offset. This prevents short titles and singer names
+from throwing `IndexOutOfBoundsException` during a stage render. The
+`test_android_up_next_ticker.py::test_short_metadata_returns_before_codepoint_truncation`
+contract pins return-before-offset ordering; Android `RuntimeChecks.upNextTickerChecks()`
+also feeds short title/singer fixtures through the actual ticker view.
+
 ## Lazy sample loading in the bank-open path (2026-12-12)
 
 `tools/tests/test_android_lazy_soundfont_loading.py` pins the integration:

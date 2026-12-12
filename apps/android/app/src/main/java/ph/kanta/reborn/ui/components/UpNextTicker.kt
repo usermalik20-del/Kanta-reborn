@@ -22,8 +22,8 @@ class UpNextTicker(
         ): String {
             val clean = value.replace('\n', ' ').replace('\r', ' ')
             val count = clean.codePointCount(0, clean.length)
-            val truncated = clean.substring(0, clean.offsetByCodePoints(0, max)) + "…"
-            return if (count <= max) clean else truncated
+            if (count <= max) return clean
+            return clean.substring(0, clean.offsetByCodePoints(0, max)) + "…"
         }
     }
 

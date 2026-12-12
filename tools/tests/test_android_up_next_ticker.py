@@ -39,6 +39,18 @@ class UpNextTickerTests(unittest.TestCase):
         for forbidden in ('Handler', 'Timer', 'postDelayed', 'requestFocus'):
             self.assertNotIn(forbidden, source)
 
+    def test_short_metadata_returns_before_codepoint_truncation(self):
+        path, source = ticker_source()
+        if path.suffix == '.kt':
+            short_return = 'if (count <= max) return clean'
+            offset = 'clean.offsetByCodePoints(0, max)'
+        else:
+            short_return = 'if (count <= max) return clean;'
+            offset = 'clean.offsetByCodePoints(0, max)'
+        self.assertIn(short_return, source)
+        self.assertIn(offset, source)
+        self.assertLess(source.index(short_return), source.index(offset))
+
     def test_stops_for_host_visibility_and_detach(self):
         path, source = ticker_source()
         if path.suffix == '.kt':

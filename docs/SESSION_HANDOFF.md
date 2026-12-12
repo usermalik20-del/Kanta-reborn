@@ -1,3 +1,43 @@
+# Session Handoff — 2026-12-12 (Up Next crash + KANTA brand artwork)
+
+## Current state
+
+Branch `main` includes merged Kotlin UI and release changes through Vercel
+feed commit `c04a2d0`; local commit `cb7c53b` contains the reported SO-51A
+Up Next crash repair and supplied KANTA mark update and is not yet pushed.
+`UpNextTicker.bounded()` used to calculate an invalid
+`offsetByCodePoints(0, max)` before checking short values. The fix returns
+short metadata first, keeps Unicode-code-point truncation for long text, and
+adds `test_android_up_next_ticker.py::test_short_metadata_returns_before_codepoint_truncation`.
+
+Owner then asked to update both the app and in-app KANTA logo to
+`/var/minis/attachments/uploads/68794.jpg`. The artwork was center-cropped to a
+square mic/sun mark and replaced `apps/android/app/src/main/res/drawable-nodpi/kanta_mark.png`,
+used by the existing adaptive launcher foreground and both existing app header
+ImageViews. The word label/layout remains unchanged; adaptive monochrome icon
+mask remains in place. Regression check added to `test_android_lint_security.py`.
+
+## Validation
+
+- `python3 -m pytest tools/tests/test_android_up_next_ticker.py -q`: 5 passed.
+- Android compile (`compileDebugKotlin`, Java compile, androidTest Java compile)
+  and `coreRegression`: PASS, 73,997 checks.
+- `ktlintCheck` + detekt: PASS.
+- `lintDebug` + `verifyDebugLintDebt`: PASS, zero new debt.
+- Full host suite after logo/test changes: 568 passed, 2 known unrelated stale
+  failures (`test_android_music_sources.py::test_imports_dock_and_picker_contract`,
+  `test_android_score_presets.py::test_score_overlay_applies_custom_label_and_image_without_fabricating_score`).
+- Doc-sync initially failed on root README and docs/RECONSTRUCTION.md; both are
+  now updated and the gate must be rerun on the amended commit.
+- No device install, screenshot, visual acceptance, or release performed.
+
+## Next action
+
+Rerun doc-sync, amend commit `cb7c53b`, push `main` as the owner requested,
+then inspect the triggered CI result. Device visual acceptance remains open.
+
+---
+
 # Session Handoff — 2026-12-11 (Kotlin UI component migration wave 2)
 
 Draft PR #232 (`feature/kotlin-first-ui-wave`) carries the first wave: `KantaMediaRow`, `KantaSectionHeader`, `KantaScreenHeader`, `KantaIconButton`, `KantaButton` migrated from Java to Kotlin with unchanged public APIs and lint suppression contracts. CI on the draft is green. The `coreRegression` host harness remains Java-only for now.

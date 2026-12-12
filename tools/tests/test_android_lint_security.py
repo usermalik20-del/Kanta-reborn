@@ -78,6 +78,18 @@ class AndroidLintSecurityTests(unittest.TestCase):
         self.assertEqual(vector.tag, 'vector')
         self.assertGreaterEqual(len(vector.findall('path')), 1)
 
+    def test_supplied_kanta_mark_is_shared_by_launcher_and_app_headers(self):
+        icon = ET.parse(MAIN / 'res/mipmap-anydpi/ic_launcher.xml').getroot()
+        foreground = icon.find('foreground')
+        self.assertEqual(foreground.get('{http://schemas.android.com/apk/res/android}drawable'),
+                         '@drawable/kanta_mark')
+        activity = (JAVA / 'MainActivity.java').read_text()
+        self.assertGreaterEqual(activity.count('setImageResource(R.drawable.kanta_mark)'), 1)
+        self.assertIn('setImageResource(ph.kanta.reborn.R.drawable.kanta_mark)', activity)
+        asset = MAIN / 'res/drawable-nodpi/kanta_mark.png'
+        self.assertTrue(asset.is_file())
+        self.assertGreater(asset.stat().st_size, 100_000)
+
     def test_localized_status_count_uses_plural_and_ellipsis_glyphs(self):
         plurals = ET.parse(MAIN / 'res/values/plurals.xml').getroot().find('plurals')
         self.assertEqual({item.get('quantity') for item in plurals}, {'one', 'other'})

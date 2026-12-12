@@ -1,3 +1,18 @@
+## Up Next short-text crash and Android KANTA artwork (2026-12-12)
+
+`UpNextTicker.bounded()` previously computed `offsetByCodePoints(0, max)`
+before testing whether a title or singer name was already within the limit.
+Common short queue metadata therefore threw `IndexOutOfBoundsException` while
+rendering Stage. Return short text first; only long values take the code-point
+truncation path. `test_android_up_next_ticker.py` pins this ordering and the
+existing `RuntimeChecks.upNextTickerChecks()` exercises short values on device.
+
+The owner-provided square microphone / Philippine-sun artwork replaces the
+single shared `drawable-nodpi/kanta_mark.png`, which feeds the adaptive launcher
+foreground plus both MainActivity brand ImageViews. The existing text label and
+splash/loading artwork are untouched. Keep the adaptive icon monochrome vector
+as the separate themed-launcher mask; no new icon wiring is required.
+
 ## Lazy sample loading in the bank-open path (2026-12-12)
 
 The change is confined to `SoundFontSource.open()` plus one Java native

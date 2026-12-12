@@ -2,6 +2,8 @@
 
 ## Android engineering transition
 
+The Android launcher icon and in-app KANTA mark now use the supplied neon microphone artwork; the loading-screen artwork is unchanged. The Up Next ticker also safely handles short song titles and singer names.
+
 The Intermission editor keeps its fixed preview and panel workspace visible in
 portrait and landscape; Queue is the only destination using the bounded queue
 viewport. A portrait mount regression is covered by the Android host contracts.
