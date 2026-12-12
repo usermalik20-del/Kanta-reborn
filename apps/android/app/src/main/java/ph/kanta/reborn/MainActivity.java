@@ -94,6 +94,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private View appHeader;
     private boolean intermissionMessageFocused;
     private boolean draggingVisualsControl;
+    private boolean draggingMenuSlider;
+    private android.widget.SeekBar draggingMenuSliderBar;
     private LinearLayout stageTimerPill;
     private TextView stageTimerValue;
     private ProgressBar stageTimerBar;
@@ -823,6 +825,18 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       if (!draggingMusicVolume) musicVolumeSlider.setProgress(Math.round(session.volume * 100));
       if (stagePresenter != null) stagePresenter.refresh();
       return;
+    }
+    // While the user drags any menu slider (intermission volume, image scale, effect
+    // steppers, ...), a full page rebuild would detach the bar from under their finger and
+    // make the value snap back. Refresh the stage in place instead of the page.
+    if (draggingMenuSlider && lowerUtilityAccessory == null) {
+      if (draggingMenuSliderBar == null || draggingMenuSliderBar.getParent() == null) {
+        draggingMenuSlider = false;
+        draggingMenuSliderBar = null;
+      } else {
+        if (stagePresenter != null) stagePresenter.refresh();
+        return;
+      }
     }
     if (MENU_PARTY_PADS.equals(tab) && lowerUtilityAccessory == null
         && partyPadsPage != null && partyPadsPage.getParent() == body) return;
@@ -3379,9 +3393,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
         onChange.accept(value);
       }
-      @Override public void onStartTrackingTouch(SeekBar bar) { draggingVisualsControl = true; }
+      @Override public void onStartTrackingTouch(SeekBar bar) {
+        draggingVisualsControl = true;
+        draggingMenuSlider = true;
+        draggingMenuSliderBar = bar;
+      }
       @Override public void onStopTrackingTouch(SeekBar bar) {
         draggingVisualsControl = false;
+        draggingMenuSlider = false;
+        draggingMenuSliderBar = null;
         render();
       }
     };
@@ -4681,7 +4701,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           !isBrowserActive() && session.ready && session.foreground && !session.loading,
           session.playing, session.player != null);
       for (String tag : new String[] {"kanta.stage.song-action.submit",
-          "kanta.stage.song-action.next", "kanta.stage.song-action.stop", "kanta.stage.fullscreen"}) {
+          "kanta.stage.song-action.stop", "kanta.stage.fullscreen"}) {
         View control = target.findViewWithTag(tag);
         if (control != null) {
           control.setEnabled(!isBrowserActive());
@@ -6322,9 +6342,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             if (user) apply.accept(progress / 100f);
           }
 
-          public void onStartTrackingTouch(SeekBar seek) {}
+          public void onStartTrackingTouch(SeekBar seek) {
+            draggingMenuSlider = true;
+            draggingMenuSliderBar = seek;
+          }
 
-          public void onStopTrackingTouch(SeekBar seek) {}
+          public void onStopTrackingTouch(SeekBar seek) {
+            draggingMenuSlider = false;
+            draggingMenuSliderBar = null;
+          }
         });
     target.addView(bar);
     return bar;

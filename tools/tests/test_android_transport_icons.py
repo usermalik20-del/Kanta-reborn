@@ -15,10 +15,11 @@ class TransportIconsTest(unittest.TestCase):
         actions = re.findall(
             r'addSongAction\(actions, R\.string\.(\w+), R\.string\.(\w+), "([^"]+)",\s*'
             r'R\.drawable\.(\w+), KantaTheme\.(\w+)', source)
+        # The Stage row is Play/Pause + Reserve + Stop only; the dedicated Next was
+        # removed in favor of Play starting the next reserved song from the idle stage.
         self.assertEqual(actions, [
             ('stage_play', 'stage_play', 'pause-resume', 'kanta_play_color', 'PRIMARY_CYAN'),
             ('stage_reserve', 'stage_reserve_match', 'submit', 'kanta_transport_reserve', 'ACCENT_GOLD'),
-            ('stage_next', 'stage_next_song', 'next', 'kanta_next_color', 'PRIMARY_BLUE'),
             ('stage_stop', 'stage_stop_song', 'stop', 'kanta_submenu_stop', 'DANGER'),
         ])
         symbols = {}
@@ -33,8 +34,11 @@ class TransportIconsTest(unittest.TestCase):
     def test_symbols_do_not_replace_accessible_labels_or_intents(self):
         source = HOME.read_text()
         for callback in ('onPauseResumeSong()', 'onSearchSubmitted(getSearchText())',
-                         'onNextSong()', 'onStopSong()'):
+                         'onStopSong()'):
             self.assertIn(callback, source)
+        # The Next button is gone: no call site remains (the interface keeps its
+        # default no-op so existing Java implementers compile).
+        self.assertNotIn('listener.onNextSong()', source)
         self.assertIn('button.setText(label);', source)
         self.assertIn('button.setContentDescription(context.getString(description))', source)
         self.assertNotIn('setContentDescription(null)', source)

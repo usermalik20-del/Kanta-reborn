@@ -157,7 +157,7 @@ class LyricsStyleContractTests(unittest.TestCase):
             'applyOutline(lyricPaint, session.lyricOutline())',
             'Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER',
             '"bottom".equals(align)',
-            'session.lyricShowTitle() ? dp(48) : dp(32)',
+            'session.lyricShowTitle() ? dp(52) : dp(34)',
             'drawCountdownDots(canvas, w)',
             'session.countdownRemainingMs()',
             'session.interludeShowWatermark() : session.lyricShowWatermark()',

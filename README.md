@@ -2,7 +2,15 @@
 
 ## Android engineering transition
 
-The Android launcher icon and in-app KANTA mark now use the supplied neon microphone artwork; the loading-screen artwork is unchanged. The Up Next ticker also safely handles short song titles and singer names.
+The Android launcher icon and in-app KANTA mark now use the supplied full neon
+microphone artwork (full-bitmap density launcher icons so the wordmark is never
+masked; the loading-screen artwork is unchanged). The Stage row keeps only
+Play/Pause, Reserve and Stop — Play starts the next reserved song from the idle
+stage, so the dedicated Next button was removed. The interlude now owns the
+stage between songs (not just a song's intro), the between-song countdown number
+is larger and brighter, the loop can no longer share audio time with playback or
+scoring, a destroyed countdown can no longer strand the queue, and menu sliders
+and playback-effect selections persist while you work.
 
 The Intermission editor keeps its fixed preview and panel workspace visible in
 portrait and landscape; Queue is the only destination using the bounded queue

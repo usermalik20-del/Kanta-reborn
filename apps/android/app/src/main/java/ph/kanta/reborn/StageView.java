@@ -167,7 +167,9 @@ final class StageView extends View {
       long position = session.lyricPositionMs();
       int index = session.current == null ? -1 : MidiLyrics.activeIndex(session.lyrics, position);
       MidiLyrics.Cue cue = index >= 0 ? session.lyrics.get(index) : null;
-      boolean interlude = session.preSongInterludeActive();
+      // interludeShownNow() also covers the between-song wait, so the interlude (not just
+      // the countdown) owns the stage while the reserved song is prepared.
+      boolean interlude = session.interludeShownNow();
       // The waiting interlude fades out across the vocal countdown so the stage
       // is clear where the first sung line lands.
       float interludeAlpha = interlude ? interludeFadeAlpha() : 1f;
@@ -393,7 +395,7 @@ final class StageView extends View {
         drawCountdownDots(canvas, w);
       }
     }
-    boolean showWatermark = session.preSongInterludeActive()
+    boolean showWatermark = session.interludeShownNow()
         ? session.interludeShowWatermark() : session.lyricShowWatermark();
     if (showWatermark) {
       paint.setTextSize(dp(11));
@@ -404,7 +406,7 @@ final class StageView extends View {
     }
     // Animated interlude states and the vocal countdown need continuous frames; the
     // session clock alone is too slow for a marquee.
-    boolean interludeFrames = session.preSongInterludeActive()
+    boolean interludeFrames = session.interludeShownNow()
         && (!"static".equals(session.interludeAnimation())
             || session.interludeShowVisualizer()
             || session.countdownRemainingMs() >= 0);
@@ -613,12 +615,13 @@ final class StageView extends View {
   private void drawCountdownDots(Canvas canvas, float w) {
     int seconds = (int) Math.ceil(session.countdownRemainingMs() / 1000.0);
     seconds = Math.max(1, Math.min(8, seconds));
-    float gapX = dp(16);
+    float gapX = dp(22);
     float x0 = (w - (seconds - 1) * gapX) / 2f;
-    float y0 = contentTop + (session.lyricShowTitle() ? dp(48) : dp(32));
+    float y0 = contentTop + (session.lyricShowTitle() ? dp(52) : dp(34));
     paint.setStyle(Paint.Style.FILL);
-    paint.setColor(0xE676E4FF);
-    for (int d = 0; d < seconds; d++) canvas.drawCircle(x0 + d * gapX, y0, dp(5), paint);
+    // Full-brightness, larger dots: the number is the user's glance cue between songs.
+    paint.setColor(0xFF76E4FF);
+    for (int d = 0; d < seconds; d++) canvas.drawCircle(x0 + d * gapX, y0, dp(9), paint);
   }
 
   /** The slot line for a ping-pong index (-1 or out of range renders empty). */

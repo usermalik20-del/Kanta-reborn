@@ -1,12 +1,42 @@
+## 2026-12-12 — Field fixes: stranded queue, between-song interlude, loop, sliders
+
+- `CountdownStage.onDetachedFromWindow()` completes a running countdown instead of
+  cancelling it silently. A rotation/PiP/fullscreen rebuild during the count used to
+  drop the completion, leaving `loading=true` forever: every later Play/Next press
+  no-opped (`toggle`/`next` now log `Play ignored`/`Next ignored` breadcrumbs).
+- `StagePresenterImpl.refresh()` and `StageView` gate the interlude text/image on
+  `interludeShownNow()` (between songs **and** pre-cue) with the ready-to-sing
+  prompt suppressed under it; the vocal countdown dots are larger (dp(9)) and
+  full-brightness.
+- `updateIntermission()` requires `pending == null && player == null`, so the
+  intermission loop never plays over a song or its start window and cannot be
+  picked up by the microphone during scoring.
+- `MainActivity.render()` skips the full page rebuild while any menu slider is
+  being dragged (`draggingMenuSlider` + attached-bar check), refreshing the stage
+  in place; the intermission volume and shared seek listeners set the flag.
+- The four playback-effect setters call `publish()` after applying, so chip and
+  stepper selections are reflected immediately instead of resetting on the next
+  rebuild.
+- Stage transport row: Play/Pause + Reserve + Stop only. Play from the idle stage
+  starts the next reserved song (`toggle` → `next`); the dedicated Next button was
+  removed (the fullscreen transport keeps its Next).
+
 ## 2026-12-12 — Android app and in-app KANTA mark artwork
 
-The owner-provided square neon microphone / Philippine-sun KANTA artwork now
-replaces `drawable-nodpi/kanta_mark.png`. The same asset is used by both the
-adaptive launcher foreground and the app's menu and embedded-stage brand marks,
-so launcher and in-app identity stay aligned; the word label and existing header
-layout remain unchanged. The adaptive icon keeps its monochrome mask resource
-for themed launchers. The artwork was center-cropped from the supplied square
-image for icon use, retaining the microphone and sun as the small-size motif.
+The owner-supplied **full** neon microphone / Philippine-sun "Kanta Karaoke"
+artwork (no crop) now drives the launcher and in-app identity:
+
+- `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` at 48/72/96/144/192
+  px — the **complete artwork** as full-bitmap launcher icons. It is deliberately
+  not an adaptive icon: the Kanta wordmark sits in the lower third, and an
+  adaptive foreground would be masked to a circle/squircle and clip it.
+- `drawable-nodpi/kanta_mark.png` (1024) — the same complete artwork, used by
+  the menu and embedded-stage brand ImageViews.
+- The previous adaptive `mipmap-anydpi/ic_launcher.xml`, its
+  `kanta_launcher_monochrome` vector and the `#0A0E27`
+  `kanta_launcher_background` color were removed as now-unused. The manifest keeps
+  `android:icon="@mipmap/ic_launcher"` (no `roundIcon`); the splash/loading
+  artwork is intentionally untouched.
 
 ## 2026-12-12 — Lazy sample loading wired into the bank-open path
 

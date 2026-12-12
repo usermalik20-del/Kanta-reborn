@@ -1,40 +1,52 @@
-# Session Handoff — 2026-12-12 (Up Next crash + KANTA brand artwork)
+# Session Handoff — 2026-12-12 (SO-51A field fixes + full KANTA logo)
 
 ## Current state
 
-Branch `main` includes merged Kotlin UI and release changes through Vercel
-feed commit `c04a2d0`; local commit `cb7c53b` contains the reported SO-51A
-Up Next crash repair and supplied KANTA mark update and is not yet pushed.
-`UpNextTicker.bounded()` used to calculate an invalid
-`offsetByCodePoints(0, max)` before checking short values. The fix returns
-short metadata first, keeps Unicode-code-point truncation for long text, and
-adds `test_android_up_next_ticker.py::test_short_metadata_returns_before_codepoint_truncation`.
+`main` is pushed through `d79550a` (Up Next short-text crash fix + first logo
+pass + preview v1.0.0.1088). Uncommitted working-tree changes on `main` fix the
+follow-up field report (v1.0.0.1088, SO-51A, diagnostics KANTA-893b8dbf):
 
-Owner then asked to update both the app and in-app KANTA logo to
-`/var/minis/attachments/uploads/68794.jpg`. The artwork was center-cropped to a
-square mic/sun mark and replaced `apps/android/app/src/main/res/drawable-nodpi/kanta_mark.png`,
-used by the existing adaptive launcher foreground and both existing app header
-ImageViews. The word label/layout remains unchanged; adaptive monochrome icon
-mask remains in place. Regression check added to `test_android_lint_security.py`.
+- **Stranded queue (Play/Next dead after a song):** `CountdownStage` now
+  completes a running countdown when detached (rotation/PiP/fullscreen rebuild
+  used to drop the completion, leaving `loading=true` forever). `next()`/
+  `toggle()` no-ops record `Next ignored`/`Play ignored` diagnostics.
+- **Interlude between songs:** `StagePresenterImpl` + `StageView` gate
+  interlude text/image/animation on `interludeShownNow()` (was
+  `preSongInterludeActive()`, pre-cue only); ready-to-sing prompt suppressed
+  under it; countdown dots dp(9) full-brightness.
+- **Loop vs scoring:** `updateIntermission()` requires `pending == null &&
+  player == null` (loop is strictly idle-only).
+- **Controls resetting:** `render()` skips the page rebuild while a menu slider
+  is dragged (`draggingMenuSlider` + attached-bar escape); playback-effect
+  setters publish after applying.
+- **Stage transport:** Next removed from the Stage row (Play from idle starts
+  the next reserved song); RuntimeChecks/transport tests updated with
+  negation pins; fullscreen Next unchanged.
+- **Full logo (owner spec):** the complete supplied artwork (no crop) drives
+  the launcher as full-bitmap `mipmap-{mdpi..xxxhdpi}/ic_launcher.png` (48–192)
+  and the in-app `kanta_mark.png` (1024). Not an adaptive icon — the wordmark
+  would be clipped by the launcher mask. The old adaptive `ic_launcher.xml`,
+  `kanta_launcher_monochrome` and the `#0A0E27` background color were removed;
+  splash artwork untouched. Launcher contract in
+  `test_android_lint_security.py::test_supplied_kanta_logo_drives_launcher_and_app_headers`.
+
+New regression file: `tools/tests/test_android_stage_recovery.py` (5 contracts).
 
 ## Validation
 
-- `python3 -m pytest tools/tests/test_android_up_next_ticker.py -q`: 5 passed.
-- Android compile (`compileDebugKotlin`, Java compile, androidTest Java compile)
-  and `coreRegression`: PASS, 73,997 checks.
-- `ktlintCheck` + detekt: PASS.
-- `lintDebug` + `verifyDebugLintDebt`: PASS, zero new debt.
-- Full host suite after logo/test changes: 568 passed, 2 known unrelated stale
-  failures (`test_android_music_sources.py::test_imports_dock_and_picker_contract`,
-  `test_android_score_presets.py::test_score_overlay_applies_custom_label_and_image_without_fabricating_score`).
-- Doc-sync initially failed on root README and docs/RECONSTRUCTION.md; both are
-  now updated and the gate must be rerun on the amended commit.
-- No device install, screenshot, visual acceptance, or release performed.
+- Ticker + branding + transport + lint-security + stage-recovery host tests: run
+  and record before push.
+- Android compile (Kotlin/Java/androidTest), ktlint, detekt, lintDebug +
+  verifyDebugLintDebt, coreRegression: run before push.
+- Full host suite: 2 known stale failures expected (music_sources, score_presets).
+- No device install/visual acceptance performed.
 
 ## Next action
 
-Rerun doc-sync, amend commit `cb7c53b`, push `main` as the owner requested,
-then inspect the triggered CI result. Device visual acceptance remains open.
+Commit on `main`, doc-sync gate, push (owner authorized), watch CI, fix any CI
+failure in-loop (owner autopilot). Then report for device acceptance: logo,
+Play-from-idle, interlude-between-songs, countdown number, slider/effect
+persistence, loop vs scoring.
 
 ---
 

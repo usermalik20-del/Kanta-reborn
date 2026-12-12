@@ -10,6 +10,21 @@ publication. `test_platform_download_publishing.py::test_previous_android_releas
 pins that a current-named release is selected over an older legacy-named one,
 and that a release matching the current source sha is still skipped.
 
+## Stage field-recovery contracts (2026-12-12)
+
+`tools/tests/test_android_stage_recovery.py` pins the field-report fixes:
+`CountdownStage.onDetachedFromWindow()` completes a running countdown (stranded
+queue regression), the interlude gates use `interludeShownNow()` in both stage
+renderers with enlarged full-brightness countdown dots, `updateIntermission()`
+requires `pending == null && player == null`, `next()`/`toggle()` no-ops record
+diagnostics breadcrumbs, `render()` skips the page rebuild while a menu slider is
+dragged (with an attached-bar escape), and the four playback-effect setters
+publish after applying. `RuntimeChecks` now asserts the Stage row is
+Play/Pause + Reserve + Stop with **no** `kanta.stage.song-action.next` (the
+fullscreen Next is still pinned), and
+`test_android_transport_icons.py` / `test_android_home_layout.py` updated to the
+three-action row with negation pins.
+
 ## Up Next ticker short-metadata bounds regression (2026-12-12)
 
 `UpNextTicker.bounded()` returns text within the code-point limit before

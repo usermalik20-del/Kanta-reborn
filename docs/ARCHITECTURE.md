@@ -77,6 +77,36 @@ list) and `isValidUrl` (http/https scheme, non-null host, no userinfo).
 `SessionController`, the browser mount ownership in `MainActivity`, and the
 remaining screens stay Java.
 
+## Field fixes: stranded queue, between-song interlude, loop isolation (2026-12-12)
+
+The SO-51A field report (v1.0.0.1088) found Play/Next silently dead after a song.
+`CountdownStage` is a `View`; when its host detaches (rotation, PiP enter/exit,
+fullscreen rebuild — all present in the report's event log) the count cancelled
+without completing, so the session's `pending` start never ran and `loading`
+stayed true, no-opping every later `next()`/`toggle()`. The view now completes a
+running countdown on detach; `stillPending()` in the session already decides
+whether to start (foregrounded) or discard (hidden) the prepared song. Silent
+`next()`/`toggle()` rejections record `Next ignored`/`Play ignored` breadcrumbs.
+
+Interlude visibility: `preSongInterludeActive()` only covers a loaded song's
+intro; `interludeShownNow()` also covers the between-song wait. Both stage
+renderers (embedded `StagePresenterImpl`, fullscreen/PiP `StageView`) now gate
+the interlude text/image on `interludeShownNow()`, suppress the ready-to-sing
+prompt under it, and animate between-song interludes. The countdown dots
+(between-song number cue) are dp(9) at full brightness.
+
+The intermission loop gate in `updateIntermission()` additionally requires
+`pending == null && player == null`, closing the startReady-to-started window
+where the loop could share audio time with the song and reach the microphone
+during scoring. `MainActivity.render()` rebuilds the page on every session
+publish; while a menu slider is dragged (`draggingMenuSlider`, attached-bar
+checked) it refreshes the stage in place so the thumb never snaps back. The
+playback-effect setters publish after applying, so the picker UI reflects the
+selection immediately. The Stage row is now Play/Pause + Reserve + Stop; Play
+from the idle stage starts the next reserved song (`toggle()` → `next()`),
+which is why the dedicated Next left that row (the fullscreen transport keeps
+its Next).
+
 ## Up Next ticker short-metadata bounds fix (2026-12-12)
 
 `UpNextTicker.bounded()` must return strings already within the code-point limit

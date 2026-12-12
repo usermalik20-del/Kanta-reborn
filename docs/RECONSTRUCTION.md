@@ -1,3 +1,30 @@
+## SO-51A field report: queue stall, interlude, loop, controls (2026-12-12)
+
+Why the queue stalled: `SessionController` prepares the successor off-thread,
+then the countdown host owns the moment `startReady` runs. `CountdownStage`
+cancels (listener dropped) in `onDetachedFromWindow`, so any stage rebuild
+during the count — rotation, PiP, fullscreen — orphaned the prepared start with
+`loading=true`; `next()` and `toggle()` then reject silently. The view completes
+a running count on detach; the session's existing `stillPending()` fence decides
+start-vs-discard. No new session state was introduced.
+
+Why the interlude "didn't show": the standby prompt and the between-song
+countdown used `preSongInterludeActive()` (requires a loaded song), while the
+video host used `interludeShownNow()` (also true between songs). Aligning the
+text/image on `interludeShownNow()` makes all interlude modes (text/image/video)
+consistent between songs, with the ready-to-sing prompt suppressed under them.
+
+Why the loop could touch scoring: the loop's allow-list checked `current`/
+`loading`, but the startReady→started window has neither set; adding
+`pending == null && player == null` makes the loop strictly idle-only.
+
+Why controls "reset": `render()` rebuilds the page on every publish; the drag
+guard (`draggingMenuSlider` + parent-checked bar) keeps the page alive under the
+finger, and the effect setters now publish so the picker reflects the choice
+immediately. The Stage row's Next was product-removed (Play starts the next
+reserved song from idle); only the row, its tests and the RuntimeChecks label
+list changed — `stage_next` strings remain for the fullscreen transport.
+
 ## Up Next short-text crash and Android KANTA artwork (2026-12-12)
 
 `UpNextTicker.bounded()` previously computed `offsetByCodePoints(0, max)`
@@ -7,11 +34,14 @@ rendering Stage. Return short text first; only long values take the code-point
 truncation path. `test_android_up_next_ticker.py` pins this ordering and the
 existing `RuntimeChecks.upNextTickerChecks()` exercises short values on device.
 
-The owner-provided square microphone / Philippine-sun artwork replaces the
-single shared `drawable-nodpi/kanta_mark.png`, which feeds the adaptive launcher
-foreground plus both MainActivity brand ImageViews. The existing text label and
-splash/loading artwork are untouched. Keep the adaptive icon monochrome vector
-as the separate themed-launcher mask; no new icon wiring is required.
+The owner-provided full neon "Kanta Karaoke" artwork (sun, mic and the Kanta
+wordmark) drives both the launcher and the in-app mark. Because the wordmark sits
+in the lower third, the launcher ships it as full-bitmap density icons
+(`mipmap-{mdpi..xxxhdpi}/ic_launcher.png`); an adaptive foreground would be masked
+to a circle/squircle and clip the text. `drawable-nodpi/kanta_mark.png` (1024) is
+the same full artwork used by both MainActivity brand ImageViews. The previous
+adaptive `ic_launcher.xml`, its monochrome vector and the `#0A0E27` background
+color were removed as now-unused; the splash/loading artwork is untouched.
 
 ## Lazy sample loading in the bank-open path (2026-12-12)
 

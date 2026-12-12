@@ -400,7 +400,22 @@ public final class CountdownStage extends View {
   @Override
   protected void onDetachedFromWindow() {
     super.onDetachedFromWindow();
-    cancel();
+    // Detaching the stage (rotation, PiP enter/exit, fullscreen rebuild) must not strand the
+    // pending start: complete the count so the session starts the prepared song when the host
+    // is still foregrounded, or discards it cleanly when it is not. Without this the session's
+    // loading flag stays set and every later Play/Next press silently no-ops.
+    if (running && listener != null) {
+      CountdownListener finished = listener;
+      running = false;
+      listener = null;
+      cancel();
+      // Complete after this detach dispatch unwinds: the session's startReady path
+      // publishes a render, which must not re-enter mid-detach. Fall back to a
+      // synchronous completion if the view is already detached from its handler.
+      if (!post(finished::onComplete)) finished.onComplete();
+    } else {
+      cancel();
+    }
     release();
   }
 

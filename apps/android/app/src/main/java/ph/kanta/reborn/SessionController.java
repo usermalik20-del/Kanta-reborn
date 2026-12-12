@@ -2071,6 +2071,11 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
             && current == null
             && !loading
             && countingEntry == null
+            // The loop must never share audio time with song playback, including the
+            // startReady-to-started window before current/playing are set: the microphone
+            // would pick the loop off the speaker and score it against the vocals.
+            && pending == null
+            && player == null
             && !scoreAudioPlaying()
             && settings.getInterludeBgm();
     if (allowed && audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
@@ -2440,7 +2445,10 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   void next() {
     if (stageBrowserActive) return;
     cancelAutoAdvance();
-    if (loading || !ready) return;
+    if (loading || !ready) {
+      diagnostics.record("Next ignored: loading=" + loading + " ready=" + ready, null);
+      return;
+    }
     if (removingSong != null || removingBank) {
       advanceAfterRemoval = true;
       return;
@@ -2815,6 +2823,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     reverbPreset = Math.max(0, preset);
     reverbEffectMode = preset < 0 ? 0 : 1;
     applySoundFontEffects();
+    publish();
   }
 
   public synchronized void setReverbCustom(float room, float damp, float width, float level) {
@@ -2824,6 +2833,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     reverbCustom[3] = clamp01(level);
     reverbEffectMode = 2;
     applySoundFontEffects();
+    publish();
   }
 
   public synchronized void setChorusPreset(int preset) {
@@ -2831,6 +2841,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     chorusPreset = Math.max(0, preset);
     chorusEffectMode = preset < 0 ? 0 : 1;
     applySoundFontEffects();
+    publish();
   }
 
   public synchronized void setChorusCustom(int voices, float level, float speed, float depth, int type) {
@@ -2841,6 +2852,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     chorusCustom[4] = type == 1 ? 1 : 0;
     chorusEffectMode = 2;
     applySoundFontEffects();
+    publish();
   }
 
   private static float clamp01(float v) {
@@ -2992,7 +3004,11 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   void toggle() {
     if (stageBrowserActive) return;
     cancelAutoAdvance();
-    if (!foreground || loading || countingEntry != null) return;
+    if (!foreground || loading || countingEntry != null) {
+      diagnostics.record("Play ignored: foreground=" + foreground
+          + " loading=" + loading + " counting=" + (countingEntry != null), null);
+      return;
+    }
     if (player == null) {
       next();
       return;
