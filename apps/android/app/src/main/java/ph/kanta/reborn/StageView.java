@@ -242,7 +242,7 @@ final class StageView extends View {
           // the standby interlude steps down. Normal line advances swap lit
           // slots with no text change (the incoming line was preloaded), and
           // the pre-swap rewrites only the dim slot, so neither fades.
-          if (visibleLyrics != null && interludeVisible != cachedInterlude
+          if (visibleLyrics != null && !interludeVisible && !cachedInterlude
               && !cachedCurrent.isEmpty()) {
             ghostLyrics = visibleLyrics;
             ghostX = lastX;

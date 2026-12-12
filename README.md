@@ -9,8 +9,12 @@ separate Next button again; Play/Pause is distinct, and Play from idle starts
 the next reserved song. The interlude appears between songs, with a visible
 countdown and Start now control; the vocal countdown number is larger and
 brighter. The loop cannot share audio time with playback or scoring, a destroyed
-countdown cannot strand the queue, and menu sliders and playback-effect
-selections persist while you work.
+countdown cannot strand the queue, and playback-effect selections persist across
+songs and app restarts. The SoundFonts page has a one-tap karaoke-effects
+toggle plus independent reverb and chorus controls; Intermission also has
+quick-access buttons with short long-press explanations. The Stage shows when a
+song is loading or resuming, and its countdown appears in fullscreen too.
+Android's SoundFonts page includes a separate KANTA MIDI engine highlight.
 
 The Intermission editor keeps its fixed preview and panel workspace visible in
 portrait and landscape; Queue is the only destination using the bounded queue
@@ -34,9 +38,9 @@ FluidSynth-parity TSF engine into the app: poly key pressure (0xAx),
 glissando note-on (0xDx) and Roland GS SysEx reach the engine instead of
 being dropped (with a parser fix for the 0xDx data-byte desync), the
 SoundFonts page gained the opt-in GS reverb/chorus preset pickers with an
-advanced custom-parameter panel, and bank loading now uses the engine's
-lazy sample loading (metadata-only open, a bounded 256 MB sample cache,
-and a full-load fallback) so large banks open in milliseconds.
+advanced custom-parameter panel and a one-tap karaoke-effects switch. The
+pinned engine's advertised lazy API is incomplete, so playback uses the
+verified full-load path; lazy loading is not claimed as an active feature.
 
 New Android features are Kotlin-first while the established Java code remains
 interoperable and is migrated incrementally. The version-controlled visual and

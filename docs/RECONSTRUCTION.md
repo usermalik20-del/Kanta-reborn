@@ -33,6 +33,30 @@ still returns. The default legacy three-second auto-advance now publishes its
 countdown deadline to the Stage HUD, matching custom interlude waits and retaining
 score-reveal/audio holds.
 
+## SoundFont effects quick access and playback feedback (2026-12-13)
+
+Reverb/chorus selection is saved in the existing `stage-options-v1`
+preferences, including bounded custom parameter values, so new songs and app
+restarts restore the owner's last choice. The SoundFonts page and Intermission
+editor Music panel use the same controller state; each preset provides a short
+long-press tooltip and accessible description. The owner-provided FluidSynth-
+parity engine graphic is shown as its own SoundFonts feature card. A centered
+Stage status chip projects the controller's actual bank/song `loading` state,
+resume transition, and pre-song countdown. It does not shorten the serialized
+SoundFont handoff, which releases the outgoing bank before opening the next to
+avoid a two-bank memory spike.
+
+Host contracts cover preference persistence and bounds, the Hall 1 + Chorus 2
+quick toggle, quick-access wiring, tooltips/accessibility, image resource
+ownership, and loading/resume feedback. The fullscreen interlude pill and Start
+now action project the same timer in portrait and landscape; the Main Stage
+Wi-Fi/remote badge is removed. Both lyric renderers now end interlude fade at
+the countdown boundary without stacking a lyric cross-fade on top.
+
+Physical-device layout, tooltip reachability, audio quality and measured tap-to-
+audible latency remain unverified. Note: the lazy path was disabled after audit;
+`SoundFontSource.open()` is eager until the vendor loader becomes correct.
+
 ## Up Next short-text crash and Android KANTA artwork (2026-12-12)
 
 `UpNextTicker.bounded()` previously computed `offsetByCodePoints(0, max)`
@@ -51,15 +75,16 @@ the same full artwork used by both MainActivity brand ImageViews. The previous
 adaptive `ic_launcher.xml`, its monochrome vector and the `#0A0E27` background
 color were removed as now-unused; the splash/loading artwork is untouched.
 
-## Lazy sample loading in the bank-open path (2026-12-12)
+## Lazy sample loading is blocked by incomplete vendor implementation (2026-12-13)
 
-The change is confined to `SoundFontSource.open()` plus one Java native
-declaration, so it reconstructs from one file: try lazy, fall back to the
-original full open on a 0 handle, then apply the cache ceiling. The two
-subtle points, both pinned by the host test: the descriptor fallback
-reopens a fresh descriptor because the lazy attempt may have advanced the
-first one, and the cache ceiling is a no-op on a fallback (fully-loaded)
-bank, so applying it unconditionally to a non-zero handle is safe.
+The Java/JNI lazy API exists, but it is not functional in pinned TSF
+`b7692fe`: `tsf_sample_read()` only reads eager buffers, the lazy sample
+loader currently zero-fills, and `tsf_prefetch_preset()` has a TODO instead
+of resolving region sample indices. Active playback was returned to the
+verified eager path; import/download structure validation stays metadata-only.
+Do not report lazy loading as active. Safe completion requires a complete
+upstream vendor revision plus native sanitizer tests for actual sample reads,
+LRU eviction/concurrency, preset prefetch and audible output before pinning it.
 
 ## TSF GS effect presets (2026-12-12)
 

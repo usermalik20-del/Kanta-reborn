@@ -34,23 +34,31 @@ from throwing `IndexOutOfBoundsException` during a stage render. The
 contract pins return-before-offset ordering; Android `RuntimeChecks.upNextTickerChecks()`
 also feeds short title/singer fixtures through the actual ticker view.
 
-## Lazy sample loading in the bank-open path (2026-12-12)
+## Lazy sample loading safety guard (2026-12-13)
 
-`tools/tests/test_android_lazy_soundfont_loading.py` pins the integration:
-the `openLazyFd` Java binding matches the JNI, `SoundFontSource.open()`
-opens lazily with both flags, the file path falls back to `open` on a 0
-handle, the descriptor path reopens a fresh descriptor for the fallback,
-and the 256 MB cache ceiling is applied to both non-zero routes.
+`tools/tests/test_android_lazy_soundfont_loading.py` confirms active playback
+stays on verified eager file/descriptor opens while the pinned native loader
+contains zero-fill and preset-prefetch TODOs. It also pins that downloaded
+bank validation calls structure-only `validateFile`, not the eager sample
+loader. Do not remove this guard until a complete upstream lazy implementation
+passes the native sanitizer, real-sample rendering, cache/concurrency and
+preset-prefetch regressions.
 
 ## TSF GS effect presets (2026-12-12)
 
 The same test file covers the effect half: the session setters route to
 `applySoundFontEffects`, the range guards and the -1-to-defaults mapping,
-the non-persistence decision (negation pin on the settings store), the
+persistent bounded effect preferences (including custom parameters), the
 `startReady` re-application, the `SoundFontPlayback.effects` mode dispatch
-(preset / custom / captured-defaults), and the SoundFonts page controls
-(section label, both pickers, the nine steppers, the engine-documented
-preset label tables).
+(preset / custom / captured-defaults), the one-tap Hall 1 + Chorus 2 toggle,
+SoundFonts and Intermission quick pickers, accessible short effect tooltips,
+the engine highlight image, and Stage loading/resuming feedback. Native reset
+tests ensure song boundaries do not erase configured engine effects.
+`test_interlude_timer_g4.py` and Android `RuntimeChecks` pin equivalent
+interlude timer/Start now controls on embedded and fullscreen surfaces; the
+fullscreen walkthrough is exercised in both orientations. Stage fade tests
+pin that the interlude is transparent at the countdown endpoint without an
+extra lyric ghost dissolve.
 
 ## TSF FluidSynth-parity MIDI wiring (2026-12-12)
 

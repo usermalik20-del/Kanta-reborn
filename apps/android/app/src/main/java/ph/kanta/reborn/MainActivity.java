@@ -96,9 +96,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     private boolean draggingVisualsControl;
     private boolean draggingMenuSlider;
     private android.widget.SeekBar draggingMenuSliderBar;
-    private LinearLayout stageTimerPill;
-    private TextView stageTimerValue;
-    private ProgressBar stageTimerBar;
+    private LinearLayout stageTimerPill, fullscreenTimerPill;
+    private TextView stageTimerValue, fullscreenTimerValue;
+    private ProgressBar stageTimerBar, fullscreenTimerBar;
+    private LinearLayout stagePlaybackFeedback;
+    private TextView stagePlaybackFeedbackText;
   private StagePresenterImpl stagePresenter;
   private StageSurface fullscreenStage, externalStage;
   private KantaWorkspace workspace;
@@ -223,7 +225,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           if (stagePresenter != null) stagePresenter.refresh();
           if (fullscreenStage != null) fullscreenStage.refresh();
           refreshStagePlaybackTime();
+          refreshStagePlaybackFeedback();
           refreshStageTimerPill();
+          refreshFullscreenTimerPill();
           refreshFullscreenControls();
           if (externalStage != null) externalStage.refresh();
           handler.postDelayed(this, 100);
@@ -1157,9 +1161,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout stageIdentity = column();
     stageIdentity.setGravity(Gravity.TOP | Gravity.START);
     stageIdentity.addView(mark, new LinearLayout.LayoutParams(dp(48), dp(48)));
-    View badge = stagePresenter.remoteStatusBadge();
-    badge.setTag("kanta.stage.remote-status");
-    stageIdentity.addView(badge, new LinearLayout.LayoutParams(-2, -2));
     stageAdjustments = makeStageAdjustments("kanta.stage.adjustments");
     stageAdjustments.setGravity(Gravity.START);
     stageAdjustments.setPadding(0, dp(2), 0, dp(2));
@@ -1180,41 +1181,33 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     stageHeader.addView(songBadge, songBadgeParams);
     stageLayers.addView(stageHeader, new FrameLayout.LayoutParams(-1, -2,
         Gravity.TOP | Gravity.START));
+
+    stagePlaybackFeedback = row();
+    stagePlaybackFeedback.setTag("kanta.stage.playback-feedback");
+    stagePlaybackFeedback.setGravity(Gravity.CENTER);
+    stagePlaybackFeedback.setPadding(dp(14), dp(8), dp(14), dp(8));
+    stagePlaybackFeedback.setBackground(KantaTheme.backgroundDrawable(
+        0xCC101A2D, 999, KantaTheme.BORDER, 1,
+        getResources().getDisplayMetrics().density));
+    ProgressBar feedbackSpinner = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+    feedbackSpinner.setIndeterminate(true);
+    stagePlaybackFeedback.addView(feedbackSpinner, new LinearLayout.LayoutParams(dp(18), dp(18)));
+    stagePlaybackFeedbackText = text("", 13, KantaTheme.TEXT_PRIMARY);
+    stagePlaybackFeedbackText.setTag("kanta.stage.playback-feedback.label");
+    LinearLayout.LayoutParams feedbackTextParams = new LinearLayout.LayoutParams(-2, -2);
+    feedbackTextParams.leftMargin = dp(8);
+    stagePlaybackFeedback.addView(stagePlaybackFeedbackText, feedbackTextParams);
+    stagePlaybackFeedback.setVisibility(View.GONE);
+    FrameLayout.LayoutParams feedbackParams = new FrameLayout.LayoutParams(-2, -2,
+        Gravity.CENTER);
+    stageLayers.addView(stagePlaybackFeedback, feedbackParams);
+    refreshStagePlaybackFeedback();
+
     // Controls/search/fullscreen are mounted together above Home's transport row.
     // Keep this surface for video/lyrics and noninteractive playback readouts.
 
-    // Interlude timer bar on the stage HUD: counts down to the automatic start of
-    // the next reserved song; Start now skips the wait.
-    stageTimerPill = new LinearLayout(this);
-    stageTimerPill.setOrientation(LinearLayout.HORIZONTAL);
-    stageTimerPill.setGravity(Gravity.CENTER_VERTICAL);
-    stageTimerPill.setTag("kanta.stage.timer");
-    stageTimerPill.setBackground(KantaTheme.backgroundDrawable(0x66000000, 14,
-        0x3341DF91, 1, getResources().getDisplayMetrics().density));
-    stageTimerPill.setPaddingRelative(dp(10), dp(4), dp(6), dp(4));
-    stageTimerPill.setVisibility(View.GONE);
-    stageTimerValue = text("", 13, KantaTheme.PRIMARY_CYAN);
-    stageTimerValue.setTag("kanta.stage.timer.value");
-    stageTimerValue.setPaddingRelative(0, 0, dp(10), 0);
-    stageTimerPill.addView(stageTimerValue, new LinearLayout.LayoutParams(-2, -2));
-    stageTimerBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-    stageTimerBar.setTag("kanta.stage.timer.bar");
-    stageTimerBar.setIndeterminate(false);
-    stageTimerBar.setMax(100);
-    stageTimerBar.setProgress(100);
-    LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(0, dp(4), 1f);
-    barParams.setMargins(dp(2), 0, dp(8), 0);
-    stageTimerPill.addView(stageTimerBar, barParams);
-    Button startNow = KantaTheme.secondaryButton(this, getString(R.string.stage_timer_start_now),
-        v -> { if (!isBrowserActive()) session.startNextNow(); });
-    startNow.setTag("kanta.stage.timer.start");
-    startNow.setAllCaps(false);
-    startNow.setTextSize(12);
-    startNow.setMinWidth(0);
-    startNow.setMinimumWidth(0);
-    startNow.setMinHeight(dp(32));
-    startNow.setPaddingRelative(dp(10), dp(2), dp(10), dp(2));
-    stageTimerPill.addView(startNow, new LinearLayout.LayoutParams(-2, -2));
+    // Interlude timer bar on the embedded Stage; fullscreen has its own overlay host.
+    stageTimerPill = createStageTimerPill(false);
     FrameLayout.LayoutParams timerPillParams =
         new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
     timerPillParams.topMargin = dp(12);
@@ -1251,6 +1244,45 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           updateStagePracticeInsets(upNext));
     }
     refreshStagePlaybackTime();
+  }
+
+  private LinearLayout createStageTimerPill(boolean fullscreenHost) {
+    LinearLayout pill = row();
+    pill.setTag(fullscreenHost ? "kanta.fullscreen.timer" : "kanta.stage.timer");
+    pill.setBackground(KantaTheme.backgroundDrawable(0xCC101A2D, 999,
+        KantaTheme.BORDER, 1, getResources().getDisplayMetrics().density));
+    pill.setPaddingRelative(dp(10), dp(4), dp(6), dp(4));
+    pill.setVisibility(View.GONE);
+    TextView value = text("", 13, KantaTheme.PRIMARY_CYAN);
+    value.setTag(fullscreenHost ? "kanta.fullscreen.timer.value" : "kanta.stage.timer.value");
+    value.setPaddingRelative(0, 0, dp(10), 0);
+    pill.addView(value, new LinearLayout.LayoutParams(-2, -2));
+    ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+    bar.setTag(fullscreenHost ? "kanta.fullscreen.timer.bar" : "kanta.stage.timer.bar");
+    bar.setIndeterminate(false);
+    bar.setMax(100);
+    bar.setProgress(100);
+    LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(0, dp(4), 1f);
+    barParams.setMargins(dp(2), 0, dp(8), 0);
+    pill.addView(bar, barParams);
+    Button startNow = KantaTheme.secondaryButton(this, getString(R.string.stage_timer_start_now),
+        v -> { if (!isBrowserActive()) session.startNextNow(); });
+    startNow.setTag(fullscreenHost ? "kanta.fullscreen.timer.start" : "kanta.stage.timer.start");
+    startNow.setAllCaps(false);
+    startNow.setTextSize(12);
+    startNow.setMinWidth(0);
+    startNow.setMinimumWidth(0);
+    startNow.setMinHeight(dp(32));
+    startNow.setPaddingRelative(dp(10), dp(2), dp(10), dp(2));
+    pill.addView(startNow, new LinearLayout.LayoutParams(-2, -2));
+    if (fullscreenHost) {
+      fullscreenTimerValue = value;
+      fullscreenTimerBar = bar;
+    } else {
+      stageTimerValue = value;
+      stageTimerBar = bar;
+    }
+    return pill;
   }
 
   private boolean isCompactLandscape() {
@@ -2763,6 +2795,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private void addInterludeMusicControls(LinearLayout target) {
     addInterludeVisualControls(target, InterludeEditorWorkspace.MUSIC);
+    target.addView(sectionHeader("Quick playback effects"));
+    target.addView(effectPresetRow("REVERB", EFFECTS_REVERB_LABELS,
+        effectSelection(session.reverbEffectMode(), session.reverbPreset()), i -> {
+          session.setReverbPreset(i == 0 ? -1 : i - 1);
+          render();
+        }));
+    target.addView(effectPresetRow("CHORUS", EFFECTS_CHORUS_LABELS,
+        effectSelection(session.chorusEffectMode(), session.chorusPreset()), i -> {
+          session.setChorusPreset(i == 0 ? -1 : i - 1);
+          render();
+        }));
     target.addView(sectionHeader(getString(R.string.intermission_music_heading)));
     intermissionState = text("", 15, ACCENT);
     intermissionState.setTag("kanta.intermissions.status");
@@ -5117,17 +5160,50 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     root.addView(engine);
 
+    // The supplied engine-update artwork gets its own feature card on this page.
+    root.addView(soundFontSectionLabel("KANTA MIDI ENGINE"));
+    ImageView engineHighlight = new ImageView(this);
+    engineHighlight.setTag("kanta.soundfont.engine-highlight");
+    engineHighlight.setImageResource(R.drawable.kanta_soundfont_engine_highlight);
+    engineHighlight.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    engineHighlight.setAdjustViewBounds(true);
+    engineHighlight.setContentDescription(
+        "KANTA SoundFont engine highlights: multi-voice chorus, parametric reverb, "
+            + "MIDI expression and Roland GS support.");
+    engineHighlight.setBackground(getDrawable(R.drawable.bg_pack_card));
+    engineHighlight.setPadding(dp(6), dp(6), dp(6), dp(6));
+    LinearLayout.LayoutParams highlightParams = new LinearLayout.LayoutParams(-1, dp(204));
+    highlightParams.bottomMargin = dp(10);
+    root.addView(engineHighlight, highlightParams);
+
     // PLAYBACK EFFECTS — GS reverb/chorus presets (opt-in over the engine's
     // stock levels) with the advanced custom-parameter panel under the pickers.
     root.addView(soundFontSectionLabel("PLAYBACK EFFECTS"));
-    root.addView(effectPresetRow("REVERB", EFFECTS_REVERB_LABELS, session.reverbPreset(), i -> {
-      session.setReverbPreset(i);
-      render();
-    }));
-    root.addView(effectPresetRow("CHORUS", EFFECTS_CHORUS_LABELS, session.chorusPreset(), i -> {
-      session.setChorusPreset(i);
-      render();
-    }));
+    Button karaokeEffects = menuAction(
+        session.reverbPreset() == 3 && session.chorusPreset() == 1
+            ? "Karaoke effects: On" : "Enable karaoke effects",
+        R.drawable.kanta_submenu_check, () -> {
+          boolean enabled = session.reverbPreset() == 3 && session.chorusPreset() == 1;
+          session.setReverbPreset(enabled ? -1 : 3);
+          session.setChorusPreset(enabled ? -1 : 1);
+          render();
+        });
+    karaokeEffects.setTag("kanta.soundfont.effects.quick-toggle");
+    karaokeEffects.setContentDescription(
+        "Enable or turn off Hall 1 reverb and Chorus 2 for a fuller karaoke sound.");
+    karaokeEffects.setTooltipText(
+        "Turns Hall 1 reverb and Chorus 2 on or off. Choose your own presets below anytime.");
+    root.addView(karaokeEffects);
+    root.addView(effectPresetRow("REVERB", EFFECTS_REVERB_LABELS,
+        effectSelection(session.reverbEffectMode(), session.reverbPreset()), i -> {
+          session.setReverbPreset(i == 0 ? -1 : i - 1);
+          render();
+        }));
+    root.addView(effectPresetRow("CHORUS", EFFECTS_CHORUS_LABELS,
+        effectSelection(session.chorusEffectMode(), session.chorusPreset()), i -> {
+          session.setChorusPreset(i == 0 ? -1 : i - 1);
+          render();
+        }));
     root.addView(customEffectsPanel());
 
     // MY SOUNDFONTS — every imported bank, switchable in place.
@@ -5207,6 +5283,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       {"None", "Chorus 1", "Chorus 2", "Chorus 3", "Chorus 4", "Feedback", "Flanger", "Short Delay", "Short Delay FB"};
 
   /** One GS preset picker: "None" (engine defaults) plus the engine's eight preset slots. */
+  private int effectSelection(int mode, int preset) {
+    if (mode == 0) return 0;
+    return mode == 1 && preset >= 0 ? preset + 1 : -1;
+  }
+
   private View effectPresetRow(String name, String[] labels, int selected, java.util.function.IntConsumer pick) {
     LinearLayout card = row();
     card.setBackground(getDrawable(R.drawable.bg_pack_card));
@@ -5226,7 +5307,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           i == selected ? 0xFF67E8F9 : 0xFF16325C, 999, 0xFF253659, 1, density));
       chip.setClickable(true);
       chip.setFocusable(true);
-      chip.setContentDescription(name + " " + labels[i]);
+      String description = effectTooltip(name, labels[i]);
+      chip.setContentDescription(name + " " + labels[i] + ". " + description);
+      chip.setTooltipText(description);
       chip.setOnClickListener(v -> pick.accept(index));
       LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
       p.rightMargin = dp(6);
@@ -5239,6 +5322,33 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     scroll.addView(chips, new FrameLayout.LayoutParams(-2, -2));
     card.addView(scroll, new LinearLayout.LayoutParams(0, -2, 1));
     return card;
+  }
+
+  private String effectTooltip(String name, String label) {
+    if ("REVERB".equals(name)) {
+      switch (label) {
+        case "None": return "No added room echo.";
+        case "Room 1": return "A light, natural room sound.";
+        case "Room 2": return "A warmer, fuller room sound.";
+        case "Room 3": return "A deeper room ambience.";
+        case "Hall 1": return "A spacious concert-hall feel.";
+        case "Hall 2": return "A larger, longer hall echo.";
+        case "Plate": return "A bright, smooth studio shimmer.";
+        case "Delay": return "A clear, rhythmic echo.";
+        default: return "A stereo echo that moves across the sound.";
+      }
+    }
+    switch (label) {
+      case "None": return "No added chorus or doubling.";
+      case "Chorus 1": return "A gentle, warm vocal doubling.";
+      case "Chorus 2": return "A wider, richer vocal doubling.";
+      case "Chorus 3": return "A deeper, more shimmering chorus.";
+      case "Chorus 4": return "A quicker, brighter chorus.";
+      case "Feedback": return "A more resonant, repeating effect.";
+      case "Flanger": return "A sweeping, jet-like tone.";
+      case "Short Delay": return "A subtle, close doubled sound.";
+      default: return "A short doubled sound with extra repeats.";
+    }
   }
 
   /** Custom (advanced) effect parameters; a step switches that effect into custom mode. */
@@ -6481,23 +6591,47 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (session.current != null) stagePlaybackTime.setText(playbackTimeLabel());
   }
 
+  private void refreshStagePlaybackFeedback() {
+    if (stagePlaybackFeedback == null || stagePlaybackFeedbackText == null) return;
+    boolean opening = session.loading;
+    boolean resuming = !opening && session.isResumingPlayback();
+    long countdownRemaining = session.countdownRemainingMs();
+    boolean visible = opening || resuming || countdownRemaining >= 0;
+    stagePlaybackFeedback.setVisibility(visible ? View.VISIBLE : View.GONE);
+    if (visible) {
+      String label = opening ? "Loading next song…"
+          : resuming ? "Resuming song…"
+          : "Song ready · starts in " + ((countdownRemaining + 999) / 1000) + "…";
+      stagePlaybackFeedbackText.setText(label);
+      stagePlaybackFeedback.setContentDescription(stagePlaybackFeedbackText.getText());
+      stagePlaybackFeedback.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+    } else {
+      stagePlaybackFeedback.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+  }
+
   private void refreshStageTimerPill() {
-    if (stageTimerPill == null) return;
+    refreshInterludeTimerPill(stageTimerPill, stageTimerValue, stageTimerBar);
+  }
+
+  private void refreshFullscreenTimerPill() {
+    refreshInterludeTimerPill(fullscreenTimerPill, fullscreenTimerValue, fullscreenTimerBar);
+  }
+
+  private void refreshInterludeTimerPill(LinearLayout pill, TextView value, ProgressBar bar) {
+    if (pill == null || value == null || bar == null) return;
     long remaining = session.interludeTimerRemainingMs();
-    // The previous song can remain authoritative while its score reveal and
-    // interlude countdown run. The timer belongs to the active countdown, not
-    // to the later empty-stage state, so do not gate it on current == null.
-    boolean visible = remaining >= 0
-        && session.foreground && session.queue.peek() != null;
+    // Timer is owned by the session; project identical state to either stage surface.
+    boolean visible = remaining >= 0 && session.foreground && session.queue.peek() != null;
     if (!visible) {
-      if (stageTimerPill.getVisibility() != View.GONE) stageTimerPill.setVisibility(View.GONE);
+      if (pill.getVisibility() != View.GONE) pill.setVisibility(View.GONE);
       return;
     }
-    if (stageTimerPill.getVisibility() != View.VISIBLE) stageTimerPill.setVisibility(View.VISIBLE);
+    if (pill.getVisibility() != View.VISIBLE) pill.setVisibility(View.VISIBLE);
     long total = Math.max(session.interludeTimerSeconds() * 1000L, remaining);
-    stageTimerBar.setProgress(total > 0 ? (int) (100 * remaining / total) : 0);
+    bar.setProgress(total > 0 ? (int) (100 * remaining / total) : 0);
     long secs = (remaining + 999) / 1000;
-    stageTimerValue.setText(getString(R.string.stage_timer_label,
+    value.setText(getString(R.string.stage_timer_label,
         String.format(java.util.Locale.ROOT, "%d:%02d", secs / 60, secs % 60)));
   }
 
@@ -6614,6 +6748,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     FrameLayout overlayFrame = new FrameLayout(this);
     overlayFrame.setBackgroundColor(Color.TRANSPARENT);
     overlayFrame.addView(header, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+    fullscreenTimerPill = createStageTimerPill(true);
+    FrameLayout.LayoutParams fullscreenTimerParams = new FrameLayout.LayoutParams(-2, -2,
+        Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+    fullscreenTimerParams.topMargin = dp(12 + 48 + 8);
+    overlayFrame.addView(fullscreenTimerPill, fullscreenTimerParams);
+    refreshFullscreenTimerPill();
     FrameLayout.LayoutParams fullscreenAdjustmentParams = new FrameLayout.LayoutParams(-2, -2,
         Gravity.TOP | Gravity.START);
     fullscreenAdjustmentParams.leftMargin = dp(16);

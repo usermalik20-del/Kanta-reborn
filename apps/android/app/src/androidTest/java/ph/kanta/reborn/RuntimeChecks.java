@@ -286,11 +286,10 @@ public final class RuntimeChecks extends Instrumentation {
           && liveRow.getChildAt(2) == fullscreenAction,
           "Controls, the search pill and fullscreen must share one row in that order");
       View logo = decor.findViewWithTag("kanta.header.logo");
-      View remote = decor.findViewWithTag("kanta.stage.remote-status");
-      check(remote != null && remote.getParent() == logo.getParent() && remote.getTop() >= logo.getBottom(),
-          "The Offline badge does not sit below the Stage logo");
-      check(((ViewGroup) logo.getParent()).getChildCount() == 2,
-          "Stage logo must have exactly one connection status badge");
+      check(logo != null && decor.findViewWithTag("kanta.stage.remote-status") == null,
+          "Main Stage must not show the unnecessary Wi-Fi/remote badge");
+      check(((ViewGroup) logo.getParent()).getChildCount() == 1,
+          "Main Stage identity must contain only the KANTA logo");
       check(decor.findViewWithTag("kanta.stage.camera") != null
           && decor.findViewWithTag("kanta.stage.fullscreen") != null
           && decor.findViewWithTag("kanta.stage.song-action.next") != null
@@ -667,6 +666,10 @@ public final class RuntimeChecks extends Instrumentation {
         check(decor.findViewWithTag("kanta.fullscreen.time") instanceof TextView
                 && decor.findViewWithTag("kanta.fullscreen.progress") == null,
             "Fullscreen should show elapsed time without a progress bar");
+        View fullscreenTimer = decor.findViewWithTag("kanta.fullscreen.timer");
+        check(fullscreenTimer != null
+                && fullscreenTimer.findViewWithTag("kanta.fullscreen.timer.start") != null,
+            "Fullscreen countdown HUD and Start now action must be mounted");
         check(decor.findViewWithTag("kanta.fullscreen.key.increment") == null
                 && decor.findViewWithTag("kanta.fullscreen.tempo.increment") == null,
             "Pitch and tempo controls must remain in Controls");

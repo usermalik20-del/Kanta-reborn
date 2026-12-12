@@ -1,16 +1,13 @@
 ## Lazy sample loading in the bank-open path (2026-12-12)
 
-Bank loading flows through `SoundFontSource.open()`, which now prefers the
-lazy engine path (`openLazy`/`openLazyFd` with
-`LOAD_LAZY_SAMPLES | LOAD_PREFETCH_NEXT`) and applies a bounded 256 MB
-sample cache via `setLazyCacheLimit`. The lazy open is metadata-only —
-samples are faulted in on first note-on — so large banks open in
-milliseconds. The failure contract is preserved: a 0 handle from the lazy
-open falls back to the original full open (file path reopens the same
-path; descriptor path reopens a fresh descriptor), and the 256 MB ceiling
-is applied only to a non-zero handle. `setLazyCacheLimit` is a no-op on a
-non-lazy (fallback) bank, so the fallback is safe. `NativeSoundFont`
-declares `openLazyFd` to match the JNI that already exported it.
+The pinned `b7692fe` revision exports lazy-load entry points, but audit found
+the native sample reader still dereferences eager sample buffers, while the
+lazy loader zero-fills and `tsf_prefetch_preset` is a no-op. The path is unsafe
+and can crash or produce silence; do not use it for playback. `SoundFontSource.open()`
+therefore stays on the verified eager file/descriptor loader. Library/download
+validation remains structure-only and does not decode the bank's sample PCM.
+A working lazy implementation requires a complete upstream vendor revision,
+not an unreviewed local delta.
 
 ## TSF GS effect presets (2026-12-12)
 
@@ -102,10 +99,30 @@ during scoring. `MainActivity.render()` rebuilds the page on every session
 publish; while a menu slider is dragged (`draggingMenuSlider`, attached-bar
 checked) it refreshes the stage in place so the thumb never snaps back. The
 playback-effect setters publish after applying, so the picker UI reflects the
-selection immediately. The Stage row again includes a separate Next action after
-owner device feedback; it calls `SessionController.next()` independently of
-Play/Pause. Play from idle still starts the next reserved song. Fullscreen Next
-is unchanged.
+selection immediately. Effect mode/preset/custom values now persist through the
+existing `stage-options-v1` preferences owner and are restored with bounded,
+finite-value parsing when `SessionController` is constructed. Intermission's
+Music panel shares the same effect setters and preset state as SoundFonts, with
+short long-press tooltips and TalkBack descriptions. A SoundFonts-page quick
+toggle applies Hall 1 reverb + Chorus 2 together or returns both to engine
+defaults; individual presets remain independently selectable below. The
+supplied MIDI-engine image is a dedicated SoundFonts-page highlight card.
+
+The interlude countdown/progress pill now has separate embedded and fullscreen
+projections bound to the same session timer, including the Start now action.
+The Stage header no longer mounts the Wi-Fi/remote-status badge. During the
+vocal countdown, the interlude alpha reaches zero at the exact session countdown
+endpoint; the lyric renderer does not add a second outgoing ghost fade over that
+boundary.
+
+The Stage row again includes a separate Next action after owner device feedback;
+it calls `SessionController.next()` independently of Play/Pause. Play from idle
+still starts the next reserved song. Fullscreen Next is unchanged. A Stage HUD
+status pill projects the controller's existing `loading` state as “Loading next
+song…” and its `resuming` transition as “Resuming song…”. It is presentation
+feedback only: the controller still serializes loading and rejects overlapping
+transport operations. The outgoing SoundFont is still released before the next
+bank opens to avoid overlapping large sample allocations.
 
 The follow-up device report found the between-song stage blank: `LyricStage`
 returned immediately for idle standby before drawing the active interlude, and

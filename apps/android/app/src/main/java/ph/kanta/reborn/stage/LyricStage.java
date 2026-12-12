@@ -239,7 +239,7 @@ public final class LyricStage extends View {
     // The waiting interlude fades out across the vocal countdown (the presenter
     // pushes the countdown window), clearing the stage for the first sung line.
     float interludeAlpha = 1f;
-    if (interlude && countdownFadeDurationMs > 0 && countdownFadeStartMs >= 0) {
+    if (countdownFadeDurationMs > 0 && countdownFadeStartMs >= 0) {
       long remaining = countdownFadeStartMs + countdownFadeDurationMs - now;
       interludeAlpha = Math.max(0f, Math.min(1f, remaining / (float) countdownFadeDurationMs));
     }
@@ -293,7 +293,7 @@ public final class LyricStage extends View {
       // line advances swap lit slots without any text change (the incoming line
       // was preloaded), and the pre-swap rewrites only the dim slot, so neither
       // fades: the stage text stays perfectly still.
-      if (visibleLyrics != null && (interlude != lastInterlude
+      if (visibleLyrics != null && !interlude && (interlude != lastInterlude
           || Math.abs(index - currentLineIndex) > 1)) {
         ghostLyrics = visibleLyrics;
         ghostX = lastX;

@@ -63,8 +63,12 @@ class InterludeTimerG4(unittest.TestCase):
                   'refreshStageTimerPill()', 'R.string.stage_timer_start_now',
                   'R.string.stage_timer_label'):
             self.assertIn(m, main)
-        # The bar refresh rides the 100 ms stage tick, next to the playback time.
-        self.assertIn('refreshStagePlaybackTime();\n          refreshStageTimerPill();', main)
+        # Both embedded and fullscreen bars refresh from the same session timer.
+        self.assertIn('refreshStageTimerPill();\n          refreshFullscreenTimerPill();', main)
+        self.assertIn('"kanta.fullscreen.timer"', main)
+        self.assertIn('"kanta.fullscreen.timer.start"', main)
+        self.assertIn('refreshInterludeTimerPill(stageTimerPill, stageTimerValue, stageTimerBar);', main)
+        self.assertIn('refreshInterludeTimerPill(fullscreenTimerPill, fullscreenTimerValue, fullscreenTimerBar);', main)
 
     def test_editor_pills_and_strings(self):
         main = (JAVA / 'MainActivity.java').read_text()

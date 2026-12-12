@@ -45,32 +45,32 @@ artwork (no crop) now drives the launcher and in-app identity:
 
 ## 2026-12-12 — Lazy sample loading wired into the bank-open path
 
-The engine's lazy loading API (metadata-only open, samples faulted in on
-first note-on, LRU sample cache) is now the default bank load. `SoundFontSource.open()`
-— the single choke point for every bank — opens with
-`LOAD_LAZY_SAMPLES | LOAD_PREFETCH_NEXT` and applies a 256 MB cache limit
-(`tsf_set_lazy_cache_limit` is a no-op on a fully-loaded bank). If the lazy
-open returns 0, it falls back to the original full open: the file path
-reopens the same path, and the descriptor path reopens a fresh descriptor
-(the lazy attempt may have advanced the first one). `NativeSoundFont` gains
-the `openLazyFd` Java binding that the JNI already exported, completing the
-surface. Device acceptance of audible lazy playback (a large orchestral
-bank) is still pending.
+The pinned revision exposes a lazy-loading API, but source audit found it is
+not safe for playback: sample reads currently zero-fill instead of reading the
+SoundFont bytes, and preset prefetch is a no-op. `SoundFontSource.open()`
+therefore uses the verified eager path for both files and linked SAF descriptors.
+Download/import validation remains structure-only (`validateFile`/
+`validateDescriptor`) and does not eagerly decode sample PCM. Do not enable the
+native lazy path until a complete upstream revision passes native sanitizer
+and real-sample rendering regressions.
 
 ## 2026-12-12 — TSF GS effect presets in the SoundFonts page
 
-The playback-effect half of the parity work: the SoundFonts page (mySet)
-gains a PLAYBACK EFFECTS section — one picker each for the engine's eight
-GS reverb and chorus presets (slot 0 "None" restores the engine's stock
-levels) plus an advanced panel of nine steppers for the custom parameters
-(`setReverbParams` / `setChorus`). `SessionController` holds the effect
-state as session state (deliberately not persisted: the defaults are the
-engine's stock levels and presets are an opt-in performance choice) and
-routes it to the active `SoundFontPlayback.effects()`, which applies it on
-the worker after the bank is open; freshly prepared playbacks receive the
-stored state in `startReady` before start. Each picker label carries an
-accessibility description; a tap re-renders the page so the selected chip
-and the custom readouts stay in sync.
+The SoundFonts page (mySet) has a PLAYBACK EFFECTS section with the engine's
+eight GS reverb and chorus presets plus an advanced nine-parameter custom
+panel. A one-tap karaoke toggle selects Hall 1 reverb + Chorus 2, or turns both
+effects off; users can still change either effect independently. The Intermission
+editor's Music panel exposes the same compact preset pickers. "None" restores
+the engine's stock levels. Each selection/custom value is saved in `stage-options-v1`
+and reapplied to active and newly opened SoundFont playbacks, surviving song
+changes and app restarts. Presets include TalkBack labels and Android
+long-press tooltips. The supplied KANTA MIDI engine artwork is its own
+SoundFonts-page highlight card.
+
+The Main Stage displays loading/resuming feedback; fullscreen now projects the
+same interlude timer and Start now action in both orientations. The Main Stage
+header no longer shows the Wi-Fi/remote badge. The interlude fades to transparent
+at the countdown endpoint without an extra lyric ghost fade.
 
 ## 2026-12-12 — TSF FluidSynth-parity MIDI wiring
 
@@ -1070,9 +1070,9 @@ Files changed:
 ("Title · Singer") is shared by all renderers, and the presenter hands the
 vocal-countdown window to `LyricStage.setCountdownFade(startMs, durationMs)`
 so the renderer owns the interlude fade clock; both countdown cancel paths
-reset it. `StageView` and `LyricStage` both apply the fixed-row cross-fade
-(previous sung pair dissolves in place while the successor fades in at the
-same anchor) and the interlude fade across the countdown. The embedded
+reset it. `StageView` and `LyricStage` fade the interlude to zero at the countdown
+boundary and no longer add a second outgoing-lyric ghost dissolve over the
+countdown start. Ordinary sung-line pair fades remain unchanged. The embedded
 marquee keeps its seconds-based time base, matching the fullscreen stage.
 
 `MainActivity` builds the upgraded Lyrics/Interlude editors (font chips via

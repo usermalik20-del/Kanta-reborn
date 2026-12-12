@@ -290,6 +290,8 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   boolean ready = false, loading = false, playing = false, importing = false;
   private boolean resuming;
 
+  synchronized boolean isResumingPlayback() { return resuming; }
+
   /** Read-only stage state for the presenter in the stage subpackage. */
   public synchronized String stageKind() { return stageKind; }
   public synchronized int stageDimAlpha() { return settings.getStageDimAlpha(); }
@@ -985,6 +987,14 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     microphone =
         new MicrophoneInput(context, this::publish, this::setMicrophoneNotice, monitor::offer);
     options = context.getSharedPreferences("stage-options-v1", Context.MODE_PRIVATE);
+    reverbEffectMode = boundedIntOption("soundfont.reverb.mode", 0, 0, 2);
+    reverbPreset = boundedIntOption("soundfont.reverb.preset", 0, 0, 7);
+    chorusEffectMode = boundedIntOption("soundfont.chorus.mode", 0, 0, 2);
+    chorusPreset = boundedIntOption("soundfont.chorus.preset", 0, 0, 7);
+    readEffectParameters("soundfont.reverb.custom", reverbCustom,
+        new float[] {0f, 0f, 0f, 0f}, new float[] {1f, 1f, 100f, 1f});
+    readEffectParameters("soundfont.chorus.custom", chorusCustom,
+        new float[] {1f, 0f, 0.05f, 0f, 0f}, new float[] {8f, 1f, 10f, 50f, 1f});
     // Only scalar DSP settings survive recreation; hardware IDs and activation never do.
     int inputGain = 0, inputGate = ph.kanta.reborn.core.MicrophoneInputDsp.GATE_OFF;
     try { inputGain = options.getInt("micInputGainDb", 0); }
@@ -2795,15 +2805,13 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     controls(volume, Math.min(2, Math.max(0.5f, tempo)), pitch);
   }
 
-  // GS playback effects (FluidSynth-parity TSF). Session state, not persisted: the
-  // defaults are the engine's stock levels, and presets are an opt-in performance
-  // choice per the product contract. Modes: 0 = engine defaults, 1 = GS preset,
-  // 2 = custom parameters.
-  private int reverbEffectMode = 0;
-  private int reverbPreset = 0;
+  // GS playback effects (FluidSynth-parity TSF). Choices persist across songs
+  // and process restarts; modes: 0 = engine defaults, 1 = GS preset, 2 = custom.
+  private int reverbEffectMode;
+  private int reverbPreset;
   private final float[] reverbCustom = {0.5f, 0.5f, 100f, 0.5f}; // room, damp, width, level
-  private int chorusEffectMode = 0;
-  private int chorusPreset = 0;
+  private int chorusEffectMode;
+  private int chorusPreset;
   private final float[] chorusCustom = {2f, 0.5f, 1f, 10f, 0f}; // voices, level, speed, depth, type
 
   public synchronized int reverbEffectMode() { return reverbEffectMode; }
@@ -2818,10 +2826,55 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
 
   public synchronized float[] chorusCustom() { return chorusCustom.clone(); }
 
+  private int boundedIntOption(String key, int fallback, int min, int max) {
+    try {
+      int value = options.getInt(key, fallback);
+      return Math.max(min, Math.min(max, value));
+    } catch (ClassCastException invalid) {
+      return fallback;
+    }
+  }
+
+  private void readEffectParameters(String key, float[] target,
+      float[] minimums, float[] maximums) {
+    String raw;
+    try {
+      raw = options.getString(key, null);
+    } catch (ClassCastException invalid) {
+      return;
+    }
+    if (raw == null) return;
+    String[] parts = raw.split(",", -1);
+    if (parts.length != target.length) return;
+    float[] parsed = new float[target.length];
+    try {
+      for (int i = 0; i < parsed.length; i++) {
+        float value = Float.parseFloat(parts[i]);
+        if (!Float.isFinite(value)) return;
+        parsed[i] = Math.max(minimums[i], Math.min(maximums[i], value));
+      }
+      System.arraycopy(parsed, 0, target, 0, target.length);
+    } catch (NumberFormatException invalid) {
+      // Keep the neutral engine-safe defaults for malformed preference text.
+    }
+  }
+
+  private void persistEffectState(String key, int mode, int preset, float[] custom) {
+    android.content.SharedPreferences.Editor editor = options.edit().putInt(key + ".mode", mode)
+        .putInt(key + ".preset", preset);
+    StringBuilder values = new StringBuilder();
+    for (float value : custom) {
+      if (values.length() > 0) values.append(',');
+      values.append(value);
+    }
+    editor.putString(key + ".custom", values.toString()).apply();
+  }
+
   public synchronized void setReverbPreset(int preset) {
     if (preset < -1 || preset > 7) return;
     reverbPreset = Math.max(0, preset);
     reverbEffectMode = preset < 0 ? 0 : 1;
+    persistEffectState("soundfont.reverb", reverbEffectMode, reverbPreset, reverbCustom);
     applySoundFontEffects();
     publish();
   }
@@ -2832,6 +2885,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     reverbCustom[2] = Math.min(100f, Math.max(0f, width));
     reverbCustom[3] = clamp01(level);
     reverbEffectMode = 2;
+    persistEffectState("soundfont.reverb", reverbEffectMode, reverbPreset, reverbCustom);
     applySoundFontEffects();
     publish();
   }
@@ -2840,6 +2894,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     if (preset < -1 || preset > 7) return;
     chorusPreset = Math.max(0, preset);
     chorusEffectMode = preset < 0 ? 0 : 1;
+    persistEffectState("soundfont.chorus", chorusEffectMode, chorusPreset, chorusCustom);
     applySoundFontEffects();
     publish();
   }
@@ -2851,6 +2906,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     chorusCustom[3] = Math.min(50f, Math.max(0f, depth));
     chorusCustom[4] = type == 1 ? 1 : 0;
     chorusEffectMode = 2;
+    persistEffectState("soundfont.chorus", chorusEffectMode, chorusPreset, chorusCustom);
     applySoundFontEffects();
     publish();
   }
@@ -3023,6 +3079,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     else if (audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
       try {
         resuming = true;
+        publish();
         player.start();
       } catch (IllegalStateException e) {
         resuming = false;
@@ -3723,9 +3780,8 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   }
 
   private static void validateDownloadedSoundFont(File file) throws IOException {
-    long handle = NativeSoundFont.open(file.getAbsolutePath());
-    if (handle == 0) throw new IOException("SoundFont could not be opened on this device");
-    NativeSoundFont.close(handle);
+    if (!NativeSoundFont.validateFile(file.getAbsolutePath()))
+      throw new IOException("SoundFont could not be opened on this device");
   }
 
   private void finishSoundFontDownload(DownloadProgressListener listener, boolean success, String status) {

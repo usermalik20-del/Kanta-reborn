@@ -1,34 +1,31 @@
-# Session Handoff — 2026-12-12 (Stage Next and idle interlude repair)
+# Session Handoff — 2026-12-13 (SoundFont effects and Stage UX)
 
-## Current state
+## Working tree
 
-`main` is clean and pushed at `0466e8e`, rebased on publisher commit `8be008d`.
-Preview tag `v1.0.0.1090-preview-0466e8ec` has matching arm64-v8a and armeabi-v7a release APK assets. Android validation, verified-download publishing, and Vercel deploy all succeeded.
+Changes are uncommitted on local `main`, based on `818186d`; no push or CI run for this batch yet. Owner requested push after completion and CI monitoring through green.
 
-Follow-up owner report: Play was still flaky, Stage Next absent, and interlude/countdown blank. Root causes and repairs:
-- `LyricStage.onDraw()` returned for idle standby before rendering the between-song interlude. It now renders a real interlude even when no lyric cues are loaded; no synthetic cue is introduced.
-- `HomeScreen` now includes an accessible dedicated Next action, wired through the existing `onNextSong()` → `SessionController.next()` path. Play/Pause stays separate; idle Play still starts the queue head. Next is disabled while the Stage browser is active like the other Stage controls.
-- The default legacy three-second auto-advance now publishes its deadline to the existing Stage HUD clock and clears it when advancing, so the countdown and Start now control appear. Score reveal/audio holds remain unchanged.
-- Android `RuntimeChecks` now asserts all four Stage actions (Play/Pause, Next, Reserve, Stop). Host regression contracts cover idle interlude without cues, restored Next, countdown clock, transport and timer wiring.
+## Changes in this batch
 
-Earlier fixes in `f6fd065` remain: countdown-detach completion for a stranded prepared start, no-op diagnostics, idle-only intermission loop, slider drag retention, immediate effects state publishing, larger/brighter dots and complete full-logo artwork.
+- SoundFonts page: supplied KANTA MIDI engine artwork is a dedicated feature card. Added one-tap karaoke effects (Hall 1 reverb + Chorus 2; toggles both off to engine defaults), individual preset chips with accessible short descriptions/tooltips, and persistent preset/custom values in existing `stage-options-v1` preferences. Intermission Music panel exposes the same quick preset pickers.
+- Stage feedback: centered loading/resuming status; countdown status included while starting.
+- Fullscreen: timer/progress + Start now projects the same SessionController interlude timer on fullscreen in portrait and landscape.
+- Main Stage: Wi-Fi/remote-status badge removed from the Stage header only; remote features are otherwise unchanged.
+- Interlude fade: alpha reaches zero at countdown endpoint; no separate outgoing lyric ghost dissolve overlays countdown start. Ordinary lyric transitions remain.
+- Lazy engine path: disabled `openLazy/openLazyFd` in `SoundFontSource`. The pinned TSF lazy reader uses eager buffers, its sample loader zero-fills, and its preset prefetch has a TODO. Playback is restored to verified eager open. Download validation is `validateFile` structure-only, not eager PCM decoding. Lazy loading is not claimed as active pending complete upstream implementation and native audio tests.
 
 ## Validation
 
-- Focused Stage/timer/transport contracts: 36 passed.
-- Final Android gates: compileDebugKotlin, compileDebugJavaWithJavac, compileDebugAndroidTestJavaWithJavac, ktlintCheck, detekt, assembleDebug, verifyDebugLintDebt (zero findings), coreRegression passed.
-- Full host suite: 577 passed; 2 known unrelated stale failures remain: `test_android_music_sources.py::test_imports_dock_and_picker_contract` and `test_android_score_presets.py::test_score_overlay_applies_custom_label_and_image_without_fabricating_score`.
-- Documentation sync PASS.
-- Exact pushed SHA `0466e8e`: GitHub Android validation SUCCESS, verified-download publishing SUCCESS (both ABI artifacts), Vercel validate/deploy SUCCESS.
-- No physical-device install or visual/audible acceptance performed.
+- Android gates passed: `compileDebugKotlin`, Java and androidTest compilation, ktlint, detekt, `assembleDebug`, zero lint debt, coreRegression 73,997, `assembleDebugAndroidTest`.
+- APK verified: `ph.kanta.reborn`, 401,876,248 bytes, SHA-256 `f1845d57e157ebd90b38d775526540ba94136078f586124f4cc102636e9b037b`.
+- Focused host tests: 84 passed; additional broad host group: 46 passed. Full host suite: 578 passed, with the same two known unrelated stale failures (`music_sources`, `score_presets`).
+- Native SoundFont test passed `-Wall -Wextra -Werror` with fixture playback (~439.3 Hz, transposed ~880.3 Hz). ASan/UBSan local link unavailable: Alpine GCC sanitizer runtimes are missing; hosted CI remains required.
+- Documentation sync paths covered; `git diff --check` clean.
+- No device install, visual acceptance, or audio audition. Fullscreen orientation RuntimeChecks compile but have not been emulator/device-executed here.
 
 ## Next action
 
-Owner: install preview 1090 on SO-51A and verify Stage Next advances, default interlude countdown/Start now is visible, the interlude appears after song completion, and Play remains responsive through playback/countdown transitions. If any failure remains, capture the in-app diagnostics export and screenshot. Do not claim device acceptance until then.
+Finish the exact final checks, commit the whole scoped batch, push `main`, and monitor exact-head GitHub Android validation and resulting publish/deploy workflows until completion. Diagnose and fix only failures from this batch. Report green status separately from device acceptance.
 
-## Release classification note
-
-GitHub currently reports the preview-tag release as `isPrerelease=false`, despite the `-preview-` tag and generated release being successful. Investigate release classification separately; APK artifacts are published and hosted gates passed. No signing action was performed by this agent beyond the authorized automated publisher workflow.
 
 ---
 

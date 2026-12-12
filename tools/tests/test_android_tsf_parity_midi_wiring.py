@@ -101,9 +101,17 @@ class TsfParityMidiWiringTests(unittest.TestCase):
         self.assertIn("reverbEffectMode = preset < 0 ? 0 : 1;", S)
         self.assertIn("chorusEffectMode = preset < 0 ? 0 : 1;", S)
         self.assertIn("if (p instanceof SoundFontPlayback)", S)
-        # Effects are session state by contract — never written to the settings store.
-        self.assertNotIn("settings.setReverb", S)
-        self.assertNotIn("settings.setChorus", S)
+        # The selected GS effect and custom values survive song and app restarts.
+        for marker in (
+            '"soundfont.reverb.mode"', '"soundfont.reverb.preset"',
+            '"soundfont.chorus.mode"', '"soundfont.chorus.preset"',
+            '"soundfont.reverb.custom"', '"soundfont.chorus.custom"',
+            'persistEffectState("soundfont.reverb"',
+            'persistEffectState("soundfont.chorus"',
+        ):
+            self.assertIn(marker, S)
+        self.assertIn("options.edit()", S)
+        self.assertIn("Float.isFinite(value)", S)
 
     def test_fresh_playback_receives_stored_effects(self):
         # A freshly prepared SoundFontPlayback must get the stored state before start.
@@ -127,12 +135,33 @@ class TsfParityMidiWiringTests(unittest.TestCase):
         self.assertIn("NativeSoundFont.getChorusParams(", capture)
         self.assertIn("NativeSoundFont.getReverbParams(", capture)
 
+    def test_transport_feedback_tracks_loading_and_resume_state(self):
+        self.assertIn('kanta.stage.playback-feedback', A)
+        self.assertIn('"Loading next song…"', A)
+        self.assertIn('"Resuming song…"', A)
+        self.assertIn('boolean opening = session.loading;', A)
+        self.assertIn('boolean resuming = !opening && session.isResumingPlayback();', A)
+        self.assertIn('synchronized boolean isResumingPlayback()', S)
+        self.assertIn('resuming = true;\n        publish();\n        player.start();', S)
+
     def test_soundfonts_page_carries_the_effect_controls(self):
         self.assertIn('soundFontSectionLabel("PLAYBACK EFFECTS")', A)
-        self.assertIn('effectPresetRow("REVERB", EFFECTS_REVERB_LABELS, session.reverbPreset(), i -> {', A)
-        self.assertIn('effectPresetRow("CHORUS", EFFECTS_CHORUS_LABELS, session.chorusPreset(), i -> {', A)
-        self.assertIn("session.setReverbPreset(i);", A)
-        self.assertIn("session.setChorusPreset(i);", A)
+        self.assertIn('effectPresetRow("REVERB", EFFECTS_REVERB_LABELS,', A)
+        self.assertIn('effectPresetRow("CHORUS", EFFECTS_CHORUS_LABELS,', A)
+        self.assertIn('effectSelection(session.reverbEffectMode(), session.reverbPreset())', A)
+        self.assertIn('effectSelection(session.chorusEffectMode(), session.chorusPreset())', A)
+        self.assertIn('session.setReverbPreset(i == 0 ? -1 : i - 1);', A)
+        self.assertIn('session.setChorusPreset(i == 0 ? -1 : i - 1);', A)
+        self.assertIn('"kanta.soundfont.engine-highlight"', A)
+        self.assertIn('R.drawable.kanta_soundfont_engine_highlight', A)
+        self.assertIn('"kanta.soundfont.effects.quick-toggle"', A)
+        self.assertIn('session.setReverbPreset(enabled ? -1 : 3);', A)
+        self.assertIn('session.setChorusPreset(enabled ? -1 : 1);', A)
+        self.assertIn('chip.setTooltipText(description);', A)
+        self.assertIn('private String effectTooltip(String name, String label)', A)
+        self.assertIn('target.addView(effectPresetRow("REVERB",', A)
+        self.assertIn('target.addView(effectPresetRow("CHORUS",', A)
+        self.assertIn('"Quick playback effects"', A)
         # The advanced panel steps the nine custom parameters.
         for label in ("Chorus voices", "Chorus level", "Chorus speed", "Chorus depth",
                       "Chorus type", "Reverb room", "Reverb damp", "Reverb width", "Reverb level"):
