@@ -749,16 +749,15 @@ public final class StagePresenterImpl extends FrameLayout
     presenceOverlay.bind(standby ? null : current);
     // The interlude owns the stage between songs; the ready-to-sing prompt must not
     // stack over it.
-    if (standby && session.interludeShownNow() && session.foregroundActive())
-      presenceOverlay.setVisibility(android.view.View.GONE);
+    boolean interludeShown = session.interludeShownNow() && session.foregroundActive();
+    if (standby && interludeShown) presenceOverlay.setVisibility(android.view.View.GONE);
     // A 100 ms session refresh can run throughout the score card's lifetime.
     // Its standby projection must not bring the 00000 prompt back over the card.
     if (scoreOverlay.getVisibility() == VISIBLE) presenceOverlay.setVisibility(GONE);
-    lyricStage.setStandby(standby);
+    lyricStage.setStandby(standby && !interludeShown);
     // While the reserved song waits for its first cue — or while nothing is loaded
     // between songs — the interlude owns the primary line; animated interludes keep
     // their text line in the embedded panel.
-    boolean interludeShown = session.interludeShownNow() && session.foregroundActive();
     String interludeText = interludeShown ? session.resolvedInterludeText() : null;
     if (interludeText != null && interludeText.isEmpty()) interludeText = session.interludeText();
     lyricStage.setInterludeText(interludeText);

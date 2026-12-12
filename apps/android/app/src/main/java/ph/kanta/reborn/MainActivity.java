@@ -4700,8 +4700,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       target.setPauseResumeState(
           !isBrowserActive() && session.ready && session.foreground && !session.loading,
           session.playing, session.player != null);
-      for (String tag : new String[] {"kanta.stage.song-action.submit",
-          "kanta.stage.song-action.stop", "kanta.stage.fullscreen"}) {
+      for (String tag : new String[] {"kanta.stage.song-action.next",
+          "kanta.stage.song-action.submit", "kanta.stage.song-action.stop",
+          "kanta.stage.fullscreen"}) {
         View control = target.findViewWithTag(tag);
         if (control != null) {
           control.setEnabled(!isBrowserActive());

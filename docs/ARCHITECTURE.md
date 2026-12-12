@@ -102,10 +102,18 @@ during scoring. `MainActivity.render()` rebuilds the page on every session
 publish; while a menu slider is dragged (`draggingMenuSlider`, attached-bar
 checked) it refreshes the stage in place so the thumb never snaps back. The
 playback-effect setters publish after applying, so the picker UI reflects the
-selection immediately. The Stage row is now Play/Pause + Reserve + Stop; Play
-from the idle stage starts the next reserved song (`toggle()` → `next()`),
-which is why the dedicated Next left that row (the fullscreen transport keeps
-its Next).
+selection immediately. The Stage row again includes a separate Next action after
+owner device feedback; it calls `SessionController.next()` independently of
+Play/Pause. Play from idle still starts the next reserved song. Fullscreen Next
+is unchanged.
+
+The follow-up device report found the between-song stage blank: `LyricStage`
+returned immediately for idle standby before drawing the active interlude, and
+no lyric cues existed to reach its pre-cue interlude branch. Idle interlude now
+keeps the lyric surface active and can render with an empty cue list, without
+introducing a fake cue. The default three-second legacy auto-advance now exposes
+its deadline through `interludeTimerEndsAt`, so the existing Stage HUD countdown
+and Start now control appear; score reveal/audio holds are unchanged.
 
 ## Up Next ticker short-metadata bounds fix (2026-12-12)
 

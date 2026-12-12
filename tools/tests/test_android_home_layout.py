@@ -99,11 +99,9 @@ class HomeLayoutTests(unittest.TestCase):
         self.assertIn('<string name="keyboard_space">Space</string>', strings.read_text())
         for action in ('PLAY', 'RES', 'CLR'):
             self.assertNotIn(f'"{action}"', keyboard)
-        for label in ('stage_play', 'stage_reserve', 'stage_stop'):
+        for label in ('stage_play', 'stage_next', 'stage_reserve', 'stage_stop'):
             self.assertIn(f'addSongAction(actions, R.string.{label}', source)
-        # The dedicated Next left the Stage row; Play starts the next reserved song
-        # from the idle stage instead.
-        self.assertNotIn('addSongAction(actions, R.string.stage_next', source)
+        self.assertIn('listener.onNextSong()', source)
         self.assertIn('searchRow.addView(searchPill, searchParams)', source)
         self.assertIn('searchPill.addView(clearSearch', source)
         self.assertIn('"kanta.stage.song-action.clear-search"', source)
@@ -162,8 +160,7 @@ class HomeLayoutTests(unittest.TestCase):
         screen = (JAVA / 'ui/HomeScreen.java').read_text()
         for callback in ('onPauseResumeSong', 'onStopSong'):
             self.assertIn(f'listener.{callback}()', screen)
-        # The dedicated Next left the Stage row; Play starts the next reserved song.
-        self.assertNotIn('listener.onNextSong()', screen)
+        self.assertIn('listener.onNextSong()', screen)
         activity = (JAVA / 'MainActivity.java').read_text()
         transport = activity.split('void onPauseResumeSong()', 1)[1].split('}', 1)[0]
         self.assertIn('playWithCountdown();', transport)

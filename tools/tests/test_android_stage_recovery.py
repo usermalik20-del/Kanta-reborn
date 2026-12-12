@@ -55,6 +55,36 @@ class StageRecoveryContractTest(unittest.TestCase):
         self.assertIn('dp(9)', dots)
         self.assertIn('0xFF76E4FF', dots)
 
+    def test_idle_interlude_is_not_hidden_by_standby_early_return(self):
+        lyric = (MAIN / 'stage' / 'LyricStage.java').read_text()
+        draw = method_body(lyric, 'protected void onDraw(Canvas canvas)', ['  private '])
+        self.assertNotIn('if (standby) return;', draw)
+        self.assertIn('if (standby && !idleInterlude) return;', draw)
+        self.assertIn('boolean interlude = idleInterlude', draw)
+        self.assertIn('cues.length == 0 ? null : cues[Math.max(0, index)]', draw)
+        presenter = method_body(PRESENTER, 'public void refresh()', ['  private '])
+        self.assertIn('lyricStage.setStandby(standby && !interludeShown)', PRESENTER)
+
+    def test_stage_next_is_present_and_uses_controller_intent(self):
+        home = (MAIN / 'ui' / 'HomeScreen.java').read_text()
+        self.assertIn('listener.onNextSong()', home)
+        self.assertIn('R.string.stage_next', home)
+        self.assertIn('R.drawable.kanta_next_color', home)
+        self.assertIn('onNextSong() { if (!isBrowserActive()) session.next(); }', ACTIVITY)
+        self.assertIn('"kanta.stage.song-action.next",', ACTIVITY)
+
+    def test_default_interlude_wait_has_a_visible_countdown(self):
+        session = method_body(SESSION, 'private void nextIfReserved(ScoreResultTier tier)',
+                              ['  /** The music-session equalizer owner;'])
+        self.assertIn('int timerSeconds = settings.getInterludeTimerSeconds();', session)
+        self.assertIn('int countdownSeconds = timerSeconds > 0 ? timerSeconds : 3;', session)
+        self.assertIn('interludeTimerEndsAt = SystemClock.elapsedRealtime() + delay;', session)
+        self.assertIn('if (timerSeconds > 0) {', session)
+        main = method_body(ACTIVITY, 'private void refreshStageTimerPill()',
+                           ['  private void refreshFullscreenControls()'])
+        self.assertIn('remaining >= 0', main)
+        self.assertIn('session.queue.peek() != null', main)
+
     def test_loop_never_shares_audio_with_playback(self):
         body = method_body(SESSION, 'private void updateIntermission()', ['  void useBundledInterlude'])
         self.assertIn('pending == null', body)

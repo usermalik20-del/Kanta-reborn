@@ -210,8 +210,9 @@ public final class LyricStage extends View {
   @Override
   protected void onDraw(Canvas canvas) {
     super.onDraw(canvas);
-    if (standby) return;
-    if (cues.length == 0) {
+    boolean idleInterlude = standby && interludeText != null && !interludeText.isEmpty();
+    if (standby && !idleInterlude) return;
+    if (cues.length == 0 && !idleInterlude) {
       canvas.drawText("No timed lyrics for this song", getWidth() / 2f, getHeight() / 2f,
           placeholderPaint);
       return;
@@ -233,7 +234,8 @@ public final class LyricStage extends View {
     long now = SystemClock.elapsedRealtime();
     int index = findCurrentLine(clock != null
         ? clock.position(playedFrames) + style.syncOffsetMs : 0L);
-    boolean interlude = index < 0 && interludeText != null && !interludeText.isEmpty();
+    boolean interlude = idleInterlude
+        || (index < 0 && interludeText != null && !interludeText.isEmpty());
     // The waiting interlude fades out across the vocal countdown (the presenter
     // pushes the countdown window), clearing the stage for the first sung line.
     float interludeAlpha = 1f;
@@ -248,7 +250,7 @@ public final class LyricStage extends View {
     int height = getHeight() - 2 * padding - 2 * safeInset;
     if (width < 1 || height < 1) return;
     long position = clock != null ? clock.position(playedFrames) + style.syncOffsetMs : 0L;
-    MidiLyrics.Cue cue = cues[Math.max(0, index)];
+    MidiLyrics.Cue cue = cues.length == 0 ? null : cues[Math.max(0, index)];
     // Ping-pong slots: even lines always own the top row, odd lines the bottom
     // row. The sung line owns one slot; the other keeps the just-finished line,
     // replaced by the next upcoming line only when the sung line is nearly done.
@@ -260,7 +262,8 @@ public final class LyricStage extends View {
     boolean topActive = slots != null && index >= 0 && slots.topIndex == index;
     boolean bottomActive = slots != null && index >= 0 && slots.bottomIndex == index;
     // Before the first cue the reserved song's standby interlude owns the primary line.
-    String primary = interlude ? interludeText : slotLine(slots, slots.topIndex);
+    String primary = interlude ? interludeText
+        : slotLine(slots, slots == null ? -1 : slots.topIndex);
     int activeColor = interlude ? fadeColor(style.interludeColor, interludeAlpha)
         : style.activeColor;
     activePaint.setColor(activeColor);

@@ -19,11 +19,11 @@ renderers with enlarged full-brightness countdown dots, `updateIntermission()`
 requires `pending == null && player == null`, `next()`/`toggle()` no-ops record
 diagnostics breadcrumbs, `render()` skips the page rebuild while a menu slider is
 dragged (with an attached-bar escape), and the four playback-effect setters
-publish after applying. `RuntimeChecks` now asserts the Stage row is
-Play/Pause + Reserve + Stop with **no** `kanta.stage.song-action.next` (the
-fullscreen Next is still pinned), and
-`test_android_transport_icons.py` / `test_android_home_layout.py` updated to the
-three-action row with negation pins.
+publish after applying. `RuntimeChecks` now asserts the Stage row exposes Play/Pause, Next, Reserve and
+Stop as separate accessible actions. The dedicated Next calls the controller's
+`next()` path; fullscreen Next remains unchanged. Follow-up regression contracts
+also pin idle interlude rendering with no lyric cues and the visible default
+three-second Stage countdown while preserving the score hold.
 
 ## Up Next ticker short-metadata bounds regression (2026-12-12)
 

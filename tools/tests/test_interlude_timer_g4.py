@@ -23,9 +23,11 @@ class InterludeTimerG4(unittest.TestCase):
         session = (JAVA / 'SessionController.java').read_text()
         self.assertIn('int timerSeconds = settings.getInterludeTimerSeconds();', session)
         self.assertIn('if (timerSeconds > 0) {', session)
-        # The legacy 3 s auto-advance stays as the Off path, held behind the score song.
-        self.assertIn('main.postDelayed(autoAdvance, Math.max(tier == null ? 3000L : reveal + 5000L, celebrationHold));',
+        # The legacy default wait remains three seconds, now exposed on the HUD.
+        self.assertIn('int countdownSeconds = timerSeconds > 0 ? timerSeconds : 3;', session)
+        self.assertIn('long delay = Math.max(tier == null ? countdownSeconds * 1000L : reveal + 5000L,',
                       session)
+        self.assertIn('interludeTimerEndsAt = SystemClock.elapsedRealtime() + delay;', session)
         # Cancellation (auto-advance clear) also clears the countdown clock.
         self.assertGreaterEqual(session.count('interludeTimerEndsAt = -1;'), 2)
         # Manual override guards playback state before calling the manual path.

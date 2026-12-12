@@ -17,9 +17,14 @@
 - The four playback-effect setters call `publish()` after applying, so chip and
   stepper selections are reflected immediately instead of resetting on the next
   rebuild.
-- Stage transport row: Play/Pause + Reserve + Stop only. Play from the idle stage
-  starts the next reserved song (`toggle` → `next`); the dedicated Next button was
-  removed (the fullscreen transport keeps its Next).
+- The Stage transport row includes a dedicated **Next** action again. It calls
+  `SessionController.next()` directly; Play/Pause remains separate and idle Play
+  starts the queue head. Fullscreen retains its own Next control.
+- The embedded lyric layer now renders the interlude when idle and no lyric cues
+  are loaded; standby no longer returns before drawing the waiting message/image.
+- The default three-second between-song wait now exposes its existing countdown
+  clock to the Stage HUD, with **Start now**; custom 5/10/15/30-second waits are
+  unchanged. The wait stays pinned behind the score reveal/audio hold.
 
 ## 2026-12-12 — Android app and in-app KANTA mark artwork
 

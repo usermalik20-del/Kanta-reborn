@@ -2933,14 +2933,20 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       main.postDelayed(autoAdvance, delay);
       publish();
     } else {
+      int countdownSeconds = timerSeconds > 0 ? timerSeconds : 3;
+      long delay = Math.max(tier == null ? countdownSeconds * 1000L : reveal + 5000L,
+          celebrationHold);
+      // Keep the legacy wait, but expose its clock to the Stage HUD as well.
+      interludeTimerEndsAt = SystemClock.elapsedRealtime() + delay;
       autoAdvance =
           () -> {
             autoAdvance = null;
             autoAdvanceEntryId = null;
+            interludeTimerEndsAt = -1;
             if (!foreground || loading || current != null || queue.peek() != entry) return;
             next(); // The manual path, including prepare(), countdown, lyrics and scoring.
           };
-      main.postDelayed(autoAdvance, Math.max(tier == null ? 3000L : reveal + 5000L, celebrationHold));
+      main.postDelayed(autoAdvance, delay);
     }
   }
 

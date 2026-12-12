@@ -207,6 +207,9 @@ public class HomeScreen extends LinearLayout {
         () -> { if (listener != null) listener.onPauseResumeSong(); });
     pauseResume.setEnabled(false);
     pauseResume.setAlpha(0.45f);
+    addSongAction(actions, R.string.stage_next, R.string.stage_next_song, "next",
+        R.drawable.kanta_next_color, KantaTheme.PRIMARY_BLUE,
+        () -> { if (listener != null) listener.onNextSong(); });
     addSongAction(actions, R.string.stage_reserve, R.string.stage_reserve_match, "submit",
         R.drawable.kanta_transport_reserve, KantaTheme.ACCENT_GOLD, this::submitEntry);
     addSongAction(actions, R.string.stage_stop, R.string.stage_stop_song, "stop",

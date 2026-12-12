@@ -251,10 +251,11 @@ public final class RuntimeChecks extends Instrumentation {
       }
       View decor = activity.getWindow().getDecorView();
       ViewGroup transport = decor.findViewWithTag("kanta.stage.transport");
-      String[] actions = {"pause-resume", "submit", "stop"};
-      int[] labels = {R.string.stage_play, R.string.stage_reserve, R.string.stage_stop};
+      String[] actions = {"pause-resume", "next", "submit", "stop"};
+      int[] labels = {R.string.stage_play, R.string.stage_next,
+          R.string.stage_reserve, R.string.stage_stop};
       check(transport != null && transport.getChildCount() == actions.length,
-          "Stage should have one Play/Pause, Reserve and Stop");
+          "Stage should have Play/Pause, Next, Reserve and Stop");
       for (int i = 0; i < actions.length; i++) {
         View action = transport.getChildAt(i);
         check(("kanta.stage.song-action." + actions[i]).equals(action.getTag()),
@@ -292,11 +293,9 @@ public final class RuntimeChecks extends Instrumentation {
           "Stage logo must have exactly one connection status badge");
       check(decor.findViewWithTag("kanta.stage.camera") != null
           && decor.findViewWithTag("kanta.stage.fullscreen") != null
-          && decor.findViewWithTag("kanta.stage.song-action.stop") != null
-          // The dedicated Next was removed from the Stage row; Play starts the next
-          // reserved song from the idle stage, so a duplicate Next must not return.
-          && decor.findViewWithTag("kanta.stage.song-action.next") == null,
-          "Stage transport or camera/fullscreen shortcuts are missing, or Next reappeared");
+          && decor.findViewWithTag("kanta.stage.song-action.next") != null
+          && decor.findViewWithTag("kanta.stage.song-action.stop") != null,
+          "Stage transport, Next, camera or fullscreen shortcut is missing");
       check(decor.findViewWithTag("kanta.home.keyboard-toggle") == null
           && decor.findViewWithTag("kanta.keyboard.digit.1") != null
           && decor.findViewWithTag("kanta.keyboard.letter.q") != null,

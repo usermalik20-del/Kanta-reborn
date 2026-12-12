@@ -21,9 +21,17 @@ Why the loop could touch scoring: the loop's allow-list checked `current`/
 Why controls "reset": `render()` rebuilds the page on every publish; the drag
 guard (`draggingMenuSlider` + parent-checked bar) keeps the page alive under the
 finger, and the effect setters now publish so the picker reflects the choice
-immediately. The Stage row's Next was product-removed (Play starts the next
-reserved song from idle); only the row, its tests and the RuntimeChecks label
-list changed — `stage_next` strings remain for the fullscreen transport.
+immediately. The Stage row's dedicated Next action is restored after owner device feedback
+reported it missing. Play/Pause remains separate; the idle Play action still
+starts the queue head. A regression contract pins the restored accessible Next
+intent and icon.
+
+The same follow-up found that `LyricStage.onDraw()` returned for idle standby
+before drawing the between-song interlude. Idle standby now permits an active
+interlude to render even with no lyric cues loaded, while ordinary empty standby
+still returns. The default legacy three-second auto-advance now publishes its
+countdown deadline to the Stage HUD, matching custom interlude waits and retaining
+score-reveal/audio holds.
 
 ## Up Next short-text crash and Android KANTA artwork (2026-12-12)
 
