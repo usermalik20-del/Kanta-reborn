@@ -747,9 +747,10 @@ public final class StagePresenterImpl extends FrameLayout
     songBadge.bind(current);
     boolean standby = current == null && !session.isPlaying();
     presenceOverlay.bind(standby ? null : current);
-    // The interlude owns the stage between songs; the ready-to-sing prompt must not
-    // stack over it.
-    boolean interludeShown = session.interludeShownNow() && session.foregroundActive();
+    // The interlude owns the stage only while a song is bound between cues. With nothing
+    // bound, the ready-to-sing standby prompt must remain the visible idle state.
+    boolean interludeShown = current != null && session.interludeShownNow()
+        && session.foregroundActive();
     if (standby && interludeShown) presenceOverlay.setVisibility(android.view.View.GONE);
     // A 100 ms session refresh can run throughout the score card's lifetime.
     // Its standby projection must not bring the 00000 prompt back over the card.

@@ -6595,13 +6595,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (stagePlaybackFeedback == null || stagePlaybackFeedbackText == null) return;
     boolean opening = session.loading;
     boolean resuming = !opening && session.isResumingPlayback();
-    long countdownRemaining = session.countdownRemainingMs();
-    boolean visible = opening || resuming || countdownRemaining >= 0;
+    boolean visible = opening || resuming;
     stagePlaybackFeedback.setVisibility(visible ? View.VISIBLE : View.GONE);
     if (visible) {
-      String label = opening ? "Loading next song…"
-          : resuming ? "Resuming song…"
-          : "Song ready · starts in " + ((countdownRemaining + 999) / 1000) + "…";
+      String label = opening ? "Loading next song…" : "Resuming song…";
       stagePlaybackFeedbackText.setText(label);
       stagePlaybackFeedback.setContentDescription(stagePlaybackFeedbackText.getText());
       stagePlaybackFeedback.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);

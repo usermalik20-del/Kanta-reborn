@@ -139,6 +139,7 @@ class TsfParityMidiWiringTests(unittest.TestCase):
         self.assertIn('kanta.stage.playback-feedback', A)
         self.assertIn('"Loading next song…"', A)
         self.assertIn('"Resuming song…"', A)
+        self.assertNotIn('"Song ready · starts in "', A)
         self.assertIn('boolean opening = session.loading;', A)
         self.assertIn('boolean resuming = !opening && session.isResumingPlayback();', A)
         self.assertIn('synchronized boolean isResumingPlayback()', S)

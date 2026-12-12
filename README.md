@@ -13,7 +13,8 @@ countdown cannot strand the queue, and playback-effect selections persist across
 songs and app restarts. The SoundFonts page has a one-tap karaoke-effects
 toggle plus independent reverb and chorus controls; Intermission also has
 quick-access buttons with short long-press explanations. The Stage shows when a
-song is loading or resuming, and its countdown appears in fullscreen too.
+song is loading or resuming; the existing artwork countdown stays the only
+countdown display, including in fullscreen.
 Android's SoundFonts page includes a separate KANTA MIDI engine highlight.
 
 The Intermission editor keeps its fixed preview and panel workspace visible in

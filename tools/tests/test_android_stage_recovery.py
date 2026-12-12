@@ -40,8 +40,11 @@ class StageRecoveryContractTest(unittest.TestCase):
 
     def test_between_song_interlude_owns_the_stage(self):
         # Embedded stage: text and image follow interludeShownNow (between songs),
-        # not only preSongInterludeActive (first cue onward).
-        self.assertIn('session.interludeShownNow() && session.foregroundActive()', PRESENTER)
+        # not only preSongInterludeActive (first cue onward). A song must be bound for
+        # the interlude to own the stage; with nothing bound, the idle standby prompt
+        # (K A N T A / THE STAGE IS YOURS / 000000) must stay visible.
+        self.assertIn('current != null && session.interludeShownNow()', PRESENTER)
+        self.assertIn('session.foregroundActive()', PRESENTER)
         self.assertIn('lyricStage.setInterludeText(interludeText)', PRESENTER)
         self.assertIn('interludeShown ? session.interludeImage() : null', PRESENTER)
         # The ready-to-sing prompt must not stack over the interlude.

@@ -1,3 +1,15 @@
+## Idle standby ownership vs. interlude (2026-12-13)
+
+The between-song interlude owns the stage only while a song is bound. The embedded
+presenter computes `interludeShown = current != null && interludeShownNow() &&
+foregroundActive()`; the `current != null` term keeps the ready-to-sing standby
+prompt (`StagePresenceOverlay`: K A N T A / THE STAGE IS YOURS / `000000`) visible
+at true idle, where `interludeShownNow()` is also true but no performance context
+exists. The playback-feedback cue is status-only (`Loading next song…` /
+`Resuming song…`) and never mirrors a countdown — the artwork countdown remains the
+single countdown display. Fullscreen keeps the simpler `current == null &&
+!isPlaying()` standby rule, which is unaffected.
+
 ## Lazy sample loading in the bank-open path (2026-12-12)
 
 The pinned `b7692fe` revision exports lazy-load entry points, but audit found

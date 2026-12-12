@@ -1,3 +1,14 @@
+## Idle standby and single-countdown contracts (2026-12-13)
+
+`tools/tests/test_android_stage_recovery.py::test_between_song_interlude_owns_the_stage`
+pins that the embedded presenter only lets the interlude own the stage while a song
+is bound — the `current != null &&` guard is asserted, so the ready-to-sing standby
+prompt (K A N T A / THE STAGE IS YOURS / `000000`) is not suppressed at true idle.
+`tools/tests/test_android_tsf_parity_midi_wiring.py::test_transport_feedback_tracks_
+loading_and_resume_state` asserts the playback-feedback cue carries only the
+`Loading next song…` / `Resuming song…` labels and negates the removed
+`Song ready · starts in` countdown mirror.
+
 ## Release-notes previous-release lookup (2026-12-12)
 
 `generate-android-release-notes.py` resolves the previous Android release by

@@ -1,3 +1,15 @@
+## 2026-12-13 — Idle standby restored; single countdown display
+
+- `StagePresenterImpl.refresh()` now treats the between-song interlude as the
+  stage owner only while a song is bound (`current != null &&
+  interludeShownNow() && foregroundActive()`). With nothing bound, the ready-to-sing
+  standby prompt (K A N T A / THE STAGE IS YOURS / `000000`) is shown again — the
+  prior gate hid it whenever the interlude text was non-empty, even at true idle.
+- The new Stage playback-feedback cue (`kanta.stage.playback-feedback`) only ever
+  reports `Loading next song…` or `Resuming song…`. It no longer mirrors a
+  countdown; the existing artwork countdown (vocal `3-2-1` / fullscreen) remains
+  the single countdown display.
+
 ## 2026-12-12 — Field fixes: stranded queue, between-song interlude, loop, sliders
 
 - `CountdownStage.onDetachedFromWindow()` completes a running countdown instead of

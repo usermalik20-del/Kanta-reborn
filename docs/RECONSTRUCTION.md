@@ -1,3 +1,16 @@
+## Idle standby prompt hidden by the interlude gate (2026-12-13)
+
+`interludeShownNow()` is true whenever no sung cue is active — which includes the
+true-idle state where nothing is bound (`current == null` ⇒ active index −1). Since
+`interludeText()` always falls back to `R.string.interlude_default`, the
+between-song interlude gate added in the field fix also matched true idle and hid
+the ready-to-sing standby prompt (K A N T A / THE STAGE IS YOURS / `000000`),
+replacing it with the default interlude line. The embedded presenter now requires a
+bound song for the interlude to own the stage (`current != null &&`), restoring the
+standby prompt at idle while keeping it suppressed between songs and pre-cue.
+The new Stage playback-feedback cue is status-only and no longer mirrors the
+countdown, which belongs to the existing artwork countdown.
+
 ## SO-51A field report: queue stall, interlude, loop, controls (2026-12-12)
 
 Why the queue stalled: `SessionController` prepares the successor off-thread,
