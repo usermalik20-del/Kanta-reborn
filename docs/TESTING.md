@@ -53,7 +53,10 @@ contains zero-fill and preset-prefetch TODOs. It also pins that downloaded
 bank validation calls structure-only `validateFile`, not the eager sample
 loader. Do not remove this guard until a complete upstream lazy implementation
 passes the native sanitizer, real-sample rendering, cache/concurrency and
-preset-prefetch regressions.
+preset-prefetch regressions. (2026-12-13: after commit `c90e3bc` claimed a
+complete loader and enabled the path, the guard test was reverted to this
+form and the commit rolled back; the vendor markers it pins — the TODO file
+read and the zero-fill fallback — are present again.)
 
 ## TSF GS effect presets (2026-12-12)
 

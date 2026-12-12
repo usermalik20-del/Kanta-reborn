@@ -55,6 +55,21 @@ artwork (no crop) now drives the launcher and in-app identity:
   `android:icon="@mipmap/ic_launcher"` (no `roundIcon`); the splash/loading
   artwork is intentionally untouched.
 
+## 2026-12-13 — Lazy enablement attempt rolled back
+
+A follow-up commit (`c90e3bc`) rewrote the vendored lazy loader and enabled
+`openLazy`/`openLazyFd` in `SoundFontSource.open()` on the claim that the
+loader was complete. Source review found the "read from file at shdr offset"
+step was never implemented: in lazy mode the sample chunks are skipped, the
+eager buffers (`fontSamples16`/`fontSamples`) stay NULL, and the loader's only
+reachable branch is the zero-fill fallback — i.e. silent SoundFont playback
+while open "succeeds". The commit was rolled back: `SoundFontSource` is back
+on the verified eager path, the vendor `tsf.h` is restored to the
+pre-enablement state, and
+`tools/tests/test_android_lazy_soundfont_loading.py` re-pins the guard. The
+vendor pin in `PROVENANCE.json` (revision `b7692fe`, no local delta) is
+re-established by the rollback.
+
 ## 2026-12-12 — Lazy sample loading wired into the bank-open path
 
 The pinned revision exposes a lazy-loading API, but source audit found it is

@@ -19,7 +19,12 @@ and can crash or produce silence; do not use it for playback. `SoundFontSource.o
 therefore stays on the verified eager file/descriptor loader. Library/download
 validation remains structure-only and does not decode the bank's sample PCM.
 A working lazy implementation requires a complete upstream vendor revision,
-not an unreviewed local delta.
+not an unreviewed local delta. (2026-12-13 addendum: a commit claiming a
+complete lazy loader enabled the path after rewriting the vendored loader;
+review found the file-offset read was still unimplemented — lazy mode skips
+the sample chunks, leaves the eager buffers NULL, and the loader's only
+reachable branch zero-fills, i.e. silence. The commit was rolled back and
+this section remains authoritative.)
 
 ## TSF GS effect presets (2026-12-12)
 

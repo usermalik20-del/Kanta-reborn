@@ -42,6 +42,10 @@ SoundFonts page gained the opt-in GS reverb/chorus preset pickers with an
 advanced custom-parameter panel and a one-tap karaoke-effects switch. The
 pinned engine's advertised lazy API is incomplete, so playback uses the
 verified full-load path; lazy loading is not claimed as an active feature.
+A later commit enabled the lazy path after its loader was reported complete,
+but source review found it still sources samples from the (empty) eager
+buffer in lazy mode, producing silent playback; that change was rolled back
+on 2026-12-13 and the verified eager path restored.
 
 New Android features are Kotlin-first while the established Java code remains
 interoperable and is migrated incrementally. The version-controlled visual and

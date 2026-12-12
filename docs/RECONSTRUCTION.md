@@ -98,6 +98,11 @@ verified eager path; import/download structure validation stays metadata-only.
 Do not report lazy loading as active. Safe completion requires a complete
 upstream vendor revision plus native sanitizer tests for actual sample reads,
 LRU eviction/concurrency, preset prefetch and audible output before pinning it.
+On 2026-12-13 a commit (`c90e3bc`) claimed the loader was complete and enabled
+the lazy path; source review found the file read was still missing (lazy mode
+skips sample chunks, eager buffers stay NULL, loader zero-fills => silence),
+so the commit was rolled back (vendor `tsf.h`, `SoundFontSource`, and the
+lazy test all restored to the pre-enablement guard state).
 
 ## TSF GS effect presets (2026-12-12)
 
