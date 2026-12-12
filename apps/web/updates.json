@@ -2,9 +2,35 @@
   "format": "kanta-update-feed",
   "formatVersion": 2,
   "channel": "stable-reconstruction",
-  "publishedAt": "2026-12-12T11:56:13Z",
-  "sourceCommit": "f6fd06579190539e005e428a98e53e35ae8c8a91",
+  "publishedAt": "2026-12-12T15:37:47Z",
+  "sourceCommit": "0466e8ec4c80c749a2c3f6ac750c5a5b41684782",
   "android": [
+    {
+      "abi": "arm64-v8a",
+      "versionCode": 1090,
+      "versionName": "1.0.0.1090-preview",
+      "minSdk": 26,
+      "apkUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v1.0.0.1090-preview-0466e8ec/app-arm64-v8a-release.apk",
+      "apkBytes": 222255931,
+      "apkSha256": "e3f4e9d796d5cc4acacc7e5879611f6bf41192daf9cf15dd8b1da36cf9d6ebf0",
+      "signingCertSha256": "04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc",
+      "notes": "KANTA built from 0466e8ec",
+      "mandatory": false
+    },
+    {
+      "abi": "armeabi-v7a",
+      "versionCode": 1090,
+      "versionName": "1.0.0.1090-preview",
+      "minSdk": 26,
+      "apkUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v1.0.0.1090-preview-0466e8ec/app-armeabi-v7a-release.apk",
+      "apkBytes": 219357565,
+      "apkSha256": "aafb196e28be9e6b56c1c11f3f328ebfe57021fac5536b9adbb10d8b83bccd9e",
+      "signingCertSha256": "04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc",
+      "notes": "KANTA built from 0466e8ec",
+      "mandatory": false
+    }
+  ],
+  "previousAndroid": [
     {
       "abi": "arm64-v8a",
       "versionCode": 1089,
@@ -27,32 +53,6 @@
       "apkSha256": "2a0cce5058e5805ddf1560413604f67f04efc1929b8a744ea3b0f045798d2da5",
       "signingCertSha256": "04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc",
       "notes": "KANTA built from f6fd0657",
-      "mandatory": false
-    }
-  ],
-  "previousAndroid": [
-    {
-      "abi": "arm64-v8a",
-      "versionCode": 1088,
-      "versionName": "1.0.0.1088-preview",
-      "minSdk": 26,
-      "apkUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v1.0.0.1088-preview-d79550a1/app-arm64-v8a-release.apk",
-      "apkBytes": 222251406,
-      "apkSha256": "37238787abd7e17477b62459892698791dfef901d933d6d2be2ccbdb159aa03d",
-      "signingCertSha256": "04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc",
-      "notes": "KANTA built from d79550a1",
-      "mandatory": false
-    },
-    {
-      "abi": "armeabi-v7a",
-      "versionCode": 1088,
-      "versionName": "1.0.0.1088-preview",
-      "minSdk": 26,
-      "apkUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v1.0.0.1088-preview-d79550a1/app-armeabi-v7a-release.apk",
-      "apkBytes": 219353044,
-      "apkSha256": "43f79794a87501c61692f37e768e70b67f1acf40aa15c26a8ada6cb5b4c57b66",
-      "signingCertSha256": "04488bab3deaf6c9702605e27b7e5469e5f1b6bcf2d440b0bd2b507202d385fc",
-      "notes": "KANTA built from d79550a1",
       "mandatory": false
     }
   ]
