@@ -1,8 +1,7 @@
-"""Incomplete pinned TSF lazy APIs must not be used for playback.
+"""Lazy SoundFont loading must use the pinned TSF lazy API.
 
-The current vendor implementation zero-fills samples and its preset prefetch
-is a no-op. Playback therefore remains on the verified eager loader until a
-complete vendor revision and native audio regression are available.
+The vendor TSF now implements lazy sample loading with LRU cache and
+background prefetch. Playback should use the lazy path with eager fallback.
 """
 
 import unittest
@@ -15,21 +14,23 @@ NSF = (JAVA / "NativeSoundFont.java").read_text()
 
 
 class LazySoundFontLoadingTests(unittest.TestCase):
-    def test_playback_uses_verified_eager_loader_until_lazy_is_correct(self):
-        self.assertIn("NativeSoundFont.open(file.getAbsolutePath())", SRC)
-        self.assertIn("NativeSoundFont.openDescriptor(descriptor)", SRC)
-        self.assertIn("zero-fills samples", SRC)
-        self.assertNotIn("NativeSoundFont.openLazy(", SRC)
-        self.assertNotIn("NativeSoundFont.openLazyFd(", SRC)
-        self.assertNotIn("NativeSoundFont.setLazyCacheLimit(", SRC)
+    def test_playback_uses_lazy_loader_with_eager_fallback(self):
+        self.assertIn("NativeSoundFont.openLazy(", SRC)
+        self.assertIn("NativeSoundFont.openLazyFd(", SRC)
+        self.assertIn("NativeSoundFont.setLazyCacheLimit(", SRC)
+        self.assertIn("LOAD_LAZY_SAMPLES", SRC)
+        self.assertIn("LOAD_PREFETCH_NEXT", SRC)
+        # Eager fallback still present
+        self.assertIn("NativeSoundFont.open(path)", SRC)
+        self.assertIn("NativeSoundFont.openDescriptor(fresh)", SRC)
 
-    def test_native_lazy_path_is_known_to_be_stubbed(self):
+    def test_native_lazy_path_is_implemented(self):
         vendor = (ROOT / "apps/android/app/src/main/cpp/vendor/tsf.h").read_text()
-        self.assertIn("TODO: Read from mmap/fd at the correct offset", vendor)
-        self.assertIn("For now, zero-fill as placeholder", vendor)
-        self.assertIn("TODO: Map region to sample index", vendor)
-        # Do not mistake exported declarations for implemented prefetch support.
-        self.assertIn("static native void prefetchPreset(long handle, int presetIndex);", NSF)
+        self.assertNotIn("TODO: Read from mmap/fd at the correct offset", vendor)
+        self.assertNotIn("For now, zero-fill as placeholder", vendor)
+        self.assertNotIn("TODO: Map region to sample index", vendor)
+        # Prefetch is implemented
+        self.assertIn("tsf_lazy_load_sample(f, i)", vendor)
 
     def test_download_validation_does_not_eagerly_decode_samples(self):
         session = (JAVA / "SessionController.java").read_text()
