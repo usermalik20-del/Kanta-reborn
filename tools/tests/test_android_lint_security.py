@@ -117,9 +117,15 @@ class AndroidLintSecurityTests(unittest.TestCase):
         xml_files = list((MAIN / 'res').rglob('*.xml'))
         for module in modules:
             name = module.rsplit('/', 1)[-1]
-            source = (JAVA / (module + '.java')).read_text()
+            path = JAVA / (module + '.java')
+            if not path.exists():
+                path = JAVA / (module + '.kt')
+            source = path.read_text()
             with self.subTest(module=module):
-                self.assertIn('@android.annotation.SuppressLint("ViewConstructor")', source)
+                self.assertRegex(
+                    source,
+                    r'@(?:android\.annotation\.)?SuppressLint\("ViewConstructor"\)',
+                )
                 self.assertRegex(source, rf'class {name}\b')
                 for xml in xml_files:
                     text = xml.read_text()

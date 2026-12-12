@@ -6,6 +6,28 @@ The Intermission editor keeps its fixed preview and panel workspace visible in
 portrait and landscape; Queue is the only destination using the bounded queue
 viewport. A portrait mount regression is covered by the Android host contracts.
 
+The first Kotlin production wave migrated five presentational UI components
+(`KantaMediaRow`, `KantaSectionHeader`, `KantaScreenHeader`,
+`KantaIconButton`, `KantaButton`) to Kotlin with unchanged public APIs; core,
+audio, and the activity shell remain Java for now. A second wave migrates five
+more components one slice at a time (`KantaCard`, `KantaProgressBar`,
+`KantaStepper`, `KantaTabSelector`, `KantaSearchBar`); all five are
+completed with unchanged public APIs. Wave 2.5 continues with the remaining
+five view primitives (`KantaImageButton`, `KantaSongArtwork`,
+`KantaTransportControls`, `UpNextTicker`, `InlineKeyboard`) one slice at a
+time; all five are completed with unchanged public APIs. Phase 4 continues
+with feature-level presentation: `BrowserFilter` (the stage browser's
+ad-block and URL-validation helper), `KantaQueueScreen` (the Up Next split
+screen), and `KantaNowPlayingScreen` (the now-playing projection) are
+completed with unchanged public APIs. The branch also wires the pinned
+FluidSynth-parity TSF engine into the app: poly key pressure (0xAx),
+glissando note-on (0xDx) and Roland GS SysEx reach the engine instead of
+being dropped (with a parser fix for the 0xDx data-byte desync), the
+SoundFonts page gained the opt-in GS reverb/chorus preset pickers with an
+advanced custom-parameter panel, and bank loading now uses the engine's
+lazy sample loading (metadata-only open, a bounded 256 MB sample cache,
+and a full-load fallback) so large banks open in milliseconds.
+
 New Android features are Kotlin-first while the established Java code remains
 interoperable and is migrated incrementally. The version-controlled visual and
 architecture contract is [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md); agent

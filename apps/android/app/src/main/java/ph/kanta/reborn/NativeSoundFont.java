@@ -101,6 +101,12 @@ final class NativeSoundFont {
    * @return native handle, or 0 on failure (check openReason()) */
   static native long openLazy(String path, int flags);
 
+  /** Open an already-opened descriptor with lazy sample loading.
+   * @param descriptor file descriptor of the SoundFont
+   * @param flags combination of LOAD_LAZY_SAMPLES and LOAD_PREFETCH_NEXT
+   * @return native handle, or 0 on failure (check openReason()) */
+  static native long openLazyFd(int descriptor, int flags);
+
   /** Set the maximum cache size for lazy-loaded samples.
    * @param maxBytes cache limit in bytes (0 = unlimited) */
   static native void setLazyCacheLimit(long handle, long maxBytes);

@@ -31,10 +31,18 @@ class InterludeOverlaysBatchG(unittest.TestCase):
         self.assertIn('Math.sin(t * 3.1 + b * .83)', view)
 
     def test_up_next_style_and_count_flow(self):
-        ticker = (JAVA / 'ui/components/UpNextTicker.java').read_text()
-        for m in ('setStyle(String s)', 'setShowCount(boolean v)',
-                  'style.equals("card")', 'style.equals("badge")',
-                  'in queue'):
+        ticker_path = JAVA / 'ui/components/UpNextTicker.java'
+        if not ticker_path.exists():
+            ticker_path = JAVA / 'ui/components/UpNextTicker.kt'
+        ticker = ticker_path.read_text()
+        if ticker_path.suffix == '.kt':
+            style_markers = ('fun setStyle(value: String?)', 'fun setShowCount(value: Boolean)',
+                             '"card" ->', '"badge" ->', 'in queue')
+        else:
+            style_markers = ('setStyle(String s)', 'setShowCount(boolean v)',
+                             'style.equals("card")', 'style.equals("badge")',
+                             'in queue')
+        for m in style_markers:
             self.assertIn(m, ticker)
         presenter = (JAVA / 'stage/StagePresenterImpl.java').read_text()
         self.assertIn('upNextTicker.setStyle(session.interludeUpNextStyle())', presenter)

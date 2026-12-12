@@ -1,0 +1,148 @@
+"""TSF FluidSynth-parity MIDI wiring (host dispatch).
+
+The vendored engine (tsf.h b7692fe) gained per-key pressure, glissando
+note-on, GS SysEx and preset/param effects. The generic 3-byte
+`kanta_sf_midi` dispatcher cannot express the first two (it has no 0xAx/0xDx
+case) and MIDI SysEx was skipped entirely by the parser, so:
+
+* `MidiLyrics` now preserves the raw payload of Roland GS SysEx (F0 41 ...,
+  F7 terminator stripped, bounded to 256 bytes) on the message stream, and
+  reads two data bytes for portamento note-on (0xDx) — the old
+  `(status & 0xe0) == 0xc0` mask treated 0xDx like program change and
+  desynced every event after the first glissando note.
+* `SoundFontPlayback.deliver` routes 0xAx to `keyPressure`, 0xDx to
+  `noteOnGlissando`, a captured payload to `sysexGs`, and everything else to
+  the unchanged 3-byte path. Both event loops (live fill and silent seek
+  replay) go through it, so a seek re-plays the same parity events.
+
+Sostenuto (CC66), NRPN GS key shift and CC65 portamento time are latched
+inside the engine by the existing CC path and need no host dispatch.
+"""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+JAVA = ROOT / "apps/android/app/src/main/java/ph/kanta/reborn"
+P = (JAVA / "SoundFontPlayback.java").read_text()
+M = (JAVA / "core/MidiLyrics.java").read_text()
+S = (JAVA / "SessionController.java").read_text()
+A = (JAVA / "MainActivity.java").read_text()
+
+
+class TsfParityMidiWiringTests(unittest.TestCase):
+    def test_parser_reads_two_data_bytes_for_portamento(self):
+        self.assertIn("int n = (status & 0xf0) == 0xc0 ? 1 : 2;", M)
+        # The 0xe0 mask desynced the stream after every 0xDx event.
+        self.assertNotIn("(status & 0xe0) == 0xc0", M)
+
+    def test_parser_preserves_roland_gs_sysex(self):
+        self.assertIn("} else if (status == 0xf0) {", M)
+        self.assertIn("n >= 5 && n <= 256 && t.b.get(t.b.position()) == 0x41", M)
+        # The F7 terminator is stripped before the payload leaves the parser.
+        self.assertIn("raw[raw.length - 1] == (byte) 0xf7", M)
+        self.assertIn("sysex.payload = raw", M)
+        # The payload rides the message stream to the playback dispatcher.
+        self.assertIn("public final byte[] payload;", M)
+        self.assertIn(
+            "new Message((long) (micros / 1000), e.status, e.a, e.b, e.track, e.payload)", M
+        )
+        # Non-Roland SysEx and F7 escape runs are skipped, as before.
+        self.assertIn("} else if (status == 0xf7) {", M)
+
+    def test_playback_routes_parity_events_explicitly(self):
+        for needle in (
+            "if (message.payload != null) {",
+            "NativeSoundFont.sysexGs(bank, message.payload, message.payload.length);",
+            "int base = message.status & 0xf0;",
+            "if (base == 0xa0) {",
+            "NativeSoundFont.keyPressure(bank, message.status & 15, message.a, message.b);",
+            "} else if (base == 0xd0) {",
+            "NativeSoundFont.noteOnGlissando(bank, message.status & 15, message.a, message.b / 127f);",
+        ):
+            self.assertIn(needle, P)
+
+    def test_both_event_loops_use_the_dispatcher(self):
+        # Live fill and the silent seek replay must deliver identical events.
+        self.assertEqual(P.count("deliver(document.messages.get(event++));"), 2)
+        # The generic 3-byte call survives only as the dispatcher's default route
+        # (allNotesOff() uses explicit 0xb0|channel literals, not this form).
+        self.assertEqual(
+            P.count("NativeSoundFont.midi(bank, message.status, message.a, message.b);"), 1
+        )
+
+    def test_pressure_and_glissando_bypass_the_generic_path(self):
+        # The generic 3-byte call would silently drop 0xAx/0xDx, so it may appear in
+        # deliver() only as the else-branch default route.
+        body = P.split("private void deliver(MidiLyrics.Message message) {", 1)[1]
+        body = body.split("\n  }", 1)[0]
+        self.assertEqual(body.count("NativeSoundFont.midi("), 1)
+        self.assertIn(
+            "    } else {\n"
+            "      NativeSoundFont.midi(bank, message.status, message.a, message.b);\n"
+            "    }",
+            body,
+        )
+
+    # --- Playback effect state (GS presets / custom params) ---
+
+    def test_effect_state_drives_the_active_playback(self):
+        for setter in (
+            "public synchronized void setReverbPreset(int preset)",
+            "public synchronized void setReverbCustom(float room, float damp, float width, float level)",
+            "public synchronized void setChorusPreset(int preset)",
+            "public synchronized void setChorusCustom(int voices, float level, float speed, float depth, int type)",
+        ):
+            self.assertIn(setter, S)
+            body = S.split(setter, 1)[1].split("\n  }", 1)[0]
+            self.assertIn("applySoundFontEffects()", body)
+        # Preset values are range-guarded; -1 means "back to the engine defaults".
+        self.assertIn("if (preset < -1 || preset > 7) return;", S)
+        self.assertIn("reverbEffectMode = preset < 0 ? 0 : 1;", S)
+        self.assertIn("chorusEffectMode = preset < 0 ? 0 : 1;", S)
+        self.assertIn("if (p instanceof SoundFontPlayback)", S)
+        # Effects are session state by contract — never written to the settings store.
+        self.assertNotIn("settings.setReverb", S)
+        self.assertNotIn("settings.setChorus", S)
+
+    def test_fresh_playback_receives_stored_effects(self):
+        # A freshly prepared SoundFontPlayback must get the stored state before start.
+        self.assertRegex(S, r"candidate\.controls\(volume, applyTempo, applyPitch\);\s*\n\s*applyStoredEffects\(candidate\);")
+        body = S.split("void applyStoredEffects(PlaybackBackend candidate)", 1)[1]
+        self.assertIn("instanceof SoundFontPlayback", body)
+        self.assertIn(".effects(", body)
+
+    def test_playback_effect_dispatch(self):
+        body = P.split("public void effects(", 1)[1].split("\n  }", 1)[0]
+        self.assertIn("captureEffectDefaults();", body)
+        self.assertIn("NativeSoundFont.setReverbPreset(bank, reverbPreset);", body)
+        self.assertIn("NativeSoundFont.setChorusPreset(bank, chorusPreset);", body)
+        self.assertIn("NativeSoundFont.setReverbParams(\n"
+                      "                  bank, reverbCustom[0], reverbCustom[1], reverbCustom[2], reverbCustom[3]);", body)
+        # "None" restores the captured engine defaults, not hardcoded zeros.
+        self.assertIn("defReverbRoom[0], defReverbDamp[0], defReverbWidth[0], defReverbLevel[0]", body)
+        self.assertIn("defChorusNr[0]", body)
+        capture = P.split("private void captureEffectDefaults()", 1)[1]
+        self.assertIn("if (effectDefaultsCaptured) return;", capture)
+        self.assertIn("NativeSoundFont.getChorusParams(", capture)
+        self.assertIn("NativeSoundFont.getReverbParams(", capture)
+
+    def test_soundfonts_page_carries_the_effect_controls(self):
+        self.assertIn('soundFontSectionLabel("PLAYBACK EFFECTS")', A)
+        self.assertIn('effectPresetRow("REVERB", EFFECTS_REVERB_LABELS, session.reverbPreset(), i -> {', A)
+        self.assertIn('effectPresetRow("CHORUS", EFFECTS_CHORUS_LABELS, session.chorusPreset(), i -> {', A)
+        self.assertIn("session.setReverbPreset(i);", A)
+        self.assertIn("session.setChorusPreset(i);", A)
+        # The advanced panel steps the nine custom parameters.
+        for label in ("Chorus voices", "Chorus level", "Chorus speed", "Chorus depth",
+                      "Chorus type", "Reverb room", "Reverb damp", "Reverb width", "Reverb level"):
+            self.assertIn('effectStepper("' + label + '"', A)
+        self.assertIn("session.setChorusCustom(", A)
+        self.assertIn("session.setReverbCustom(", A)
+        # The picker labels follow the engine's documented preset tables.
+        self.assertIn('{"None", "Room 1", "Room 2", "Room 3", "Hall 1", "Hall 2", "Plate", "Delay", "Panning"};', A)
+        self.assertIn('{"None", "Chorus 1", "Chorus 2", "Chorus 3", "Chorus 4", "Feedback", "Flanger", "Short Delay", "Short Delay FB"};', A)
+
+
+if __name__ == "__main__":
+    unittest.main()

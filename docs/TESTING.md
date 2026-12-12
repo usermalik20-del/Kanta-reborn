@@ -1,3 +1,81 @@
+## Lazy sample loading in the bank-open path (2026-12-12)
+
+`tools/tests/test_android_lazy_soundfont_loading.py` pins the integration:
+the `openLazyFd` Java binding matches the JNI, `SoundFontSource.open()`
+opens lazily with both flags, the file path falls back to `open` on a 0
+handle, the descriptor path reopens a fresh descriptor for the fallback,
+and the 256 MB cache ceiling is applied to both non-zero routes.
+
+## TSF GS effect presets (2026-12-12)
+
+The same test file covers the effect half: the session setters route to
+`applySoundFontEffects`, the range guards and the -1-to-defaults mapping,
+the non-persistence decision (negation pin on the settings store), the
+`startReady` re-application, the `SoundFontPlayback.effects` mode dispatch
+(preset / custom / captured-defaults), and the SoundFonts page controls
+(section label, both pickers, the nine steppers, the engine-documented
+preset label tables).
+
+## TSF FluidSynth-parity MIDI wiring (2026-12-12)
+
+`tools/tests/test_android_tsf_parity_midi_wiring.py` pins the host wiring:
+the 0xDx two-data-byte fix (with a negation pin against the old 0xe0
+mask), the F0-41 payload capture (bounds, F7 strip, `Message.payload`
+pass-through, F7-escape skip preserved), the `deliver` route for each
+parity event, the two-loop dispatch, and the single generic 3-byte call
+remaining only as the else-branch default. The engine-side behavior is
+covered by the C tests (`soundfont-test.c`, `soundfont-file-test.c`);
+audible verification (a KAR with GS reverb/chorus macros, a file with
+aftertouch/portamento) is a device acceptance item.
+
+## Kotlin phase 4 — KantaNowPlayingScreen (2026-12-12)
+
+`KantaNowPlayingScreen` is now Kotlin (phase 4 slice 3). No host source
+pins reference the file directly: `tools/tests/test_android_lint_security.py`
+resolves it as `.java` or `.kt` for the `ViewConstructor` suppression and
+class-name checks, and the device-side `RuntimeChecks`/`CompactLandscapeChecks`
+walks keep covering the `kanta.now-playing.*` tags and the
+compact-landscape geometry at runtime. Per-slice validation is
+`compileDebugKotlin`, `compileDebugJavaWithJavac`, `ktlintCheck`, `detekt`,
+`assembleDebug` (with lint debt gates), `coreRegression`, the full Android
+host suite, and documentation sync.
+
+## Kotlin phase 4 — KantaQueueScreen (2026-12-12)
+
+`KantaQueueScreen` is now Kotlin (phase 4 slice 2).
+`tools/tests/test_android_queue_search_screen.py` resolves the source as
+`.java` or `.kt` and branches the syntax-dependent pins: the 54/46 weighted
+pane params, the `entries[0]`/`entries[i]` queue-row insertion, the
+`orderedQueueRows`/`relocateRow` drag machinery, the detach callback
+cancellation, and the `reserveFeedback` block (anchored on the guard line
+because the Kotlin signature wraps one-arg-per-line). Shared pins keep
+covering all nine `kanta.queue.*` tags, the `SEARCH_DEBOUNCE_MS`/
+`DRAG_PICKUP_MS` constants, the `kanta_queue_entry_id` keyed row id, the
+removed-CTA negations, and the `MainActivity`/`HomeScreen` wiring.
+Per-slice validation is `compileDebugKotlin`, `compileDebugJavaWithJavac`,
+`ktlintCheck`, `detekt`, `assembleDebug` (with lint debt gates),
+`coreRegression`, the full Android host suite, and documentation sync.
+
+## Kotlin phase 4 — BrowserFilter (2026-12-12)
+
+`BrowserFilter` is now Kotlin (phase 4 slice 1).
+`tools/tests/test_android_stage_browser.py::test_browser_filter_source_contract`
+asserts exactly one `BrowserFilter` source: the `.java` branch compiles the
+production class with `javac` and runs `BrowserFilterTest` on the JVM; the
+`.kt` branch pins all 20 ad hosts and the semantics markers (null guard,
+`Locale.ROOT` lowercase + trailing-dot strip, exact/`.`-suffix match,
+http/https scheme, non-null host, no-userinfo, `URISyntaxException` catch)
+plus a `startsWith` negation. The 21 `BrowserFilterTest` assertions remain
+the behavioral contract: the per-slice gate compiles the Kotlin output and
+runs the `main`-based test against `BrowserFilter.class` on the JVM
+(21/21 pass). `testDebugUnitTest` does not compile in this environment
+(pre-existing `src/test` issues: missing `MusicSourceLifecycleRegressionTests`
+reference, absent `javax.sound.sampled`) and is not in CI today.
+Per-slice validation is `compileDebugKotlin`, `compileDebugJavaWithJavac`,
+`ktlintCheck`, `detekt`, `assembleDebug` (with lint debt gates),
+`coreRegression`, `testDebugUnitTest`, the full Android host suite, and
+documentation sync.
+
 ## Android TinySoundFont engine pin b7692fe — FluidSynth parity (2026-12-12)
 
 `vendor/tsf.h` pinned to `usermalik20-del/tinysoundfont` revision `b7692fe`
@@ -22,6 +100,37 @@ KANTA JNI layer (`soundfont.c/h`, `soundfont-jni.c`, `NativeSoundFont.java`)
 wired with `setChorus`, `setReverbParams`, `setChorusPreset`, `setReverbPreset`,
 `keyPressure`, `setSostenuto`, `setKeyShift`, `noteOnGlissando`, `sysexGs`,
 and query counterparts.
+## Kotlin UI component migration wave 2.5 (2026-12-11)
+
+All five wave-2.5 components — `KantaImageButton`, `KantaSongArtwork`,
+`KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` — are now
+Kotlin (slices 1-5, each validated on its own commit). The
+`InlineKeyboard` source pins in `test_android_home_layout.py` and
+`test_android_stage_result_actions.py` are whitespace-insensitive so they
+follow the Kotlin wrapping. `tools/tests/test_android_lint_security.py`
+resolves each programmatic-only custom view as `.java` or `.kt` before
+asserting the `ViewConstructor` suppression. Per-slice validation is
+`compileDebugKotlin`, `compileDebugJavaWithJavac`, `ktlintCheck`, `detekt`,
+`assembleDebug` (with lint debt gates), `coreRegression`, the full Android
+host suite, and documentation sync.
+
+## Kotlin UI component migration wave 2 (2026-12-11)
+
+All five wave-2 components — `KantaCard`, `KantaProgressBar`, `KantaStepper`,
+`KantaTabSelector`, and `KantaSearchBar` — are now Kotlin (slices 1-5, each
+validated on its own commit).
+Per-slice validation is `compileDebugKotlin`, `compileDebugJavaWithJavac`,
+`ktlintCheck`, `detekt`, `assembleDebug` (with lint debt gates), `coreRegression`,
+the full Android host suite, and documentation sync.
+
+## Kotlin UI component migration (2026-12-11)
+
+`KantaMediaRow`, `KantaSectionHeader`, `KantaScreenHeader`, `KantaIconButton`,
+and `KantaButton` are now Kotlin. `tools/tests/test_android_lint_security.py`
+resolves each programmatic-only custom view as `.java` or `.kt` before asserting
+the `ViewConstructor` suppression, so the lint contract follows the migrated
+source. Per-slice validation is `compileDebugKotlin`,
+`compileDebugJavaWithJavac`, `ktlintCheck`, `detekt`, and `assembleDebug`.
 
 ## Fixed Up Next viewport and badge placement (2026-12-10)
 

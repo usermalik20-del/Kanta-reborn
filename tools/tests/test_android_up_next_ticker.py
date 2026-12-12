@@ -1,4 +1,9 @@
-"""Ticker source contracts; measured behavior belongs to Android RuntimeChecks."""
+"""Ticker source contracts; measured behavior belongs to Android RuntimeChecks.
+
+The ticker was migrated to Kotlin in the wave 2.5 component migration; the
+source path resolves to ``.java`` or ``.kt`` and each marker pins the same
+behavior in the syntax of the language that is present.
+"""
 from pathlib import Path
 import unittest
 
@@ -6,31 +11,61 @@ ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / 'apps/android/app/src/main/java/ph/kanta/reborn'
 
 
+def ticker_source():
+    path = JAVA / 'ui/components/UpNextTicker.java'
+    if not path.exists():
+        path = JAVA / 'ui/components/UpNextTicker.kt'
+    return path, path.read_text()
+
+
 class UpNextTickerTests(unittest.TestCase):
     def test_bounded_native_marquee_with_accessible_text(self):
-        source = (JAVA / 'ui/components/UpNextTicker.java').read_text()
-        for marker in ('TextUtils.TruncateAt.MARQUEE', 'setMarqueeRepeatLimit(-1)',
+        path, source = ticker_source()
+        if path.suffix == '.kt':
+            markers = ('TextUtils.TruncateAt.MARQUEE', 'marqueeRepeatLimit = -1',
+                       'minOf(MAX_ITEMS, entries.size)', 'bounded(entry.song.title, 60)',
+                       'bounded(entry.singer, 30)', 'entries.size - MAX_ITEMS',
+                       'Up next · ', 'isFocusable = false', 'isClickable = false')
+            guard = 'TextUtils.equals(text.text.toString(), next)'
+        else:
+            markers = ('TextUtils.TruncateAt.MARQUEE', 'setMarqueeRepeatLimit(-1)',
                        'Math.min(MAX_ITEMS, entries.size())', 'bounded(entry.song.title, 60)',
                        'bounded(entry.singer, 30)', 'entries.size() - MAX_ITEMS',
-                       'Up next · ', 'setFocusable(false)', 'setClickable(false)'):
+                       'Up next · ', 'setFocusable(false)', 'setClickable(false)')
+            guard = 'TextUtils.equals(text.getText(), next)'
+        for marker in markers:
             self.assertIn(marker, source)
-        self.assertIn('TextUtils.equals(text.getText(), next)', source)
-        for forbidden in ('new Handler', 'new Timer', 'postDelayed', 'requestFocus'):
+        self.assertIn(guard, source)
+        for forbidden in ('Handler', 'Timer', 'postDelayed', 'requestFocus'):
             self.assertNotIn(forbidden, source)
 
     def test_stops_for_host_visibility_and_detach(self):
-        source = (JAVA / 'ui/components/UpNextTicker.java').read_text()
-        for marker in ('setVisualActive(boolean active)',
+        path, source = ticker_source()
+        if path.suffix == '.kt':
+            markers = ('fun setVisualActive(active: Boolean)',
+                       'style == "ticker"', 'visualActive &&',
+                       'isAttachedToWindow()', 'isShown',
+                       'windowVisibility == VISIBLE',
+                       'override fun onDetachedFromWindow()', 'text.isSelected = false',
+                       'override fun onVisibilityChanged(',
+                       'override fun onWindowVisibilityChanged(')
+            card, badge = '"card" ->', '"badge" ->'
+            count = 'append(entries.size).append(" in queue")'
+        else:
+            markers = ('setVisualActive(boolean active)',
                        'style.equals("ticker") && visualActive',
                        'isAttachedToWindow() && isShown()',
                        'onDetachedFromWindow()', 'text.setSelected(false)',
                        'onVisibilityChanged(View changedView, int visibility)',
-                       'onWindowVisibilityChanged(int visibility)'):
+                       'onWindowVisibilityChanged(int visibility)')
+            card, badge = 'style.equals("card")', 'style.equals("badge")'
+            count = 'entries.size()).append(" in queue")'
+        for marker in markers:
             self.assertIn(marker, source)
         # Batch G: only the ticker style scrolls; card/badge are static.
-        self.assertIn('style.equals("card")', source)
-        self.assertIn('style.equals("badge")', source)
-        self.assertIn('entries.size()).append(" in queue")', source)
+        self.assertIn(card, source)
+        self.assertIn(badge, source)
+        self.assertIn(count, source)
 
     def test_stage_renderers_project_fifo_without_removing_repeats(self):
         for filename, snapshot in [('stage/StagePresenterImpl.java', 'queue.snapshot()'),

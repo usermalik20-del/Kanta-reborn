@@ -1,3 +1,141 @@
+## 2026-12-12 — Lazy sample loading wired into the bank-open path
+
+The engine's lazy loading API (metadata-only open, samples faulted in on
+first note-on, LRU sample cache) is now the default bank load. `SoundFontSource.open()`
+— the single choke point for every bank — opens with
+`LOAD_LAZY_SAMPLES | LOAD_PREFETCH_NEXT` and applies a 256 MB cache limit
+(`tsf_set_lazy_cache_limit` is a no-op on a fully-loaded bank). If the lazy
+open returns 0, it falls back to the original full open: the file path
+reopens the same path, and the descriptor path reopens a fresh descriptor
+(the lazy attempt may have advanced the first one). `NativeSoundFont` gains
+the `openLazyFd` Java binding that the JNI already exported, completing the
+surface. Device acceptance of audible lazy playback (a large orchestral
+bank) is still pending.
+
+## 2026-12-12 — TSF GS effect presets in the SoundFonts page
+
+The playback-effect half of the parity work: the SoundFonts page (mySet)
+gains a PLAYBACK EFFECTS section — one picker each for the engine's eight
+GS reverb and chorus presets (slot 0 "None" restores the engine's stock
+levels) plus an advanced panel of nine steppers for the custom parameters
+(`setReverbParams` / `setChorus`). `SessionController` holds the effect
+state as session state (deliberately not persisted: the defaults are the
+engine's stock levels and presets are an opt-in performance choice) and
+routes it to the active `SoundFontPlayback.effects()`, which applies it on
+the worker after the bank is open; freshly prepared playbacks receive the
+stored state in `startReady` before start. Each picker label carries an
+accessibility description; a tap re-renders the page so the selected chip
+and the custom readouts stay in sync.
+
+## 2026-12-12 — TSF FluidSynth-parity MIDI wiring
+
+The pinned TinySoundFont engine (`vendor/tsf.h` b7692fe) exposes
+FluidSynth-parity APIs that the playback path was not using. The generic
+3-byte `kanta_sf_midi` dispatcher has no 0xAx (poly pressure) or 0xDx
+(portamento note-on) case, and the SMF parser skipped all SysEx, so those
+features were silently dead. Changes:
+- `MidiLyrics` reads two data bytes for 0xDx (the old
+  `(status & 0xe0) == 0xc0` mask treated 0xDx like program change and
+  desynced every subsequent event after the first glissando note) and
+  preserves the raw payload of Roland GS SysEx (`F0 41 ...`, F7 terminator
+  stripped, 5..256 bytes) on `Message.payload`; non-Roland SysEx and F7
+  escape runs are skipped exactly as before.
+- `SoundFontPlayback.deliver` routes 0xAx to `NativeSoundFont.keyPressure`,
+  0xDx to `noteOnGlissando`, a captured payload to `sysexGs`, and everything
+  else to the unchanged 3-byte path; both event loops (live fill and the
+  silent seek replay) go through it.
+- Sostenuto (CC66), NRPN GS key shift and CC65 portamento time are latched
+  inside the engine by the existing CC path — no host dispatch added.
+Engine code is read-only; this slice is Java-only.
+
+## 2026-12-12 — Kotlin phase 4 (KantaNowPlayingScreen)
+
+Migrated `KantaNowPlayingScreen` from Java to Kotlin (phase 4 slice 3, the
+now-playing projection: branded header with the full-screen action, the
+stage/lyrics area, title/artist row, favorite/overflow actions, progress
+row, transport viewport, and the responsive Key/Tempo stepper container).
+The 13-method `Listener`, both constructors (`@JvmOverloads`, the 2-arg
+form delegates with a null stage view), all `kanta.now-playing.*` and
+`kanta.screen.now-playing.back` tags, and every `set*` projection method
+are unchanged; `MainActivity` interops without edits. The compact-landscape
+relayout logic is preserved (extracted to `applyCompactLayout` for the
+detekt complexity budget). API 36 note: `TextView.setLineSpacing` now only
+has a `(float, float)` overload, so the 4px add is written as `4f` (identical
+value; Java callers would have relied on int-to-float widening).
+
+## 2026-12-12 — Kotlin phase 4 (KantaQueueScreen)
+
+Migrated `KantaQueueScreen` from Java to Kotlin (phase 4 slice 2, the
+686-line Up Next split screen: search capsule, category chips, result
+cards, reserved queue with the #01 NEXT UP spotlight and drag reorder).
+The `Listener` (with its `default onSearchEdited`), `setMatches`,
+`setQueue`, `restoreSearch`, all `kanta.queue.*` tags, the 200/800/350 ms
+timing constants, and the row-keyed `kanta_queue_entry_id` drag contract
+are unchanged; `MainActivity` and `HomeScreen` interop without edits —
+the three static helpers (`formatPill`, `genrePill`, `haystack`) sit in a
+`@JvmStatic` companion. The two unused color constants
+(`SURFACE_CARD`, `STROKE_SEARCH`) are dropped; the drag relocation step is
+extracted to `relocateRow` to stay inside the detekt complexity budget.
+ScrollView children are added with `LinearLayout.LayoutParams`, which the
+ScrollView regenerates into an identical `FrameLayout.LayoutParams`.
+`tools/tests/test_android_queue_search_screen.py` resolves `.java`/`.kt`
+and branches the syntax-dependent pins.
+
+## 2026-12-12 — Kotlin phase 4 (BrowserFilter)
+
+Migrated `BrowserFilter` from Java to Kotlin (phase 4 slice 1, the first
+feature-level presentation helper). The 20-host ad-block list,
+`shouldBlock` exact/dot-suffix matching, and `isValidUrl` scheme/host/userinfo
+validation are unchanged; `StageBrowser` and the `BrowserFilterTest` JVM
+assertions interop without edits. The host source pin in
+`test_android_stage_browser.py` resolves `.java`/`.kt`; the 21 JVM
+`BrowserFilterTest` assertions are executed per slice by compiling the Kotlin
+output and running the test against `BrowserFilter.class`.
+
+## 2026-12-11 — Kotlin UI component wave 2.5 (InlineKeyboard)
+
+Migrated `InlineKeyboard` from Java to Kotlin (slice 5 of wave 2.5, completing the wave). The `Listener`, key tags, digit-outline span, KEY/TEM adjustments, and the no-system-IME contract are unchanged; the two long-parameter private helpers keep their Java signatures under a documented `LongParameterList` suppression. Its source-contract pins in `test_android_home_layout.py` and `test_android_stage_result_actions.py` are now whitespace-insensitive. Wave 2.5 (`KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`, `UpNextTicker`, `InlineKeyboard`) is now fully Kotlin.
+
+## 2026-12-11 — Kotlin UI component wave 2.5 (UpNextTicker)
+
+Migrated `UpNextTicker` from Java to Kotlin (slice 4 of wave 2.5; `InlineKeyboard` is the final slice). The snapshot label builder, `kanta.stage.up-next` tags, marquee/visibility gating, and window lifecycle hooks are unchanged; Java callers interop without edits.
+
+## 2026-12-11 — Kotlin UI component wave 2.5 (KantaTransportControls)
+
+Migrated `KantaTransportControls` from Java to Kotlin (slice 3 of wave 2.5; `UpNextTicker` and `InlineKeyboard` follow one slice each). The nested `Listener`, 264dp fixed button layout with weighted spacers, `kanta.transport.*` tags, and play/state setters are unchanged; Java callers interop without edits.
+
+## 2026-12-11 — Kotlin UI component wave 2.5 (KantaSongArtwork)
+
+Migrated `KantaSongArtwork` from Java to Kotlin (slice 2 of wave 2.5; `KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` follow one slice each). `setColor`, `setRadiusDp`, and rounded-rect drawing are unchanged; Java callers interop without edits.
+
+## 2026-12-11 — Kotlin UI component wave 2.5 (KantaImageButton)
+
+Migrated `KantaImageButton` from Java to Kotlin (slice 1 of wave 2.5; `KantaSongArtwork`, `KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` follow one slice each). The four-argument constructor, `setIcon`, pressed/normal glass states, and `View.setEnabled` override are unchanged; Java callers interop without edits.
+
+## 2026-12-11 — Kotlin UI component wave 2 (KantaSearchBar)
+
+Migrated `KantaSearchBar` from Java to Kotlin (slice 5 of wave 2, completing the wave). The hint, focus handling, embedded-keyboard mode, editor-action and text-watcher forwarding are unchanged; Java callers interop without edits. Wave 2 (`KantaCard`, `KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, `KantaSearchBar`) is now fully Kotlin.
+
+## 2026-12-11 — Kotlin UI component wave 2 (KantaTabSelector)
+
+Migrated `KantaTabSelector` from Java to Kotlin (slice 4 of wave 2; `KantaSearchBar` is the final slice). The nested `OnTabSelectedListener` interface, weighted tab layout, pressed/selected glass states, and tab content descriptions are unchanged; Java callers interop without edits.
+
+## 2026-12-11 — Kotlin UI component wave 2 (KantaStepper)
+
+Migrated `KantaStepper` from Java to Kotlin (slice 3 of wave 2; `KantaTabSelector` and `KantaSearchBar` follow one slice each). The nested `OnChangeListener` interface, 48dp touch targets, value binding, and `kanta.stepper.*` tags are unchanged; Java callers interop without edits.
+
+## 2026-12-11 — Kotlin UI component wave 2 (KantaProgressBar)
+
+Migrated `KantaProgressBar` from Java to Kotlin (slice 2 of wave 2; `KantaStepper`, `KantaTabSelector`, and `KantaSearchBar` follow one slice each). Public constructors, 0..1 clamped progress, track/progress colors, and rounded-caps drawing are unchanged; Java callers interop without edits.
+
+## 2026-12-11 — Kotlin UI component wave 2 (KantaCard)
+
+Migrated `KantaCard` from Java to Kotlin (first slice of wave 2; `KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, and `KantaSearchBar` follow one slice each). Public constructors, glass background, 16dp padding, and `setContent` are unchanged; Java callers interop without edits.
+
+## 2026-12-11 — Kotlin UI component wave
+
+Migrated `KantaMediaRow`, `KantaSectionHeader`, and `KantaScreenHeader` to Kotlin. Public constructors, tags, accessibility, and view measurements remain unchanged; lint suppression contracts were extended to accept either Java or Kotlin sources. `MainActivity` and audio remain Java-only.
+
 ## 2026-12-11 — Intermission portrait mount repair
 
 Fixed a portrait-only Intermission blank page. `MainActivity.render()` was
@@ -16,7 +154,7 @@ minimal compile-time seam against the Java `KantaLiquidGlass` factory. Local
 verification is `./gradlew :app:compileDebugKotlin :app:compileDebugJavaWithJavac`
 followed by `:app:assembleDebug`; `ktlintCheck` and `detekt` run in Android CI.
 
-The design and architecture contract is [../../docs/DESIGN_SYSTEM.md](../../docs/DESIGN_SYSTEM.md).
+The design and architecture contract is [../../docs/DESIGN_SYSTEM.md](../../docs/DESIGN_SYSTEM.md). The staged migration sequence is [../../docs/KOTLIN_MIGRATION_PLAN.md](../../docs/KOTLIN_MIGRATION_PLAN.md); it deliberately leaves audio/controller code for last.
 This is a toolchain and guardrail migration, not proof that every legacy screen
 already uses ViewModel/StateFlow, Timber, or snapshot testing.
 

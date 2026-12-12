@@ -1,4 +1,31 @@
-# Session Handoff — 2026-12-11 (Intermission portrait mount repair)
+# Session Handoff — 2026-12-11 (Kotlin UI component migration wave 2)
+
+Draft PR #232 (`feature/kotlin-first-ui-wave`) carries the first wave: `KantaMediaRow`, `KantaSectionHeader`, `KantaScreenHeader`, `KantaIconButton`, `KantaButton` migrated from Java to Kotlin with unchanged public APIs and lint suppression contracts. CI on the draft is green. The `coreRegression` host harness remains Java-only for now.
+
+Wave 2 migrates five more presentational components one slice at a time with the same per-slice gate (`compileDebugKotlin`, `compileDebugJavaWithJavac`, `ktlintCheck`, `detekt`, `assembleDebug`, `coreRegression`, full Android host suite, doc-sync): `KantaCard`, `KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, and `KantaSearchBar` (all done).
+
+Wave 2.5 (remaining view primitives) is COMPLETE: `KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`, `UpNextTicker`, and `InlineKeyboard` are all Kotlin (slices 1-5). All 15 presentational components under `ui/components/` are now Kotlin; the screen classes and `MainActivity` remain Java. Note: another agent has uncommitted M3 menu restructure work in the primary checkout (MainActivity/MenuSurface), so wave-2.5 validation runs in a clean worktree at the branch tip to keep that lint gate honest; commits use explicit pathspecs. Push to the draft PR happens only after the full wave is validated.
+
+Phase 4 (feature-level presenters and screens) is in progress: `BrowserFilter`
+(slice 1), `KantaQueueScreen` (slice 2, the 686-line Up Next split screen),
+and `KantaNowPlayingScreen` (slice 3, the now-playing projection) are
+migrated with unchanged public APIs; the only remaining phase-4 item is
+the intermission workspace, which stays blocked until the
+portrait/landscape parent-ownership regression is device-accepted. The branch also carries the TSF FluidSynth-parity MIDI wiring: 0xAx poly pressure, 0xDx glissando note-on and Roland GS SysEx now reach the engine via `SoundFontPlayback.deliver`, and `MidiLyrics` gained the 0xDx data-byte fix (the old 0xe0 mask desynced the stream after the first glissando note) plus bounded F0-41 payload capture on `Message.payload`. Note: TSF lazy loading is being implemented in a separate workspace; The SoundFonts page now carries the opt-in GS effect pickers (reverb/chorus
+presets + advanced custom panel) driven by `SessionController` effect state
+applied through `SoundFontPlayback.effects()`. Lazy sample loading (originally
+landed on main from a separate workspace) is now wired into `SoundFontSource.open()`
+as the default bank load with a 256 MB cache ceiling and a full-load fallback;
+audible device acceptance of a large lazy bank is still pending. Before slice 1 the branch merged with main to take
+in the TinySoundFont FluidSynth-parity commits (76a37e7, 6518527, 6852d0c);
+doc conflicts resolved newest-first. `testDebugUnitTest` does not compile in
+this environment (pre-existing `src/test` issues), so the 21
+`BrowserFilterTest` JVM assertions are executed per slice by compiling the
+Kotlin output and running the test against `BrowserFilter.class` (21/21).
+`test_android_queue_search_screen.py` and `test_android_lint_security.py`
+resolve `KantaQueueScreen` as `.java` or `.kt`.
+
+## Previous — Intermission portrait mount repair
 
 Owner reported the Intermission editor blank in portrait on Sony SO-51A Android 12;
 landscape rotation made it appear, and diagnostics showed an earlier

@@ -1,3 +1,79 @@
+## Lazy sample loading in the bank-open path (2026-12-12)
+
+The change is confined to `SoundFontSource.open()` plus one Java native
+declaration, so it reconstructs from one file: try lazy, fall back to the
+original full open on a 0 handle, then apply the cache ceiling. The two
+subtle points, both pinned by the host test: the descriptor fallback
+reopens a fresh descriptor because the lazy attempt may have advanced the
+first one, and the cache ceiling is a no-op on a fallback (fully-loaded)
+bank, so applying it unconditionally to a non-zero handle is safe.
+
+## TSF GS effect presets (2026-12-12)
+
+No new subsystem — the existing controls pipeline pattern (state in
+SessionController, clamped setters, worker-routed application to the active
+backend, freshly-prepared playback re-applied at start) is reused for the
+effect state, so behavior is reconstructible from one code path. The
+deliberate choices, pinned by the host test: effect state is session state
+(no `settings.setReverb*`/`settings.setChorus*` writes), preset setters
+guard the 0..7 range with -1 meaning "back to defaults", and the
+"None" path restores the captured engine defaults rather than hardcoded
+zeros.
+
+## TSF FluidSynth-parity MIDI wiring (2026-12-12)
+
+Two reconstruction-level repairs plus a dispatch:
+1. `MidiLyrics` channel-voice data count: `(status & 0xe0) == 0xc0` was
+   wrong for 0xDx (0xD0 & 0xE0 == 0xC0), so a portamento note-on consumed
+   one data byte and desynchronized every later event until a stray status
+   byte re-anchored the stream. The check is now `(status & 0xf0) == 0xc0`
+   (program change only) and 0xDx carries two data bytes.
+2. SysEx was `t.skip(t.vlq())` for both F0 and F7. F0 events whose first
+   payload byte is 0x41 (Roland GS) and whose length is 5..256 are now
+   captured as a raw `byte[]` (trailing F7 stripped) and ride
+   `Message.payload` to the playback worker; all other SysEx/escape runs
+   are skipped as before.
+3. `SoundFontPlayback.deliver` routes the parity events to the dedicated
+   native APIs (`keyPressure` 0xAx, `noteOnGlissando` 0xDx, `sysexGs`
+   payload) and keeps the default 3-byte path; both the live fill loop and
+   the silent seek-replay loop call it, so seeks re-play the same events.
+Verified with a synthetic SMF (note-on, 0xA0, 0xD0, CC66, Roland DT1)
+decoded on the JVM: all five messages arrive with correct bytes.
+
+## Kotlin phase 4 — KantaNowPlayingScreen (2026-12-12)
+
+Phase 4 slice 3: `KantaNowPlayingScreen` (341 lines) reconstructed in
+Kotlin. Unchanged: the 13-method listener contract, both constructors,
+the header full-screen action and all `kanta.now-playing.*` tags, the
+48dp favorite/overflow buttons, the 6dp progress row, the transport
+viewport, the Key/Tempo steppers with their responsive side-by-side
+container, and the compact-landscape geometry (56/48dp play button under
+264dp, 72dp otherwise). The `setLineSpacing` call moves to `4f` because
+the API 36 stubs expose only the `(float, float)` overload. Core, audio,
+JNI, and `MainActivity` remain Java.
+
+## Kotlin phase 4 — KantaQueueScreen (2026-12-12)
+
+Phase 4 slice 2: `KantaQueueScreen` (686-line Up Next split screen)
+reconstructed in Kotlin. Unchanged: the 54/46 weighted panes, search
+capsule and 200 ms debounce, seven category chips, result cards with
+code badge/artwork/mic/format+genre pills and the 800 ms ADDED reserve
+feedback, reserved queue with the 01 NEXT UP row, long-press drag reorder
+committing the full id order, and every `kanta.queue.*` tag and content
+description. Dropped: the two unused color constants (`SURFACE_CARD`,
+`STROKE_SEARCH`). The static pill/haystack helpers move to a `@JvmStatic`
+companion so the Java call sites keep compiling verbatim. Core, audio,
+JNI, and `MainActivity` remain Java.
+
+## Kotlin phase 4 — BrowserFilter (2026-12-12)
+
+Phase 4 begins with `BrowserFilter` (stage browser presentation helper):
+reconstructed in Kotlin with the unchanged 20-host ad-block list,
+`shouldBlock` exact/dot-suffix matching with `Locale.ROOT` lowercase and
+trailing-dot strip, and `isValidUrl` http/https + host + no-userinfo
+validation. `StageBrowser` and the `BrowserFilterTest` JVM assertions are
+unchanged. Core, audio, JNI, and `MainActivity` remain Java.
+
 ## Android TinySoundFont vendor sync — pinned fork release b7692fe (2026-12-12)
 
 `apps/android/app/src/main/cpp/vendor/tsf.h` moved from fork revision `99ef916`
@@ -34,6 +110,44 @@ regression test hash updated (local baseline recorded). KANTA JNI layer
 `setChorus`, `setReverbParams`, `setChorusPreset`, `setReverbPreset`,
 `keyPressure`, `setSostenuto`, `setKeyShift`, `noteOnGlissando`,
 `sysexGs`, and their query counterparts.
+## Kotlin UI component migration wave 2.5 (2026-12-11)
+
+Wave 2.5 migrates the remaining stateless view primitives one slice at a
+time: `KantaImageButton`, `KantaSongArtwork`, `KantaTransportControls`,
+`UpNextTicker`, `InlineKeyboard`. Migrated so far: `KantaImageButton` (unchanged public constructor, `setIcon`,
+pressed/normal glass states, and `View.setEnabled` override) and
+`KantaSongArtwork` (unchanged `setColor`, `setRadiusDp`, and rounded-rect
+drawing), and `KantaTransportControls` (unchanged `Listener`, 264dp fixed
+button layout with weighted spacers, `kanta.transport.*` tags, and
+play/state setters), and `UpNextTicker` (unchanged snapshot label builder,
+`kanta.stage.up-next` tags, marquee/visibility gating, and window lifecycle
+hooks), and `InlineKeyboard` (unchanged `Listener`, key tags, digit-outline
+span, KEY/TEM adjustments, and the no-system-IME contract; the dead private
+`keyBackground` helper from the Java source was dropped). Core, audio, JNI,
+and `MainActivity` remain Java.
+
+## Kotlin UI component migration wave 2 (2026-12-11)
+
+Wave 2 migrates five presentational components one slice at a time: `KantaCard`,
+`KantaProgressBar`, `KantaStepper`, `KantaTabSelector`, `KantaSearchBar`.
+Migrated so far: `KantaCard` (unchanged public constructors, background,
+padding, and `setContent`), `KantaProgressBar` (unchanged 0..1 clamped
+progress, track/progress colors, and rounded-caps drawing), and `KantaStepper`
+(unchanged `OnChangeListener`, 48dp touch targets, value binding, and
+`kanta.stepper.*` tags), `KantaTabSelector` (unchanged
+`OnTabSelectedListener`, weighted tab layout, pressed/selected glass states,
+and content descriptions), and `KantaSearchBar` (unchanged hint, focus,
+embedded-keyboard mode, and editor-action/text-watcher forwarding). Core,
+audio, JNI, and `MainActivity` remain Java. Sequencing is documented in
+`docs/KOTLIN_MIGRATION_PLAN.md`.
+
+## Kotlin UI component migration (2026-12-11)
+
+First Kotlin production wave: `KantaMediaRow`, `KantaSectionHeader`,
+`KantaScreenHeader`, `KantaIconButton`, and `KantaButton` reconstructed in Kotlin
+with unchanged public constructors, tags, accessibility, and layout dimensions.
+Core, audio, JNI, and `MainActivity` remain Java. Sequencing is documented in
+`docs/KOTLIN_MIGRATION_PLAN.md`.
 
 ## Intermission portrait mount repair (2026-12-11)
 

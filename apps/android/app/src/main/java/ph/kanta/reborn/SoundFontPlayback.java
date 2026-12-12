@@ -168,6 +168,77 @@ final class SoundFontPlayback implements PlaybackBackend {
     return controlFence.settled();
   }
 
+  /**
+   * Applies the playback effect state to this bank: reverb and chorus each take
+   * mode 0 (engine defaults), 1 (GS preset) or 2 (custom parameters). Runs on the
+   * worker after the bank is open; the engine defaults are captured once on the
+   * first call so "None" can restore the stock levels no matter how the bank
+   * loading sequence evolves.
+   */
+  public void effects(
+      int reverbMode, int reverbPreset, float[] reverbCustom,
+      int chorusMode, int chorusPreset, float[] chorusCustom) {
+    enqueue(
+        () -> {
+          if (bank == 0) return;
+          captureEffectDefaults();
+          switch (reverbMode) {
+            case 1:
+              NativeSoundFont.setReverbPreset(bank, reverbPreset);
+              break;
+            case 2:
+              NativeSoundFont.setReverbParams(
+                  bank, reverbCustom[0], reverbCustom[1], reverbCustom[2], reverbCustom[3]);
+              break;
+            default:
+              NativeSoundFont.setReverbParams(
+                  bank, defReverbRoom[0], defReverbDamp[0], defReverbWidth[0], defReverbLevel[0]);
+          }
+          switch (chorusMode) {
+            case 1:
+              NativeSoundFont.setChorusPreset(bank, chorusPreset);
+              break;
+            case 2:
+              NativeSoundFont.setChorus(
+                  bank,
+                  (int) chorusCustom[0],
+                  chorusCustom[1],
+                  chorusCustom[2],
+                  chorusCustom[3],
+                  (int) chorusCustom[4]);
+              break;
+            default:
+              NativeSoundFont.setChorus(
+                  bank,
+                  defChorusNr[0],
+                  defChorusLevel[0],
+                  defChorusSpeed[0],
+                  defChorusDepth[0],
+                  defChorusType[0]);
+          }
+        });
+  }
+
+  private void captureEffectDefaults() {
+    if (effectDefaultsCaptured) return;
+    NativeSoundFont.getChorusParams(
+        bank, defChorusNr, defChorusLevel, defChorusSpeed, defChorusDepth, defChorusType);
+    NativeSoundFont.getReverbParams(
+        bank, defReverbRoom, defReverbDamp, defReverbWidth, defReverbLevel);
+    effectDefaultsCaptured = true;
+  }
+
+  private boolean effectDefaultsCaptured;
+  private final int[] defChorusNr = {2};
+  private final float[] defChorusLevel = {0f};
+  private final float[] defChorusSpeed = {0f};
+  private final float[] defChorusDepth = {0f};
+  private final int[] defChorusType = {0};
+  private final float[] defReverbRoom = {0f};
+  private final float[] defReverbDamp = {0f};
+  private final float[] defReverbWidth = {0f};
+  private final float[] defReverbLevel = {0f};
+
   @Override
   public void seekTo(long milliseconds) {
     enqueue(
@@ -200,8 +271,7 @@ final class SoundFontPlayback implements PlaybackBackend {
     while (sourceTime < target) {
       while (event < document.messages.size()
           && document.messages.get(event).milliseconds <= sourceTime) {
-        MidiLyrics.Message message = document.messages.get(event++);
-        NativeSoundFont.midi(bank, message.status, message.a, message.b);
+        deliver(document.messages.get(event++));
       }
       NativeSoundFont.render(bank, buffer, 0, FRAMES);
       sourceTime += FRAMES * 1000.0 * tempo / RATE;
@@ -222,6 +292,28 @@ final class SoundFontPlayback implements PlaybackBackend {
     for (int channel = 0; channel < 16; channel++) {
       NativeSoundFont.midi(bank, 0xb0 | channel, 123, 0);
       NativeSoundFont.midi(bank, 0xb0 | channel, 64, 0);
+    }
+  }
+
+  /**
+   * Delivers one document message to the engine. The generic 3-byte dispatcher
+   * cannot express the FluidSynth-parity extensions, so those routes are explicit:
+   * poly (key) pressure is status 0xAx, portamento note-on (glissando) is 0xDx,
+   * and a captured Roland GS SysEx payload goes straight to the GS handler.
+   * Everything else keeps the standard path.
+   */
+  private void deliver(MidiLyrics.Message message) {
+    if (message.payload != null) {
+      NativeSoundFont.sysexGs(bank, message.payload, message.payload.length);
+      return;
+    }
+    int base = message.status & 0xf0;
+    if (base == 0xa0) {
+      NativeSoundFont.keyPressure(bank, message.status & 15, message.a, message.b);
+    } else if (base == 0xd0) {
+      NativeSoundFont.noteOnGlissando(bank, message.status & 15, message.a, message.b / 127f);
+    } else {
+      NativeSoundFont.midi(bank, message.status, message.a, message.b);
     }
   }
 
@@ -363,8 +455,7 @@ final class SoundFontPlayback implements PlaybackBackend {
         while (offset < FRAMES) {
           while (event < document.messages.size()
               && document.messages.get(event).milliseconds <= sourceTime) {
-            MidiLyrics.Message message = document.messages.get(event++);
-            NativeSoundFont.midi(bank, message.status, message.a, message.b);
+            deliver(document.messages.get(event++));
           }
           int count = FRAMES - offset;
           if (event < document.messages.size()) {

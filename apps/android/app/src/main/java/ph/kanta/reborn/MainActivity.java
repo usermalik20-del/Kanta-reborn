@@ -5096,6 +5096,19 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     root.addView(engine);
 
+    // PLAYBACK EFFECTS — GS reverb/chorus presets (opt-in over the engine's
+    // stock levels) with the advanced custom-parameter panel under the pickers.
+    root.addView(soundFontSectionLabel("PLAYBACK EFFECTS"));
+    root.addView(effectPresetRow("REVERB", EFFECTS_REVERB_LABELS, session.reverbPreset(), i -> {
+      session.setReverbPreset(i);
+      render();
+    }));
+    root.addView(effectPresetRow("CHORUS", EFFECTS_CHORUS_LABELS, session.chorusPreset(), i -> {
+      session.setChorusPreset(i);
+      render();
+    }));
+    root.addView(customEffectsPanel());
+
     // MY SOUNDFONTS — every imported bank, switchable in place.
     root.addView(soundFontSectionLabel("MY SOUNDFONTS"));
     if (session.soundFonts.isEmpty()) {
@@ -5165,6 +5178,108 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     p.topMargin = dp(16);
     t.setLayoutParams(p);
     return t;
+  }
+
+  private static final String[] EFFECTS_REVERB_LABELS =
+      {"None", "Room 1", "Room 2", "Room 3", "Hall 1", "Hall 2", "Plate", "Delay", "Panning"};
+  private static final String[] EFFECTS_CHORUS_LABELS =
+      {"None", "Chorus 1", "Chorus 2", "Chorus 3", "Chorus 4", "Feedback", "Flanger", "Short Delay", "Short Delay FB"};
+
+  /** One GS preset picker: "None" (engine defaults) plus the engine's eight preset slots. */
+  private View effectPresetRow(String name, String[] labels, int selected, java.util.function.IntConsumer pick) {
+    LinearLayout card = row();
+    card.setBackground(getDrawable(R.drawable.bg_pack_card));
+    card.setPadding(dp(14), dp(12), dp(14), dp(12));
+    LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    cardParams.bottomMargin = dp(10);
+    card.setLayoutParams(cardParams);
+    card.addView(text(name, 13, KantaTheme.TEXT_PRIMARY), new LinearLayout.LayoutParams(dp(84), -2));
+    LinearLayout chips = row();
+    final float density = getResources().getDisplayMetrics().density;
+    for (int i = 0; i < labels.length; i++) {
+      final int index = i;
+      TextView chip = text(labels[i], 11, i == selected ? 0xFF041024 : KantaTheme.TEXT_SECONDARY);
+      chip.setSingleLine(true);
+      chip.setBackground(KantaTheme.backgroundDrawable(
+          i == selected ? 0xFF67E8F9 : 0xFF16325C, 999, 0xFF253659, 1, density));
+      chip.setClickable(true);
+      chip.setFocusable(true);
+      chip.setContentDescription(name + " " + labels[i]);
+      chip.setOnClickListener(v -> pick.accept(index));
+      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+      p.rightMargin = dp(6);
+      chips.addView(chip, p);
+    }
+    HorizontalScrollView scroll = new HorizontalScrollView(this);
+    scroll.setScrollbarFadingEnabled(false);
+    scroll.setHorizontalScrollBarEnabled(false);
+    scroll.setClipToPadding(false);
+    scroll.addView(chips, new FrameLayout.LayoutParams(-2, -2));
+    card.addView(scroll, new LinearLayout.LayoutParams(0, -2, 1));
+    return card;
+  }
+
+  /** Custom (advanced) effect parameters; a step switches that effect into custom mode. */
+  private View customEffectsPanel() {
+    LinearLayout card = column();
+    card.setBackground(getDrawable(R.drawable.bg_pack_card));
+    card.setPadding(dp(14), dp(12), dp(14), dp(12));
+    LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    cardParams.bottomMargin = dp(10);
+    card.setLayoutParams(cardParams);
+    TextView header = text("CUSTOM (ADVANCED)", 11, CYAN);
+    header.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+    header.setLetterSpacing(0.12f);
+    card.addView(header);
+    final float[] c = session.chorusCustom();
+    final float[] r = session.reverbCustom();
+    card.addView(effectStepper("Chorus voices", fmtEffect(c[0], true), d ->
+        session.setChorusCustom((int) (c[0] + d), c[1], c[2], c[3], (int) c[4])));
+    card.addView(effectStepper("Chorus level", fmtEffect(c[1], false), d ->
+        session.setChorusCustom((int) c[0], c[1] + d * 0.05f, c[2], c[3], (int) c[4])));
+    card.addView(effectStepper("Chorus speed", fmtEffect(c[2], false), d ->
+        session.setChorusCustom((int) c[0], c[1], c[2] + d * 0.1f, c[3], (int) c[4])));
+    card.addView(effectStepper("Chorus depth", fmtEffect(c[3], true), d ->
+        session.setChorusCustom((int) c[0], c[1], c[2], c[3] + d, (int) c[4])));
+    card.addView(effectStepper("Chorus type", fmtEffect(c[4], true), d ->
+        session.setChorusCustom((int) c[0], c[1], c[2], c[3], (int) (c[4] + d))));
+    card.addView(effectStepper("Reverb room", fmtEffect(r[0], false), d ->
+        session.setReverbCustom(r[0] + d * 0.05f, r[1], r[2], r[3])));
+    card.addView(effectStepper("Reverb damp", fmtEffect(r[1], false), d ->
+        session.setReverbCustom(r[0], r[1] + d * 0.05f, r[2], r[3])));
+    card.addView(effectStepper("Reverb width", fmtEffect(r[2], true), d ->
+        session.setReverbCustom(r[0], r[1], r[2] + d * 5f, r[3])));
+    card.addView(effectStepper("Reverb level", fmtEffect(r[3], false), d ->
+        session.setReverbCustom(r[0], r[1], r[2], r[3] + d * 0.05f)));
+    return card;
+  }
+
+  private String fmtEffect(float v, boolean whole) {
+    return whole
+        ? String.format(java.util.Locale.ROOT, "%.0f", v)
+        : String.format(java.util.Locale.ROOT, "%.2f", v);
+  }
+
+  private View effectStepper(String label, String value, java.util.function.Consumer<Integer> onStep) {
+    LinearLayout line = row();
+    line.addView(text(label, 13, KantaTheme.TEXT_PRIMARY), new LinearLayout.LayoutParams(0, -2, 1));
+    ph.kanta.reborn.ui.components.KantaStepper stepper =
+        new ph.kanta.reborn.ui.components.KantaStepper(this);
+    stepper.setValue(value);
+    stepper.setOnChangeListener(new ph.kanta.reborn.ui.components.KantaStepper.OnChangeListener() {
+      @Override public void onDecrement() {
+        onStep.accept(-1);
+        render();
+      }
+      @Override public void onIncrement() {
+        onStep.accept(1);
+        render();
+      }
+    });
+    line.addView(stepper);
+    return line;
   }
 
   private LinearLayout soundFontPackCard(String name, String size, String downloadLabel, Runnable download) {

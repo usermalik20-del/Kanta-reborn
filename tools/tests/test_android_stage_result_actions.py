@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 from xml.etree import ElementTree
 
@@ -23,13 +24,16 @@ class StageResultActionsTest(unittest.TestCase):
         self.assertNotIn('Button button = new Button(context);', home.split('private void addMatchAction(', 1)[1])
 
     def test_inline_keyboard_keeps_space_and_adjustment_actions(self):
-        keyboard = (JAVA / 'ui/components/InlineKeyboard.java').read_text()
-        self.assertIn('addAdjustments(actions, R.string.stage_key_short', keyboard)
-        self.assertIn('R.string.stage_tempo_short', keyboard)
-        self.assertIn('R.string.keyboard_space', keyboard)
-        self.assertIn('addKey(row, "−"', keyboard)
-        self.assertIn('addKey(row, "+"', keyboard)
-        self.assertIn('R.string.keyboard_delete_short', keyboard)
+        keyboard_path = JAVA / 'ui/components/InlineKeyboard.java'
+        if not keyboard_path.exists():
+            keyboard_path = JAVA / 'ui/components/InlineKeyboard.kt'
+        # Whitespace-insensitive: the Kotlin migration wraps the same calls across lines.
+        keyboard = re.sub(r'\s+', '', keyboard_path.read_text())
+        for literal in ('addAdjustments(actions, R.string.stage_key_short',
+                        'R.string.stage_tempo_short', 'R.string.keyboard_space',
+                        'addKey(row, "−"', 'addKey(row, "+"',
+                        'R.string.keyboard_delete_short'):
+            self.assertIn(re.sub(r'\s+', '', literal), keyboard)
         home = (JAVA / 'ui/HomeScreen.java').read_text()
         reserve = home.split('addSongAction(actions, R.string.stage_reserve', 1)[1].split(');', 1)[0]
         self.assertIn('this::submitEntry', reserve)
