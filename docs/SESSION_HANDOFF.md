@@ -1,52 +1,34 @@
-# Session Handoff — 2026-12-12 (SO-51A field fixes + full KANTA logo)
+# Session Handoff — 2026-12-12 (Stage Next and idle interlude repair)
 
 ## Current state
 
-`main` is pushed through `d79550a` (Up Next short-text crash fix + first logo
-pass + preview v1.0.0.1088). Uncommitted working-tree changes on `main` fix the
-follow-up field report (v1.0.0.1088, SO-51A, diagnostics KANTA-893b8dbf):
+`main` is clean and pushed at `0466e8e`, rebased on publisher commit `8be008d`.
+Preview tag `v1.0.0.1090-preview-0466e8ec` has matching arm64-v8a and armeabi-v7a release APK assets. Android validation, verified-download publishing, and Vercel deploy all succeeded.
 
-- **Stranded queue (Play/Next dead after a song):** `CountdownStage` now
-  completes a running countdown when detached (rotation/PiP/fullscreen rebuild
-  used to drop the completion, leaving `loading=true` forever). `next()`/
-  `toggle()` no-ops record `Next ignored`/`Play ignored` diagnostics.
-- **Interlude between songs:** `StagePresenterImpl` + `StageView` gate
-  interlude text/image/animation on `interludeShownNow()` (was
-  `preSongInterludeActive()`, pre-cue only); ready-to-sing prompt suppressed
-  under it; countdown dots dp(9) full-brightness.
-- **Loop vs scoring:** `updateIntermission()` requires `pending == null &&
-  player == null` (loop is strictly idle-only).
-- **Controls resetting:** `render()` skips the page rebuild while a menu slider
-  is dragged (`draggingMenuSlider` + attached-bar escape); playback-effect
-  setters publish after applying.
-- **Stage transport:** Next removed from the Stage row (Play from idle starts
-  the next reserved song); RuntimeChecks/transport tests updated with
-  negation pins; fullscreen Next unchanged.
-- **Full logo (owner spec):** the complete supplied artwork (no crop) drives
-  the launcher as full-bitmap `mipmap-{mdpi..xxxhdpi}/ic_launcher.png` (48–192)
-  and the in-app `kanta_mark.png` (1024). Not an adaptive icon — the wordmark
-  would be clipped by the launcher mask. The old adaptive `ic_launcher.xml`,
-  `kanta_launcher_monochrome` and the `#0A0E27` background color were removed;
-  splash artwork untouched. Launcher contract in
-  `test_android_lint_security.py::test_supplied_kanta_logo_drives_launcher_and_app_headers`.
+Follow-up owner report: Play was still flaky, Stage Next absent, and interlude/countdown blank. Root causes and repairs:
+- `LyricStage.onDraw()` returned for idle standby before rendering the between-song interlude. It now renders a real interlude even when no lyric cues are loaded; no synthetic cue is introduced.
+- `HomeScreen` now includes an accessible dedicated Next action, wired through the existing `onNextSong()` → `SessionController.next()` path. Play/Pause stays separate; idle Play still starts the queue head. Next is disabled while the Stage browser is active like the other Stage controls.
+- The default legacy three-second auto-advance now publishes its deadline to the existing Stage HUD clock and clears it when advancing, so the countdown and Start now control appear. Score reveal/audio holds remain unchanged.
+- Android `RuntimeChecks` now asserts all four Stage actions (Play/Pause, Next, Reserve, Stop). Host regression contracts cover idle interlude without cues, restored Next, countdown clock, transport and timer wiring.
 
-New regression file: `tools/tests/test_android_stage_recovery.py` (5 contracts).
+Earlier fixes in `f6fd065` remain: countdown-detach completion for a stranded prepared start, no-op diagnostics, idle-only intermission loop, slider drag retention, immediate effects state publishing, larger/brighter dots and complete full-logo artwork.
 
 ## Validation
 
-- Ticker + branding + transport + lint-security + stage-recovery host tests: run
-  and record before push.
-- Android compile (Kotlin/Java/androidTest), ktlint, detekt, lintDebug +
-  verifyDebugLintDebt, coreRegression: run before push.
-- Full host suite: 2 known stale failures expected (music_sources, score_presets).
-- No device install/visual acceptance performed.
+- Focused Stage/timer/transport contracts: 36 passed.
+- Final Android gates: compileDebugKotlin, compileDebugJavaWithJavac, compileDebugAndroidTestJavaWithJavac, ktlintCheck, detekt, assembleDebug, verifyDebugLintDebt (zero findings), coreRegression passed.
+- Full host suite: 577 passed; 2 known unrelated stale failures remain: `test_android_music_sources.py::test_imports_dock_and_picker_contract` and `test_android_score_presets.py::test_score_overlay_applies_custom_label_and_image_without_fabricating_score`.
+- Documentation sync PASS.
+- Exact pushed SHA `0466e8e`: GitHub Android validation SUCCESS, verified-download publishing SUCCESS (both ABI artifacts), Vercel validate/deploy SUCCESS.
+- No physical-device install or visual/audible acceptance performed.
 
 ## Next action
 
-Commit on `main`, doc-sync gate, push (owner authorized), watch CI, fix any CI
-failure in-loop (owner autopilot). Then report for device acceptance: logo,
-Play-from-idle, interlude-between-songs, countdown number, slider/effect
-persistence, loop vs scoring.
+Owner: install preview 1090 on SO-51A and verify Stage Next advances, default interlude countdown/Start now is visible, the interlude appears after song completion, and Play remains responsive through playback/countdown transitions. If any failure remains, capture the in-app diagnostics export and screenshot. Do not claim device acceptance until then.
+
+## Release classification note
+
+GitHub currently reports the preview-tag release as `isPrerelease=false`, despite the `-preview-` tag and generated release being successful. Investigate release classification separately; APK artifacts are published and hosted gates passed. No signing action was performed by this agent beyond the authorized automated publisher workflow.
 
 ---
 
