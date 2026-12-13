@@ -719,12 +719,15 @@ object MidiHumanizer {
         }
 
         private fun markAt(ms: Long): MidiLyrics.TempoMark {
-            var found = marks[0]
-            for (mark in marks) {
-                if (mark.milliseconds > ms) break
-                found = mark
+            // marks is time-sorted (parser contract); a linear scan here would make a
+            // large quantized ballad O(notes x tempo marks) and stall the load worker.
+            var low = 0
+            var high = marks.size - 1
+            while (low < high) {
+                val mid = (low + high) ushr 1
+                if (marks[mid].milliseconds <= ms) low = mid + 1 else high = mid
             }
-            return found
+            return marks[low]
         }
 
         companion object {
