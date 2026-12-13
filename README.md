@@ -21,7 +21,13 @@ MIDI playback is automatically humanized before it reaches the SoundFont
 engine: a deterministic rule-based pre-pass shapes dynamics (metric accents,
 chord voicing, seeded jitter), micro-timing (chord rolls, ballad pocket,
 percussion life) and injects smart sustain and expression swells where the
-source lacks them — no user input, no ML.
+source lacks them — no user input, no ML. Every injected controller stream
+is bounded per note, so corrupt file data (for example an absurdly-fast
+tempo) cannot stall the player; a failed load is shown on the Stage and in
+diagnostics instead of freezing silently. Every injected controller stream
+is bounded per note, so corrupt file data (e.g. an absurdly-fast tempo)
+cannot stall the player; a load failure is shown on the Stage and in
+diagnostics instead of freezing silently.
 
 The Intermission editor keeps its fixed preview and panel workspace visible in
 portrait and landscape; Queue is the only destination using the bounded queue

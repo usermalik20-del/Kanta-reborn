@@ -10,10 +10,13 @@ object MidiHumanizerRegressionTests {
         balladPocketAndKickGrid()
         percussionLife()
         smartSustain()
-        expressionSwell()
+        smartSustainReleasesAtEndAndRespectsMidSongProgramChange()
+        expressionSwellAndNeutralReset()
         notePairingAndVelocityBounds()
+        nonDecreasingTimelineUnderInterleavedRoll()
         nonMelodicChannelsPassThrough()
         rateLimitCapsCC()
+        absurdTempoSwellIsBounded()
         determinismAcrossRuns()
         timeSignatureFromMeta()
     }
@@ -184,31 +187,89 @@ object MidiHumanizerRegressionTests {
         val document = MidiFixture.decode(events)
         val humanized = MidiHumanizer.humanize(document)
         val cc64 = humanized.messages.filter { it.a == 64 && it.status and 0xf0 == 0xb0 }
-        assert(cc64.size >= 2) { "sustain not injected: ${cc64.size}" }
-        // A release (value 0) appears right before the second chord strike.
+        assert(cc64.size >= 3) { "sustain not injected with final release: ${cc64.size}" }
+        // A release (value 0) appears after the first chord's note-offs and before the second chord strike.
         val releaseBeforeChord2 =
             cc64.any {
-                it.b == 0 && it.milliseconds in (1000 - 16) until 1000
+                it.b == 0 && it.milliseconds in 501L until 1000L
             }
         assert(releaseBeforeChord2) { "no sustain release before chord change: ${cc64.map { it.milliseconds }}" }
+        assert(cc64.last().b == 0) { "final sustain pedal was left held: ${cc64.last().b}" }
     }
 
-    private fun expressionSwell() {
+    private fun smartSustainReleasesAtEndAndRespectsMidSongProgramChange() {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
-        events += MidiFixture.programChange(0, 0, 48) // strings
-        // One long note across two bars (tempo 500000, so 2 bars = 2000 ms).
+        // Channel 0 starts as Acoustic Bass (32) — must NOT get smart sustain.
+        events += MidiFixture.programChange(0, 0, 32)
+        events += MidiFixture.voice(0, 0x90, 40, 90)
+        events += MidiFixture.voice(MidiFixture.PPQ.toLong(), 0x80, 40, 0)
+        // Switch Channel 0 to Acoustic Grand Piano (0) — MUST get smart sustain + final release.
+        events += MidiFixture.programChange(0, 0, 0)
         events += MidiFixture.voice(0, 0x90, 60, 90)
-        events += MidiFixture.voice(MidiFixture.PPQ.toLong() * 4, 0x80, 60, 0)
+        events += MidiFixture.voice(0, 0x90, 64, 90)
+        events += MidiFixture.voice(MidiFixture.PPQ.toLong(), 0x80, 60, 0)
+        events += MidiFixture.voice(0, 0x80, 64, 0)
         events += MidiFixture.endOfTrack()
         val document = MidiFixture.decode(events)
         val humanized = MidiHumanizer.humanize(document)
+        HumanizerAssertions.assertInvariants(document, humanized)
+        val cc64 = humanized.messages.filter { it.a == 64 && it.status and 0xf0 == 0xb0 }
+        assert(cc64.size == 2) { "expected pedal down + pedal up on piano segment only, got ${cc64.size}" }
+        assert(cc64[0].b == 127 && cc64[0].milliseconds >= 500L) {
+            "pedal pressed on bass segment instead of piano: ${cc64[0].milliseconds}"
+        }
+        assert(cc64[1].b == 0 && cc64[1].milliseconds >= 1000L) {
+            "pedal not released after final piano chord: ${cc64[1].milliseconds}"
+        }
+    }
+
+    private fun expressionSwellAndNeutralReset() {
+        val events = ArrayList<ByteArray>()
+        events += MidiFixture.tempo(0, 500000)
+        events += MidiFixture.programChange(0, 0, 48) // strings
+        // One long note across two bars (2000 ms), followed by a short staccato note (250 ms).
+        events += MidiFixture.voice(0, 0x90, 60, 90)
+        events += MidiFixture.voice(MidiFixture.PPQ.toLong() * 4, 0x80, 60, 0)
+        events += MidiFixture.voice(MidiFixture.PPQ.toLong() / 2, 0x90, 67, 90)
+        events += MidiFixture.voice(MidiFixture.PPQ.toLong() / 2, 0x80, 67, 0)
+        events += MidiFixture.endOfTrack()
+        val document = MidiFixture.decode(events)
+        val humanized = MidiHumanizer.humanize(document)
+        HumanizerAssertions.assertInvariants(document, humanized)
         val cc11 = humanized.messages.filter { it.a == 11 && it.status and 0xf0 == 0xb0 }
         assert(cc11.size >= 4) { "expression swell too sparse: ${cc11.size}" }
         val values = cc11.map { it.b }
         assert(values.all { it in 1..127 }) { "expression out of range: $values" }
-        // Parabolic swell peaks mid-note and is above the source silence (never flat 0).
         assert(values.max() >= 100) { "swell never rose: ${values.max()}" }
+        // After the sustained note releases at 2000 ms, CC11 resets to neutral (100) before the staccato note.
+        assert(cc11.last().b == 100 && cc11.last().milliseconds >= 2000L) {
+            "expression did not reset to neutral after swell: ${cc11.last().b} at ${cc11.last().milliseconds}"
+        }
+    }
+
+    /**
+     * A corrupt absurdly-fast tempo (FF 51 03 00 00 01 = 1 us per quarter) must not turn
+     * the swell rule into an allocation storm: without the per-note event cap the same
+     * note injects tens of millions of CC11 events and stalls the playback worker
+     * (field freeze KANTA-59965183, "O Holy Night").
+     */
+    private fun absurdTempoSwellIsBounded() {
+        val events = ArrayList<ByteArray>()
+        events += MidiFixture.tempo(0, 1) // 1 microsecond per quarter
+        events += MidiFixture.programChange(0, 0, 48) // strings
+        // ~13 s of sustain at 1 us/quarter. The VLQ writer is capped at 4 bytes, so the
+        // delta stays within one event while still covering the whole 13 s note.
+        events += MidiFixture.voice(0, 0x90, 60, 90)
+        events += MidiFixture.voice(260_000_000L, 0x80, 60, 0)
+        events += MidiFixture.endOfTrack()
+        val document = MidiFixture.decode(events)
+        val humanized = MidiHumanizer.humanize(document)
+        HumanizerAssertions.assertInvariants(document, humanized)
+        val cc11 = humanized.messages.filter { it.a == 11 && it.status and 0xf0 == 0xb0 }
+        assert(cc11.size in 1..200) {
+            "absurd tempo made swell unbounded: ${cc11.size} events"
+        }
     }
 
     private fun notePairingAndVelocityBounds() {
@@ -227,28 +288,63 @@ object MidiHumanizerRegressionTests {
         val document = MidiFixture.decode(events)
         val humanized = MidiHumanizer.humanize(document)
         HumanizerAssertions.assertInvariants(document, humanized)
-        // Also: no negative delay (already in invariants) and all velocities within bounds.
+    }
+
+    private fun nonDecreasingTimelineUnderInterleavedRoll() {
+        val events = ArrayList<ByteArray>()
+        events += MidiFixture.tempo(0, 500000)
+        events += MidiFixture.programChange(0, 0, 0) // piano on ch 0
+        events += MidiFixture.programChange(0, 1, 33) // bass on ch 1
+        // 4-note piano chord at tick 0 -> top notes roll by +24..+60 ms.
+        events += MidiFixture.voice(0, 0x90, 48, 90)
+        events += MidiFixture.voice(0, 0x90, 52, 90)
+        events += MidiFixture.voice(0, 0x90, 55, 90)
+        events += MidiFixture.voice(0, 0x90, 60, 90)
+        // Un-delayed bass note 10 ms later (tick = PPQ / 50 = 9 at 480 PPQ -> ~9 ms).
+        events += MidiFixture.voice(MidiFixture.PPQ.toLong() / 50, 0x91, 36, 95)
+        events += MidiFixture.voice(MidiFixture.PPQ.toLong(), 0x81, 36, 0)
+        for (key in listOf(48, 52, 55, 60)) {
+            events += MidiFixture.voice(0, 0x80, key, 0)
+        }
+        events += MidiFixture.endOfTrack()
+        val document = MidiFixture.decode(events)
+        val humanized = MidiHumanizer.humanize(document)
+        HumanizerAssertions.assertInvariants(document, humanized)
+        for (i in 1 until humanized.messages.size) {
+            assert(humanized.messages[i].milliseconds >= humanized.messages[i - 1].milliseconds) {
+                "timeline decreased at index $i: " +
+                    "${humanized.messages[i - 1].milliseconds} -> ${humanized.messages[i].milliseconds}"
+            }
+        }
     }
 
     private fun nonMelodicChannelsPassThrough() {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
         events += MidiFixture.timeSignature(0, 4, 2)
-        events += MidiFixture.programChange(0, 0, 48) // strings
-        // A short strings note (not >1 beat) plus a CC that must not be re-injected.
+        // Channel 9 (GM drums): velocities must pass through untouched.
+        events += MidiFixture.voice(0, 0x99, 36, 87) // kick
+        events += MidiFixture.voice(0, 0x99, 42, 64) // closed hat
+        // Channel 0 (strings) with source CC11: no swell re-injection, source CC11 untouched.
+        events += MidiFixture.programChange(0, 0, 48)
         events += MidiFixture.voice(0, 0xb0, 11, 60)
         events += MidiFixture.voice(0, 0x90, 60, 70)
         events += MidiFixture.voice(MidiFixture.PPQ.toLong() / 2, 0x80, 60, 0)
+        events += MidiFixture.voice(0, 0x89, 36, 0)
+        events += MidiFixture.voice(0, 0x89, 42, 0)
         events += MidiFixture.endOfTrack()
         val document = MidiFixture.decode(events)
         val humanized = MidiHumanizer.humanize(document)
-        // The note sits on the downbeat, so the metric accent applies (+12 plus
-        // bounded jitter) but no roll/voicing/sustain touches a swell channel.
-        val note = humanized.messages.first { it.status and 0xf0 == 0x90 }
+        HumanizerAssertions.assertInvariants(document, humanized)
+        val drumOns = humanized.messages.filter { it.status == 0x99 && it.b > 0 }
+        assert(drumOns.first { it.a == 36 }.b == 87) { "drum channel kick velocity modified" }
+        assert(drumOns.first { it.a == 42 }.b == 64) { "drum channel hat velocity modified" }
+        val note = humanized.messages.first { it.status == 0x90 }
         assert(note.b in 75..89) { "accent window violated on swell channel: ${note.b}" }
-        assert(note.milliseconds == 0L) { "uncovered channel timing changed: ${note.milliseconds}" }
-        // The source already uses CC11, so no swell is re-injected: only the
-        // source's single CC11 remains, unmodified.
+        // The string note is never delayed by a melodic rule; it may only be clamped
+        // forward (never backward) by the monotonic output when an earlier drum event
+        // on the same track receives a percussion-life offset (max +8 ms).
+        assert(note.milliseconds in 0..8L) { "uncovered channel timing changed: ${note.milliseconds}" }
         val cc11 = humanized.messages.filter { it.a == 11 && it.status and 0xf0 == 0xb0 }
         assert(cc11.size == 1) { "expression re-injected on a source that owns CC11: ${cc11.size}" }
         assert(cc11[0].b == 60) { "source CC11 value altered: ${cc11[0].b}" }

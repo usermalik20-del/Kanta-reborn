@@ -1,3 +1,27 @@
+## 2026-12-13 — Humanizer freeze fixed (field report KANTA-59965183); engine banner updated
+
+v1100 freeze root cause: the humanizer's expression-swell rule emitted one
+CC11 event per 1/16 beat **at the file's own tempo**. One song ("O Holy
+Night") carried a corrupt absurdly-fast tempo meta; a single sustained
+string note then expanded into tens of millions of event objects — an
+allocation storm that stalled the single-threaded playback worker (no crash,
+no failure event, "Loading next song…" forever, RAM churning; removing the
+song un-stuck it, all other songs unaffected). Reproduced on the host:
+unfixed code OOM'd at ~2 GB; fixed code returns 63 events in under a second.
+
+Fix: swell loops are capped per note (`MAX_SWELL_EVENTS = 64`; the step
+widens so the arc still spans the note — inaudible difference at sane
+tempos, and the cap never engages there). Secondary hardening: a playback
+load failure now records its exception in diagnostics
+(`diagnostics.record("Play failed: " + error)`) and the Stage shows
+"Load failed: …" — a stuck song can no longer fail silently. Regression:
+`absurdTempoSwellIsBounded` in the humanizer suite (14 checks).
+
+The SoundFonts-page engine highlight card now uses the updated
+"FLUIDSYNTH PARITY · ZERO DEPS" banner (drawable-nodpi
+`kanta_soundfont_engine_highlight.jpg`, 2688×1512) — SF2/SF3, built-in
+MIDI humanizer, lazy (mmap) loading, bit-identical lazy vs eager.
+
 ## 2026-12-13 — Rule-based MIDI humanization pre-pass (Phase 4)
 
 `SoundFontPlayback` now runs one automatic, rule-based humanization pass over

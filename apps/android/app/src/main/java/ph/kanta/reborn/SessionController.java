@@ -2701,6 +2701,13 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                         }
 
                         public void failed(PlaybackBackend failed) {
+                          String loadError =
+                              failed instanceof SoundFontPlayback
+                                  ? ((SoundFontPlayback) failed).loadError()
+                                  : null;
+                          if (loadError != null) {
+                            diagnostics.record("Song load failed: " + loadError, null);
+                          }
                           if (pending == failed) {
                             discardPendingStart();
                             message =

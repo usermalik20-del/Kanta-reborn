@@ -26,6 +26,34 @@ up/down pair is one atomic gesture and can never be split by the cap). All
 random offsets derive from a hash of (file fingerprint, channel, tick, key),
 so the same input file always produces byte-identical output events.
 
+Boundedness: every injected stream is capped per note — swells at 64 events
+(`MAX_SWELL_EVENTS`, the step widens so the arc still spans the whole note).
+The swell step comes from the file's own tempo, so a corrupt absurdly-fast
+tempo meta cannot turn one sustained note into an allocation storm that
+stalls the playback worker (field freeze KANTA-59965183; regression test
+`absurdTempoSwellIsBounded`). Load failures are no longer silent:
+`SoundFontPlayback.loadError()` carries the exception, `SessionController`
+records it in diagnostics, and the Stage shows "Load failed: …".
+
+Boundedness: every injected stream is capped per note — swells at 64 events
+(`MAX_SWELL_EVENTS`, step widened so the arc still spans the note). The swell
+step is derived from the file's own tempo, so a corrupt absurdly-fast tempo
+meta cannot turn one sustained note into an allocation storm that stalls the
+playback worker (field freeze KANTA-59965183). Load failures are no longer
+silent: `SoundFontPlayback.loadError()` carries the exception,
+`SessionController` records it in diagnostics and the Stage shows
+"Load failed: …".
+
+Boundedness: every injected controller list is capped per note (swells at
+64 events, `MAX_SWELL_EVENTS`). The swell step is derived from the file's
+own tempo, so a corrupt absurdly-fast tempo meta cannot turn one sustained
+note into an allocation storm (field freeze KANTA-59965183, v1100).
+
+Load-failure visibility: `SoundFontPlayback` captures the load exception
+(`loadError()`) and `SessionController` records it in diagnostics and
+surfaces "Load failed: …" on the stage, so a song that never becomes ready
+can no longer fail silently.
+
 ## Idle standby ownership vs. interlude (2026-12-13)
 
 The between-song interlude owns the stage only while a song is bound. The embedded

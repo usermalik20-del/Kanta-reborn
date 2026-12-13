@@ -22,6 +22,8 @@ final class SoundFontPlayback implements PlaybackBackend {
    * thread reads the duration while the worker swaps in the humanized timeline.
    */
   private volatile MidiLyrics.Document document;
+  /** Last load failure, if any, so diagnostics can show why a song never became ready. */
+  private volatile String loadError;
   private final RenderedPlaybackClock clock = new RenderedPlaybackClock(RATE);
   private final float[] buffer = new float[FRAMES * 2];
   private final short[] shortBuffer = new short[FRAMES * 2];
@@ -71,6 +73,7 @@ final class SoundFontPlayback implements PlaybackBackend {
                   if (!disposed) callback.ready(this);
                 });
           } catch (Exception | LinkageError e) {
+            loadError = e.toString();
             fail();
           }
         });
@@ -335,6 +338,7 @@ final class SoundFontPlayback implements PlaybackBackend {
 
   public long position() { return Math.min(document.durationMilliseconds, audiblePosition); }
   public long duration() { return document.durationMilliseconds; }
+  public String loadError() { return loadError; }
 
   /** Returns the audible clock for lyric synchronization. */
   public RenderedPlaybackClock getClock() {

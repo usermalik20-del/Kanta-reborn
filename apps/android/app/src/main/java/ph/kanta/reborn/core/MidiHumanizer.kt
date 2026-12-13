@@ -54,6 +54,8 @@ object MidiHumanizer {
     private const val SLOW_TEMPO_MICROSECONDS = 500000
     private const val SUSTAIN_AFTER_STRIKE_MS = 3L
     private const val SUSTAIN_BEFORE_STRIKE_MS = 15L
+    private const val SUSTAIN_AFTER_RELEASE_MS = 50L
+    private const val SUSTAIN_ROLL_CLEARANCE_MS = 5L
     private const val SUSTAIN_PAIR_WINDOW_MS = 50L
 
     // The CC11 swell is a parabolic arc from SWELL_FLOOR to FLOOR + RANGE (115).
@@ -62,6 +64,8 @@ object MidiHumanizer {
     private const val SWELL_TAPER = 20
     private const val SWELL_TAPER_START = 0.85
     private const val SWELL_SUBSTEPS = 4
+    private const val SWELL_NEUTRAL_EXPRESSION = 100
+    private const val MAX_SWELL_EVENTS = 64
     private const val INJECTED_CC_SPACING_MS = 125L
     private const val RELEASE_MARGIN_MS = 15L
     private const val TWO_PI = 6.283185307179586
@@ -87,7 +91,7 @@ object MidiHumanizer {
         val groups = groupNotes(scan.notes)
         shapeVelocities(scan, groups, grid, seed, changes)
         shapeTiming(groups, grid, seed, changes)
-        val injected = injectControllers(scan, groups, grid)
+        val injected = injectControllers(scan, groups, grid, changes)
         return rebuild(document, changes, injected)
     }
 
@@ -233,9 +237,10 @@ object MidiHumanizer {
         scan: Scan,
         groups: Map<Long, List<Note>>,
         grid: Grid,
+        changes: Array<Change>,
     ): List<Injection> {
         val injections = ArrayList<Injection>()
-        injections += sustainInjections(scan, groups)
+        injections += sustainInjections(scan, groups, changes)
         injections += expressionInjections(scan, grid)
         return rateLimit(injections)
     }
@@ -243,31 +248,45 @@ object MidiHumanizer {
     private fun sustainInjections(
         scan: Scan,
         groups: Map<Long, List<Note>>,
+        changes: Array<Change>,
     ): List<Injection> {
         val out = ArrayList<Injection>()
         for (channel in 0 until 16) {
-            if (channel != DRUM_CHANNEL &&
-                !scan.sourceSustain[channel] &&
-                scan.programOf[channel] in ROLL_PROGRAMS
-            ) {
-                out += channelSustain(groups, channel)
+            if (channel != DRUM_CHANNEL && !scan.sourceSustain[channel]) {
+                out += channelSustain(groups, channel, changes)
             }
         }
         return out
     }
 
-    /** Pedal down after and up before each chord strike on one roll channel. */
+    /** Pedal down after and up before each chord strike on roll-program segments of a channel. */
     private fun channelSustain(
         groups: Map<Long, List<Note>>,
         channel: Int,
+        changes: Array<Change>,
     ): List<Injection> {
         val out = ArrayList<Injection>()
-        val strikes = chordStrikes(groups, channel)
+        val strikes = chordStrikes(groups, channel, changes)
         if (strikes.isEmpty()) return out
+
+        out +=
+            Injection(
+                strikes[0].ms + SUSTAIN_AFTER_STRIKE_MS,
+                channel,
+                SUSTAIN_CONTROLLER,
+                MAX_VELOCITY,
+                strikes[0].track,
+            )
+
         for (index in 1 until strikes.size) {
+            val prev = strikes[index - 1]
             val strike = strikes[index]
-            val off = strike.ms - SUSTAIN_BEFORE_STRIKE_MS
-            if (off > strikes[index - 1].ms) {
+            var off = strike.ms - SUSTAIN_BEFORE_STRIKE_MS
+            if (prev.latestReleaseMs > 0L) {
+                off = minOf(off, prev.latestReleaseMs + SUSTAIN_AFTER_RELEASE_MS)
+            }
+            val minOff = maxOf(prev.ms + SUSTAIN_AFTER_STRIKE_MS + 1L, prev.lastOnMs + SUSTAIN_ROLL_CLEARANCE_MS)
+            if (off >= minOff && off < strike.ms) {
                 out += Injection(off, channel, SUSTAIN_CONTROLLER, 0, strike.track)
             }
             out +=
@@ -279,32 +298,80 @@ object MidiHumanizer {
                     strike.track,
                 )
         }
-        if (strikes.size == 1) {
-            out +=
-                Injection(
-                    strikes[0].ms + SUSTAIN_AFTER_STRIKE_MS,
-                    channel,
-                    SUSTAIN_CONTROLLER,
-                    MAX_VELOCITY,
-                    strikes[0].track,
-                )
-        }
+
+        val last = strikes[strikes.lastIndex]
+        val finalOff =
+            if (last.latestReleaseMs > 0L) {
+                maxOf(last.latestReleaseMs + SUSTAIN_AFTER_RELEASE_MS, last.lastOnMs + SUSTAIN_ROLL_CLEARANCE_MS)
+            } else {
+                last.lastOnMs + SUSTAIN_AFTER_RELEASE_MS
+            }
+        out += Injection(finalOff, channel, SUSTAIN_CONTROLLER, 0, last.track)
         return out
     }
 
-    /** Group heads where the sounding pitch-class set changes, in time order. */
+    /**
+     * One chord strike on a channel: strike time, rolled tail (last note-on after roll
+     * delays) and the chord's latest release, all including humanizer delays.
+     */
+    private class StrikeSpan(
+        val ms: Long,
+        val lastOnMs: Long,
+        val latestReleaseMs: Long,
+        val track: Int,
+    ) {
+        constructor(
+            head: Note,
+            group: List<Note>,
+            changes: Array<Change>,
+        ) :
+            this(
+                head.ms,
+                group.maxOf { it.ms + changes[it.index].delay },
+                latestReleaseMs(group, changes),
+                head.track,
+            )
+
+        companion object {
+            private fun latestReleaseMs(
+                group: List<Note>,
+                changes: Array<Change>,
+            ): Long {
+                var latest = -1L
+                for (note in group) {
+                    if (note.releaseMs < 0L) continue
+                    val relDelay = if (note.releaseIndex >= 0) changes[note.releaseIndex].delay else 0L
+                    val relMs = note.releaseMs + relDelay
+                    if (relMs > latest) latest = relMs
+                }
+                return latest
+            }
+        }
+    }
+
+    /**
+     * Group heads where the sounding pitch-class set changes while a roll program is active,
+     * in time order, carrying the rolled tail and latest release of the chord.
+     */
     private fun chordStrikes(
         groups: Map<Long, List<Note>>,
         channel: Int,
-    ): List<Note> {
-        val strikes = ArrayList<Note>()
+        changes: Array<Change>,
+    ): List<StrikeSpan> {
+        val strikes = ArrayList<StrikeSpan>()
         var previous: List<Int>? = null
         for (group in groups.values) {
-            if (group[0].channel != channel) continue
-            val pitches = group.map { it.key % 12 }.distinct().sorted()
-            if (pitches != previous) {
-                strikes += group[0]
-                previous = pitches
+            val head = group[0]
+            if (head.channel != channel) continue
+            if (head.program in ROLL_PROGRAMS) {
+                val pitches = group.map { it.key % 12 }.distinct().sorted()
+                if (pitches != previous) {
+                    strikes += StrikeSpan(head, group, changes)
+                    previous = pitches
+                }
+            } else {
+                // A non-roll segment breaks chord continuity for this channel.
+                previous = null
             }
         }
         return strikes
@@ -315,11 +382,59 @@ object MidiHumanizer {
         grid: Grid,
     ): List<Injection> {
         val out = ArrayList<Injection>()
-        for (note in scan.notes) {
-            val beat = grid.beatMillis(note.ms)
-            if (swellEligible(scan, note, beat)) out += swell(note, beat / SWELL_SUBSTEPS)
+        val notesByChannel = scan.notes.groupBy { it.channel }
+        for ((channel, channelNotes) in notesByChannel) {
+            if (channel == DRUM_CHANNEL || scan.sourceExpression[channel]) continue
+            // Notes are scanned in event order, which is not chronological when two
+            // tracks share a channel; the "next note" reset decision needs time order.
+            out += swellForChannel(scan, grid, channelNotes.sortedBy { it.ms })
         }
         return out
+    }
+
+    /** Swell arcs (plus neutral resets) for the time-ordered notes of one channel. */
+    private fun swellForChannel(
+        scan: Scan,
+        grid: Grid,
+        ordered: List<Note>,
+    ): List<Injection> {
+        val out = ArrayList<Injection>()
+        for (i in ordered.indices) {
+            val note = ordered[i]
+            val beat = grid.beatMillis(note.ms)
+            if (swellEligible(scan, note, beat)) {
+                out += swell(note, beat / SWELL_SUBSTEPS)
+                if (needsNeutralReset(scan, grid, ordered, i)) {
+                    out +=
+                        Injection(
+                            note.releaseMs,
+                            note.channel,
+                            EXPRESSION_CONTROLLER,
+                            SWELL_NEUTRAL_EXPRESSION,
+                            note.track,
+                        )
+                }
+            }
+        }
+        return out
+    }
+
+    /**
+     * A swell note is followed by a neutral CC11 reset unless the channel's next note
+     * starts immediately (overlapping) and is itself swell-eligible.
+     */
+    private fun needsNeutralReset(
+        scan: Scan,
+        grid: Grid,
+        ordered: List<Note>,
+        index: Int,
+    ): Boolean {
+        val note = ordered[index]
+        if (note.releaseMs <= 0L) return false
+        val next = ordered.getOrNull(index + 1) ?: return true
+        val continuous =
+            next.ms <= note.releaseMs && swellEligible(scan, next, grid.beatMillis(next.ms))
+        return !continuous
     }
 
     /** A swell needs a swell-family program and one full beat inside the note. */
@@ -339,7 +454,13 @@ object MidiHumanizer {
         val out = ArrayList<Injection>()
         val span = note.releaseMs - RELEASE_MARGIN_MS - note.ms
         if (span <= 0) return out
-        var offset = step
+        // The event count is span/step, and step comes from the file's tempo: a corrupt
+        // absurdly-fast tempo (FF 51 03 00 00 01 = 1 us per quarter) would otherwise
+        // inject tens of millions of CC events for one sustained note and stall the
+        // playback worker (field report KANTA-59965183). Cap the arc at
+        // MAX_SWELL_EVENTS points; the full span is still covered.
+        val safeStep = maxOf(step, span / MAX_SWELL_EVENTS.toDouble())
+        var offset = safeStep
         while (offset < span) {
             val fraction = offset / span
             var value = SWELL_FLOOR + SWELL_RANGE * 4.0 * fraction * (1.0 - fraction)
@@ -354,7 +475,7 @@ object MidiHumanizer {
                     value.roundToInt().coerceIn(0, MAX_VELOCITY),
                     note.track,
                 )
-            offset += step
+            offset += safeStep
         }
         return out
     }
@@ -375,7 +496,11 @@ object MidiHumanizer {
             val end = if (isPedalPair(ordered, index)) index + 2 else index + 1
             val gesture = ordered.subList(index, end)
             val last = lastAccepted[current.channel]
-            if (last == Long.MIN_VALUE || current.ms - last >= INJECTED_CC_SPACING_MS) {
+            val isFinalPedalRelease =
+                current.controller == SUSTAIN_CONTROLLER &&
+                    current.value == 0 &&
+                    end == index + 1
+            if (isFinalPedalRelease || last == Long.MIN_VALUE || current.ms - last >= INJECTED_CC_SPACING_MS) {
                 accepted += gesture
                 lastAccepted[current.channel] = gesture[gesture.lastIndex].ms
             }
@@ -411,11 +536,16 @@ object MidiHumanizer {
         fun emit(message: MidiLyrics.Message) {
             val ms = maxOf(message.milliseconds, floorMs)
             floorMs = ms
-            out += message
+            out +=
+                if (ms == message.milliseconds) {
+                    message
+                } else {
+                    MidiLyrics.Message(ms, message.status, message.a, message.b, message.track, message.payload)
+                }
         }
         for (index in messages.indices) {
             val source = messages[index]
-            val until = source.milliseconds + changes[index].delay
+            val until = maxOf(source.milliseconds + changes[index].delay, floorMs)
             while (next < injected.size && injected[next].ms <= until) {
                 emit(injected[next].message())
                 next++
