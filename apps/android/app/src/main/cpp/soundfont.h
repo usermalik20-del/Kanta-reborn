@@ -29,15 +29,23 @@ void kanta_sf_note_on_glissando(kanta_soundfont* bank, int channel, int key, flo
 void kanta_sf_get_chorus_params(kanta_soundfont* bank, int* nr_voices, float* level, float* speed_hz, float* depth_ms, int* type);
 void kanta_sf_get_reverb_params(kanta_soundfont* bank, float* roomsize, float* damping, float* width, float* level);
 
-/* Lazy loading flags */
+/* Lazy loading flags (reserved; the lazy open is always sample-lazy) */
 #define KANTA_SF_LOAD_LAZY_SAMPLES   0x01
 #define KANTA_SF_LOAD_PREFETCH_NEXT  0x02
 
-/* Open a SoundFont with lazy sample loading from a file path */
+/* Open a SoundFont with lazy sample loading from a file path. The bank is
+ * mapped read-only and metadata-only: the smpl chunk is never decoded or
+ * copied, and sample bytes are read on demand from the mapping, so playback
+ * is bit-identical to the eager open. PCM16 banks only (SF3/Ogg and corrupt
+ * images return NULL with a reason). The mapping is owned by the returned
+ * bank and released by kanta_sf_close. */
 kanta_soundfont* kanta_sf_open_lazy(const char* path, int flags);
-/* Open a SoundFont with lazy sample loading from a file descriptor */
+/* Same as kanta_sf_open_lazy from an already-open descriptor (descriptor is
+ * not retained; the private mapping outlives it). */
 kanta_soundfont* kanta_sf_open_lazy_fd(int descriptor, int flags);
-/* Set the maximum cache size for lazy-loaded samples (0 = unlimited) */
+/* Set the advisory prefetch budget in bytes (0 = unlimited) */
 void kanta_sf_set_lazy_cache_limit(kanta_soundfont* bank, size_t max_bytes);
-/* Prefetch samples for a preset (call on program change) */
+/* Warm the sample pages a preset will read (no-op on eager banks) */
 void kanta_sf_prefetch_preset(kanta_soundfont* bank, int preset_index);
+/* Warm the sample pages for one bank-0 program (resolves the preset index) */
+void kanta_sf_prefetch_program(kanta_soundfont* bank, int program);

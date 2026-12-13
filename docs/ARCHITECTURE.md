@@ -10,21 +10,29 @@ exists. The playback-feedback cue is status-only (`Loading next song…` /
 single countdown display. Fullscreen keeps the simpler `current == null &&
 !isPlaying()` standby rule, which is unaffected.
 
-## Lazy sample loading in the bank-open path (2026-12-12)
+## Lazy sample loading in the bank-open path (2026-12-12; implemented 2026-12-13)
 
-The pinned `b7692fe` revision exports lazy-load entry points, but audit found
-the native sample reader still dereferences eager sample buffers, while the
-lazy loader zero-fills and `tsf_prefetch_preset` is a no-op. The path is unsafe
-and can crash or produce silence; do not use it for playback. `SoundFontSource.open()`
-therefore stays on the verified eager file/descriptor loader. Library/download
-validation remains structure-only and does not decode the bank's sample PCM.
-A working lazy implementation requires a complete upstream vendor revision,
-not an unreviewed local delta. (2026-12-13 addendum: a commit claiming a
-complete lazy loader enabled the path after rewriting the vendored loader;
-review found the file-offset read was still unimplemented — lazy mode skips
-the sample chunks, leaves the eager buffers NULL, and the loader's only
-reachable branch zero-fills, i.e. silence. The commit was rolled back and
-this section remains authoritative.)
+History: the pinned `b7692fe` revision's lazy path was unsafe (zero-fill
+loader, no-op prefetch), and a later commit claiming completion was also
+found dead-on-arrival and rolled back (see RECONSTRUCTION.md). The defect is
+fixed in fork revision `992b46b` (mapped-memory design): `tsf_load_lazy_mapped`
+parses metadata only and points `fontSamples16` at caller-owned sample bytes
+(an mmap'd file region); the smpl chunk is never decoded or copied and the
+render path is untouched, so lazy playback is bit-identical to eager.
+`tsf_prefetch_preset` warms the pages a preset will read under the advisory
+`tsf_set_lazy_cache_limit` budget; `tsf_close` never frees caller-owned
+bytes and unmaps only a mapping the engine created itself.
+
+`kanta_sf_open_lazy[_fd]` maps the bank read-only, validates structure
+(`sf_validate`, metadata-only), refuses SF3/Ogg banks (the lazy path is
+PCM16-only; the eager fallback decodes them), locates the smpl chunk with
+`tsf_find_smpl`, applies the same region-bounds guard as the eager open, and
+keeps the mapping for the bank's lifetime (`kanta_sf_close` unmaps it).
+`SoundFontSource.open()` prefers the lazy open — setting the 256 MiB
+prefetch budget and warming the default karaoke preset (`prefetchProgram(0)`)
+— and falls back to the verified eager file/descriptor loader for refused
+banks. Library/download validation remains structure-only and does not
+decode the bank's sample PCM.
 
 ## TSF GS effect presets (2026-12-12)
 

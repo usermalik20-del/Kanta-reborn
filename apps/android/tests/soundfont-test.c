@@ -203,6 +203,85 @@ static void open_reason_checks(void) {
     assert(kanta_sf_last_open_reason() == KANTA_SF_OPEN_UNREADABLE);
 }
 
+static void lazy_checks(const char* path) {
+    // The lazy open maps the bank and parses metadata only: sample bytes are
+    // read on demand from the mapping, so output must be bit-identical to the
+    // eager open, non-silent, and fully released on close.
+    kanta_soundfont* eager = kanta_sf_open(path);
+    kanta_soundfont* lazy = kanta_sf_open_lazy(path, 0);
+    assert(eager && lazy);
+    assert(kanta_sf_last_open_reason() == KANTA_SF_OPEN_OK);
+
+    struct kanta_soundfont* raw = (struct kanta_soundfont*)lazy;
+    struct tsf* synth = raw->synth;
+    assert(synth->lazy && synth->fontSamples16 && !synth->fontSamples);
+    assert(raw->map && raw->mapSize > 0);
+
+    // Adversarial prefetch calls: clamped budget, out-of-range preset index,
+    // unknown program — none may crash or change the audio.
+    kanta_sf_set_lazy_cache_limit(lazy, 4096);
+    kanta_sf_prefetch_preset(lazy, 0);
+    kanta_sf_prefetch_preset(lazy, 1 << 30);
+    kanta_sf_prefetch_program(lazy, 0);
+    kanta_sf_prefetch_program(lazy, 127);
+    kanta_sf_set_lazy_cache_limit(lazy, 0);
+
+    // A fresh identical sequence on both banks must render bit-identically.
+    // Both start idle, so every state transition (including the release
+    // tail) is driven by the same input.
+    kanta_sf_midi(eager, 0xb0, 120, 0);
+    kanta_sf_midi(lazy, 0xb0, 120, 0);
+    kanta_sf_midi(eager, 0x90, 69, 110);
+    kanta_sf_midi(lazy, 0x90, 69, 110);
+    float a[1024], b[1024];
+    int nonzero = 0;
+    for (int block = 0; block < 200; ++block) {
+        if (block == 100) {
+            kanta_sf_midi(eager, 0x80, 69, 0);
+            kanta_sf_midi(lazy, 0x80, 69, 0);
+        }
+        kanta_sf_render(eager, a, 512);
+        kanta_sf_render(lazy, b, 512);
+        assert(memcmp(a, b, 1024 * sizeof(float)) == 0);
+        if (block == 50) for (int i = 0; i < 1024; ++i) if (a[i] != 0.0f) nonzero++;
+    }
+    assert(nonzero > 512);
+
+    // Both banks now share the identical state history: the tone measured
+    // through the mapping must be the same 440 Hz as the decoded one.
+    double lbase = frequency(lazy, 0);
+    double ebase = frequency(eager, 0);
+    assert(lbase > 430 && lbase < 450 && lbase == ebase);
+
+    // The descriptor variant must outlive the descriptor (private mapping).
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    assert(fd >= 0);
+    kanta_soundfont* lazyFd = kanta_sf_open_lazy_fd(fd, 0);
+    assert(lazyFd && kanta_sf_last_open_reason() == KANTA_SF_OPEN_OK);
+    close(fd);
+    double fdbase = frequency(lazyFd, 0);
+    assert(fdbase > 430 && fdbase < 450);
+    kanta_sf_close(lazyFd);
+
+    // A non-SF2 image is refused with a structure reason, never a crash.
+    char bad[] = "/tmp/kanta-sf-lazy-XXXXXX";
+    int bfd = mkstemp(bad);
+    assert(bfd >= 0);
+    unsigned char junk[64];
+    memset(junk, 'A', sizeof junk);
+    assert(write(bfd, junk, sizeof junk) == (ssize_t)sizeof junk && close(bfd) == 0);
+    assert(!kanta_sf_open_lazy(bad, 0));
+    assert(kanta_sf_last_open_reason() == KANTA_SF_OPEN_BAD_STRUCTURE);
+    unlink(bad);
+
+    kanta_sf_midi(eager, 0xb0, 120, 0);
+    kanta_sf_midi(lazy, 0xb0, 120, 0);
+    kanta_sf_close(eager);
+    kanta_sf_close(lazy);
+    assert(atomic_load(&allocated) == 0);
+    puts("SoundFont: lazy (mapped) open — bit-identical, non-silent; descriptor and failure paths passed");
+}
+
 int main(int argc, char** argv) {
     assert(argc == 2);
     budget_checks();
@@ -298,6 +377,8 @@ int main(int argc, char** argv) {
     kanta_sf_midi(bank, -1, 128, 255);
     kanta_sf_close(bank);
     assert(atomic_load(&allocated) == 0);
+
+    lazy_checks(argv[1]);
 
     // SF3/Ogg regression: the minimal compressed bank must open, render the same
     // 440 Hz tone and reject every truncation (path is repo-root relative, as in CI).

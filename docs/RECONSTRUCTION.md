@@ -67,8 +67,9 @@ Wi-Fi/remote badge is removed. Both lyric renderers now end interlude fade at
 the countdown boundary without stacking a lyric cross-fade on top.
 
 Physical-device layout, tooltip reachability, audio quality and measured tap-to-
-audible latency remain unverified. Note: the lazy path was disabled after audit;
-`SoundFontSource.open()` is eager until the vendor loader becomes correct.
+audible latency remain unverified. (Superseded for lazy: see the 2026-12-13
+"Lazy sample loading implemented in the fork" section — `SoundFontSource.open()`
+is now lazy-first with the verified eager fallback.)
 
 ## Up Next short-text crash and Android KANTA artwork (2026-12-12)
 
@@ -88,21 +89,30 @@ the same full artwork used by both MainActivity brand ImageViews. The previous
 adaptive `ic_launcher.xml`, its monochrome vector and the `#0A0E27` background
 color were removed as now-unused; the splash/loading artwork is untouched.
 
-## Lazy sample loading is blocked by incomplete vendor implementation (2026-12-13)
+## Lazy sample loading implemented in the fork (2026-12-13; supersedes the blocked status)
 
-The Java/JNI lazy API exists, but it is not functional in pinned TSF
-`b7692fe`: `tsf_sample_read()` only reads eager buffers, the lazy sample
-loader currently zero-fills, and `tsf_prefetch_preset()` has a TODO instead
-of resolving region sample indices. Active playback was returned to the
-verified eager path; import/download structure validation stays metadata-only.
-Do not report lazy loading as active. Safe completion requires a complete
-upstream vendor revision plus native sanitizer tests for actual sample reads,
-LRU eviction/concurrency, preset prefetch and audible output before pinning it.
-On 2026-12-13 a commit (`c90e3bc`) claimed the loader was complete and enabled
-the lazy path; source review found the file read was still missing (lazy mode
-skips sample chunks, eager buffers stay NULL, loader zero-fills => silence),
-so the commit was rolled back (vendor `tsf.h`, `SoundFontSource`, and the
-lazy test all restored to the pre-enablement guard state).
+The two dead-on-arrival lazy attempts on pinned TSF `b7692fe` (the zero-fill
+loader, and the "Phase 3 complete" commit `c90e3bc`, which still copied from
+the empty eager buffers in lazy mode — silent playback, rolled back) are
+superseded by a real implementation in fork revision `992b46b`. Design
+(mapped memory, no decode): `tsf_load_lazy_mapped` parses metadata only and
+points `fontSamples16` at caller-owned sample bytes; the smpl chunk is never
+decoded or copied; the renderer taps those bytes directly, so lazy output is
+bit-identical to eager (fork parity lane: eager vs lazy-memory vs lazy-file,
+identical audio, sanitizer-built). `tsf_load_filename_lazy` owns its mmap and
+unmaps on close; `tsf_prefetch_preset` warms the pages a preset will read
+under the advisory `tsf_set_lazy_cache_limit` budget.
+
+KANTA side: `kanta_sf_open_lazy[_fd]` maps the bank read-only (structure
+validation against the mapping), refuses SF3/Ogg and corrupt images
+(PCM16-only; the eager fallback decodes SF3), applies the same region-bounds
+guard as the eager open, and keeps the mapping until `kanta_sf_close`.
+`SoundFontSource.open()` is lazy-first with the verified eager fallback,
+256 MiB prefetch budget, and a warm of the default karaoke preset at open.
+Evidence: the fork's `lazy.c` parity lane (ASan/UBSan) and the native
+`lazy_checks` regression in `apps/android/tests/soundfont-test.c`
+(bit-identical + non-silent render, descriptor outlives the bank, corrupt
+image rejected with a reason, no allocation leaks).
 
 ## TSF GS effect presets (2026-12-12)
 
