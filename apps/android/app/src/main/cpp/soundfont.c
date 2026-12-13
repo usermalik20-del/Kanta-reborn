@@ -154,7 +154,7 @@ static void* bounded_realloc(void* value, size_t bytes) {
 #pragma GCC diagnostic pop
 #endif
 
-struct kanta_soundfont { tsf* synth; };
+struct kanta_soundfont { tsf* synth; void* map; size_t mapSize; };
 
 static size_t sf_descriptor_size(int descriptor) {
     struct stat info;
@@ -208,6 +208,46 @@ static int sf_descriptor_skip(void* data, unsigned int count) {
     return 1;
 }
 
+// Second line of defence for every open path: every region must stay inside
+// the sample buffer. sampleTotal is the post-decode frame count (the smpl
+// frame count on the lazy path), so SF3/Ogg banks (which expand far beyond
+// their on-disk size) are bounded by their real sample data.
+static int sf_regions_valid(const tsf* synth) {
+    for (int p = 0; p < synth->presetNum; ++p) {
+        for (int r = 0; r < synth->presets[p].regionNum; ++r) {
+            const struct tsf_region* region = &synth->presets[p].regions[r];
+            // The Catmull-Rom interpolator reads two frames past the current position;
+            // the engine bounds such reads (silence past sampleTotal) and keeps one pad
+            // frame, but this wrapper still rejects a region whose end (or loop end)
+            // comes within one frame of the sample buffer end, as before the engine
+            // bound landed.
+            // Loop points cannot escape the sample buffer: the loader clamps
+            // loop_start/loop_end to [0, end] and a loop is only enabled when
+            // start < end, so a disabled loop (start >= end) or a loop ending
+            // exactly at the region end (both occur in professional banks) is
+            // memory-safe. Only the region end can reach the buffer end:
+            // reject it, with the two extra floats Catmull-Rom reads ahead.
+            if (region->offset >= region->end ||
+                (long)region->end + 2 > (long)synth->sampleTotal ||
+                (region->loop_mode && region->loop_start < region->loop_end &&
+                 region->loop_end > region->end)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+static int sf_prepare(tsf* synth) {
+    tsf_set_output(synth, TSF_STEREO_INTERLEAVED, 44100, -9.0f);
+    if (!tsf_set_max_voices(synth, 128)) return 0;
+    for (int channel = 0; channel < 16; ++channel) {
+        if (!tsf_channel_set_presetindex(synth, channel, 0)) return 0;
+    }
+    tsf_channel_set_presetnumber(synth, 9, 0, 1);
+    return 1;
+}
+
 kanta_soundfont* kanta_sf_open_fd(int descriptor) {
     size_t size = sf_descriptor_size(descriptor);
     if (!size) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
@@ -227,44 +267,18 @@ kanta_soundfont* kanta_sf_open_fd(int descriptor) {
     if (!synth) { s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
     if (tsf_get_presetcount(synth) == 0) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE; return NULL; }
 
-    // Second line of defence: every decoded region must stay inside the decoded sample
-    // buffer. sampleTotal is the post-decode frame count, so SF3/Ogg banks (which expand
-    // far beyond their on-disk size) are bounded by their real sample data.
-    for (int p = 0; p < synth->presetNum; ++p) {
-        for (int r = 0; r < synth->presets[p].regionNum; ++r) {
-            struct tsf_region* region = &synth->presets[p].regions[r];
-            // The Catmull-Rom interpolator reads two frames past the current position;
-            // the engine bounds such reads (silence past sampleTotal) and keeps one pad
-            // frame, but this wrapper still rejects a region whose end (or loop end)
-            // comes within one frame of the decoded buffer end, as before the engine
-            // bound landed.
-            // Loop points cannot escape the sample buffer: the loader clamps
-            // loop_start/loop_end to [0, end] and a loop is only enabled when
-            // start < end, so a disabled loop (start >= end) or a loop ending
-            // exactly at the region end (both occur in professional banks) is
-            // memory-safe. Only the region end can reach the buffer end:
-            // reject it, with the two extra floats Catmull-Rom reads ahead.
-            if (region->offset >= region->end ||
-                (long)region->end + 2 > (long)synth->sampleTotal ||
-                (region->loop_mode && region->loop_start < region->loop_end &&
-                 region->loop_end > region->end)) {
-                tsf_close(synth);
-                s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE;
-                return NULL;
-            }
-        }
+    if (!sf_regions_valid(synth)) {
+        tsf_close(synth);
+        s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE;
+        return NULL;
     }
-
-    tsf_set_output(synth, TSF_STEREO_INTERLEAVED, 44100, -9.0f);
-    if (!tsf_set_max_voices(synth, 128)) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
-    for (int channel = 0; channel < 16; ++channel) {
-        if (!tsf_channel_set_presetindex(synth, channel, 0)) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
-    }
-    tsf_channel_set_presetnumber(synth, 9, 0, 1);
+    if (!sf_prepare(synth)) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
 
     kanta_soundfont* result = malloc(sizeof(*result));
     if (!result) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
     result->synth = synth;
+    result->map = NULL;
+    result->mapSize = 0;
     s_last_open_reason = KANTA_SF_OPEN_OK;
     return result;
 }
@@ -277,7 +291,13 @@ kanta_soundfont* kanta_sf_open(const char* path) {
     return bank;
 }
 void kanta_sf_close(kanta_soundfont* bank) {
-    if (bank) { tsf_close(bank->synth); free(bank); }
+    if (!bank) return;
+    // The lazy path keeps the bank mapped for on-demand sample reads; the
+    // mapping is private and outlives the source descriptor, so it is
+    // released here, after the engine is gone.
+    if (bank->map) munmap(bank->map, bank->mapSize);
+    tsf_close(bank->synth);
+    free(bank);
 }
 void kanta_sf_midi(kanta_soundfont* bank, int status, int a, int b) {
     if (!bank || status < 0x80 || status > 0xef || a < 0 || a > 127 || b < 0 || b > 127) return;
@@ -325,40 +345,64 @@ kanta_soundfont* kanta_sf_open_lazy(const char* path, int flags) {
 }
 
 kanta_soundfont* kanta_sf_open_lazy_fd(int descriptor, int flags) {
+    (void)flags;
     size_t size = sf_descriptor_size(descriptor);
-    if (!size) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
+    if (!size || size > 0xFFFFFFFFu) { s_last_open_reason = KANTA_SF_OPEN_UNREADABLE; return NULL; }
+
+    // Map the whole bank once. Structure validation and metadata parsing run
+    // against the mapping, and the engine then reads sample bytes on demand
+    // from it (never decoded or copied): open cost is metadata-only, and
+    // sample memory is page-faulted by the kernel instead of allocated.
+    void* mapped = mmap(NULL, size, PROT_READ, MAP_PRIVATE, descriptor, 0);
+    if (mapped == MAP_FAILED) { s_last_open_reason = KANTA_SF_OPEN_ADDRESS_SPACE; return NULL; }
+
+    size_t frame_count = sf_validate((const unsigned char*)mapped, size);
+    if (!frame_count || frame_count == 1) {
+        // Corrupt image, or an SF3/Ogg bank: the lazy path is PCM16-only
+        // (raw sample reads), so refuse it; the eager path decodes SF3.
+        munmap(mapped, size);
+        s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE;
+        return NULL;
+    }
+
+    size_t offset = 0, sample_size = 0;
+    if (!tsf_find_smpl(mapped, size, &offset, &sample_size) || sample_size < 4u) {
+        munmap(mapped, size);
+        s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE;
+        return NULL;
+    }
 
     struct sf_descriptor_stream source = { descriptor, 0, size };
     struct tsf_stream stream = { &source, sf_descriptor_read, sf_descriptor_skip };
-    tsf* synth = tsf_load_internal_ex(&stream, 0, flags);
-
-    if (!synth) { s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
-    if (tsf_get_presetcount(synth) == 0) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE; return NULL; }
-
-    for (int p = 0; p < synth->presetNum; ++p) {
-        for (int r = 0; r < synth->presets[p].regionNum; ++r) {
-            struct tsf_region* region = &synth->presets[p].regions[r];
-            if (region->offset >= region->end ||
-                (long)region->end + 2 > (long)synth->sampleTotal ||
-                (region->loop_mode && region->loop_start < region->loop_end &&
-                 region->loop_end > region->end)) {
-                tsf_close(synth);
-                s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE;
-                return NULL;
-            }
-        }
+    tsf* synth = tsf_load_lazy_mapped(&stream, 1, (const tsf_u8*)mapped + offset, sample_size);
+    if (!synth) {
+        munmap(mapped, size);
+        s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY;
+        return NULL;
     }
-
-    tsf_set_output(synth, TSF_STEREO_INTERLEAVED, 44100, -9.0f);
-    if (!tsf_set_max_voices(synth, 128)) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
-    for (int channel = 0; channel < 16; ++channel) {
-        if (!tsf_channel_set_presetindex(synth, channel, 0)) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
+    if (tsf_get_presetcount(synth) == 0 || !sf_regions_valid(synth)) {
+        tsf_close(synth);
+        munmap(mapped, size);
+        s_last_open_reason = KANTA_SF_OPEN_BAD_STRUCTURE;
+        return NULL;
     }
-    tsf_channel_set_presetnumber(synth, 9, 0, 1);
+    if (!sf_prepare(synth)) {
+        tsf_close(synth);
+        munmap(mapped, size);
+        s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY;
+        return NULL;
+    }
 
     kanta_soundfont* result = malloc(sizeof(*result));
-    if (!result) { tsf_close(synth); s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY; return NULL; }
+    if (!result) {
+        tsf_close(synth);
+        munmap(mapped, size);
+        s_last_open_reason = KANTA_SF_OPEN_NO_MEMORY;
+        return NULL;
+    }
     result->synth = synth;
+    result->map = mapped;
+    result->mapSize = size;
     s_last_open_reason = KANTA_SF_OPEN_OK;
     return result;
 }
@@ -369,6 +413,12 @@ void kanta_sf_set_lazy_cache_limit(kanta_soundfont* bank, size_t max_bytes) {
 
 void kanta_sf_prefetch_preset(kanta_soundfont* bank, int preset_index) {
     if (bank && bank->synth) tsf_prefetch_preset(bank->synth, preset_index);
+}
+
+void kanta_sf_prefetch_program(kanta_soundfont* bank, int program) {
+    if (!bank || !bank->synth) return;
+    int index = tsf_get_presetindex(bank->synth, 0, program);
+    if (index >= 0) tsf_prefetch_preset(bank->synth, index);
 }
 
 void kanta_sf_set_chorus(kanta_soundfont* bank, int nr_voices, float level, float speed_hz, float depth_ms, int type) {

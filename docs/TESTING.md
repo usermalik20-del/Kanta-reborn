@@ -45,18 +45,30 @@ from throwing `IndexOutOfBoundsException` during a stage render. The
 contract pins return-before-offset ordering; Android `RuntimeChecks.upNextTickerChecks()`
 also feeds short title/singer fixtures through the actual ticker view.
 
-## Lazy sample loading safety guard (2026-12-13)
+## Lazy sample loading contract (2026-12-13; supersedes the safety guard)
 
-`tools/tests/test_android_lazy_soundfont_loading.py` confirms active playback
-stays on verified eager file/descriptor opens while the pinned native loader
-contains zero-fill and preset-prefetch TODOs. It also pins that downloaded
-bank validation calls structure-only `validateFile`, not the eager sample
-loader. Do not remove this guard until a complete upstream lazy implementation
-passes the native sanitizer, real-sample rendering, cache/concurrency and
-preset-prefetch regressions. (2026-12-13: after commit `c90e3bc` claimed a
-complete loader and enabled the path, the guard test was reverted to this
-form and the commit rolled back; the vendor markers it pins — the TODO file
-read and the zero-fill fallback — are present again.)
+The earlier guard test (pinning the zero-fill stub and banning the lazy API)
+is superseded: fork revision `992b46b` implements mapped-memory lazy loading
+and is pinned in `PROVENANCE.json`.
+
+- Native audio regression — `lazy_checks` in
+  `apps/android/tests/soundfont-test.c` (compiled in CI with the rest of the
+  suite): opens the same bank eager and lazy, requires **bit-identical and
+  non-silent** rendered output for an identical note sequence, checks the
+  descriptor variant outlives the bank, rejects a non-SF2 image with
+  `KANTA_SF_OPEN_BAD_STRUCTURE`, and verifies zero allocation leaks after
+  close.
+- Fork parity lane — `tests/lazy.c` in the vendor fork (run in the fork's
+  hardening CI, sanitizer-built): eager vs lazy-memory vs lazy-file, identical
+  audio, external-pointer and prefetch invariants.
+- `tools/tests/test_android_lazy_soundfont_loading.py` now pins the positive
+  contract: `SoundFontSource` is lazy-first with the verified eager fallback
+  (`openLazy`/`openLazyFd` + `setLazyCacheLimit` + `prefetchProgram(0)`),
+  the vendor markers of the mapped design (and the absence of the zero-fill
+  stub), the `PROVENANCE.json` hash of the vendored `tsf.h`, and the presence
+  of the native audio regression. It still pins that download/import
+  validation stays structure-only (`validateFile`, never the eager sample
+  loader).
 
 ## TSF GS effect presets (2026-12-12)
 

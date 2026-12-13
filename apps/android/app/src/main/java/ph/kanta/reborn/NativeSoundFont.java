@@ -91,26 +91,34 @@ final class NativeSoundFont {
   /** Query current reverb configuration. */
   static native void getReverbParams(long handle, float[] roomsize, float[] damping, float[] width, float[] level);
 
-  /** Lazy loading flags for {@link #openLazy}. */
-  static final int LOAD_LAZY_SAMPLES = 0x01;   // defer sample loading, mmap file
-  static final int LOAD_PREFETCH_NEXT = 0x02;  // enable background prefetch on program change
+  /** Lazy loading flags for {@link #openLazy} (reserved; the lazy open is
+   * always sample-lazy). */
+  static final int LOAD_LAZY_SAMPLES = 0x01;   // metadata-only open, mmap file
+  static final int LOAD_PREFETCH_NEXT = 0x02;  // reserved
 
-  /** Open a SoundFont with lazy sample loading.
+  /** Open a SoundFont with lazy sample loading: the bank is mapped read-only
+   * and its smpl chunk is never decoded — sample bytes are read on demand
+   * from the mapping, so playback is bit-identical to {@link #open}. PCM16
+   * banks only; SF3/Ogg and corrupt images fail (check openReason()).
    * @param path file path
-   * @param flags combination of LOAD_LAZY_SAMPLES and LOAD_PREFETCH_NEXT
+   * @param flags reserved
    * @return native handle, or 0 on failure (check openReason()) */
   static native long openLazy(String path, int flags);
 
-  /** Open an already-opened descriptor with lazy sample loading.
+  /** Lazy open from an already-opened descriptor (not retained; the private
+   * mapping outlives it). Same guarantees as {@link #openLazy}.
    * @param descriptor file descriptor of the SoundFont
-   * @param flags combination of LOAD_LAZY_SAMPLES and LOAD_PREFETCH_NEXT
+   * @param flags reserved
    * @return native handle, or 0 on failure (check openReason()) */
   static native long openLazyFd(int descriptor, int flags);
 
-  /** Set the maximum cache size for lazy-loaded samples.
-   * @param maxBytes cache limit in bytes (0 = unlimited) */
+  /** Set the advisory prefetch budget for lazy sample pages.
+   * @param maxBytes budget in bytes (0 = unlimited) */
   static native void setLazyCacheLimit(long handle, long maxBytes);
 
-  /** Prefetch samples for a preset (call on program change or queue change). */
+  /** Warm the sample pages a preset will read (no-op on eager banks). */
   static native void prefetchPreset(long handle, int presetIndex);
+
+  /** Warm the sample pages for one bank-0 program (resolves the preset). */
+  static native void prefetchProgram(long handle, int program);
 }

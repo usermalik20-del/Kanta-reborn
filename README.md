@@ -40,12 +40,16 @@ glissando note-on (0xDx) and Roland GS SysEx reach the engine instead of
 being dropped (with a parser fix for the 0xDx data-byte desync), the
 SoundFonts page gained the opt-in GS reverb/chorus preset pickers with an
 advanced custom-parameter panel and a one-tap karaoke-effects switch. The
-pinned engine's advertised lazy API is incomplete, so playback uses the
-verified full-load path; lazy loading is not claimed as an active feature.
-A later commit enabled the lazy path after its loader was reported complete,
-but source review found it still sources samples from the (empty) eager
-buffer in lazy mode, producing silent playback; that change was rolled back
-on 2026-12-13 and the verified eager path restored.
+pinned engine's advertised lazy API was twice found dead-on-arrival (its
+"complete" Phase 3 rewrite still sourced samples from the empty eager buffer
+in lazy mode — silent playback — and was rolled back on 2026-12-13). A real
+mapped-memory lazy loader was then implemented in the fork (revision
+`992b46b`): the bank is mapped read-only, metadata only is parsed, and the
+smpl chunk is never decoded or copied — the engine reads sample bytes on
+demand from the mapping, so playback is bit-identical to full-load at
+metadata-only open cost. `SoundFontSource.open()` now prefers the lazy open
+and falls back to the verified full-load path for banks it refuses
+(SF3/Ogg, corrupt images).
 
 New Android features are Kotlin-first while the established Java code remains
 interoperable and is migrated incrementally. The version-controlled visual and

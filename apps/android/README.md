@@ -55,6 +55,25 @@ artwork (no crop) now drives the launcher and in-app identity:
   `android:icon="@mipmap/ic_launcher"` (no `roundIcon`); the splash/loading
   artwork is intentionally untouched.
 
+## 2026-12-13 — Lazy sample loading implemented in the fork and enabled
+
+The rollback below is superseded by a real implementation in the fork
+(revision `992b46b`; the `PROVENANCE.json` pin is re-established to it with
+no local delta). Lazy open is metadata-only: the bank is mapped read-only
+(`mmap MAP_PRIVATE`), the smpl chunk is skipped, and `fontSamples16` points
+directly at the mapped sample bytes — the render path is untouched, so lazy
+playback is bit-identical to the eager path (guarded by the fork's parity
+lane and the native `lazy_checks` regression in
+`apps/android/tests/soundfont-test.c`: identical rendered bytes, non-silent,
+descriptor and failure paths). `SoundFontSource.open()` prefers
+`openLazy`/`openLazyFd` and falls back to the verified eager open only for
+banks the lazy open refuses (SF3/Ogg or corrupt images).
+`setLazyCacheLimit` (256 MiB) bounds the open-time prefetch, and
+`prefetchProgram(0)` warms the default karaoke preset's pages.
+`tools/tests/test_android_lazy_soundfont_loading.py` now pins the positive
+contract (mapped-design markers, absence of the zero-fill stub, provenance
+hash consistency, native audio regression presence).
+
 ## 2026-12-13 — Lazy enablement attempt rolled back
 
 A follow-up commit (`c90e3bc`) rewrote the vendored lazy loader and enabled

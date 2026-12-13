@@ -161,3 +161,8 @@ JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_prefetchPreset(JNIEn
     (void)env; (void)cls;
     kanta_sf_prefetch_preset((kanta_soundfont*)(intptr_t)id, presetIndex);
 }
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_prefetchProgram(JNIEnv* env, jclass cls, jlong id, jint program) {
+    (void)env; (void)cls;
+    kanta_sf_prefetch_program((kanta_soundfont*)(intptr_t)id, program);
+}
