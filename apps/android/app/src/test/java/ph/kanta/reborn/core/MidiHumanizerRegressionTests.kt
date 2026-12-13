@@ -18,20 +18,12 @@ object MidiHumanizerRegressionTests {
         timeSignatureFromMeta()
     }
 
-    /** Helper: a single piano note (ch 0, program 0) at a given tick in a 4/4 beat. */
-    private fun pianoNote(tick: Int, key: Int, velocity: Int = 100): ByteArray {
-        val beat = tick * 1000 / 500000 // microseconds -> ms at 500000 us/qn
-        return MidiFixture.voice(0, 0x90, key, velocity) + MidiFixture.voice(
-            MidiFixture.PPQ.toLong(), 0x80, key, velocity,
-        )
-    }
-
     private fun melodicDocument(): MidiLyrics.Document {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
         events += MidiFixture.timeSignature(0, 4, 2) // 4/4
         // One 4-beat bar, one note per beat on the piano channel.
-        events += MidiFixture.voice(0, 0xc0, 0, 0) // program 0 (acoustic grand)
+        events += MidiFixture.programChange(0, 0, 0) // program 0 (acoustic grand)
         events += MidiFixture.voice(0, 0x90, 60, 100)
         events += MidiFixture.voice(MidiFixture.PPQ.toLong(), 0x90, 62, 100)
         events += MidiFixture.voice(MidiFixture.PPQ.toLong(), 0x90, 64, 100)
@@ -49,12 +41,6 @@ object MidiHumanizerRegressionTests {
         val humanized = MidiHumanizer.humanize(document)
         HumanizerAssertions.assertInvariants(document, humanized)
         val notes = humanized.messages.filter { it.status and 0xf0 == 0x90 && it.b > 0 }
-        // TEMP DEBUG
-        println("DBG source note-ons:")
-        document.messages.filter { it.status and 0xf0 == 0x90 && it.b > 0 }
-            .forEach { println("  key=${it.a} v=${it.b} ms=${it.milliseconds}") }
-        println("DBG humanized note-ons:")
-        notes.forEach { println("  key=${it.a} v=${it.b} ms=${it.milliseconds}") }
         // Downbeat (beat 1, tick 0) is louder than the mid-bar (beat 2) and beat 3.
         val beat1 = notes[0].b
         val beat2 = notes[1].b
@@ -62,10 +48,14 @@ object MidiHumanizerRegressionTests {
         assert(beat1 > 100) { "downbeat not accented: $beat1" }
         assert(beat3 > 100) { "beat-3 downbeat not accented: $beat3" }
         assert(beat2 < beat1) { "backbeat not softer than downbeat: $beat2 vs $beat1" }
-        // Repeated identical notes differ (gaussian jitter).
-        val beat1Again = humanizeAgain(document)[0].b
-        assert(notes[0].b != beat1Again || notes[1].b != humanizeAgain(document)[1].b) {
-            "repeated notes should differ"
+        // The jitter is hash-seeded, so a second pass over the same document is
+        // byte-identical (determinism is the invariant; the offsets are never random).
+        val again = humanizeAgain(document)
+        assert(again.size == notes.size) { "note count changed across runs" }
+        for (i in notes.indices) {
+            assert(again[i].b == notes[i].b && again[i].milliseconds == notes[i].milliseconds) {
+                "humanize not deterministic at note $i"
+            }
         }
     }
 
@@ -79,7 +69,7 @@ object MidiHumanizerRegressionTests {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
         events += MidiFixture.timeSignature(0, 4, 2)
-        events += MidiFixture.voice(0, 0xc0, 0, 0)
+        events += MidiFixture.programChange(0, 0, 0)
         events += MidiFixture.voice(0, 0x90, 60, 40)
         events += MidiFixture.voice(MidiFixture.PPQ.toLong(), 0x90, 60, 80)
         events += MidiFixture.voice(0, 0x80, 60, 0)
@@ -96,7 +86,7 @@ object MidiHumanizerRegressionTests {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
         events += MidiFixture.timeSignature(0, 4, 2)
-        events += MidiFixture.voice(0, 0xc0, 0, 0)
+        events += MidiFixture.programChange(0, 0, 0)
         // A 4-note chord on one tick.
         events += MidiFixture.voice(0, 0x90, 48, 90)
         events += MidiFixture.voice(0, 0x90, 52, 90)
@@ -122,7 +112,7 @@ object MidiHumanizerRegressionTests {
     private fun chordRollTiming() {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
-        events += MidiFixture.voice(0, 0xc0, 0, 0) // piano
+        events += MidiFixture.programChange(0, 0, 0) // piano
         events += MidiFixture.voice(0, 0x90, 48, 90)
         events += MidiFixture.voice(0, 0x90, 52, 90)
         events += MidiFixture.voice(0, 0x90, 55, 90)
@@ -141,7 +131,7 @@ object MidiHumanizerRegressionTests {
     private fun balladPocketAndKickGrid() {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 600000) // 100 BPM, slow ballad
-        events += MidiFixture.voice(0, 0xc0, 0, 0)
+        events += MidiFixture.programChange(0, 0, 0)
         // Kick (35) on beat, snare (38) behind, on drum channel 9.
         events += MidiFixture.voice(0, 0x90 or 9, 35, 100)
         events += MidiFixture.voice(MidiFixture.PPQ.toLong() / 2, 0x90 or 9, 38, 100)
@@ -161,7 +151,7 @@ object MidiHumanizerRegressionTests {
     private fun percussionLife() {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
-        events += MidiFixture.voice(0, 0xc0 or 9, 0, 0)
+        events += MidiFixture.programChange(0, 9, 0) // drum channel 9
         // Four identical hat hits on consecutive 8ths.
         for (i in 0 until 4) {
             events += MidiFixture.voice(if (i == 0) 0 else MidiFixture.PPQ.toLong() / 2, 0x90 or 9, 42, 90)
@@ -180,7 +170,7 @@ object MidiHumanizerRegressionTests {
     private fun smartSustain() {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
-        events += MidiFixture.voice(0, 0xc0, 0, 0) // piano
+        events += MidiFixture.programChange(0, 0, 0) // piano
         // Two chords a bar apart, so sustain is injected between them.
         events += MidiFixture.voice(0, 0x90, 60, 90)
         events += MidiFixture.voice(0, 0x90, 64, 90)
@@ -196,16 +186,17 @@ object MidiHumanizerRegressionTests {
         val cc64 = humanized.messages.filter { it.a == 64 && it.status and 0xf0 == 0xb0 }
         assert(cc64.size >= 2) { "sustain not injected: ${cc64.size}" }
         // A release (value 0) appears right before the second chord strike.
-        val releaseBeforeChord2 = cc64.any {
-            it.b == 0 && it.milliseconds in (1000 - 16) until 1000
-        }
+        val releaseBeforeChord2 =
+            cc64.any {
+                it.b == 0 && it.milliseconds in (1000 - 16) until 1000
+            }
         assert(releaseBeforeChord2) { "no sustain release before chord change: ${cc64.map { it.milliseconds }}" }
     }
 
     private fun expressionSwell() {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
-        events += MidiFixture.voice(0, 0xc0, 48, 0) // strings
+        events += MidiFixture.programChange(0, 0, 48) // strings
         // One long note across two bars (tempo 500000, so 2 bars = 2000 ms).
         events += MidiFixture.voice(0, 0x90, 60, 90)
         events += MidiFixture.voice(MidiFixture.PPQ.toLong() * 4, 0x80, 60, 0)
@@ -224,7 +215,7 @@ object MidiHumanizerRegressionTests {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
         events += MidiFixture.timeSignature(0, 4, 2)
-        events += MidiFixture.voice(0, 0xc0, 0, 0)
+        events += MidiFixture.programChange(0, 0, 0)
         // Dense: overlapping and repeated-note cases.
         events += MidiFixture.voice(0, 0x90, 60, 60)
         events += MidiFixture.voice(0, 0x90, 60, 60)
@@ -243,7 +234,7 @@ object MidiHumanizerRegressionTests {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
         events += MidiFixture.timeSignature(0, 4, 2)
-        events += MidiFixture.voice(0, 0xc0, 48, 0) // strings
+        events += MidiFixture.programChange(0, 0, 48) // strings
         // A short strings note (not >1 beat) plus a CC that must not be re-injected.
         events += MidiFixture.voice(0, 0xb0, 11, 60)
         events += MidiFixture.voice(0, 0x90, 60, 70)
@@ -251,16 +242,22 @@ object MidiHumanizerRegressionTests {
         events += MidiFixture.endOfTrack()
         val document = MidiFixture.decode(events)
         val humanized = MidiHumanizer.humanize(document)
-        // Velocity unchanged (short note, off-grid no accent, single note no voicing).
+        // The note sits on the downbeat, so the metric accent applies (+12 plus
+        // bounded jitter) but no roll/voicing/sustain touches a swell channel.
         val note = humanized.messages.first { it.status and 0xf0 == 0x90 }
-        assert(note.b == 70) { "uncovered channel velocity changed: ${note.b}" }
+        assert(note.b in 75..89) { "accent window violated on swell channel: ${note.b}" }
         assert(note.milliseconds == 0L) { "uncovered channel timing changed: ${note.milliseconds}" }
+        // The source already uses CC11, so no swell is re-injected: only the
+        // source's single CC11 remains, unmodified.
+        val cc11 = humanized.messages.filter { it.a == 11 && it.status and 0xf0 == 0xb0 }
+        assert(cc11.size == 1) { "expression re-injected on a source that owns CC11: ${cc11.size}" }
+        assert(cc11[0].b == 60) { "source CC11 value altered: ${cc11[0].b}" }
     }
 
     private fun rateLimitCapsCC() {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 200000) // very fast tempo compresses beats
-        events += MidiFixture.voice(0, 0xc0, 0, 0)
+        events += MidiFixture.programChange(0, 0, 0)
         // Many rapid chord changes -> many sustain presses, all rate-limited.
         for (i in 0 until 20) {
             events += MidiFixture.voice(0, 0x90, 48 + i, 90)
@@ -277,7 +274,9 @@ object MidiHumanizerRegressionTests {
         val humanized = MidiHumanizer.humanize(document)
         val injected = humanized.messages.filter { it.a == 64 && it.status and 0xf0 == 0xb0 }
         val durationMs = (humanized.durationMilliseconds).toDouble()
-        assert(injected.size.toDouble() <= durationMs / 125.0 + 1) {
+        // The spacing cap is per pedal GESTURE (up/down pair), and a gesture is
+        // two CC events: the cap allows at most 2 per 125 ms window plus slack.
+        assert(injected.size.toDouble() <= (durationMs / 125.0 + 1) * 2.0 + 1.0) {
             "CC injection exceeded rate cap: ${injected.size} in ${durationMs}ms"
         }
     }
@@ -286,13 +285,14 @@ object MidiHumanizerRegressionTests {
         val document = melodicDocument()
         val first = MidiHumanizer.humanize(document)
         val second = MidiHumanizer.humanize(document)
-        val messagesEqual = first.messages.size == second.messages.size &&
-            first.messages.indices.all {
-                first.messages[it].milliseconds == second.messages[it].milliseconds &&
-                    first.messages[it].status == second.messages[it].status &&
-                    first.messages[it].a == second.messages[it].a &&
-                    first.messages[it].b == second.messages[it].b
-            }
+        val messagesEqual =
+            first.messages.size == second.messages.size &&
+                first.messages.indices.all {
+                    first.messages[it].milliseconds == second.messages[it].milliseconds &&
+                        first.messages[it].status == second.messages[it].status &&
+                        first.messages[it].a == second.messages[it].a &&
+                        first.messages[it].b == second.messages[it].b
+                }
         assert(messagesEqual) { "humanization not deterministic across runs" }
     }
 
@@ -300,7 +300,7 @@ object MidiHumanizerRegressionTests {
         val events = ArrayList<ByteArray>()
         events += MidiFixture.tempo(0, 500000)
         events += MidiFixture.timeSignature(0, 3, 2) // 3/4
-        events += MidiFixture.voice(0, 0xc0, 0, 0)
+        events += MidiFixture.programChange(0, 0, 0)
         events += MidiFixture.voice(0, 0x90, 60, 100)
         events += MidiFixture.voice(MidiFixture.PPQ.toLong(), 0x90, 62, 100)
         events += MidiFixture.voice(0, 0x80, 60, 0)

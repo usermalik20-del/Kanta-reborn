@@ -1,3 +1,32 @@
+## 2026-12-13 — Rule-based MIDI humanization pre-pass (Phase 4)
+
+`SoundFontPlayback` now runs one automatic, rule-based humanization pass over
+the parsed MIDI event list on the playback worker, before the first event
+reaches the SoundFont engine. No user input, no ML, no new dependencies.
+
+- **Velocity:** metric accenting from the file's time signature (downbeats 1
+  and 3 boosted, backbeats moderate, off-grid 8th/16th notes lowered), scaled
+  by `min(1, 20/spread)` so wide source dynamics are not flattened; chord
+  voicing (3+ simultaneous notes: top note boosted, inner notes slightly
+  reduced); hash-seeded Gaussian jitter (±7) so repeated notes differ.
+- **Micro-timing:** chord roll (8–20 ms per ascending note on piano/guitar
+  families, drums excluded); ballad pocket (per-segment tempo < 120 BPM:
+  snare delayed 10–25 ms behind grid while kick and bass stay on grid);
+  percussion life (±3–8 ms on hi-hats and secondary percussion).
+- **CC injection (only when the source stream lacks that CC):** smart sustain
+  pedal (CC64) on piano/EP chords; CC11 expression swell (85→115 parabolic)
+  on sustained strings/organ/brass notes.
+- **Invariants (unit-pinned):** velocities clamped [1,127], delays only push
+  later, note on/off pairing preserved, output timeline non-decreasing, CC
+  injection rate-limited, non-melodic channels pass through unchanged, and the
+  whole pass is deterministic (same file ⇒ byte-identical output across runs).
+
+Parser additions in `MidiLyrics.java` expose `ppq`, the tempo map and the
+time signature (source-exact, from the existing conversion loop). Regression
+suite: `MidiHumanizerRegressionTests` (JVM, deterministic fixtures).
+Verification: A/B listen on a slow ballad (humanized vs raw) — pocket, rolls
+and swells should read as natural, not sloppy.
+
 ## 2026-12-13 — Idle standby restored; single countdown display
 
 - `StagePresenterImpl.refresh()` now treats the between-song interlude as the

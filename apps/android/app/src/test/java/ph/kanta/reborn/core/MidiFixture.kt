@@ -36,16 +36,38 @@ object MidiFixture {
     }
 
     /** Delta time, then a channel-voice status with up to two data bytes. */
-    fun voice(delta: Long, status: Int, a: Int, b: Int): ByteArray =
-        vlq(delta) + byteArrayOf(status.toByte(), a.toByte(), b.toByte())
+    fun voice(
+        delta: Long,
+        status: Int,
+        a: Int,
+        b: Int,
+    ): ByteArray = vlq(delta) + byteArrayOf(status.toByte(), a.toByte(), b.toByte())
+
+    /**
+     * Program change (0xCx): unlike the other channel-voice statuses it carries
+     * only ONE data byte, so the two-byte [voice] helper would emit a spurious
+     * trailing byte. Emit exactly delta + Cx + program.
+     */
+    fun programChange(
+        delta: Long,
+        channel: Int,
+        program: Int,
+    ): ByteArray = vlq(delta) + byteArrayOf((0xc0 or (channel and 15)).toByte(), program.toByte())
 
     /** Meta event: delta, type, length, then the data bytes. */
-    fun meta(delta: Long, type: Int, vararg data: Int): ByteArray =
+    fun meta(
+        delta: Long,
+        type: Int,
+        vararg data: Int,
+    ): ByteArray =
         vlq(delta) + byteArrayOf(0xff.toByte(), type.toByte()) +
             vlq(data.size.toLong()) + ByteArray(data.size) { data[it].toByte() }
 
     /** Tempo meta event: delta, FF 51 03 + 24-bit microseconds per quarter. */
-    fun tempo(delta: Long, microsecondsPerQuarter: Int): ByteArray {
+    fun tempo(
+        delta: Long,
+        microsecondsPerQuarter: Int,
+    ): ByteArray {
         val out = ByteArrayOutputStream()
         val stream = DataOutputStream(out)
         stream.write(vlq(delta))
@@ -58,8 +80,11 @@ object MidiFixture {
         return out.toByteArray()
     }
 
-    fun timeSignature(delta: Long, numerator: Int, denominatorPower: Int): ByteArray =
-        meta(delta, 0x58, numerator, denominatorPower, 24, 8)
+    fun timeSignature(
+        delta: Long,
+        numerator: Int,
+        denominatorPower: Int,
+    ): ByteArray = meta(delta, 0x58, numerator, denominatorPower, 24, 8)
 
     /** FF 2F 00 end-of-track marker. */
     fun endOfTrack(): ByteArray = vlq(0) + byteArrayOf(0xff.toByte(), 0x2f.toByte(), 0x00)

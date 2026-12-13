@@ -1,3 +1,32 @@
+## MIDI humanizer regression suite (Phase 4, 2026-12-13)
+
+`apps/android/app/src/test/java/ph/kanta/reborn/core/MidiHumanizerRegressionTests`
+is a framework-free JVM suite (13 checks, run with `java -ea`) that decodes
+real SMF-0 fixtures through `MidiLyrics.decode`, humanizes them, and asserts
+one behavior per rule plus the hard invariants (via
+`HumanizerAssertions.assertInvariants`: non-decreasing timeline, CC values in
+the MIDI range, exact note on/off pairing, velocity bounds):
+
+- metric accents and hash-seeded jitter (determinism: a second pass over the
+  same document is byte-identical),
+- wide source dynamics not flattened (spread scaling),
+- chord voicing (top note loudest, inner notes softer),
+- chord roll spread (8–20 ms per ascending step),
+- ballad pocket (snare 10–25 ms behind the beat, kick stays on the grid),
+- percussion life (identical hat hits no longer identical, none moved earlier),
+- smart sustain (pedal-up CC64=0 lands in the 15 ms window before the chord
+  change, pedal-down after the strike, the pair never split by the rate cap),
+- expression swells (parabolic CC11 arc, ≥ 4 events, peak ≥ 100, in range),
+- note pairing and velocity bounds on a dense overlapping fixture,
+- swell-channel pass-through (metric accent applies, but no CC11 re-injection
+  when the source owns expression),
+- rate cap (≤ two pedal gestures per 125 ms window plus slack),
+- determinism across runs,
+- time-signature parsing (3/4 backbeat handling).
+
+Manual: A/B listen on a slow ballad (humanized vs raw) — pocket, rolls and
+swells should read as natural, not sloppy.
+
 ## Idle standby and single-countdown contracts (2026-12-13)
 
 `tools/tests/test_android_stage_recovery.py::test_between_song_interlude_owns_the_stage`

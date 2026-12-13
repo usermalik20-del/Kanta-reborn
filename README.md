@@ -17,6 +17,12 @@ song is loading or resuming; the existing artwork countdown stays the only
 countdown display, including in fullscreen.
 Android's SoundFonts page includes a separate KANTA MIDI engine highlight.
 
+MIDI playback is automatically humanized before it reaches the SoundFont
+engine: a deterministic rule-based pre-pass shapes dynamics (metric accents,
+chord voicing, seeded jitter), micro-timing (chord rolls, ballad pocket,
+percussion life) and injects smart sustain and expression swells where the
+source lacks them — no user input, no ML.
+
 The Intermission editor keeps its fixed preview and panel workspace visible in
 portrait and landscape; Queue is the only destination using the bounded queue
 viewport. A portrait mount regression is covered by the Android host contracts.

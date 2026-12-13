@@ -54,7 +54,9 @@ object MidiHumanizer {
     private const val SLOW_TEMPO_MICROSECONDS = 500000
     private const val SUSTAIN_AFTER_STRIKE_MS = 3L
     private const val SUSTAIN_BEFORE_STRIKE_MS = 15L
-    private const val SWELL_PEAK = 115
+    private const val SUSTAIN_PAIR_WINDOW_MS = 50L
+
+    // The CC11 swell is a parabolic arc from SWELL_FLOOR to FLOOR + RANGE (115).
     private const val SWELL_FLOOR = 85
     private const val SWELL_RANGE = 30
     private const val SWELL_TAPER = 20
@@ -84,9 +86,9 @@ object MidiHumanizer {
         val changes = Array(document.messages.size) { Change() }
         val groups = groupNotes(scan.notes)
         shapeVelocities(scan, groups, grid, seed, changes)
-        shapeTiming(scan, groups, grid, seed, changes)
-        val injected = injectControllers(scan, groups, grid, seed)
-        return rebuild(document, scan, changes, injected)
+        shapeTiming(groups, grid, seed, changes)
+        val injected = injectControllers(scan, groups, grid)
+        return rebuild(document, changes, injected)
     }
 
     // ---- velocity shaping -------------------------------------------------------------
@@ -127,29 +129,40 @@ object MidiHumanizer {
         return IntArray(16) { high[it] - low[it] }
     }
 
-    private fun accentOffset(ms: Long, grid: Grid): Int {
+    private fun accentOffset(
+        ms: Long,
+        grid: Grid,
+    ): Int {
         val position = grid.beatPosition(ms)
         if (position.offsetInBeat > ON_GRID_TOLERANCE) return OFF_BEAT_OFFSET
         val beatInBar = ((position.beat % grid.numerator) + grid.numerator) % grid.numerator
         return if (beatInBar % 2L == 0L) DOWNBEAT_OFFSET else BACKBEAT_OFFSET
     }
 
-    private fun voicingOffset(ordered: List<Note>, note: Note): Int = when {
-        ordered.size < CHORD_SIZE -> 0
-        note.key == ordered[ordered.size - 1].key -> TOP_NOTE_OFFSET
-        note.key == ordered[0].key -> 0
-        else -> INNER_NOTE_OFFSET
-    }
+    private fun voicingOffset(
+        ordered: List<Note>,
+        note: Note,
+    ): Int =
+        when {
+            ordered.size < CHORD_SIZE -> 0
+            note.key == ordered[ordered.size - 1].key -> TOP_NOTE_OFFSET
+            note.key == ordered[0].key -> 0
+            else -> INNER_NOTE_OFFSET
+        }
 
-    private fun jitter(seed: Long, note: Note, grid: Grid): Int {
-        val raw = JITTER_SIGMA * Hash.gaussian(Hash.of(seed, note.channel.toLong(), grid.tickAt(note.ms), note.key.toLong()))
+    private fun jitter(
+        seed: Long,
+        note: Note,
+        grid: Grid,
+    ): Int {
+        val roll = Hash.of(seed, note.channel.toLong(), grid.tickAt(note.ms), note.key.toLong())
+        val raw = JITTER_SIGMA * Hash.gaussian(roll)
         return raw.roundToInt().coerceIn(-JITTER_LIMIT, JITTER_LIMIT)
     }
 
     // ---- micro timing -----------------------------------------------------------------
 
     private fun shapeTiming(
-        scan: Scan,
         groups: Map<Long, List<Note>>,
         grid: Grid,
         seed: Long,
@@ -171,18 +184,23 @@ object MidiHumanizer {
         }
     }
 
-    private fun isRollChannel(note: Note): Boolean =
-        note.channel != DRUM_CHANNEL && note.program in ROLL_PROGRAMS
+    private fun isRollChannel(note: Note): Boolean = note.channel != DRUM_CHANNEL && note.program in ROLL_PROGRAMS
 
-    private fun applyRoll(ordered: List<Note>, grid: Grid, seed: Long, changes: Array<Change>) {
+    private fun applyRoll(
+        ordered: List<Note>,
+        grid: Grid,
+        seed: Long,
+        changes: Array<Change>,
+    ) {
         var cumulative = 0L
         for (index in 1 until ordered.size) {
             val note = ordered[index]
-            cumulative += Hash.between(
-                Hash.of(seed, note.channel.toLong(), grid.tickAt(note.ms), note.key.toLong()),
-                ROLL_MIN_MS,
-                ROLL_MAX_MS,
-            )
+            cumulative +=
+                Hash.between(
+                    Hash.of(seed, note.channel.toLong(), grid.tickAt(note.ms), note.key.toLong()),
+                    ROLL_MIN_MS,
+                    ROLL_MAX_MS,
+                )
             changes[note.index].delay += cumulative
         }
     }
@@ -191,7 +209,11 @@ object MidiHumanizer {
      * On a ballad grid the snare sits behind the beat; kick and bass stay on it, and the
      * hats only breathe. Offsets are positive so no event can move earlier than source.
      */
-    private fun drumOffset(note: Note, grid: Grid, seed: Long): Long {
+    private fun drumOffset(
+        note: Note,
+        grid: Grid,
+        seed: Long,
+    ): Long {
         val roll = Hash.of(seed, note.channel.toLong(), grid.tickAt(note.ms), note.key.toLong())
         val pocket = grid.microsecondsAt(note.ms) > SLOW_TEMPO_MICROSECONDS
         return when {
@@ -209,7 +231,6 @@ object MidiHumanizer {
         scan: Scan,
         groups: Map<Long, List<Note>>,
         grid: Grid,
-        seed: Long,
     ): List<Injection> {
         val injections = ArrayList<Injection>()
         injections += sustainInjections(scan, groups)
@@ -217,29 +238,63 @@ object MidiHumanizer {
         return rateLimit(injections)
     }
 
-    private fun sustainInjections(scan: Scan, groups: Map<Long, List<Note>>): List<Injection> {
+    private fun sustainInjections(
+        scan: Scan,
+        groups: Map<Long, List<Note>>,
+    ): List<Injection> {
         val out = ArrayList<Injection>()
         for (channel in 0 until 16) {
-            if (channel == DRUM_CHANNEL || scan.sourceSustain[channel]) continue
-            val strikes = chordStrikes(groups, channel)
-            if (strikes.isEmpty() || scan.programOf[channel] !in ROLL_PROGRAMS) continue
-            for (index in 1 until strikes.size) {
-                val strike = strikes[index]
-                val off = strike.ms - SUSTAIN_BEFORE_STRIKE_MS
-                if (off > strikes[index - 1].ms) {
-                    out += Injection(off, channel, SUSTAIN_CONTROLLER, 0, strike.track)
-                }
-                out += Injection(strike.ms + SUSTAIN_AFTER_STRIKE_MS, channel, SUSTAIN_CONTROLLER, MAX_VELOCITY, strike.track)
-            }
-            if (strikes.size == 1) {
-                out += Injection(strikes[0].ms + SUSTAIN_AFTER_STRIKE_MS, channel, SUSTAIN_CONTROLLER, MAX_VELOCITY, strikes[0].track)
+            if (channel != DRUM_CHANNEL &&
+                !scan.sourceSustain[channel] &&
+                scan.programOf[channel] in ROLL_PROGRAMS
+            ) {
+                out += channelSustain(groups, channel)
             }
         }
         return out
     }
 
+    /** Pedal down after and up before each chord strike on one roll channel. */
+    private fun channelSustain(
+        groups: Map<Long, List<Note>>,
+        channel: Int,
+    ): List<Injection> {
+        val out = ArrayList<Injection>()
+        val strikes = chordStrikes(groups, channel)
+        if (strikes.isEmpty()) return out
+        for (index in 1 until strikes.size) {
+            val strike = strikes[index]
+            val off = strike.ms - SUSTAIN_BEFORE_STRIKE_MS
+            if (off > strikes[index - 1].ms) {
+                out += Injection(off, channel, SUSTAIN_CONTROLLER, 0, strike.track)
+            }
+            out +=
+                Injection(
+                    strike.ms + SUSTAIN_AFTER_STRIKE_MS,
+                    channel,
+                    SUSTAIN_CONTROLLER,
+                    MAX_VELOCITY,
+                    strike.track,
+                )
+        }
+        if (strikes.size == 1) {
+            out +=
+                Injection(
+                    strikes[0].ms + SUSTAIN_AFTER_STRIKE_MS,
+                    channel,
+                    SUSTAIN_CONTROLLER,
+                    MAX_VELOCITY,
+                    strikes[0].track,
+                )
+        }
+        return out
+    }
+
     /** Group heads where the sounding pitch-class set changes, in time order. */
-    private fun chordStrikes(groups: Map<Long, List<Note>>, channel: Int): List<Note> {
+    private fun chordStrikes(
+        groups: Map<Long, List<Note>>,
+        channel: Int,
+    ): List<Note> {
         val strikes = ArrayList<Note>()
         var previous: List<Int>? = null
         for (group in groups.values) {
@@ -253,19 +308,32 @@ object MidiHumanizer {
         return strikes
     }
 
-    private fun expressionInjections(scan: Scan, grid: Grid): List<Injection> {
+    private fun expressionInjections(
+        scan: Scan,
+        grid: Grid,
+    ): List<Injection> {
         val out = ArrayList<Injection>()
         for (note in scan.notes) {
-            if (note.channel == DRUM_CHANNEL || scan.sourceExpression[note.channel]) continue
-            if (note.program !in SWELL_PROGRAMS || note.releaseMs <= note.ms) continue
             val beat = grid.beatMillis(note.ms)
-            if (note.releaseMs - note.ms <= beat) continue
-            out += swell(note, beat / SWELL_SUBSTEPS)
+            if (swellEligible(scan, note, beat)) out += swell(note, beat / SWELL_SUBSTEPS)
         }
         return out
     }
 
-    private fun swell(note: Note, step: Double): List<Injection> {
+    /** A swell needs a swell-family program and one full beat inside the note. */
+    private fun swellEligible(
+        scan: Scan,
+        note: Note,
+        beat: Double,
+    ): Boolean {
+        if (note.channel == DRUM_CHANNEL || scan.sourceExpression[note.channel]) return false
+        return note.program in SWELL_PROGRAMS && note.releaseMs - note.ms > beat
+    }
+
+    private fun swell(
+        note: Note,
+        step: Double,
+    ): List<Injection> {
         val out = ArrayList<Injection>()
         val span = note.releaseMs - RELEASE_MARGIN_MS - note.ms
         if (span <= 0) return out
@@ -276,37 +344,57 @@ object MidiHumanizer {
             if (fraction > SWELL_TAPER_START) {
                 value -= (fraction - SWELL_TAPER_START) / (1.0 - SWELL_TAPER_START) * SWELL_TAPER
             }
-            out += Injection(
-                note.ms + offset.toLong(),
-                note.channel,
-                EXPRESSION_CONTROLLER,
-                value.roundToInt().coerceIn(0, MAX_VELOCITY),
-                note.track,
-            )
+            out +=
+                Injection(
+                    note.ms + offset.toLong(),
+                    note.channel,
+                    EXPRESSION_CONTROLLER,
+                    value.roundToInt().coerceIn(0, MAX_VELOCITY),
+                    note.track,
+                )
             offset += step
         }
         return out
     }
 
-    /** At most eight injected controllers per second on any channel, sustain first. */
+    /**
+     * At most eight injected controller events per second on any channel. A sustain
+     * pedal-up followed within [SUSTAIN_PAIR_WINDOW_MS] by its pedal-down is one
+     * physical pedal action: the pair is accepted or dropped together so the spacing
+     * cap can never split it and leave the pedal stranded.
+     */
     private fun rateLimit(injections: List<Injection>): List<Injection> {
         val accepted = ArrayList<Injection>(injections.size)
         val lastAccepted = LongArray(16) { Long.MIN_VALUE }
         val ordered = injections.sortedWith(compareBy({ it.controller != SUSTAIN_CONTROLLER }, { it.ms }))
-        for (injection in ordered) {
-            val last = lastAccepted[injection.channel]
-            if (last != Long.MIN_VALUE && injection.ms - last < INJECTED_CC_SPACING_MS) continue
-            lastAccepted[injection.channel] = injection.ms
-            accepted += injection
+        var index = 0
+        while (index < ordered.size) {
+            val current = ordered[index]
+            val end = if (isPedalPair(ordered, index)) index + 2 else index + 1
+            val gesture = ordered.subList(index, end)
+            val last = lastAccepted[current.channel]
+            if (last == Long.MIN_VALUE || current.ms - last >= INJECTED_CC_SPACING_MS) {
+                accepted += gesture
+                lastAccepted[current.channel] = gesture[gesture.lastIndex].ms
+            }
+            index = end
         }
         return accepted.sortedBy { it.ms }
+    }
+
+    /** A pedal-up followed within the gesture window by its pedal-down. */
+    private fun isPedalPair(ordered: List<Injection>, index: Int): Boolean {
+        val current = ordered[index]
+        val nextIndex = index + 1
+        if (current.controller != SUSTAIN_CONTROLLER || nextIndex >= ordered.size) return false
+        val next = ordered[nextIndex]
+        return next.controller == SUSTAIN_CONTROLLER && next.ms - current.ms <= SUSTAIN_PAIR_WINDOW_MS
     }
 
     // ---- assembly -----------------------------------------------------------------------
 
     private fun rebuild(
         document: MidiLyrics.Document,
-        scan: Scan,
         changes: Array<Change>,
         injected: List<Injection>,
     ): MidiLyrics.Document {
@@ -314,6 +402,7 @@ object MidiHumanizer {
         val out = ArrayList<MidiLyrics.Message>(messages.size + injected.size)
         var next = 0
         var floorMs = 0L
+
         fun emit(message: MidiLyrics.Message) {
             val ms = maxOf(message.milliseconds, floorMs)
             floorMs = ms
@@ -351,7 +440,10 @@ object MidiHumanizer {
         )
     }
 
-    private fun humanized(source: MidiLyrics.Message, change: Change): MidiLyrics.Message {
+    private fun humanized(
+        source: MidiLyrics.Message,
+        change: Change,
+    ): MidiLyrics.Message {
         val velocity = if (change.velocity == UNCHANGED) source.b else change.velocity
         return MidiLyrics.Message(
             source.milliseconds + change.delay,
@@ -363,14 +455,25 @@ object MidiHumanizer {
         )
     }
 
-    private class Change(var velocity: Int = UNCHANGED, var delay: Long = 0L)
+    private class Change(
+        var velocity: Int = UNCHANGED,
+        var delay: Long = 0L,
+    )
 
-    private class Injection(val ms: Long, val channel: Int, val controller: Int, val value: Int, val track: Int) {
-        fun message(): MidiLyrics.Message =
-            MidiLyrics.Message(ms, 0xb0 or channel, controller, value, track, null)
+    private class Injection(
+        val ms: Long,
+        val channel: Int,
+        val controller: Int,
+        val value: Int,
+        val track: Int,
+    ) {
+        fun message(): MidiLyrics.Message = MidiLyrics.Message(ms, 0xb0 or channel, controller, value, track, null)
     }
 
-    /** One sounding note-on plus its paired release, with the program in force at strike. */
+    /** One sounding note-on plus its paired release, with the program in force at strike.
+     *  Flat data holder; the seven fields are the rule inputs, so the wide
+     *  constructor is deliberate (detekt threshold is 6, kept 1:1 with usage). */
+    @Suppress("LongParameterList")
     private class Note(
         val index: Int,
         val channel: Int,
@@ -395,28 +498,48 @@ object MidiHumanizer {
             fun of(messages: List<MidiLyrics.Message>): Scan {
                 val scan = Scan()
                 val pending = HashMap<Long, ArrayDeque<Note>>()
-                for (index in messages.indices) {
-                    val message = messages[index]
-                    val base = message.status and 0xf0
-                    val channel = message.status and 0xf
-                    if (base == 0xc0) scan.programOf[channel] = message.a
-                    if (base == 0xb0 && message.a == SUSTAIN_CONTROLLER) scan.sourceSustain[channel] = true
-                    if (base == 0xb0 && message.a == EXPRESSION_CONTROLLER) scan.sourceExpression[channel] = true
-                    if (base == 0x90 && message.b > 0) {
-                        val note = Note(index, channel, message.a, message.b, message.milliseconds, message.track, scan.programOf[channel])
-                        scan.notes += note
-                        pending.getOrPut(keyOf(channel, message.a)) { ArrayDeque() }.addLast(note)
-                    } else if (base == 0x80 || (base == 0x90 && message.b == 0)) {
-                        val queue = pending[keyOf(channel, message.a)] ?: continue
-                        val note = queue.removeFirstOrNull() ?: continue
-                        note.releaseIndex = index
-                        note.releaseMs = message.milliseconds
-                    }
-                }
+                for (index in messages.indices) track(scan, pending, index, messages[index])
                 return scan
             }
 
-            private fun keyOf(channel: Int, key: Int): Long = channel.toLong() * 256 + key
+            private fun track(
+                scan: Scan,
+                pending: HashMap<Long, ArrayDeque<Note>>,
+                index: Int,
+                message: MidiLyrics.Message,
+            ) {
+                val base = message.status and 0xf0
+                val channel = message.status and 0xf
+                if (base == 0xc0) {
+                    scan.programOf[channel] = message.a
+                } else if (base == 0xb0) {
+                    if (message.a == SUSTAIN_CONTROLLER) scan.sourceSustain[channel] = true
+                    if (message.a == EXPRESSION_CONTROLLER) scan.sourceExpression[channel] = true
+                } else if (base == 0x90 && message.b > 0) {
+                    val note =
+                        Note(
+                            index,
+                            channel,
+                            message.a,
+                            message.b,
+                            message.milliseconds,
+                            message.track,
+                            scan.programOf[channel],
+                        )
+                    scan.notes += note
+                    pending.getOrPut(keyOf(channel, message.a)) { ArrayDeque() }.addLast(note)
+                } else if (base == 0x80 || (base == 0x90 && message.b == 0)) {
+                    val queue = pending[keyOf(channel, message.a)] ?: return
+                    val note = queue.removeFirstOrNull() ?: return
+                    note.releaseIndex = index
+                    note.releaseMs = message.milliseconds
+                }
+            }
+
+            private fun keyOf(
+                channel: Int,
+                key: Int,
+            ): Long = channel.toLong() * 256 + key
         }
     }
 
@@ -473,16 +596,20 @@ object MidiHumanizer {
             private const val DEFAULT_TEMPO = 500000
             private const val DEFAULT_PPQ = 480
 
-            fun of(document: MidiLyrics.Document) = Grid(
-                if (document.ppq > 0) document.ppq else DEFAULT_PPQ,
-                document.tempos,
-                if (document.timeSignatureNumerator > 0) document.timeSignatureNumerator else 4,
-                if (document.timeSignatureDenominator > 0) document.timeSignatureDenominator else 4,
-            )
+            fun of(document: MidiLyrics.Document) =
+                Grid(
+                    if (document.ppq > 0) document.ppq else DEFAULT_PPQ,
+                    document.tempos,
+                    if (document.timeSignatureNumerator > 0) document.timeSignatureNumerator else 4,
+                    if (document.timeSignatureDenominator > 0) document.timeSignatureDenominator else 4,
+                )
         }
     }
 
-    private class BeatPosition(val beat: Long, val offsetInBeat: Double)
+    private class BeatPosition(
+        val beat: Long,
+        val offsetInBeat: Double,
+    )
 
     /**
      * Seeded offset source. The seed is a hash of the whole source event stream (a stable
@@ -508,8 +635,11 @@ object MidiHumanizer {
             return z xor (z ushr 31)
         }
 
-        fun between(seed: Long, low: Int, high: Int): Int =
-            low + ((mix(seed) ushr 1) % (high - low + 1)).toInt()
+        fun between(
+            seed: Long,
+            low: Int,
+            high: Int,
+        ): Int = low + ((mix(seed) ushr 1) % (high - low + 1)).toInt()
 
         fun gaussian(seed: Long): Double {
             val first = ((mix(seed) ushr 11).toDouble() + 1.0) / MANTISSA
