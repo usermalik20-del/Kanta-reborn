@@ -1,7 +1,16 @@
+## Humanizer dense-tempo-map guard (2026-12-14)
+
+`denseTempoMapStaysLinear` pins the KANTA-9d2f38c6 fix: the same 32k-beat
+song is built twice — once with a single tempo mark, once with a tempo
+mark on every beat — and the dense variant must humanize within 2×+2 s of
+the sparse one. A reintroduced full-map scan (O(notes × marks)) fails the
+ratio on any machine; the guarded lookup is a binary search over the
+parser's time-sorted marks. The suite now runs 17 checks.
+
 ## MIDI humanizer regression suite (Phase 4, 2026-12-13)
 
 `apps/android/app/src/test/java/ph/kanta/reborn/core/MidiHumanizerRegressionTests`
-is a framework-free JVM suite (14 checks, run with `java -ea`) that decodes
+is a framework-free JVM suite (17 checks, run with `java -ea`) that decodes
 real SMF-0 fixtures through `MidiLyrics.decode`, humanizes them, and asserts
 one behavior per rule plus the hard invariants (via
 `HumanizerAssertions.assertInvariants`: non-decreasing timeline, CC values in

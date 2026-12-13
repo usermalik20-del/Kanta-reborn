@@ -17,6 +17,7 @@ object MidiHumanizerRegressionTests {
         nonMelodicChannelsPassThrough()
         rateLimitCapsCC()
         absurdTempoSwellIsBounded()
+        denseTempoMapStaysLinear()
         determinismAcrossRuns()
         timeSignatureFromMeta()
     }
@@ -408,6 +409,55 @@ object MidiHumanizerRegressionTests {
         val notes = humanized.messages.filter { it.status and 0xf0 == 0x90 }
         // 3/4: beat 1 is a downbeat, beat 2 is a backbeat (softer).
         assert(notes[0].b > notes[1].b) { "3/4 backbeat handling wrong: ${notes[0].b} vs ${notes[1].b}" }
+    }
+
+    /**
+     * Field freeze KANTA-9d2f38c6 (v1.0.0.1102): a quantized ballad with a dense tempo
+     * map stalled the load worker because Grid.markAt scanned the whole map per note
+     * (O(notes x tempo marks)). The same song with a tempo mark on every beat must
+     * humanize in the same ballpark as with a single mark; a linear scan is 5x+ slower
+     * at this size, so the ratio catches a regression on any machine.
+     */
+    private fun denseTempoMapStaysLinear() {
+        val beats = 32000
+        val sparse = tempoStressDocument(beats, markEveryBeats = 0)
+        val dense = tempoStressDocument(beats, markEveryBeats = 1)
+        val sparseStart = System.nanoTime()
+        val sparseHumanized = MidiHumanizer.humanize(sparse)
+        val sparseMs = (System.nanoTime() - sparseStart) / 1_000_000
+        val denseStart = System.nanoTime()
+        val denseHumanized = MidiHumanizer.humanize(dense)
+        val denseMs = (System.nanoTime() - denseStart) / 1_000_000
+        HumanizerAssertions.assertInvariants(sparse, sparseHumanized)
+        HumanizerAssertions.assertInvariants(dense, denseHumanized)
+        assert(denseMs <= sparseMs * 2 + 2000) {
+            "dense tempo map blew up: ${denseMs}ms vs ${sparseMs}ms sparse " +
+                "(Grid.markAt must not scan the whole map per note)"
+        }
+    }
+
+    private fun tempoStressDocument(
+        beats: Int,
+        markEveryBeats: Int,
+    ): MidiLyrics.Document {
+        val events = ArrayList<ByteArray>()
+        events += MidiFixture.tempo(0, 600000)
+        events += MidiFixture.timeSignature(0, 4, 2)
+        events += MidiFixture.programChange(0, 0, 0)
+        val scale = intArrayOf(48, 52, 55, 57, 60, 62, 64, 67, 69, 72)
+        for (beat in 0 until beats) {
+            if (markEveryBeats > 0 && beat % markEveryBeats == 0 && beat > 0) {
+                events += MidiFixture.tempo(0, 600000 + (beat % 7) * 25000)
+            }
+            val key1 = scale[beat % scale.size]
+            val key2 = scale[(beat + 3) % scale.size]
+            events += MidiFixture.voice(MidiFixture.PPQ.toLong(), 0x90, key1, 100)
+            events += MidiFixture.voice(0, 0x90, key2, 100)
+            events += MidiFixture.voice(400L, 0x80, key1, 0)
+            events += MidiFixture.voice(0, 0x80, key2, 0)
+        }
+        events += MidiFixture.endOfTrack()
+        return MidiFixture.decode(events)
     }
 
     @JvmStatic

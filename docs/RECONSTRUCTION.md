@@ -1,3 +1,20 @@
+## Humanizer tempo-map stall — second field freeze fixed (2026-12-14)
+
+Field report KANTA-9d2f38c6 (SO-51A, v1102): the same ballad still hung on
+"Loading next song…", now with no load-failure diagnostic — the swell cap
+had removed the allocation storm, but `Grid.markAt` still scanned the
+whole tempo map for every note (2–6 lookups per note). A quantized ballad
+carries many tempo marks (rubato), so the humanizer ran at O(notes ×
+marks): hundreds of millions of loop iterations, minutes of single-thread
+worker time, no exception — exactly the observed symptom. Host bench at
+32k beats with a tempo mark per beat: linear scan 55.6 s, binary search
+5.9 s; the binary search stays flat as mark density grows. The parser's
+tick+sequence sort order and its `tempo <= 0` rejection make the marks
+time-sorted, so the rightmost-mark binary search is exactly equivalent to
+the scan (including duplicate-millisecond marks). Pinned by
+`denseTempoMapStaysLinear` (dense vs sparse mark density, relative
+wall-clock — machine-independent).
+
 ## Humanizer swell allocation storm — field freeze fixed (2026-12-13)
 
 Field report KANTA-59965183 (SO-51A, v1100): one song ("O Holy Night") hung
