@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import java.io.File;
 import java.util.concurrent.*;
+import ph.kanta.reborn.core.MidiHumanizer;
 import ph.kanta.reborn.core.MidiLyrics;
 import ph.kanta.reborn.core.RenderedPlaybackClock;
 
@@ -16,7 +17,11 @@ final class SoundFontPlayback implements PlaybackBackend {
   private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
   private final Handler main = new Handler(Looper.getMainLooper());
   private final Callback callback;
-  private final MidiLyrics.Document document;
+  /**
+   * Humanized once on the worker before the bank opens; {@code volatile} because the main
+   * thread reads the duration while the worker swaps in the humanized timeline.
+   */
+  private volatile MidiLyrics.Document document;
   private final RenderedPlaybackClock clock = new RenderedPlaybackClock(RATE);
   private final float[] buffer = new float[FRAMES * 2];
   private final short[] shortBuffer = new short[FRAMES * 2];
@@ -45,6 +50,10 @@ final class SoundFontPlayback implements PlaybackBackend {
     worker.execute(
         () -> {
           try {
+            // Phase 4: rule-based humanization runs exactly once per track, on this worker,
+            // over the parsed message list and before the first message reaches the engine.
+            MidiLyrics.Document humanized = MidiHumanizer.humanize(this.document);
+            this.document = humanized;
             bank = file.open();
             if (bank == 0) throw new IllegalArgumentException("Unsupported SoundFont");
             if (disposed) return; // release is already queued on the owner thread.
