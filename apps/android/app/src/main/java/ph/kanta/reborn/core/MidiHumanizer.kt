@@ -116,8 +116,7 @@ object MidiHumanizer {
     }
 
     /** Wide source dynamics keep their shape: offsets shrink below the 20-step spread. */
-    private fun dynamicsScale(spread: Int): Double =
-        if (spread > DYNAMICS_SPREAD_LIMIT) DYNAMICS_SPREAD_LIMIT / spread else 1.0
+    private fun dynamicsScale(spread: Int): Double = if (spread > DYNAMICS_SPREAD_LIMIT) DYNAMICS_SPREAD_LIMIT / spread else 1.0
 
     private fun velocitySpread(notes: List<Note>): IntArray {
         val low = IntArray(16) { MAX_VELOCITY }
@@ -383,7 +382,10 @@ object MidiHumanizer {
     }
 
     /** A pedal-up followed within the gesture window by its pedal-down. */
-    private fun isPedalPair(ordered: List<Injection>, index: Int): Boolean {
+    private fun isPedalPair(
+        ordered: List<Injection>,
+        index: Int,
+    ): Boolean {
         val current = ordered[index]
         val nextIndex = index + 1
         if (current.controller != SUSTAIN_CONTROLLER || nextIndex >= ordered.size) return false
