@@ -1,3 +1,23 @@
+## MIDI humanizer: parser exposure plus one pre-playback pass (Phase 4, 2026-12-13)
+
+`MidiLyrics.java` exposes the facts the rule pass needs — `ppq`, the tempo
+map and the time signature — read from the existing conversion loop, with no
+change to the parsed message structure. `MidiHumanizer` (Kotlin) then runs
+exactly once per track on the playback worker, before the first message is
+handed to the native engine, so a seek or tempo change replays the already
+humanized list.
+
+The pass is deliberately rule-based and hash-seeded, not ML: metric accents
+from the parsed time signature, chord voicing, Gaussian velocity jitter,
+8–20 ms chord rolls on keyboard/guitar families, a 10–25 ms snare pocket when
+the local tempo is under 120 BPM, ±3–8 ms percussion life, and — only when the
+source stream does not already use the controller — a smart sustain pedal
+(CC64) around chord changes and a parabolic CC11 swell under sustained
+strings/organ/brass notes. Velocities clamp to 1..127, events only move later,
+releases move with their strikes, and injected controllers are capped at eight
+per second per channel with the pedal up/down pair treated as one atomic
+gesture. The same file therefore always renders the same humanized events.
+
 ## Idle standby prompt hidden by the interlude gate (2026-12-13)
 
 `interludeShownNow()` is true whenever no sung cue is active — which includes the

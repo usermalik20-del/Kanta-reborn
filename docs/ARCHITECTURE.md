@@ -1,3 +1,31 @@
+## Rule-based MIDI humanization pre-pass (Phase 4, 2026-12-13)
+
+`ph.kanta.reborn.core.MidiHumanizer` is a single deterministic, rule-based
+transformation over the parsed `MidiLyrics.Document` message list. The
+playback worker (`SoundFontPlayback`) runs it once per track before the first
+message reaches the native SoundFont engine, so seeking and tempo changes
+never re-humanize. No ML, no new dependencies.
+
+Rules: metric accenting (velocity, from the file's time signature — beats 1
+and 3 boosted, backbeats moderate, off-grid 8th/16th notes lowered; scaled by
+`min(1, 20/spread)` so wide source dynamics keep their shape), chord voicing
+(3+ simultaneous notes: top +10, inner −4), hash-seeded Gaussian jitter (±7,
+σ 5), chord roll (8–20 ms per ascending note on piano/guitar families, drums
+excluded), ballad pocket (per-segment tempo < 120 BPM: snare 10–25 ms behind
+grid, kick/bass stay on grid), percussion life (±3–8 ms on hi-hats and
+secondary percussion), smart sustain pedal (CC64, injected only when the
+source stream has no CC64; pedal up 15 ms before, down 3 ms after each
+chord strike), and CC11 expression swells (85→115 parabolic arc with tail
+taper, injected only when the source has no CC11).
+
+Invariants held by construction: velocities clamped to 1..127, no event moves
+earlier than its source time, the output timeline is non-decreasing, note
+on/off pairing is preserved (releases move with their strike), and injected
+controllers are rate-limited (≤ 8 CC events/second/channel; a pedal
+up/down pair is one atomic gesture and can never be split by the cap). All
+random offsets derive from a hash of (file fingerprint, channel, tick, key),
+so the same input file always produces byte-identical output events.
+
 ## Idle standby ownership vs. interlude (2026-12-13)
 
 The between-song interlude owns the stage only while a song is bound. The embedded

@@ -121,11 +121,37 @@ public final class MidiLyrics {
     }
   }
 
+  /**
+   * One tempo-map segment: the source tick and its millisecond position, plus the
+   * tempo in force from there on. {@code tick / ppq} is the quarter-note position,
+   * so a metrical grid can be rebuilt from the millisecond timeline without
+   * re-reading the file.
+   */
+  public static final class TempoMark {
+    public final long tick, milliseconds;
+    public final int microsecondsPerQuarter;
+
+    TempoMark(long tick, long milliseconds, int microsecondsPerQuarter) {
+      this.tick = tick;
+      this.milliseconds = milliseconds;
+      this.microsecondsPerQuarter = microsecondsPerQuarter;
+    }
+  }
+
   public static final class Document {
     public final List<Cue> cues;
     public final List<Message> messages;
     public final List<Track> tracks;
     public final long durationMilliseconds;
+
+    /** Source ticks per quarter note; 0 only for documents built without a header. */
+    public final int ppq;
+
+    /** Tempo-map segments in time order; always starts at tick 0 with 500000 us. */
+    public final List<TempoMark> tempos;
+
+    /** First time-signature meta event, defaulting to 4/4 when the file has none. */
+    public final int timeSignatureNumerator, timeSignatureDenominator;
 
     /** True when the file carried a key-signature meta event. */
     public final boolean keyPresent;
@@ -168,6 +194,26 @@ public final class MidiLyrics {
         String title,
         String artist,
         String copyright) {
+      this(
+          cues, messages, tracks, duration, keyPresent, keySharpsFlats, keyMinor, title, artist,
+          copyright, 0, Collections.<TempoMark>emptyList(), 4, 4);
+    }
+
+    Document(
+        List<Cue> cues,
+        List<Message> messages,
+        List<Track> tracks,
+        long duration,
+        boolean keyPresent,
+        int keySharpsFlats,
+        boolean keyMinor,
+        String title,
+        String artist,
+        String copyright,
+        int ppq,
+        List<TempoMark> tempos,
+        int timeSignatureNumerator,
+        int timeSignatureDenominator) {
       this.cues = Collections.unmodifiableList(cues);
       this.messages = Collections.unmodifiableList(messages);
       this.tracks = Collections.unmodifiableList(new ArrayList<>(tracks));
@@ -178,6 +224,10 @@ public final class MidiLyrics {
       this.title = title == null ? "" : title;
       this.artist = artist == null ? "" : artist;
       this.copyright = copyright == null ? "" : copyright;
+      this.ppq = ppq;
+      this.tempos = Collections.unmodifiableList(new ArrayList<>(tempos));
+      this.timeSignatureNumerator = timeSignatureNumerator;
+      this.timeSignatureDenominator = timeSignatureDenominator;
     }
   }
 
@@ -428,6 +478,8 @@ public final class MidiLyrics {
     int seq = 0;
     boolean keyFound = false, keyMinor = false;
     int keySharpsFlats = 0;
+    boolean timeSignatureFound = false;
+    int timeSignatureNumerator = 4, timeSignatureDenominator = 4;
     ArrayList<Track> trackMetadata = new ArrayList<>();
     for (int track = 0; track < tracks; track++) {
       if (!r.magic("MTrk")) throw new IOException("Missing MIDI track");
@@ -479,6 +531,20 @@ public final class MidiLyrics {
               if (type == 3 && trackName.isEmpty()) trackName = name;
               if (type == 4 && instrumentName.isEmpty()) instrumentName = name;
             }
+          } else if (type == 0x58) {
+            // Time signature: numerator, power-of-two denominator exponent. The first one wins
+            // and 4/4 is the fallback when a file carries none.
+            if (n == 4) {
+              int numerator = t.u8();
+              int exponent = t.u8();
+              t.u8();
+              t.u8();
+              if (!timeSignatureFound && numerator > 0 && exponent >= 0 && exponent <= 6) {
+                timeSignatureFound = true;
+                timeSignatureNumerator = numerator;
+                timeSignatureDenominator = 1 << exponent;
+              }
+            } else t.skip(n);
           } else if (type == 0x59) {
             // Key signature: a signed sharps/flats count and a mode flag. Every track tends to
             // repeat the same key, so the first one wins.
@@ -543,6 +609,8 @@ public final class MidiLyrics {
     long last = 0;
     double micros = 0;
     int tempo = 500000;
+    ArrayList<TempoMark> tempos = new ArrayList<>();
+    tempos.add(new TempoMark(0, 0, tempo));
     StringBuilder line = new StringBuilder();
     long lineStart = 0;
     ArrayList<Fragment> fragments = new ArrayList<>();
@@ -566,6 +634,7 @@ public final class MidiLyrics {
       }
       if (e.tempo > 0) {
         tempo = e.tempo;
+        tempos.add(new TempoMark(e.tick, (long) (micros / 1000), tempo));
         continue;
       }
       if (e.type != lyricType || e.text == null || e.text.isEmpty()) continue;
@@ -622,7 +691,11 @@ public final class MidiLyrics {
         keyMinor,
         meta.title,
         meta.artist,
-        meta.copyright);
+        meta.copyright,
+        ppq,
+        tempos,
+        timeSignatureNumerator,
+        timeSignatureDenominator);
   }
 
   public static int activeIndex(List<Cue> cues, long milliseconds) {
