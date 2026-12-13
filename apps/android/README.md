@@ -1,3 +1,20 @@
+## 2026-12-14 — Humanizer tempo-map lookup made O(log marks) (field report KANTA-9d2f38c6)
+
+The v1102 freeze (same ballad, still stuck, and no load-failure event this
+time) had a second root cause: `Grid.markAt` scanned the whole tempo map
+per note (2–6 lookups per note), so a quantized ballad with a dense tempo
+map cost O(notes × tempo marks) on the single-threaded load worker —
+minutes of computation, no exception. The parser sorts events by
+tick+sequence and rejects non-positive tempos, so the marks are
+time-sorted; the scan is now a binary search for the rightmost mark at or
+before the note's time — exactly equivalent, including
+duplicate-millisecond marks. Host bench (32k beats, a tempo mark per
+beat): linear 55.6 s → binary 5.9 s, and the binary search stays flat as
+mark density grows while the linear scan keeps climbing. Pinned by
+`denseTempoMapStaysLinear` in the humanizer suite (now 17 checks): the
+same song with one mark per beat must humanize within 2×+2 s of the
+single-mark variant.
+
 ## 2026-12-13 — Humanizer freeze fixed (field report KANTA-59965183); engine banner updated
 
 v1100 freeze root cause: the humanizer's expression-swell rule emitted one

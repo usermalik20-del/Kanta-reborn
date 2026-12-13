@@ -1,3 +1,16 @@
+## Humanizer tempo-map lookup: binary search (2026-12-14)
+
+The humanizer's metrical grid (`MidiHumanizer.Grid`) resolves each note's
+tempo via `markAt`, called 2–6 times per note (accent position, jitter
+hash, pocket check, swell eligibility). The parser emits tempo marks
+time-sorted (all events sorted by tick+sequence before the map is built;
+non-positive tempos rejected), so `markAt` is a binary search for the
+rightmost mark with `milliseconds <= note.ms`: O(log marks) per lookup
+instead of the linear scan that made a dense-tempo-map ballad cost
+O(notes × marks) on the load worker (field freeze KANTA-9d2f38c6, v1102).
+The result is bit-identical to the scan, including
+duplicate-millisecond marks.
+
 ## Rule-based MIDI humanization pre-pass (Phase 4, 2026-12-13)
 
 `ph.kanta.reborn.core.MidiHumanizer` is a single deterministic, rule-based
