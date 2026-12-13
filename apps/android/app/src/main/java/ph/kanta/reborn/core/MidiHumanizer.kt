@@ -116,7 +116,10 @@ object MidiHumanizer {
     }
 
     /** Wide source dynamics keep their shape: offsets shrink below the 20-step spread. */
-    private fun dynamicsScale(spread: Int): Double = if (spread > DYNAMICS_SPREAD_LIMIT) DYNAMICS_SPREAD_LIMIT / spread else 1.0
+    private fun dynamicsScale(spread: Int): Double {
+        val limit = DYNAMICS_SPREAD_LIMIT
+        return if (spread > limit) limit / spread else 1.0
+    }
 
     private fun velocitySpread(notes: List<Note>): IntArray {
         val low = IntArray(16) { MAX_VELOCITY }
