@@ -1,3 +1,21 @@
+## Humanizer swell allocation storm — field freeze fixed (2026-12-13)
+
+Field report KANTA-59965183 (SO-51A, v1100): one song ("O Holy Night") hung
+forever on "Loading next song…" — no crash, no failure event, other songs
+played fine; removing the song un-stuck the app. The expression-swell rule
+generates one CC11 event per 1/16 beat **at the file's own tempo**, so a
+corrupt absurdly-fast tempo meta (e.g. `FF 51 03 00 00 01` = 1 µs/quarter)
+turned a single sustained note into tens of millions of event objects — an
+allocation storm that stalled the single-threaded playback worker under GC
+while RAM churned (memory grew to ~350 MB PSS). Reproduced deterministically
+on the host: the unfixed code OOM'd at ~2 GB; the fixed code returns 63
+events in under a second. Fix: the swell loop is capped at 64 events per
+note (`MAX_SWELL_EVENTS`) with the step widened accordingly; at any sane
+tempo the cap never engages. Secondary hardening: playback load failures now
+record the exception in diagnostics and surface it to the stage ("Load
+failed: …"), so a stuck song can never be silent again. Regression:
+`absurdTempoSwellIsBounded` in the humanizer suite.
+
 ## MIDI humanizer: parser exposure plus one pre-playback pass (Phase 4, 2026-12-13)
 
 `MidiLyrics.java` exposes the facts the rule pass needs — `ppq`, the tempo
