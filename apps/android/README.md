@@ -1,3 +1,27 @@
+## 2026-12-14 — Engine re-pin to `a172c54`: mode-aware bank select / program change (E5)
+
+The vendored TinySoundFont is re-pinned from `992b46b` to `a172c54`
+(tag `kanta-vendor-a172c54`, fork PR `engine-parity`). On top of the
+mapped-memory lazy loader it adds FluidSynth-parity E2/E3/E5: SF2.04 8.1.3
+triangle LFOs plus a voice-memory-safety fix (fresh voice slots zero-init
+and `playingChannel` set before the modulator pass, so output no longer
+depends on heap garbage); `tsf_reset_channels` (in-place GM power-on reset,
+CC7=100) and a CC121 handler that resets performance sources while keeping
+the app's instrument setup and releases pedal-held notes; and mode-aware
+bank select.
+
+Two KANTA wiring changes ride the pin. (1) Program change (MIDI `0xC0`) now
+routes to the mode-aware `tsf_channel_program_change` instead of
+`tsf_channel_set_presetnumber`. CC0/CC32 were already tracked by the engine,
+but program change only ever selected from bank 0 via the raw
+`set_presetnumber`; with the GS bank-select default (matching FluidSynth) a
+GS file's `CC0=8, CC32=0` now resolves to the bank-8 variation preset instead
+of falling back to bank 0 (the F4 "GS variation tones lost" bug). (2)
+`kanta_sf_prefetch_program` resolves the preset via `tsf_resolve_preset`
+(mode/fallback-aware) instead of a raw bank-0 `tsf_get_presetindex`, so the
+open-time warm hits the preset the mode actually selects. `vendor/PROVENANCE.json`
+revision + `tsf.h`/`HARDENING.md` hashes are re-pinned accordingly.
+
 ## 2026-12-14 — Channel-pressure (0xDx) parse desync fixed: the real v1100-v1104 freeze
 
 Field reports KANTA-74b5b505 / KANTA-9d2f38c6 (SO-51A, v1100-v1104):

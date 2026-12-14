@@ -1,3 +1,18 @@
+## TinySoundFont vendor re-pin to `a172c54` (2026-12-14)
+
+The vendored engine moved from `992b46b` to `a172c54` (tag
+`kanta-vendor-a172c54`, fork branch `engine-parity`). The re-pin is a
+straight byte-for-byte copy of the fork's `tsf.h` and `HARDENING.md` (LF line
+endings), so `localDelta` stays "None". `PROVENANCE.json` records the new
+`revision` (`a172c54…`) and the new `tsf.h`/`HARDENING.md` SHA-256; the
+`LICENSE`/`tsf_playback.h`/`stb_vorbis.c` hashes are unchanged. The revision
+covers E2/E3/E5 on top of the mapped-memory lazy loader (`992b46b` is an
+ancestor, so lazy loading is preserved). Two app-side wiring changes ride the
+pin: program change (`0xC0`) routes to `tsf_channel_program_change` (mode-aware,
+fixes the GS CC0/CC32 bank-select fallback) and `kanta_sf_prefetch_program`
+resolves via `tsf_resolve_preset`. See ARCHITECTURE.md ("Mode-aware bank
+select and program change") and TESTING.md for the design and coverage.
+
 ## Channel-pressure parse desync — the real v1100-v1104 freeze (2026-12-14)
 
 Field reports KANTA-74b5b505 / KANTA-9d2f38c6 (SO-51A, v1100-v1104):

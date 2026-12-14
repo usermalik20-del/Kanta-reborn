@@ -309,7 +309,7 @@ void kanta_sf_midi(kanta_soundfont* bank, int status, int a, int b) {
             else tsf_channel_note_off(bank->synth, channel, a);
             break;
         case 0xb0: tsf_channel_midi_control(bank->synth, channel, a, b); break;
-        case 0xc0: tsf_channel_set_presetnumber(bank->synth, channel, a, channel == 9); break;
+        case 0xc0: tsf_channel_program_change(bank->synth, channel, a); break;
         case 0xe0: tsf_channel_set_pitchwheel(bank->synth, channel, (b << 7) | a); break;
         default: break;
     }
@@ -417,7 +417,7 @@ void kanta_sf_prefetch_preset(kanta_soundfont* bank, int preset_index) {
 
 void kanta_sf_prefetch_program(kanta_soundfont* bank, int program) {
     if (!bank || !bank->synth) return;
-    int index = tsf_get_presetindex(bank->synth, 0, program);
+    int index = tsf_resolve_preset(bank->synth, 0, 0, program, 0);
     if (index >= 0) tsf_prefetch_preset(bank->synth, index);
 }
 

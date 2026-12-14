@@ -151,6 +151,19 @@ TSFDEF void tsf_close(tsf* f);
 // Stop all playing notes immediately and reset all channel parameters
 TSFDEF void tsf_reset(tsf* f);
 
+/* Reset every channel in place to GM power-on defaults: program 0, bank 0,
+ * CC7 = 100, CC10 = 64, CC11 = 127, CC91 = 0, CC93 = 0, pitch-bend range 2,
+ * tuning 0, key shift 0, and the drum flag on channel 10 (index 9) only.
+ * "In place" means no free and no allocation: only channels that already
+ * exist are touched, so a GM System On before the first note is a no-op and
+ * later channels take the same power-on defaults from their init. Pedal-held
+ * notes are released; actively sounding notes are not ended (use
+ * tsf_channel_note_off_all or tsf_reset for that). GM System On / GS Reset /
+ * XG System On call this (E6). CC91 defaults to 0 because FluidSynth's
+ * power-on reverb send is 0; a GS-accurate mode may use 40.
+ * tsf_reset keeps its full-synth meaning. */
+TSFDEF void tsf_reset_channels(tsf* f);
+
 // Returns the preset index from a bank and preset number, or -1 if it does not exist in the loaded SoundFont
 TSFDEF int tsf_get_presetindex(const tsf* f, int bank, int preset_number);
 
@@ -172,6 +185,19 @@ enum TSFOutputMode
 	TSF_STEREO_UNWEAVED,
 	// A single channel (stereo instruments are mixed into center)
 	TSF_MONO
+};
+
+// Bank selection mode for tsf_channel_program_change / tsf_resolve_preset.
+// The default is TSF_BANK_GS, matching FluidSynth's "gs" default. A program
+// change resolves its bank from the mode, the channel's CC0/CC32 and its drum
+// flag (see the mode rules in HARDENING.md).
+enum TSFBankMode
+{
+	TSF_BANK_GS = 0,   // melodic bank = CC0 (MSB only); drum bank = 128 + MSB (else 128)
+	TSF_BANK_GM,       // melodic bank = 0; drum bank = 128
+	TSF_BANK_GM2,      // CC0 121 -> melodic (bank = CC32); CC0 120 -> drum; drum bank = 128
+	TSF_BANK_XG,       // CC0 0 -> variation (bank = CC32); CC0 64 -> SFX; CC0 127 -> drum
+	TSF_BANK_MMA       // bank = CC0 * 128 + CC32
 };
 
 // Thread safety:
@@ -310,6 +336,19 @@ TSFDEF int tsf_channel_set_presetindex(tsf* f, int channel, int preset_index);
 TSFDEF int tsf_channel_set_presetnumber(tsf* f, int channel, int preset_number, int flag_mididrums CPP_DEFAULT0);
 TSFDEF int tsf_channel_set_bank(tsf* f, int channel, int bank);
 TSFDEF int tsf_channel_set_bank_preset(tsf* f, int channel, int bank, int preset_number);
+/* E5: bank-mode-aware program change. Resolves the preset from the bank mode,
+ * the channel's CC0/CC32 and its drum flag, applying the mode rules + fallbacks
+ * (see tsf_resolve_preset). Keeps the current preset and returns 0 if nothing
+ * matches. tsf_channel_set_presetnumber is unchanged for backward compatibility. */
+TSFDEF int tsf_channel_program_change(tsf* f, int channel, int program);
+/* E5: set / pin the bank selection mode (enum TSFBankMode). */
+TSFDEF void tsf_set_bank_mode(tsf* f, int mode);
+TSFDEF void tsf_lock_bank_mode(tsf* f, int lock);
+/* E5: pure bank-resolution helper (no channel side effects). Applies the same
+ * mode rules + fallbacks as tsf_channel_program_change; returns a preset index,
+ * or -1 when nothing matches (caller keeps the current preset). Used by KANTA
+ * to preload a song's instruments before playback. */
+TSFDEF int tsf_resolve_preset(const tsf* f, int bank_msb, int bank_lsb, int program, int is_drum);
 TSFDEF int tsf_channel_set_pan(tsf* f, int channel, float pan);
 TSFDEF int tsf_channel_set_volume(tsf* f, int channel, float volume);
 TSFDEF int tsf_channel_set_pitchwheel(tsf* f, int channel, int pitch_wheel);
@@ -360,6 +399,10 @@ TSFDEF int tsf_channel_set_sostenuto(tsf* f, int channel, int flag_sostenuto);
  * the channel, -100..+100 semitones. */
 TSFDEF int tsf_channel_set_keyshift(tsf* f, int channel, int semitones);
 TSFDEF int tsf_channel_get_keyshift(tsf* f, int channel);
+/* Drum-channel flag. Channel 10 (index 9) is a drum channel by default and
+ * after every tsf_reset_channels; E5 bank/kit resolution consumes the flag. */
+TSFDEF int tsf_channel_set_drum(tsf* f, int channel, int on);
+TSFDEF int tsf_channel_is_drum(tsf* f, int channel);
 
 #ifdef __cplusplus
 #  undef CPP_DEFAULT0
@@ -535,6 +578,9 @@ struct tsf
 	int* refCount;
 	struct tsf_effects* effects;
 
+	int bankMode;          /* enum TSFBankMode, defaults to TSF_BANK_GS */
+	int bankModeLocked;    /* E5: when 1, tsf_set_bank_mode / sysex auto-select are ignored */
+
 	/* Lazy loading */
 	unsigned int lazyFlags;              /* TSF_LOAD_LAZY_SAMPLES | TSF_LOAD_PREFETCH_NEXT */
 	struct tsf_lazy_context* lazy;       /* NULL if not lazy mode */
@@ -623,10 +669,9 @@ struct tsf_riffchunk { tsf_fourcc id; tsf_u32 size; };
 struct tsf_envelope { float delay, attack, hold, decay, sustain, release, keynumToHold, keynumToDecay; };
 struct tsf_voice_envelope { unsigned char segment, segmentIsExponential : 1, isAmpEnv : 1; short midiVelocity; float level, slope; int samplesUntilNextSegment; struct tsf_envelope parameters; };
 struct tsf_voice_lowpass { double QInv, a0, a1, b1, b2, z1, z2; double ta0, ta1, tb1, tb2; double currentFc; int rampRemaining, rampTotal; TSF_BOOL active; };
-/* Per-voice LFO. The SF2 frequency generator carries the LFO type in its two
- * low bits (0 = random, 1 = sine, 2 = triangle; 3 is undefined and falls back
- * to triangle); the remaining bits are the frequency in 1/1200th of a hertz. */
-struct tsf_voice_lfo { int samplesUntil; float level, delta; int freqCents; unsigned char type; float phase; unsigned int rnd; int rndCount; };
+/* Per-voice LFO. FreqModLFO/FreqVibLFO hold an absolute frequency in cents
+ * (SF2.04 8.1.3); the waveform is fixed by the spec to a triangle for both. */
+struct tsf_voice_lfo { int samplesUntil; float level, delta; int freqCents; };
 
 /* SF2.01 section 8.2 modulator record */
 struct tsf_modulator
@@ -739,7 +784,9 @@ struct tsf_channel
 	int keyShift;         /* GS key shift (NRPN 118 + data entry), applied to note on/off */
 	int fromKey;          /* last note-on key of this channel (-1 = none) */
 	int nrpnMsb, nrpnLsb;
+	unsigned char bankMSB, bankLSB; /* E5: last CC0 / CC32 (0..127); consumed by program change */
 	unsigned char nrpnActive;
+	unsigned char drumFlag;     /* E3: drum-channel flag. GM power-on sets it on channel 10 (index 9) only; E5 bank/kit resolution consumes it. */
 	unsigned char cc[128];      /* last value of every MIDI continuous controller */
 	unsigned char chanPressure; /* MIDI channel pressure (0..127) */
 	unsigned char keyPressure[128]; /* last CC25 value per key (0..127) */
@@ -1670,49 +1717,22 @@ static float tsf_voice_interpolate(const tsf* f, double position,
 	return b + 0.5f * x * (c - a + x * (2.0f*a - 5.0f*b + 4.0f*c - d + x * (3.0f*(b-c) + d-a)));
 }
 
-/* freqRaw is the raw generator value: the two low bits select the waveform
- * (SF2.01 8.2.1 LFO type: 0 = random, 1 = sine, 2 = triangle; 3 is undefined
- * and falls back to triangle) and the remaining bits are the frequency. */
-static void tsf_voice_lfo_setup(struct tsf_voice_lfo* e, float delay, int freqRaw, float outSampleRate)
+/* SF2.04 8.1.3: FreqModLFO and FreqVibLFO are absolute cents and the waveform is
+ * fixed by the specification: both LFOs are triangle waves. The generator value is
+ * used as-is; there is no waveform selector in the format. 0 cents is the spec
+ * default frequency (8.176 Hz), not a disabled LFO. */
+static void tsf_voice_lfo_setup(struct tsf_voice_lfo* e, float delay, int freqCents, float outSampleRate)
 {
 	e->samplesUntil = (int)(delay * outSampleRate);
-	e->freqCents = freqRaw & ~3;
-	e->type = (unsigned char)(freqRaw & 3);
-	if (e->type > 2) e->type = 2;
-	e->delta = (4.0f * tsf_cents2Hertz((float)e->freqCents) / outSampleRate);
+	e->freqCents = freqCents;
+	e->delta = (4.0f * tsf_cents2Hertz((float)freqCents) / outSampleRate);
 	e->level = 0;
-	e->phase = 0.0f;
-	e->rnd = 0x9E3779B9u;
-	e->rndCount = 0;
 }
 
 static void tsf_voice_lfo_process(struct tsf_voice_lfo* e, int blockSamples, float outSampleRate)
 {
-	float freqHz;
+	(void)outSampleRate;
 	if (e->samplesUntil > blockSamples) { e->samplesUntil -= blockSamples; return; }
-	if (e->freqCents == 0) return;
-	freqHz = tsf_cents2Hertz((float)e->freqCents);
-	switch (e->type)
-	{
-		case 1: /* sine */
-			e->phase += (float)(2.0 * TSF_PI * freqHz) * (float)blockSamples / outSampleRate;
-			e->phase = fmodf(e->phase, (float)(2.0 * TSF_PI));
-			e->level = (float)TSF_SIN(e->phase);
-			return;
-		case 0: /* random, sample-and-hold: one new value per full period, like FluidSynth */
-		{
-			int period = (int)(outSampleRate / freqHz);
-			if (period < 1) period = 1;
-			if (e->rndCount <= blockSamples)
-			{
-				e->rnd = e->rnd * 1664525u + 1013904223u;
-				e->level = (float)((int)(e->rnd >> 16) & 0xFFFF) / 32768.0f - 1.0f;
-				e->rndCount = period;
-			}
-			else e->rndCount -= blockSamples;
-			return;
-		}
-	}
 	e->level += e->delta * blockSamples;
 	if      (e->level >  1.0f) { e->delta = -e->delta; e->level =  2.0f - e->level; }
 	else if (e->level < -1.0f) { e->delta = -e->delta; e->level = -2.0f - e->level; }
@@ -2189,6 +2209,7 @@ static tsf* tsf_load_internal_ex(struct tsf_stream* stream, int validated_pcm, c
 			if (res) TSF_MEMSET(res, 0, sizeof(tsf));
 			if (!res || !tsf_load_presets(res, &hydra, sampleCount)) goto out_of_memory;
 			res->outSampleRate = 44100.0f;
+			res->bankMode = TSF_BANK_GS; res->bankModeLocked = 0;
 			res->fontSamples = floatBuffer;
 			res->fontSamples16 = shortBuffer;
 			res->sampleTotal = sampleCount;
@@ -2487,6 +2508,50 @@ TSFDEF void tsf_reset(tsf* f)
 	if (f->channels) { TSF_FREE(f->channels); f->channels = TSF_NULL; }
 }
 
+TSFDEF void tsf_reset_channels(tsf* f)
+{
+	int i, j, preset_index;
+	if (!f || !f->channels) return;
+	for (i = 0; i < f->channels->channelNum; i++)
+	{
+		struct tsf_channel* c = &f->channels->channels[i];
+		/* All channels already exist here, so the setters below never grow
+		 * the channel array and c stays valid across the calls. */
+		c->bank = 0;
+		preset_index = tsf_get_presetindex(f, 0, 0);
+		if (preset_index == -1) preset_index = tsf_get_presetindex(f, 128, 0);
+		if (preset_index != -1) c->presetIndex = (unsigned short)preset_index;
+		/* CC7 = 100, CC10 = 64, CC11 = 127, applied through the setters so
+		 * sounding voices follow the new state. */
+		c->midiVolume = (100 << 7);
+		c->midiPan = (64 << 7);
+		c->midiExpression = 16383;
+		tsf_channel_set_volume(f, i, TSF_POWF((c->midiVolume / 16383.0f) * (c->midiExpression / 16383.0f), 3.0f));
+		tsf_channel_set_pan(f, i, c->midiPan / 16383.0f);
+		/* CC91 = 0, CC93 = 0 (FluidSynth power-on sends are 0) */
+		tsf_channel_set_reverb(f, i, 0.0f);
+		tsf_channel_set_chorus(f, i, 0.0f);
+		/* pitch-bend range 2, tuning 0, key shift 0, pitch bend centre */
+		tsf_channel_set_pitchrange(f, i, 2.0f);
+		tsf_channel_set_tuning(f, i, 0);
+		tsf_channel_set_keyshift(f, i, 0);
+		tsf_channel_set_pitchwheel(f, i, 8192);
+		/* pedals off: call the setters (not a plain flag write) so
+		 * pedal-held notes are released */
+		tsf_channel_set_sustain(f, i, 0);
+		tsf_channel_set_sostenuto(f, i, 0);
+		c->portamentoTimeMs = 0;
+		c->fromKey = -1;
+		c->midiRPN = 0xFFFF; c->nrpnMsb = c->nrpnLsb = 0; c->nrpnActive = 0; c->midiData = 0;
+		/* every other CC to its power-on value; per-key poly pressure to 0 */
+		for (j = 0; j < 128; j++) { c->cc[j] = 0; c->keyPressure[j] = 0; }
+		c->cc[7] = 100; c->cc[10] = 64; c->cc[11] = 127;
+		c->chanPressure = 0;
+		/* drum flag: channel 10 (index 9) only */
+		c->drumFlag = (i == 9);
+	}
+}
+
 TSFDEF int tsf_get_presetindex(const tsf* f, int bank, int preset_number)
 {
 	const struct tsf_preset *presets;
@@ -2533,7 +2598,12 @@ TSFDEF int tsf_set_max_voices(tsf* f, int max_voices)
 	f->voices = newVoices;
 	f->voiceNum = f->maxVoiceNum = newVoiceNum;
 	for (; i < max_voices; i++)
+	{
+		/* Zero the fresh slots: realloc leaves them as heap garbage and a note
+		 * placed here reads every field before setup writes it. */
+		TSF_MEMSET(&f->voices[i], 0, sizeof(f->voices[i]));
 		f->voices[i].playingPreset = -1;
+	}
 	return 1;
 }
 
@@ -2618,6 +2688,11 @@ static int tsf_note_on_internal(tsf* f, int preset_index, int key, float vel, in
 				f->voices = newVoices;
 				f->voiceNum += 4;
 				voice = &f->voices[f->voiceNum - 4];
+				/* Zero the fresh slots: realloc leaves them as heap garbage, and a
+				 * partially initialised voice reads (playingChannel, pitch doubles)
+				 * would otherwise see uninitialised memory before the setup below
+				 * writes every field. */
+				TSF_MEMSET(voice, 0, 4 * sizeof(struct tsf_voice));
 				voice[1].playingPreset = voice[2].playingPreset = voice[3].playingPreset = -1;
 			}
 		}
@@ -2625,6 +2700,12 @@ static int tsf_note_on_internal(tsf* f, int preset_index, int key, float vel, in
 		voice->region = region;
 		voice->playingPreset = preset_index;
 		voice->playingKey = key;
+		/* Channel ownership: a note played through the channel API belongs to the
+		 * channel the caller just selected (activeChannel); a direct note belongs
+		 * to no channel (-1). Set this before apply_modulators below, which reads
+		 * playingChannel to resolve channel-state modulator sources. setupVoice
+		 * re-asserts the same value on the channel path. */
+		voice->playingChannel = f->channels ? f->channels->activeChannel : -1;
 		voice->playIndex = voicePlayIndex;
 		voice->heldSustain = 0;
 		voice->heldSostenuto = 0;
@@ -3110,7 +3191,8 @@ static struct tsf_channel* tsf_channel_init(tsf* f, int channel)
 		struct tsf_channel* c = &f->channels->channels[i];
 		c->presetIndex = c->bank = 0;
 		c->pitchWheel = c->midiPan = 8192;
-		c->midiVolume = c->midiExpression = 16383;
+		c->midiVolume = (100 << 7);     /* CC7 = 100 (GM power-on) */
+		c->midiExpression = 16383;      /* CC11 = 127 (full) */
 		c->midiRPN = 0xFFFF;
 		c->midiData = c->sustain = 0;
 		c->sostenuto = 0;
@@ -3119,14 +3201,20 @@ static struct tsf_channel* tsf_channel_init(tsf* f, int channel)
 		c->fromKey = -1;
 		c->nrpnMsb = c->nrpnLsb = 0;
 		c->nrpnActive = 0;
+		c->bankMSB = c->bankLSB = 0;
 		c->panOffset = 0.0f;
-		c->gainDB = 0.0f;
+		/* GM power-on gain for CC7=100 / CC11=127 through the CC7/CC11 curve
+		 * (same curve TCMC_SET_VOLUME uses), so a fresh channel is as loud as
+		 * a reset one. */
+		c->gainDB = tsf_gainToDecibels(TSF_POWF((c->midiVolume / 16383.0f) * (c->midiExpression / 16383.0f), 3.0f));
 		c->pitchRange = 2.0f;
 		c->tuning = 0.0f;
 		c->reverbSend = 0.0f;
 		c->chorusSend = 0.0f;
 		c->chanPressure = 0;
+		c->drumFlag = (i == 9);  /* channel 10 (index 9) is the drum channel by default */
 		{ int j; for (j = 0; j < 128; j++) { c->cc[j] = 0; c->keyPressure[j] = 0; } }
+		c->cc[7] = 100; c->cc[10] = 64; c->cc[11] = 127;  /* GM power-on CC values */
 	}
 	return &f->channels->channels[channel];
 }
@@ -3188,6 +3276,64 @@ TSFDEF int tsf_channel_set_bank_preset(tsf* f, int channel, int bank, int preset
 	c->presetIndex = (unsigned short)preset_index;
 	c->bank = (unsigned short)bank;
 	return 1;
+}
+
+/* E5: bank-mode -> SF2 bank number. The mode decides how the channel's CC0
+ * (MSB) and CC32 (LSB) map to a font bank, and which bank a drum channel uses. */
+static int tsf_bank_for(int mode, int msb, int lsb, int is_drum)
+{
+	switch (mode)
+	{
+	case TSF_BANK_GM:   return is_drum ? 128 : 0;
+	case TSF_BANK_GM2:  return (is_drum || msb == 120) ? 128 : lsb;
+	case TSF_BANK_XG:
+		if (is_drum || msb == 127 || msb == 126) return 128;
+		if (msb == 64) return 64;
+		return lsb;
+	case TSF_BANK_MMA:  return (is_drum ? 128 : 0) + msb * 128 + lsb;
+	case TSF_BANK_GS:
+	default:            return is_drum ? (128 + (msb ? msb : 0)) : msb;
+	}
+}
+
+TSFDEF int tsf_resolve_preset(const tsf* f, int bank_msb, int bank_lsb, int program, int is_drum)
+{
+	if (!f) return -1;
+	int bank = tsf_bank_for(f->bankMode, bank_msb, bank_lsb, is_drum);
+	int idx = tsf_get_presetindex(f, bank, program);
+	if (is_drum)
+	{
+		if (idx == -1) idx = tsf_get_presetindex(f, 128, program);
+		if (idx == -1) idx = tsf_get_presetindex(f, 128, 0);
+	}
+	else if (idx == -1)
+		idx = tsf_get_presetindex(f, 0, program);
+	return idx;
+}
+
+TSFDEF int tsf_channel_program_change(tsf* f, int channel, int program)
+{
+	struct tsf_channel* c = tsf_channel_init(f, channel);
+	if (!c) return 0;
+	int idx = tsf_resolve_preset(f, c->bankMSB, c->bankLSB, program, c->drumFlag);
+	if (idx == -1) return 0; /* keep the current preset */
+	c->presetIndex = (unsigned short)idx;
+	c->bank = (unsigned short)tsf_bank_for(f->bankMode, c->bankMSB, c->bankLSB, c->drumFlag);
+	return 1;
+}
+
+TSFDEF void tsf_set_bank_mode(tsf* f, int mode)
+{
+	if (!f) return;
+	if (f->bankModeLocked) return;
+	if (mode < TSF_BANK_GS || mode > TSF_BANK_MMA) mode = TSF_BANK_GS;
+	f->bankMode = mode;
+}
+
+TSFDEF void tsf_lock_bank_mode(tsf* f, int lock)
+{
+	if (!f) return;
+	f->bankModeLocked = lock ? 1 : 0;
 }
 
 TSFDEF int tsf_channel_set_pan(tsf* f, int channel, float pan)
@@ -3372,8 +3518,8 @@ TSFDEF int tsf_channel_midi_control(tsf* f, int channel, int controller, int con
 		case  42 /*PAN_LSB*/         : c->midiPan        = (unsigned short)((c->midiPan        & 0x3F80) |  control_value);       goto TCMC_SET_PAN;
 		case   6 /*DATA_ENTRY_MSB*/  : c->midiData       = (unsigned short)((c->midiData       & 0x7F)   | (control_value << 7)); goto TCMC_SET_DATA;
 		case  38 /*DATA_ENTRY_LSB*/  : c->midiData       = (unsigned short)((c->midiData       & 0x3F80) |  control_value);       goto TCMC_SET_DATA;
-		case   0 /*BANK_SELECT_MSB*/ : c->bank = (unsigned short)(0x8000 | control_value); return 1; //bank select MSB alone acts like LSB
-		case  32 /*BANK_SELECT_LSB*/ : c->bank = (unsigned short)((c->bank & 0x8000 ? ((c->bank & 0x7F) << 7) : 0) | control_value); return 1;
+		case   0 /*BANK_SELECT_MSB*/ : c->bankMSB = (unsigned char)control_value; c->bank = (unsigned short)(0x8000 | control_value); return 1; //bank select MSB alone acts like LSB
+		case  32 /*BANK_SELECT_LSB*/ : c->bankLSB = (unsigned char)control_value; c->bank = (unsigned short)((c->bank & 0x8000 ? ((c->bank & 0x7F) << 7) : 0) | control_value); return 1;
 		case 101 /*RPN_MSB*/         : c->midiRPN = (unsigned short)(((c->midiRPN == 0xFFFF ? 0 : c->midiRPN) & 0x7F  ) | (control_value << 7)); return 1;
 		case 100 /*RPN_LSB*/         : c->midiRPN = (unsigned short)(((c->midiRPN == 0xFFFF ? 0 : c->midiRPN) & 0x3F80) |  control_value); return 1;
 		case  99 /*NRPN_MSB*/        : c->nrpnMsb = (unsigned char)control_value; c->nrpnActive = 1; c->midiRPN = 0xFFFF; return 1;
@@ -3385,27 +3531,29 @@ TSFDEF int tsf_channel_midi_control(tsf* f, int channel, int controller, int con
 		case  93 /*CHORUS_SEND*/     : tsf_channel_set_chorus(f, channel, control_value / 127.0f); return 1;
 		case 120 /*ALL_SOUND_OFF*/   : tsf_channel_sounds_off_all(f, channel); return 1;
 		case 123 /*ALL_NOTES_OFF*/   : tsf_channel_note_off_all(f, channel);   return 1;
-		case 121 /*ALL_CTRL_OFF*/    :
-			/* Reset performance sources and release pedal-held notes. */
-			c->cc[1] = c->cc[64] = c->cc[65] = 0;
+		case 121 /*ALL_PARAMS_CHANGE*/ :
+			/* RP-015 6.2.7, KANTA reset contract: performance sources reset,
+			 * instrument setup preserved.
+			 *  Reset: pitch bend (centre), channel + poly pressure, CC1,
+			 *  CC11 (->127), CC64-69 (pedals off, releasing pedal-held notes),
+			 *  RPN/NRPN selection (->null).
+			 *  Keep: program, bank, CC7, CC10, CC91-95, CC70-79, pitch-bend
+			 *  range, fine + coarse tuning, key shift. */
+			{ int j;
+			c->cc[1] = 0;
 			c->chanPressure = 0;
-			tsf_channel_set_sustain(f, channel, 0);
+			for (j = 0; j < 128; j++) c->keyPressure[j] = 0;  /* poly pressure */
+			c->midiExpression = 16383;                        /* CC11 -> 127 (full) */
+			for (j = 64; j <= 69; j++) c->cc[j] = 0;         /* pedals off */
+			c->portamentoTimeMs = 0;                          /* CC65 is in the CC64-69 range */
+			c->midiRPN = 0xFFFF; c->nrpnMsb = c->nrpnLsb = 0; /* RPN/NRPN -> null */
+			c->nrpnActive = 0; c->midiData = 0;
+			tsf_channel_set_pitchwheel(f, channel, 8192);     /* pitch bend centre */
+			tsf_channel_set_sustain(f, channel, 0);           /* release pedal-held notes */
 			tsf_channel_set_sostenuto(f, channel, 0);
-			tsf_channel_set_pitchwheel(f, channel, 8192);
-			c->midiVolume = c->midiExpression = 16383;
-			c->midiPan = 8192;
-			c->bank = 0;
-			c->midiRPN = 0xFFFF;
-			c->midiData = 0;
-			c->portamentoTimeMs = 0;
-			c->keyShift = 0;
-			c->fromKey = -1;
-			c->nrpnMsb = c->nrpnLsb = 0;
-			c->nrpnActive = 0;
-			tsf_channel_set_volume(f, channel, 1.0f);
-			tsf_channel_set_pan(f, channel, 0.5f);
-			tsf_channel_set_pitchrange(f, channel, 2.0f);
-			tsf_channel_set_tuning(f, channel, 0);
+			/* CC11 changed -> re-apply the volume curve with the KEPT CC7. */
+			tsf_channel_set_volume(f, channel, TSF_POWF((c->midiVolume / 16383.0f) * (c->midiExpression / 16383.0f), 3.0f));
+			}
 			return 1;
 	}
 	return 1;
@@ -3577,6 +3725,20 @@ TSFDEF int tsf_channel_get_keyshift(tsf* f, int channel)
 {
 	struct tsf_channel* c = tsf_channel_init(f, channel);
 	return (c ? c->keyShift : 0);
+}
+
+TSFDEF int tsf_channel_set_drum(tsf* f, int channel, int on)
+{
+	struct tsf_channel* c = tsf_channel_init(f, channel);
+	if (!c) return 0;
+	c->drumFlag = (unsigned char)(on != 0);
+	return 1;
+}
+
+TSFDEF int tsf_channel_is_drum(tsf* f, int channel)
+{
+	struct tsf_channel* c = tsf_channel_init(f, channel);
+	return (c ? (int)c->drumFlag : 0);
 }
 
 /* GS reverb presets from Roland SC-88/88Pro documentation.

@@ -50,8 +50,29 @@ Runtime:
 - The voice iterators computed `f->voices + f->voiceNum` while `f->voices` was still NULL.
   Adding zero to a null pointer is undefined behaviour, reported by UBSan whenever a font is
   rendered before the first note. The end pointer is now derived only when the voice array exists.
+- Fresh voice slots (the `tsf_set_max_voices` pre-allocation and the +4 growth realloc)
+  carried heap garbage, and `playingChannel` was only written by `setupVoice` after
+  `apply_modulators` had already read it. Channel notes resolved their channel from garbage:
+  on a fresh mmap that is 0 so they worked, but reallocated growth chunks kept stale values
+  that changed the rendered audio and could steer note-off / sustain scans at the wrong
+  channel. Both allocation sites now zero their slots, and `playingChannel` is assigned in
+  the common setup before the modulator pass (channel notes take the caller's channel,
+  direct notes belong to none). `tests/mod.c` now plays through the channel API, matching
+  how it is meant to be used.
+- Because of that fix (and the SF2 LFO triangle change below), the committed aarch64 audio
+  baselines were re-recorded: the old values had pinned environment-specific garbage.
+  `aarch64-gcc-O2-local` is now `5afbf34b0051aa20` and `aarch64-gcc-O0-local` is
+  `b285dba62081532c`; both are deterministic across build directories. The stale
+  suffix-less `aarch64-gcc-O0.txt` was removed.
 - `tests/run-tests.sh` honours `$CC`; CI runs the suite with gcc and with clang, both under
-  AddressSanitizer + UndefinedBehaviorSanitizer with leak checking.
+  AddressSanitizer + UndefinedBehaviorSanitizer with leak checking. The suite runs under
+  `set -euo pipefail` and treats every failure as fatal: compile and run are separate commands, so a
+  header that does not compile fails the *first* lane instead of printing errors and continuing, and a
+  sanitizer lane that cannot compile fails the run unless `TSF_SKIP_SAN=1` was set explicitly (each skip
+  prints `SKIPPED (TSF_SKIP_SAN=1)` so a log cannot imply coverage it did not have). Under `CI=true` a
+  missing audio baseline fails the lane; `TSF_RECORD_BASELINE=1` (workflow input `record_baseline`)
+  prints `RECORD` instead, and `tests/baselines/record-from-log.py` turns those lines into baseline files.
+  See `tests/baselines/README.md`.
 - The gcc CI job asserts the valid-font audio hash against the upstream v0.9 reference
   (`d77c557477edc394`) and the valid-MIDI message hash against `f5b1513f9f7e8e13`, so a silent
   change in audio output or MIDI parsing fails the build instead of only being printed.
@@ -113,6 +134,77 @@ modulated. `tsf_voice_lowpass_ramp()` runs once per rendered sample.
   duplicated. `TSF_DEFAULT_VELOCITY_TO_FILTER 1` enables the 8.4.2 modulator.
 - `tsf_channel_set_pressure()` / `tsf_channel_get_pressure()` were added because
   channel pressure had no way in.
+
+## LFO
+- FreqModLFO / FreqVibLFO hold the absolute LFO frequency in cents (SF2.04
+  8.1.3) and the waveform is fixed by the spec: both LFOs are triangles. The
+  engine no longer reads the low bits as a random / sine / triangle selector
+  (the format has no waveform field), and 0 cents is the spec default
+  frequency (8.176 Hz), not a disabled LFO. `tests/lfo.c` pins the shape
+  (constant-slope triangle with the full +/-1 swing), the frequency taken from
+  the raw generator value, determinism (no random source), and an audible
+  mod-wheel check on every preset with a vibrato target.
+- The waveform change moves the audio hash; the aarch64 baselines were
+  re-recorded with it (see the follow-up changes section).
+
+## Resets (E3)
+- `tsf_reset_channels(f)` resets every channel **in place** (no free, no
+  allocation) to GM power-on defaults: program 0, bank 0, CC7 = 100,
+  CC10 = 64, CC11 = 127, CC91 = 0, CC93 = 0, pitch-bend range 2, tuning 0,
+  key shift 0, and the drum flag on channel 10 (index 9) only. Only channels
+  that already exist are touched, so a GM System On before the first note is
+  a no-op and later channels take the same power-on defaults from their init.
+  Pedal-held notes are released; actively sounding notes are not ended (that
+  is CC123 / `tsf_reset` territory). CC91 defaults to 0 because FluidSynth's
+  power-on reverb send is 0; a GS-accurate mode may use 40.
+- Because a fresh channel and a reset channel must be the same state,
+  `tsf_channel_init` now starts every channel at the GM power-on values
+  (most visibly CC7 = 100, i.e. the default channel gain is the GM power-on
+  gain rather than full scale). This changes the default output level of any
+  channel that never receives an explicit CC7 — the audio baselines were
+  re-recorded for it.
+- CC121 (ALL_PARAMS_CHANGE) now follows the KANTA reset contract (RP-015
+  6.2.7 with product overrides): it resets pitch bend (centre), channel and
+  poly pressure, CC1, CC11 (to 127), CC64–69 (pedals off, releasing
+  pedal-held notes) and the RPN/NRPN selection — and it **keeps** program,
+  bank, CC7, CC10, CC91–95, CC70–79, pitch-bend range, fine + coarse tuning
+  and key shift. The previous handler wiped volume, pan, bank, tuning,
+  pitch range and key shift, which clobbered app setup on a mid-song CC121.
+- `tsf_channel_set_drum` / `tsf_channel_is_drum` expose the new per-channel
+  drum flag (channel 10 is a drum channel by default); E5 bank/kit
+  resolution consumes it.
+- `tests/resets.c` pins all of the above, including "fresh channel == reset
+  channel" and the CC121 prove-it-first (CC7 = 64 and tuning +3 survive
+  CC121).
+
+## Bank select, drum channels and program change (E5)
+- Bank selection was mode-agnostic: CC0/CC32 set `bank = (CC0 << 7) | CC32`, so
+  a GS `CC0=8/CC32=0` produced bank 1024 (no preset) and fell back to bank 0.
+  The new mode-aware resolution uses the channel's `bankMSB`/`bankLSB` (tracked
+  by CC0/CC32), its drum flag and a selectable bank mode:
+  - `tsf_set_bank_mode(f, mode)` / `tsf_lock_bank_mode(f, lock)` — `mode` is
+    `TSF_BANK_GS` (default, matching FluidSynth "gs"), `TSF_BANK_GM`,
+    `TSF_BANK_GM2`, `TSF_BANK_XG`, `TSF_BANK_MMA`. When locked, mode changes
+    (including the sysex auto-select in E6) are ignored.
+  - Melodic bank per mode: GS = CC0 (MSB only, LSB ignored); GM = always 0;
+    GM2 = CC32 (CC0 120 makes the channel a drum channel); XG = CC32 (CC0 64 =
+    SFX voice bank 64, CC0 127 = drum); MMA = CC0*128+CC32.
+  - Drum bank per mode: GS = 128 + CC0 (else 128); GM = 128; GM2 = 128;
+    MMA = 128 + CC0*128 + CC32.
+  - `tsf_channel_program_change(f, ch, program)` resolves the preset via the
+    rules above and, when nothing matches, keeps the current preset (returns
+    0). `tsf_channel_set_presetnumber` is unchanged.
+  - `tsf_resolve_preset(f, bank_msb, bank_lsb, program, is_drum)` is a pure
+    (const) version of the same rules + fallbacks (melodic: exact bank →
+    bank 0 → -1; drum: exact kit → (128, kit) → (128, 0)); it has no channel
+    side effects, so KANTA uses it to preload a song's instruments before
+    playback (brief C6).
+- The multi-bank test fixture `examples/multibank.sf2` is generated from
+  `florestan-subset.sf2` by `tools/make-multibank-fixture.py` (re-targets one
+  preset to bank 8 / program 24, reusing the original instrument/sample
+  chain). `tests/bank.c` pins the mode table, the melodic/drum fallbacks, the
+  program-change keep-current behaviour, the mode lock/clamp, and the
+  prove-it-first (GS CC0=8 → bank 8).
 
 ## Chorus and reverb
 - `ChorusEffectsSend` (generator 15) and `ReverbEffectsSend` (generator 16) are
