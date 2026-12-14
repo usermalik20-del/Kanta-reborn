@@ -584,9 +584,9 @@ public final class MidiLyrics {
           t.skip(t.vlq());
         } else if (status >= 0x80 && status <= 0xef) {
           running = status;
-          // Program change (0xCx) carries one data byte; every other channel voice
-          // status (0x8x, 0x9x, 0xAx, 0xBx, 0xDx, 0xEx) carries two.
-          int n = (status & 0xf0) == 0xc0 ? 1 : 2;
+          // Program change (0xCx) and channel pressure (0xDx) carry one data byte;
+          // every other channel voice status (0x8x, 0x9x, 0xAx, 0xBx, 0xEx) carries two.
+          int n = (status & 0xe0) == 0xc0 ? 1 : 2;
           int a = t.u8(), b = n == 2 ? t.u8() : 0;
           if (a > 127 || b > 127) throw new IOException("Invalid MIDI data");
           Event message = new Event(tick, 0, 0, null, seq++, track);

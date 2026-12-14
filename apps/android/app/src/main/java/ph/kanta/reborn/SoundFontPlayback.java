@@ -323,7 +323,9 @@ final class SoundFontPlayback implements PlaybackBackend {
     if (base == 0xa0) {
       NativeSoundFont.keyPressure(bank, message.status & 15, message.a, message.b);
     } else if (base == 0xd0) {
-      NativeSoundFont.noteOnGlissando(bank, message.status & 15, message.a, message.b / 127f);
+      // 0xDx is one-data-byte channel pressure, not a note-on: the engine feeds it to
+      // SF2 modulator source 13 (tsf_channel_set_pressure).
+      NativeSoundFont.channelPressure(bank, message.status & 15, message.a);
     } else {
       NativeSoundFont.midi(bank, message.status, message.a, message.b);
     }

@@ -126,7 +126,24 @@ fullscreen walkthrough is exercised in both orientations. Stage fade tests
 pin that the interlude is transparent at the countdown endpoint without an
 extra lyric ghost dissolve.
 
+## MIDI channel-pressure parse guard (2026-12-14)
+
+`apps/android/app/src/test/java/ph/kanta/reborn/core/MidiLyricsRegressionTests.kt`
+is a framework-free JVM suite (2 checks) that decodes a synthetic SMF
+carrying `0xDx` channel pressure (explicit status and running-status) plus
+an alignment-probe note-on. It fails with `Invalid MIDI data` on the
+superseded `0xf0` data-count and passes on the restored `0xe0` count.
+`tools/tests/test_android_tsf_parity_midi_wiring.py` now pins the one-byte
+0xDx contract (with a negation pin against the `0xf0` form), the 0xDx →
+`channelPressure` delivery route, the absence of the old `noteOnGlissando`
+route, and the new `Prepare song decode failed` diagnostic record.
+
 ## TSF FluidSynth-parity MIDI wiring (2026-12-12)
+
+> **SUPERSEDED (2026-12-14):** the "0xDx two-data-byte fix" pin described
+> here asserted the buggy `0xf0` form and has been flipped to pin the
+> correct one-byte `0xe0` form; the 0xDx delivery pin is now
+> `channelPressure`. SysEx and 0xAx pins remain valid.
 
 `tools/tests/test_android_tsf_parity_midi_wiring.py` pins the host wiring:
 the 0xDx two-data-byte fix (with a negation pin against the old 0xe0
