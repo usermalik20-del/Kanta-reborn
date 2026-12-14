@@ -47,8 +47,9 @@ ad-block and URL-validation helper), `KantaQueueScreen` (the Up Next split
 screen), and `KantaNowPlayingScreen` (the now-playing projection) are
 completed with unchanged public APIs. The branch also wires the pinned
 FluidSynth-parity TSF engine into the app: poly key pressure (0xAx),
-glissando note-on (0xDx) and Roland GS SysEx reach the engine instead of
-being dropped (with a parser fix for the 0xDx data-byte desync), the
+channel pressure (0xDx) and Roland GS SysEx reach the engine instead of
+being dropped (with a parser fix for the 0xDx data-byte desync that
+shipped in the 2026-12-12 parity slice and was corrected 2026-12-14), the
 SoundFonts page gained the opt-in GS reverb/chorus preset pickers with an
 advanced custom-parameter panel and a one-tap karaoke-effects switch. The
 pinned engine's advertised lazy API was twice found dead-on-arrival (its

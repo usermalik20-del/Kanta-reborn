@@ -1,3 +1,55 @@
+## Channel-pressure parse desync — the real v1100-v1104 freeze (2026-12-14)
+
+Field reports KANTA-74b5b505 / KANTA-9d2f38c6 (SO-51A, v1100-v1104):
+"O Holy Night" (and "Later") stuck the stage on loading forever — no error
+event, no crash, other songs playing fine in the same session. The two
+earlier humanizer fixes (swell cap, binary tempo lookup) were real bugs but
+not this mechanism; the true root cause is a parser byte-count regression
+from the 2026-12-12 TSF-parity commit 7e6be01.
+
+**The bug.** Standard SMF gives `0xDx` channel pressure exactly ONE data
+byte (as `0xCx` program change). Commit 7e6be01 changed the channel-voice
+data count from `(status & 0xe0) == 0xc0 ? 1 : 2` to
+`(status & 0xf0) == 0xc0 ? 1 : 2` on the (incorrect) premise that 0xDx is a
+two-data-byte "portamento/glissando note-on" feeding a new engine route.
+There is no such status in the MIDI spec — glissando is CC64/CC65 +
+note-on — and the engine's `tsf_note_on_glissando` takes the same
+(preset, key, vel) as a plain note-on. So every 0xDx event in a standard
+MIDI file consumed one extra byte, desyncing the stream until a misread
+byte > 127 threw `Invalid MIDI data` inside `MidiLyrics.decode`.
+
+**Why it looked silent.** `decode` runs on the prepare thread in
+`SessionController.prepare`; the outer catch set the stage message and
+published but recorded **no diagnostic event** — so the report showed
+up-next=1, playing=false, loaded=false, zero app events. Expressive
+ballads are exactly the songs with channel pressure: of the 20 songs
+extracted from the owner's SHUB container, only two carry any channel
+pressure — "Later" (1 `0xDx` event) and one "O Holy Night" variant (2) —
+and those two are precisely the ones that throw `Invalid MIDI data` under
+the `0xf0` parser. The other 18 songs (including the other five O Holy
+Night variants and Later Tonight) contain zero `0xDx` events and decode
+byte-identically before and after the fix.
+
+**The fix.** (1) Parser restored to `(status & 0xe0) == 0xc0 ? 1 : 2` —
+0xCx and 0xDx share one data byte, everything else two. (2) Delivery
+corrected: `deliver()` now routes 0xDx to a new
+`kanta_sf_channel_pressure` → `tsf_channel_set_pressure` wrapper (SF2
+modulator source 13) instead of the fabricated glissando mapping, whose
+binding chain was removed. (3) The prepare-thread decode catch now records
+`Prepare song decode failed` (exception class only, per the diagnostics
+privacy contract). The old 0xDx mapping was doubly wrong: with velocity
+derived from a missing byte it would have hit the engine's
+`vel <= 0 → note-off` path, i.e. channel pressure events could have killed
+notes.
+
+**Evidence.** A/B on the owner's actual 20 extracted songs (SHUB container,
+decoded with the bundled KANTA v1 key): with the `0xf0` parser, exactly the
+two reported songs throw `Invalid MIDI data`; with the `0xe0` parser all 20
+decode and the 18 unaffected songs produce byte-identical parse results
+(notes/tempos/duration unchanged). Regression: `MidiLyricsRegressionTests`
+(2 checks, explicit + running-status 0xD0 with an alignment probe note)
+fails with `Invalid MIDI data` on the `0xf0` code and passes on the fix.
+
 ## Humanizer tempo-map stall — second field freeze fixed (2026-12-14)
 
 Field report KANTA-9d2f38c6 (SO-51A, v1102): the same ballad still hung on
@@ -182,6 +234,13 @@ guard the 0..7 range with -1 meaning "back to defaults", and the
 zeros.
 
 ## TSF FluidSynth-parity MIDI wiring (2026-12-12)
+
+> **SUPERSEDED (2026-12-14):** item 1 below (the `0xe0 → 0xf0` data-count
+> change) was a regression, not a repair — 0xDx is one-data-byte channel
+> pressure, so `0xe0` was already correct. It caused the KANTA-74b5b505
+> field freeze and was reverted; see the 2026-12-14 section at the top.
+> Items 2-3 (SysEx capture, deliver dispatch) remain valid except the 0xDx
+> route is now `channelPressure`, not `noteOnGlissando`.
 
 Two reconstruction-level repairs plus a dispatch:
 1. `MidiLyrics` channel-voice data count: `(status & 0xe0) == 0xc0` was

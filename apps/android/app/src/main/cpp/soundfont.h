@@ -25,7 +25,7 @@ void kanta_sf_key_pressure(kanta_soundfont* bank, int channel, int key, int pres
 void kanta_sf_set_sostenuto(kanta_soundfont* bank, int channel, int flag_sostenuto);
 void kanta_sf_set_keyshift(kanta_soundfont* bank, int channel, int semitones);
 int kanta_sf_get_keyshift(kanta_soundfont* bank, int channel);
-void kanta_sf_note_on_glissando(kanta_soundfont* bank, int channel, int key, float velocity);
+void kanta_sf_channel_pressure(kanta_soundfont* bank, int channel, int pressure);
 void kanta_sf_get_chorus_params(kanta_soundfont* bank, int* nr_voices, float* level, float* speed_hz, float* depth_ms, int* type);
 void kanta_sf_get_reverb_params(kanta_soundfont* bank, float* roomsize, float* damping, float* width, float* level);
 

@@ -82,8 +82,8 @@ final class NativeSoundFont {
   /** Get current GS key shift for channel. */
   static native int getKeyShift(long handle, int channel);
 
-  /** MIDI note-on with portamento flag (status 0xB8-0xBF): glides from from-key using CC65 time. */
-  static native void noteOnGlissando(long handle, int channel, int key, float velocity);
+  /** Channel pressure (status 0xD0): per-channel 0..127 for SF2 modulator source 13. */
+  static native void channelPressure(long handle, int channel, int pressure);
 
   /** Query current chorus configuration. */
   static native void getChorusParams(long handle, int[] nrVoices, float[] level, float[] speedHz, float[] depthMs, int[] type);

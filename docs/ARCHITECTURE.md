@@ -118,7 +118,23 @@ defaults. Non-SoundFont playbacks are unaffected (the calls are guarded by
 the labeled chip picker and `customEffectsPanel` renders the advanced
 steppers; both route through the session setters.
 
+## Channel-pressure (0xDx) delivery and parse (2026-12-14)
+
+`MidiLyrics` parses channel voice data counts per the SMF spec: `0xCx`
+program change and `0xDx` channel pressure carry ONE data byte; 0x8x/0x9x/
+0xAx/0xBx/0xEx carry two — `(status & 0xe0) == 0xc0 ? 1 : 2`.
+`SoundFontPlayback.deliver` is the single dispatch point: payload →
+`NativeSoundFont.sysexGs`, 0xAx → `keyPressure`, 0xDx →
+`channelPressure` (engine `tsf_channel_set_pressure`, SF2 modulator source
+13), default → the existing 3-byte `midi`. (The 2026-12-12 section below
+describes the superseded glissando-note-on reading of 0xDx.)
+
 ## TSF FluidSynth-parity MIDI wiring (2026-12-12)
+
+> **SUPERSEDED (2026-12-14):** the 0xDx "portamento note-on, two data
+> bytes" and `noteOnGlissando` route described here were wrong; 0xDx is
+> one-data-byte channel pressure. Reverted — see the 2026-12-14 section
+> above. SysEx capture and 0xAx key pressure remain valid.
 
 The MIDI event pipeline is unchanged in shape: `MidiLyrics` decodes SMF
 into a timestamped `Message` list and `SoundFontPlayback` walks it while

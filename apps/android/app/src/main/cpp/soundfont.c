@@ -485,12 +485,11 @@ int kanta_sf_get_keyshift(kanta_soundfont* bank, int channel) {
     return tsf_channel_get_keyshift(bank->synth, channel);
 }
 
-void kanta_sf_note_on_glissando(kanta_soundfont* bank, int channel, int key, float velocity) {
+void kanta_sf_channel_pressure(kanta_soundfont* bank, int channel, int pressure) {
     if (!bank) return;
     if (channel < 0 || channel > 15) return;
-    if (key < 0 || key > 127) return;
-    if (velocity < 0.0f) velocity = 0.0f; else if (velocity > 1.0f) velocity = 1.0f;
-    tsf_channel_note_on_glissando(bank->synth, channel, key, velocity);
+    if (pressure < 0) pressure = 0; else if (pressure > 127) pressure = 127;
+    tsf_channel_set_pressure(bank->synth, channel, pressure);
 }
 
 void kanta_sf_get_chorus_params(kanta_soundfont* bank, int* nr_voices, float* level, float* speed_hz, float* depth_ms, int* type) {

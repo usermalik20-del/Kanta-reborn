@@ -110,9 +110,9 @@ JNIEXPORT jint JNICALL Java_ph_kanta_reborn_NativeSoundFont_getKeyShift(JNIEnv* 
     return kanta_sf_get_keyshift((kanta_soundfont*)(intptr_t)id, channel);
 }
 
-JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_noteOnGlissando(JNIEnv* env, jclass cls, jlong id, jint channel, jint key, jfloat velocity) {
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_channelPressure(JNIEnv* env, jclass cls, jlong id, jint channel, jint pressure) {
     (void)env; (void)cls;
-    kanta_sf_note_on_glissando((kanta_soundfont*)(intptr_t)id, channel, key, velocity);
+    kanta_sf_channel_pressure((kanta_soundfont*)(intptr_t)id, channel, pressure);
 }
 
 JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_getChorusParams(JNIEnv* env, jclass cls, jlong id, jintArray nrVoices, jfloatArray level, jfloatArray speedHz, jfloatArray depthMs, jintArray type) {

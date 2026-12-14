@@ -2747,6 +2747,10 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                   }
                 });
           } catch (Exception e) {
+            // Decode/extraction failure on the prepare thread: record it (exception
+            // class only, per the diagnostics privacy contract) so a stuck load shows
+            // its reason in Recent app events instead of failing silently.
+            diagnostics.record("Prepare song decode failed", e);
             main.post(
                 () -> {
                   if (token != generation) return;
