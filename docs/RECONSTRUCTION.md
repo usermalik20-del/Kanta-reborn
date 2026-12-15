@@ -1,3 +1,22 @@
+## TinySoundFont E8 app wiring — merged pin `ec03b9b` (2026-12-15)
+
+KANTA now vendors fork main at `ec03b9bff848ba84114d334cb1f16eec03611aee` (tag `kanta-vendor-ec03b9b`). `tsf.h` and `HARDENING.md` are byte-identical to that fork revision; `PROVENANCE.json` records the revision and hashes. The app deliberately keeps the engine default (`tsf_set_compat` is not called): SF2/FluidSynth velocity attenuation, additive CC7/CC11 attenuation, and 0.4 initial-attenuation scaling. This changes default render levels from the previous cubed CC curve. Existing CC7/CC11 events already travel through `kanta_sf_midi` → `tsf_channel_midi_control`; no special-case routing or UI setting is needed. `TSF_COMPAT_CLASSIC_CURVES` remains available in the engine for clients with legacy-calibrated mixes but is not selected by KANTA. The native regression asserts each controller independently at half scale, additivity, and the compatibility flag behavior. This is host/native evidence only; device listening is separate.
+
+## TinySoundFont vendor re-pin to `a172c54` (2026-12-14)
+
+The vendored engine moved from `992b46b` to `a172c54` (tag
+`kanta-vendor-a172c54`, fork branch `engine-parity`). The re-pin is a
+straight byte-for-byte copy of the fork's `tsf.h` and `HARDENING.md` (LF line
+endings), so `localDelta` stays "None". `PROVENANCE.json` records the new
+`revision` (`a172c54…`) and the new `tsf.h`/`HARDENING.md` SHA-256; the
+`LICENSE`/`tsf_playback.h`/`stb_vorbis.c` hashes are unchanged. The revision
+covers E2/E3/E5 on top of the mapped-memory lazy loader (`992b46b` is an
+ancestor, so lazy loading is preserved). Two app-side wiring changes ride the
+pin: program change (`0xC0`) routes to `tsf_channel_program_change` (mode-aware,
+fixes the GS CC0/CC32 bank-select fallback) and `kanta_sf_prefetch_program`
+resolves via `tsf_resolve_preset`. See ARCHITECTURE.md ("Mode-aware bank
+select and program change") and TESTING.md for the design and coverage.
+
 ## Channel-pressure parse desync — the real v1100-v1104 freeze (2026-12-14)
 
 Field reports KANTA-74b5b505 / KANTA-9d2f38c6 (SO-51A, v1100-v1104):
@@ -315,21 +334,22 @@ engine:
   from-key over the CC65 time.
 - **Sostenuto pedal (CC66)**: latches currently sounding notes, releases them
   together on pedal lift.
-- **GS key shift (NRPN 127/118 + data entry)**: −100..+100 semitone offset
+- **GS key shift (engine `tsf_channel_set_file_part_transpose`; the E6/E8 pin removed the NRPN 127/118 select — NRPN tracking remains for E12, GS DT1 / XG SysEx still set the transpose)**: −100..+100 semitone offset
   applied to all channel notes.
 - **GS SysEx (Roland DT1)**: reverb/chorus macro presets per part.
 - New public API: `tsf_set_chorus`, `tsf_set_reverb_params`,
   `tsf_set_reverb_preset`, `tsf_set_chorus_preset`, `tsf_sysex_gs`,
   `tsf_channel_key_pressure`, `tsf_channel_set_sostenuto`,
-  `tsf_channel_set_keyshift`, `tsf_channel_note_on_glissando`.
+  `tsf_channel_set_file_part_transpose` (replaces `tsf_channel_set_keyshift`),
+  `tsf_channel_note_on_glissando`.
 
 All 9 non-regression hardening tests pass (fuzz, OOM, voice-steal, modulators,
 effects, realtime, threads, PCM16 equivalence, controller reset). Audio
 regression test hash updated (local baseline recorded). KANTA JNI layer
 (`soundfont.c/h`, `soundfont-jni.c`, `NativeSoundFont.java`) wired with
 `setChorus`, `setReverbParams`, `setChorusPreset`, `setReverbPreset`,
-`keyPressure`, `setSostenuto`, `setKeyShift`, `noteOnGlissando`,
-`sysexGs`, and their query counterparts.
+`keyPressure`, `setSostenuto`, `setKeyShift` (E8 pin: per-channel
+file-part transpose, −24..+24), `sysexGs`, and their query counterparts.
 ## Kotlin UI component migration wave 2.5 (2026-12-11)
 
 Wave 2.5 migrates the remaining stateless view primitives one slice at a

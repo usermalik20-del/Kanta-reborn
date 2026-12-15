@@ -76,11 +76,8 @@ final class NativeSoundFont {
   /** Sostenuto pedal (CC66): latch/release held notes on the channel. */
   static native void setSostenuto(long handle, int channel, boolean on);
 
-  /** GS key shift (NRPN 127/118 + data entry): -100..+100 semitone offset. */
+  /** GS key shift: per-channel file-part transpose, -24..+24 semitones (E8 pin). */
   static native void setKeyShift(long handle, int channel, int semitones);
-
-  /** Get current GS key shift for channel. */
-  static native int getKeyShift(long handle, int channel);
 
   /** Channel pressure (status 0xD0): per-channel 0..127 for SF2 modulator source 13. */
   static native void channelPressure(long handle, int channel, int pressure);

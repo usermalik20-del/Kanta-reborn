@@ -30,6 +30,7 @@ P = (JAVA / "SoundFontPlayback.java").read_text()
 M = (JAVA / "core/MidiLyrics.java").read_text()
 S = (JAVA / "SessionController.java").read_text()
 A = (JAVA / "MainActivity.java").read_text()
+C = (ROOT / "apps/android/app/src/main/cpp/soundfont.c").read_text()
 
 
 class TsfParityMidiWiringTests(unittest.TestCase):
@@ -186,6 +187,19 @@ class TsfParityMidiWiringTests(unittest.TestCase):
         # The picker labels follow the engine's documented preset tables.
         self.assertIn('{"None", "Room 1", "Room 2", "Room 3", "Hall 1", "Hall 2", "Plate", "Delay", "Panning"};', A)
         self.assertIn('{"None", "Chorus 1", "Chorus 2", "Chorus 3", "Chorus 4", "Feedback", "Flanger", "Short Delay", "Short Delay FB"};', A)
+
+    def test_program_change_uses_mode_aware_resolution(self):
+        # F4: a GS file's CC0/CC32 bank select used to fall back to bank 0 because
+        # program change only resolved from the raw mode-agnostic bank. The 0xC0
+        # route now calls the mode-aware tsf_channel_program_change, and prefetch
+        # resolves via tsf_resolve_preset instead of a raw bank-0 get_presetindex.
+        self.assertIn("case 0xc0: tsf_channel_program_change(bank->synth, channel, a);", C)
+        # The old mode-agnostic route (raw set_presetnumber from the (MSB<<7)|LSB
+        # bank) must not be the 0xC0 handler anymore.
+        self.assertNotIn("case 0xc0: tsf_channel_set_presetnumber(", C)
+        self.assertIn("int index = tsf_resolve_preset(bank->synth, 0, 0, program, 0);", C)
+        # Bank select (CC0/CC32) is carried by the engine's generic CC route.
+        self.assertIn("case 0xb0: tsf_channel_midi_control(bank->synth, channel, a, b);", C)
 
 
 if __name__ == "__main__":

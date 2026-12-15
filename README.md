@@ -1,5 +1,9 @@
 # KANTA — Your music. Your stage.
 
+## 2026-12-15 — TinySoundFont E8 level-curve re-pin
+
+The vendored TinySoundFont is pinned to fork `usermalik20-del/tinysoundfont` main `ec03b9bff848ba84114d334cb1f16eec03611aee` (release `kanta-vendor-ec03b9b`). KANTA uses the engine default: SF2/FluidSynth velocity and CC7/CC11 attenuation curves. `TSF_COMPAT_CLASSIC_CURVES` remains available in the engine but is not selected. CC7/CC11 route through the existing generic MIDI controller path. The `setKeyShift` JNI wrapper now maps to the per-channel file-part transpose (−24..+24) after the engine removed `tsf_channel_set_keyshift`. Host + native regressions: `test_android_tsf_e8_level_curves.py`, `soundfont-test.c::e8_level_curve_checks`.
+
 ## Android engineering transition
 
 The Android launcher icon and in-app KANTA mark now use the supplied full neon
@@ -27,6 +31,18 @@ the parser's time-sorted marks, so corrupt or dense file data (an
 absurdly-fast tempo, thousands of tempo marks) cannot stall the player; a
 failed load is shown on the Stage and in diagnostics instead of freezing
 silently.
+
+The vendored SoundFont engine is re-pinned to fork revision `a172c54`
+(tag `kanta-vendor-a172c54`), which adds FluidSynth-parity E2/E3/E5 on top
+of the mapped-memory lazy loader: SF2 triangle LFOs and a voice-memory-safety
+fix, GM power-on resets with a CC121 that preserves the app's setup, and
+mode-aware bank select. Program change (MIDI `0xC0`) now routes to the
+mode-aware `tsf_channel_program_change` instead of a raw bank-0
+`set_presetnumber`, so a GS file's `CC0`/`CC32` bank select resolves to the
+right preset (previously only the bank was tracked and the preset stayed
+on bank 0 — GS variation tones were lost); the default bank mode is GS,
+matching FluidSynth. Prefetch resolves the real preset via `tsf_resolve_preset`
+(mode/fallback-aware) rather than assuming bank 0.
 
 The Intermission editor keeps its fixed preview and panel workspace visible in
 portrait and landscape; Queue is the only destination using the bounded queue

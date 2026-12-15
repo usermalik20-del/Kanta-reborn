@@ -1,3 +1,7 @@
+## TinySoundFont E8 level-curve default (2026-12-15)
+
+KANTA's vendored TinySoundFont pin is `ec03b9bff848ba84114d334cb1f16eec03611aee` (`kanta-vendor-ec03b9b`), tracked in `vendor/PROVENANCE.json`. The app uses the engine's SF2/FluidSynth default curves, not `TSF_COMPAT_CLASSIC_CURVES`: velocity attenuation is `min(96,-40*log10(velocity))`; CC7 and CC11 each add `min(96,-40*log10(value/127))` dB; initial attenuation is scaled by 0.4. `kanta_sf_midi` already forwards CC messages to `tsf_channel_midi_control`, so CC7/CC11 need no separate JNI/API path. This is a default audio-level behavior change; the compatibility flag remains an engine option but is not selected by KANTA. Host/native checks do not constitute device audio acceptance.
+
 ## Humanizer tempo-map lookup: binary search (2026-12-14)
 
 The humanizer's metrical grid (`MidiHumanizer.Grid`) resolves each note's
@@ -102,6 +106,28 @@ prefetch budget and warming the default karaoke preset (`prefetchProgram(0)`)
 — and falls back to the verified eager file/descriptor loader for refused
 banks. Library/download validation remains structure-only and does not
 decode the bank's sample PCM.
+
+## Mode-aware bank select and program change (2026-12-14; fork revision `a172c54`)
+
+The pinned engine tracks the current bank select per channel (CC0 = MSB,
+CC32 = LSB, already handled by the generic `0xB0` → `tsf_channel_midi_control`
+route) but, before `a172c54`, applied it mode-agnostically: a program change
+selected from `(CC0 << 7) | CC32`, so a GS file sending `CC0=8, CC32=0`
+computed bank 1024 (absent) and `tsf_channel_set_presetnumber` silently fell
+back to bank 0, dropping GS variation tones. FluidSynth defaults to
+`midi-bank-select = gs` (MSB-only).
+
+`a172c54` adds `tsf_set_bank_mode`/`tsf_lock_bank_mode` (enum `TSFBankMode`:
+GS default, GM, GM2, XG, MMA), `tsf_channel_program_change` (resolves the
+preset from the bank mode + CC0/CC32 + the channel's drum flag, with the
+bank-0/program-0 fallbacks and a keep-current on no-match) and a pure
+`tsf_resolve_preset` (the same rules, no channel side effects). `kanta_sf_midi`
+routes program change (`0xC0`) to `tsf_channel_program_change`, and
+`kanta_sf_prefetch_program` resolves via `tsf_resolve_preset` (mode/fallback-aware)
+instead of a raw bank-0 `tsf_get_presetindex`. The default bank mode is GS,
+matching FluidSynth; nothing in the app sets a different mode yet. The
+prove-it-first regression (CC0=8 → bank 8) lives in the fork's `tests/bank.c`
+against a multi-bank fixture (`examples/multibank.sf2`).
 
 ## TSF GS effect presets (2026-12-12)
 

@@ -105,11 +105,6 @@ JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setKeyShift(JNIEnv* 
     kanta_sf_set_keyshift((kanta_soundfont*)(intptr_t)id, channel, semitones);
 }
 
-JNIEXPORT jint JNICALL Java_ph_kanta_reborn_NativeSoundFont_getKeyShift(JNIEnv* env, jclass cls, jlong id, jint channel) {
-    (void)env; (void)cls;
-    return kanta_sf_get_keyshift((kanta_soundfont*)(intptr_t)id, channel);
-}
-
 JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_channelPressure(JNIEnv* env, jclass cls, jlong id, jint channel, jint pressure) {
     (void)env; (void)cls;
     kanta_sf_channel_pressure((kanta_soundfont*)(intptr_t)id, channel, pressure);

@@ -8,6 +8,42 @@
 #include "../app/src/main/cpp/soundfont.c"
 #include "soundfont-validation-test.h"
 
+static void e8_level_curve_checks(const char* path) {
+    FILE* file = fopen(path, "rb");
+    assert(file);
+    struct tsf_stream stream = {file, tsf_stream_stdio_read, tsf_stream_stdio_skip};
+    tsf* synth = tsf_load(&stream);
+    fclose(file);
+    assert(synth);
+    assert(tsf_channel_midi_control(synth, 0, 7, 127));
+    assert(tsf_channel_midi_control(synth, 0, 11, 127));
+    const float full_gain = tsf_channel_get_volume(synth, 0);
+    const float cc7_db_expected = -40.0f * log10f(64.0f / 127.0f);
+    const float cc11_db_expected = -40.0f * log10f(8319.0f / 16383.0f);
+    const float classic_db_expected = -60.0f * log10f((8192.0f / 16383.0f) * (8319.0f / 16383.0f)) + 40.0f * log10f(16256.0f / 16383.0f);
+    assert(tsf_channel_midi_control(synth, 0, 7, 64));
+    assert(tsf_channel_midi_control(synth, 0, 11, 127));
+    float sf_db = -20.0f * log10f(tsf_channel_get_volume(synth, 0) / full_gain);
+    assert(fabsf(sf_db - cc7_db_expected) < 0.02f);
+    assert(tsf_channel_midi_control(synth, 0, 7, 127));
+    assert(tsf_channel_midi_control(synth, 0, 11, 64));
+    sf_db = -20.0f * log10f(tsf_channel_get_volume(synth, 0) / full_gain);
+    assert(fabsf(sf_db - cc11_db_expected) < 0.02f);
+    assert(tsf_channel_midi_control(synth, 0, 7, 64));
+    assert(tsf_channel_midi_control(synth, 0, 11, 64));
+    sf_db = -20.0f * log10f(tsf_channel_get_volume(synth, 0) / full_gain);
+    assert(fabsf(sf_db - (cc7_db_expected + cc11_db_expected)) < 0.03f);
+    assert(tsf_set_compat(synth, TSF_COMPAT_CLASSIC_CURVES));
+    float classic_db = -20.0f * log10f(tsf_channel_get_volume(synth, 0) / full_gain);
+    assert(fabsf(classic_db - classic_db_expected) < 0.02f);
+    assert(tsf_set_compat(synth, 0));
+    sf_db = -20.0f * log10f(tsf_channel_get_volume(synth, 0) / full_gain);
+    assert(fabsf(sf_db - (cc7_db_expected + cc11_db_expected)) < 0.03f);
+    tsf_close(synth);
+    assert(atomic_load(&allocated) == 0);
+    puts("SoundFont: E8 SF2 CC7/CC11 additive curves and classic compatibility passed");
+}
+
 static void budget_checks(void) {
     // The cap is dynamic: a tested 3 GiB floor, and 90% of whatever RAM the
     // kernel reports when that is larger. The live budget must never drop
@@ -378,6 +414,7 @@ int main(int argc, char** argv) {
     kanta_sf_close(bank);
     assert(atomic_load(&allocated) == 0);
 
+    e8_level_curve_checks(argv[1]);
     lazy_checks(argv[1]);
 
     // SF3/Ogg regression: the minimal compressed bank must open, render the same

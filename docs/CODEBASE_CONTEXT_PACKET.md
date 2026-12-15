@@ -1,3 +1,7 @@
+## Android TinySoundFont E8 state — 2026-12-15
+
+The Android vendor pin is fork `usermalik20-del/tinysoundfont` main `ec03b9bff848ba84114d334cb1f16eec03611aee` (`kanta-vendor-ec03b9b`). KANTA uses E8's default SF2/FluidSynth level curves; CC7 and CC11 are already forwarded by the generic `0xB0` MIDI route and their attenuation contributions add in dB. `TSF_COMPAT_CLASSIC_CURVES` is not enabled by the app. See `vendor/PROVENANCE.json`, `docs/TESTING.md`, and `docs/ARCHITECTURE.md`. Device listening/acceptance is not implied by host tests or APK build.
+
 # Codebase Context Packet — KANTA Reborn
 
 ## Android persistent-stage context refresh — 2026-11-06
