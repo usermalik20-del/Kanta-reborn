@@ -1,3 +1,9 @@
+## TinySoundFont E8 app wiring (2026-12-15)
+
+`vendor/PROVENANCE.json` pins fork main `ec03b9bff848ba84114d334cb1f16eec03611aee` (`kanta-vendor-ec03b9b`); `tsf.h` and `HARDENING.md` hashes are exact. KANTA uses the SF2/FluidSynth curves by default (no `tsf_set_compat` call): velocity attenuation `min(96,-40*log10(vel))`, CC7 and CC11 independently contribute `min(96,-40*log10(cc/127))` dB and add, and initial attenuation is scaled by 0.4. The existing generic CC path sends both controllers to the engine. `apps/android/tests/soundfont-test.c::e8_level_curve_checks` tests CC7-only and CC11-only half-scale, combined additivity and `TSF_COMPAT_CLASSIC_CURVES` restoration; `tools/tests/test_android_tsf_e8_level_curves.py` pins the vendor revision/default and route.
+
+Run `python3 -m unittest tools.tests.test_android_tsf_e8_level_curves`, compile/run the native SoundFont regression with `-Wall -Wextra -Werror` and the checked-in tone fixture, then Android `:app:ktlintCheck :app:detekt :app:assembleDebug`. These checks do not establish physical-device audio acceptance.
+
 ## Humanizer dense-tempo-map guard (2026-12-14)
 
 `denseTempoMapStaysLinear` pins the KANTA-9d2f38c6 fix: the same 32k-beat
@@ -232,7 +238,8 @@ portamento (CC65 + glissando), sostenuto (CC66), GS key shift (NRPN 127/118),
 Roland GS DT1 SysEx reverb/chorus macros. New API: `tsf_set_chorus`,
 `tsf_set_reverb_params`, `tsf_set_reverb_preset`, `tsf_set_chorus_preset`,
 `tsf_sysex_gs`, `tsf_channel_key_pressure`, `tsf_channel_set_sostenuto`,
-`tsf_channel_set_keyshift`, `tsf_channel_note_on_glissando`.
+`tsf_channel_set_file_part_transpose` (replaces `tsf_channel_set_keyshift`),
+`tsf_channel_note_on_glissando`.
 
 KANTA native regression (`soundfont-test.c`, `soundfont-file-test.c`) compiles
 with `-Wall -Wextra -Werror` and passes: dynamic cap/budget accounting, SF3
@@ -243,7 +250,8 @@ local baseline recorded in fork.
 
 KANTA JNI layer (`soundfont.c/h`, `soundfont-jni.c`, `NativeSoundFont.java`)
 wired with `setChorus`, `setReverbParams`, `setChorusPreset`, `setReverbPreset`,
-`keyPressure`, `setSostenuto`, `setKeyShift`, `noteOnGlissando`, `sysexGs`,
+`keyPressure`, `setSostenuto`, `setKeyShift` (E8 pin: per-channel
+file-part transpose, −24..+24), `sysexGs`,
 and query counterparts.
 ## Kotlin UI component migration wave 2.5 (2026-12-11)
 

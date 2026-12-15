@@ -1,3 +1,7 @@
+## TinySoundFont E8 level-curve default (2026-12-15)
+
+KANTA's vendored TinySoundFont pin is `ec03b9bff848ba84114d334cb1f16eec03611aee` (`kanta-vendor-ec03b9b`), tracked in `vendor/PROVENANCE.json`. The app uses the engine's SF2/FluidSynth default curves, not `TSF_COMPAT_CLASSIC_CURVES`: velocity attenuation is `min(96,-40*log10(velocity))`; CC7 and CC11 each add `min(96,-40*log10(value/127))` dB; initial attenuation is scaled by 0.4. `kanta_sf_midi` already forwards CC messages to `tsf_channel_midi_control`, so CC7/CC11 need no separate JNI/API path. This is a default audio-level behavior change; the compatibility flag remains an engine option but is not selected by KANTA. Host/native checks do not constitute device audio acceptance.
+
 ## Humanizer tempo-map lookup: binary search (2026-12-14)
 
 The humanizer's metrical grid (`MidiHumanizer.Grid`) resolves each note's

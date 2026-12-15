@@ -261,10 +261,31 @@ TSFDEF int tsf_set_reverb_params(tsf* f, float roomsize, float damping, float wi
 TSFDEF int tsf_get_chorus_params(tsf* f, int* nr_voices, float* level, float* speed_hz, float* depth_ms, int* type);
 TSFDEF int tsf_get_reverb_params(tsf* f, float* roomsize, float* damping, float* width, float* level);
 
-/* GS System Exclusive (Roland DT1) support: a minimal decoder for the most
- * common messages used in karaoke/GM2 banks. The app calls tsf_sysex_gs
- * with the raw SysEx payload (no 0xF0/0xF7). Returns 1 on handled,
- * 0 on not a GS message or malformed. */
+/* System Exclusive support (E6): one entry point covering the Universal
+ * (7E/7F), Roland GS DT1 and Yamaha XG messages. The data may include the
+ * leading 0xF0 and/or trailing 0xF7 or omit them; the device ID is accepted
+ * for any value (default). Returns 1 when the message was recognised and
+ * acted on, 0 when it was ignored or invalid (bad checksum, too short, or a
+ * manufacturer this engine does not implement).
+ *
+ *  - Universal: GM / GM2 System On (bank mode + channel reset), GM System Off
+ *    (no reset), Master Volume, Master Fine Tuning and Master Coarse Tuning.
+ *  - GS DT1: GS Reset / Mode Off, SC-88 System Mode Set, master volume /
+ *    key-shift / pan, and the part parameters (bank = CC0, program, use-for-
+ *    rhythm-part, part key shift, level = CC7, pan = CC10, chorus send = CC93,
+ *    reverb send = CC91). Multi-byte DT1 writes consecutive addresses. The
+ *    Roland checksum is validated.
+ *  - XG: System On / Off, master volume / transpose, and the part parameters
+ *    (bank MSB = CC0 / LSB = CC32, program, part mode, note shift, volume,
+ *    pan, sends). XG MSB 127 makes the channel a drum channel on any note.
+ *
+ * The GS part transpose (40 1x 16) and XG note shift (08 nn 08) feed the E4
+ * file part-transpose layer; the GS/XG/universal master key shift feed the
+ * E6 file master-transpose layer. Drum channels are never transposed. */
+TSFDEF int tsf_sysex(tsf* f, const unsigned char* data, int len);
+
+/* Backward-compatible wrapper: decodes a Roland GS DT1 message (no 0xF0/0xF7)
+ * by routing it through tsf_sysex. New code should call tsf_sysex directly. */
 TSFDEF int tsf_sysex_gs(tsf* f, const unsigned char* data, int len);
 
 /* GS preset numbers (Roland SC-88/88Pro):
@@ -349,6 +370,34 @@ TSFDEF void tsf_lock_bank_mode(tsf* f, int lock);
  * or -1 when nothing matches (caller keeps the current preset). Used by KANTA
  * to preload a song's instruments before playback. */
 TSFDEF int tsf_resolve_preset(const tsf* f, int bank_msb, int bank_lsb, int program, int is_drum);
+/* E4: app-owned transpose / tune / gain layers (survive CC121 + GS/GM/XG resets).
+ * tsf_set_master_transpose is whole semitones, clamped to -24..+24, applied to
+ * non-drum voices. tsf_set_master_tune is fine cents, re-pitching held voices.
+ * The per-channel user gain is a multiplier after CC7/CC11/part level.
+ * Total transpose = app master + file master + file part (E6 file layers below,
+ * set by tsf_sysex), which survive CC121 but are cleared by system resets. */
+TSFDEF int tsf_set_master_transpose(tsf* f, int semitones);
+TSFDEF int tsf_set_master_tune(tsf* f, float cents);
+/* E6 file layers (set by tsf_sysex; cleared by GM/GS/XG system messages).
+ * tsf_set_file_master_transpose is whole semitones -24..+24 (GS 40 00 05 /
+ * XG 00 00 06 / universal coarse tuning); the per-channel part transpose is
+ * the same range (GS 40 1x 16 / XG 08 nn 08). Both are pitch-only. */
+TSFDEF int tsf_set_file_master_transpose(tsf* f, int semitones);
+TSFDEF int tsf_channel_set_file_part_transpose(tsf* f, int channel, int semitones);
+TSFDEF int tsf_channel_set_user_gain(tsf* f, int channel, float gain);
+
+/* E8: level-curve compatibility. By default the engine uses the SF2 /
+ * FluidSynth curves: velocity att = min(96, -40*log10(vel)); CC7 and CC11 each
+ * contribute min(96, -40*log10(cc/127)) dB and add; the initial-attenuation
+ * generator is scaled by 0.4 (EMU). tsf_set_compat(f, TSF_COMPAT_CLASSIC_CURVES)
+ * restores the pre-E8 curves (linear velocity, cubed CC7*CC11, unscaled
+ * attenuation) so existing mixes that were calibrated against them keep their
+ * level. */
+enum
+{
+	TSF_COMPAT_CLASSIC_CURVES = 1
+};
+TSFDEF int tsf_set_compat(tsf* f, int flags);
 TSFDEF int tsf_channel_set_pan(tsf* f, int channel, float pan);
 TSFDEF int tsf_channel_set_volume(tsf* f, int channel, float volume);
 TSFDEF int tsf_channel_set_pitchwheel(tsf* f, int channel, int pitch_wheel);
@@ -395,10 +444,6 @@ TSFDEF int tsf_channel_get_pressure(tsf* f, int channel);
  * latched; they keep ringing after note-off and are released together when
  * the pedal is lifted. */
 TSFDEF int tsf_channel_set_sostenuto(tsf* f, int channel, int flag_sostenuto);
-/* GS key shift (NRPN 127/118 + data entry): offset applied to all notes of
- * the channel, -100..+100 semitones. */
-TSFDEF int tsf_channel_set_keyshift(tsf* f, int channel, int semitones);
-TSFDEF int tsf_channel_get_keyshift(tsf* f, int channel);
 /* Drum-channel flag. Channel 10 (index 9) is a drum channel by default and
  * after every tsf_reset_channels; E5 bank/kit resolution consumes the flag. */
 TSFDEF int tsf_channel_set_drum(tsf* f, int channel, int on);
@@ -581,6 +626,25 @@ struct tsf
 	int bankMode;          /* enum TSFBankMode, defaults to TSF_BANK_GS */
 	int bankModeLocked;    /* E5: when 1, tsf_set_bank_mode / sysex auto-select are ignored */
 
+	/* E4 app-owned layers (survive CC121, GM/GS/XG resets and seeking). master
+	 * transpose is whole semitones (-24..+24), master tune is fine cents. Applied
+	 * to the rendered pitch of non-drum voices only. */
+	int masterTranspose;
+	float masterTune;
+
+	/* E6 file-level sysex layers (universal / GS DT1 / XG). Unlike the E4
+	 * app layers, these are cleared by the GM/GM2/GS/XG system messages.
+	 * Defaults are neutral (0 / 1.0), so the default render is unchanged. */
+	int fileMasterTranspose; /* GS 40 00 05 / XG 00 00 06 / universal 04 04, semitones -24..+24 */
+	float fileMasterTune;    /* universal 04 03 fine tuning, cents (0x2000 = 0) */
+	float fileMasterVolume;  /* GS 40 00 04 / XG 00 00 04 / universal 04 01, 1.0 = unity */
+	float fileMasterPan;     /* GS 40 00 06, -1 (full left) .. +1 (full right), 0 = centre */
+
+	/* E8: compatibility flags (tsf_set_compat). 0 (default) = the SF2 /
+	 * FluidSynth level curves. TSF_COMPAT_CLASSIC_CURVES restores the pre-E8
+	 * linear velocity + cubed CC7/CC11 curve and unscaled initial attenuation. */
+	int compatFlags;
+
 	/* Lazy loading */
 	unsigned int lazyFlags;              /* TSF_LOAD_LAZY_SAMPLES | TSF_LOAD_PREFETCH_NEXT */
 	struct tsf_lazy_context* lazy;       /* NULL if not lazy mode */
@@ -712,6 +776,10 @@ struct tsf_preset
 struct tsf_voice
 {
 	int playingPreset, playingKey, playingChannel, heldSustain;
+	/* E4: master + file transpose baked at note-on (0 for drums). Applied to the
+	 * rendered pitch only — playingKey stays the received key so note-off,
+	 * key-pressure, portamento and sostenuto always match on the original key. */
+	int voiceTranspose;
 	struct tsf_region* region;
 	double pitchInputTimecents, pitchOutputFactor;
 	double sourceSamplePosition;
@@ -781,7 +849,6 @@ struct tsf_channel
 	unsigned short presetIndex, bank, pitchWheel, midiPan, midiVolume, midiExpression, midiRPN, midiData : 14, sustain : 1, sostenuto : 1;
 	float panOffset, gainDB, pitchRange, tuning, reverbSend, chorusSend;
 	int portamentoTimeMs; /* CC65, value * 127 ms; glides trigger via the note-on portamento flag */
-	int keyShift;         /* GS key shift (NRPN 118 + data entry), applied to note on/off */
 	int fromKey;          /* last note-on key of this channel (-1 = none) */
 	int nrpnMsb, nrpnLsb;
 	unsigned char bankMSB, bankLSB; /* E5: last CC0 / CC32 (0..127); consumed by program change */
@@ -790,6 +857,8 @@ struct tsf_channel
 	unsigned char cc[128];      /* last value of every MIDI continuous controller */
 	unsigned char chanPressure; /* MIDI channel pressure (0..127) */
 	unsigned char keyPressure[128]; /* last CC25 value per key (0..127) */
+	int filePartTranspose;   /* E6: GS 40 1x 16 / XG 02 nn 08 (melodic only), semitones -24..+24, default 0 */
+	float userGain;          /* E4: app master-gain multiplier for this channel, default 1.0 */
 };
 
 struct tsf_channels
@@ -804,6 +873,8 @@ static float tsf_timecents2Secsf(float timecents) { return TSF_POWF(2.0f, timece
 static float tsf_cents2Hertz(float cents) { return 8.176f * TSF_POWF(2.0f, cents / 1200.0f); }
 static float tsf_decibelsToGain(float db) { return (db > -100.f ? TSF_POWF(10.0f, db * 0.05f) : 0); }
 static float tsf_gainToDecibels(float gain) { return (gain <= .00001f ? -100.f : (float)(20.0 * TSF_LOG10(gain))); }
+static float tsf_channel_gaindb_from_cc(tsf* f, unsigned short vol, unsigned short expr); /* E8 */
+static void tsf_channel_apply_gaindb(tsf* f, int channel, float newGainDB); /* E8 */
 
 static TSF_BOOL tsf_riffchunk_read(struct tsf_riffchunk* parent, struct tsf_riffchunk* chunk, struct tsf_stream* stream)
 {
@@ -1774,9 +1845,14 @@ static void tsf_voice_endquick(tsf* f, struct tsf_voice* v)
 	}
 }
 
-static void tsf_voice_calcpitchratio(struct tsf_voice* v, float pitchShift, float outSampleRate)
+static void tsf_voice_calcpitchratio(struct tsf* f, struct tsf_voice* v, float pitchShift, float outSampleRate)
 {
-	double note = v->playingKey + v->region->transpose + v->region->tune / 100.0 + v->modPitchCents / 100.0;
+	/* v->voiceTranspose (E4 app master + E6 file master/part transpose, baked
+	 * at note-on, 0 for drums) shifts the pitch key; playingKey stays the
+	 * received key for matching. f->masterTune (E4, app) and f->fileMasterTune
+	 * (E6, universal fine tuning) are fine cents applied live so re-tuning
+	 * re-pitches held voices. */
+	double note = v->playingKey + v->voiceTranspose + (f->masterTune + f->fileMasterTune) / 100.0 + v->region->transpose + v->region->tune / 100.0 + v->modPitchCents / 100.0;
 	double adjustedPitch = v->region->pitch_keycenter + (note - v->region->pitch_keycenter) * (v->region->pitch_keytrack / 100.0);
 	if (pitchShift) adjustedPitch += pitchShift;
 	v->pitchInputTimecents = adjustedPitch * 100.0;
@@ -2210,6 +2286,8 @@ static tsf* tsf_load_internal_ex(struct tsf_stream* stream, int validated_pcm, c
 			if (!res || !tsf_load_presets(res, &hydra, sampleCount)) goto out_of_memory;
 			res->outSampleRate = 44100.0f;
 			res->bankMode = TSF_BANK_GS; res->bankModeLocked = 0;
+			res->fileMasterVolume = 1.0f; /* every other E6 file layer defaults to 0 via the memset */
+			res->compatFlags = 0;         /* E8: SF2/FluidSynth level curves by default */
 			res->fontSamples = floatBuffer;
 			res->fontSamples16 = shortBuffer;
 			res->sampleTotal = sampleCount;
@@ -2518,6 +2596,11 @@ TSFDEF void tsf_reset_channels(tsf* f)
 		/* All channels already exist here, so the setters below never grow
 		 * the channel array and c stays valid across the calls. */
 		c->bank = 0;
+		/* E6: the channel file registers (GS bank select, part key shift) are
+		 * synth state, not app state: every system reset clears them. The E4
+		 * userGain is app state and is left alone. */
+		c->bankMSB = c->bankLSB = 0;
+		c->filePartTranspose = 0;
 		preset_index = tsf_get_presetindex(f, 0, 0);
 		if (preset_index == -1) preset_index = tsf_get_presetindex(f, 128, 0);
 		if (preset_index != -1) c->presetIndex = (unsigned short)preset_index;
@@ -2526,15 +2609,14 @@ TSFDEF void tsf_reset_channels(tsf* f)
 		c->midiVolume = (100 << 7);
 		c->midiPan = (64 << 7);
 		c->midiExpression = 16383;
-		tsf_channel_set_volume(f, i, TSF_POWF((c->midiVolume / 16383.0f) * (c->midiExpression / 16383.0f), 3.0f));
+		tsf_channel_apply_gaindb(f, i, tsf_channel_gaindb_from_cc(f, c->midiVolume, c->midiExpression));
 		tsf_channel_set_pan(f, i, c->midiPan / 16383.0f);
 		/* CC91 = 0, CC93 = 0 (FluidSynth power-on sends are 0) */
 		tsf_channel_set_reverb(f, i, 0.0f);
 		tsf_channel_set_chorus(f, i, 0.0f);
-		/* pitch-bend range 2, tuning 0, key shift 0, pitch bend centre */
+		/* pitch-bend range 2, tuning 0, pitch bend centre */
 		tsf_channel_set_pitchrange(f, i, 2.0f);
 		tsf_channel_set_tuning(f, i, 0);
-		tsf_channel_set_keyshift(f, i, 0);
 		tsf_channel_set_pitchwheel(f, i, 8192);
 		/* pedals off: call the setters (not a plain flag write) so
 		 * pedal-held notes are released */
@@ -2628,12 +2710,27 @@ static int tsf_note_on_internal(tsf* f, int preset_index, int key, float vel, in
 	if (vel >= 1.0f) midiVelocity = 127;
 	else { int mv = (int)(vel * 127.0f); midiVelocity = (short)mv; }
 
+	// E4/E6 transpose: app master (f->masterTranspose) + file master
+	// (f->fileMasterTranspose: GS 40 00 05 / XG 00 00 06 / universal) + the
+	// channel's file part transpose (GS 40 1x 16 / XG 08 nn 08). Drums are
+	// never transposed. Applied to pitch and region selection; note-off
+	// matching stays on the received key (playingKey). A note whose transposed
+	// key lands outside 0..127 is dropped, not clamped.
+	int channelTranspose = 0;
+	{
+		int ac = f->channels ? f->channels->activeChannel : -1;
+		if (f->channels && ac >= 0 && ac < f->channels->channelNum && !f->channels->channels[ac].drumFlag)
+			channelTranspose = f->masterTranspose + f->fileMasterTranspose + f->channels->channels[ac].filePartTranspose;
+	}
+	int transposedKey = key + channelTranspose;
+	if (transposedKey < 0 || transposedKey > 127) return 1; // dropped, not clamped
+
 	// Play all matching regions.
 	voicePlayIndex = f->voicePlayIndex++;
 	for (region = f->presets[preset_index].regions, regionEnd = region + f->presets[preset_index].regionNum; region != regionEnd; region++)
 	{
 		struct tsf_voice *voice, *v, *vEnd; TSF_BOOL doLoop; float lowpassFilterQDB, lowpassFc;
-		if (key < region->lokey || key > region->hikey || midiVelocity < region->lovel || midiVelocity > region->hivel) continue;
+		if (transposedKey < region->lokey || transposedKey > region->hikey || midiVelocity < region->lovel || midiVelocity > region->hivel) continue;
 
 	voice = TSF_NULL, v = f->voices, vEnd = f->voices ? f->voices + f->voiceNum : TSF_NULL;
 		if (region->group)
@@ -2700,6 +2797,7 @@ static int tsf_note_on_internal(tsf* f, int preset_index, int key, float vel, in
 		voice->region = region;
 		voice->playingPreset = preset_index;
 		voice->playingKey = key;
+		voice->voiceTranspose = channelTranspose;
 		/* Channel ownership: a note played through the channel API belongs to the
 		 * channel the caller just selected (activeChannel); a direct note belongs
 		 * to no channel (-1). Set this before apply_modulators below, which reads
@@ -2716,7 +2814,16 @@ static int tsf_note_on_internal(tsf* f, int preset_index, int key, float vel, in
 		voice->modVelocity = (unsigned char)midiVelocity;
 		voice->modPitchCents = 0.0f;
 		voice->modChorusSend = voice->modReverbSend = 0.0f;
-		voice->noteGainDB = f->globalGainDB - region->attenuation - tsf_gainToDecibels(1.0f / vel);
+		/* E8: velocity attenuation = min(96, -40*log10(vel)) (SF2 / FluidSynth);
+		 * the initial-attenuation generator is scaled by 0.4 (EMU). Classic
+		 * compat restores the old linear velocity and unscaled attenuation. */
+		{
+			float velAtt, attScale;
+			if (f->compatFlags & TSF_COMPAT_CLASSIC_CURVES) { velAtt = tsf_gainToDecibels(1.0f / vel); attScale = 1.0f; }
+			else { velAtt = -40.0f * TSF_LOG10(vel); attScale = 0.4f; }
+			if (velAtt < 0.0f) velAtt = 0.0f; else if (velAtt > 96.0f) velAtt = 96.0f;
+			voice->noteGainDB = f->globalGainDB - region->attenuation * attScale - velAtt;
+		}
 
 		// Modulators: evaluated here so the channel setup below already sees the
 		// pitch offset, and the static attenuation is folded into the gain.
@@ -2757,7 +2864,7 @@ static int tsf_note_on_internal(tsf* f, int preset_index, int key, float vel, in
 		}
 		else
 		{
-			tsf_voice_calcpitchratio(voice, 0, f->outSampleRate);
+			tsf_voice_calcpitchratio(f, voice, 0, f->outSampleRate);
 			// The SFZ spec is silent about the pan curve, but a 3dB pan law seems common. This sqrt() curve matches what Dimension LE does; Alchemy Free seems closer to sin(adjustedPan * pi/2).
 			voice->panFactorLeft  = TSF_SQRTF(0.5f - region->pan);
 			voice->panFactorRight = TSF_SQRTF(0.5f + region->pan);
@@ -3142,6 +3249,38 @@ static void tsf_effects_process(tsf* f, float* buffer, int samples)
 	}
 }
 
+/* E6 master bus: the file-level master volume and pan (set by tsf_sysex),
+ * applied last to the fully mixed output (after the effects). The volume is a
+ * 0..1 multiplier; the pan is -1 (full left) .. +1 (full right) as a linear
+ * crossfade around centre (1.0 gain on each side at 0). In mono the volume is
+ * applied and the pan is ignored. Neutral state (vol 1, pan 0) is a no-op. */
+static void tsf_master_bus(tsf* f, float* buffer, int samples)
+{
+	float vol = f->fileMasterVolume;
+	float pan = f->fileMasterPan;
+	if (vol >= 1.0f && pan == 0.0f) return;
+	if (f->outputmode == TSF_MONO)
+	{
+		for (int i = 0; i < samples; i++) buffer[i] *= vol;
+		return;
+	}
+	/* Both TSF_STEREO_INTERLEAVED and TSF_STEREO_UNWEAVED keep channel 0 (L)
+	 * before channel 1 (R) for a given frame; pan is a per-frame L/R balance. */
+	float Lg = 1.0f - pan * 0.5f, Rg = 1.0f + pan * 0.5f;
+	if (f->outputmode == TSF_STEREO_UNWEAVED)
+		for (int i = 0; i < samples; i++)
+		{
+			buffer[i] = buffer[i] * Lg * vol;
+			buffer[samples + i] = buffer[samples + i] * Rg * vol;
+		}
+	else
+		for (int i = 0; i < samples; i++)
+		{
+			buffer[2 * i] = buffer[2 * i] * Lg * vol;
+			buffer[2 * i + 1] = buffer[2 * i + 1] * Rg * vol;
+		}
+}
+
 TSFDEF void tsf_render_float(tsf* f, float* buffer, int samples, int flag_mixing)
 {
 	struct tsf_voice *v = f->voices, *vEnd = f->voices ? f->voices + f->voiceNum : TSF_NULL;
@@ -3151,6 +3290,7 @@ TSFDEF void tsf_render_float(tsf* f, float* buffer, int samples, int flag_mixing
 		if (v->playingPreset != -1)
 			tsf_voice_render(f, v, buffer, samples);
 	if (f->effects) tsf_effects_process(f, buffer, samples);
+	tsf_master_bus(f, buffer, samples);
 }
 
 static void tsf_channel_setup_voice(tsf* f, struct tsf_voice* v)
@@ -3159,7 +3299,8 @@ static void tsf_channel_setup_voice(tsf* f, struct tsf_voice* v)
 	float newpan = v->region->pan + c->panOffset;
 	v->playingChannel = f->channels->activeChannel;
 	v->noteGainDB += c->gainDB;
-	tsf_voice_calcpitchratio(v, (c->pitchWheel == 8192 ? c->tuning : ((c->pitchWheel / 16383.0f * c->pitchRange * 2.0f) - c->pitchRange + c->tuning)), f->outSampleRate);
+	if (c->userGain > 0.0f) v->noteGainDB += tsf_gainToDecibels(c->userGain); /* E4 app master gain */
+	tsf_voice_calcpitchratio(f, v, (c->pitchWheel == 8192 ? c->tuning : ((c->pitchWheel / 16383.0f * c->pitchRange * 2.0f) - c->pitchRange + c->tuning)), f->outSampleRate);
 	if      (newpan <= -0.5f) { v->panFactorLeft = 1.0f; v->panFactorRight = 0.0f; }
 	else if (newpan >=  0.5f) { v->panFactorLeft = 0.0f; v->panFactorRight = 1.0f; }
 	else { v->panFactorLeft = TSF_SQRTF(0.5f - newpan); v->panFactorRight = TSF_SQRTF(0.5f + newpan); }
@@ -3197,16 +3338,17 @@ static struct tsf_channel* tsf_channel_init(tsf* f, int channel)
 		c->midiData = c->sustain = 0;
 		c->sostenuto = 0;
 		c->portamentoTimeMs = 0;
-		c->keyShift = 0;
 		c->fromKey = -1;
 		c->nrpnMsb = c->nrpnLsb = 0;
 		c->nrpnActive = 0;
 		c->bankMSB = c->bankLSB = 0;
+		c->filePartTranspose = 0;
+		c->userGain = 1.0f;
 		c->panOffset = 0.0f;
 		/* GM power-on gain for CC7=100 / CC11=127 through the CC7/CC11 curve
-		 * (same curve TCMC_SET_VOLUME uses), so a fresh channel is as loud as
-		 * a reset one. */
-		c->gainDB = tsf_gainToDecibels(TSF_POWF((c->midiVolume / 16383.0f) * (c->midiExpression / 16383.0f), 3.0f));
+		 * (E8; same curve TCMC_SET_VOLUME uses), so a fresh channel is as loud
+		 * as a reset one. */
+		c->gainDB = tsf_channel_gaindb_from_cc(f, c->midiVolume, c->midiExpression);
 		c->pitchRange = 2.0f;
 		c->tuning = 0.0f;
 		c->reverbSend = 0.0f;
@@ -3225,7 +3367,7 @@ static void tsf_channel_applypitch(tsf* f, int channel, struct tsf_channel* c)
 	float pitchShift = (c->pitchWheel == 8192 ? c->tuning : ((c->pitchWheel / 16383.0f * c->pitchRange * 2.0f) - c->pitchRange + c->tuning));
 	for (v = f->voices, vEnd = f->voices ? f->voices + f->voiceNum : TSF_NULL; v != vEnd; v++)
 		if (v->playingPreset != -1 && v->playingChannel == channel)
-			tsf_voice_calcpitchratio(v, pitchShift, f->outSampleRate);
+			tsf_voice_calcpitchratio(f, v, pitchShift, f->outSampleRate);
 }
 
 TSFDEF int tsf_channel_set_presetindex(tsf* f, int channel, int preset_index)
@@ -3336,6 +3478,94 @@ TSFDEF void tsf_lock_bank_mode(tsf* f, int lock)
 	f->bankModeLocked = lock ? 1 : 0;
 }
 
+TSFDEF int tsf_set_master_transpose(tsf* f, int semitones)
+{
+	if (!f) return 0;
+	if (semitones < -24) semitones = -24; else if (semitones > 24) semitones = 24;
+	f->masterTranspose = semitones;
+	/* Transpose is baked at note-on ("only new notes affected"); held voices keep
+	 * their pitch, so there is no re-pitch here. */
+	return 1;
+}
+
+TSFDEF int tsf_set_master_tune(tsf* f, float cents)
+{
+	if (!f) return 0;
+	f->masterTune = cents;
+	/* Tune is applied live, so re-pitch the voices that are already sounding. */
+	if (f->channels)
+		for (int i = 0; i < f->channels->channelNum; i++)
+			tsf_channel_applypitch(f, i, &f->channels->channels[i]);
+	return 1;
+}
+
+/* E8: the channel's CC7/CC11 gain in dB (negative = reduction) from the two
+ * 14-bit controller values (16383 = 127). Default curve: each controller
+ * contributes min(96, -40*log10(cc/127)) dB of attenuation and the two add
+ * (SF2 / FluidSynth). TSF_COMPAT_CLASSIC_CURVES restores the old cubed curve. */
+static float tsf_channel_gaindb_from_cc(tsf* f, unsigned short vol, unsigned short expr)
+{
+	if (f->compatFlags & TSF_COMPAT_CLASSIC_CURVES)
+		return tsf_gainToDecibels(TSF_POWF((vol / 16383.0f) * (expr / 16383.0f), 3.0f));
+	float a7 = -40.0f * TSF_LOG10(vol / 16383.0f);
+	float a11 = -40.0f * TSF_LOG10(expr / 16383.0f);
+	if (a7 < 0.0f) a7 = 0.0f; else if (a7 > 96.0f) a7 = 96.0f;
+	if (a11 < 0.0f) a11 = 0.0f; else if (a11 > 96.0f) a11 = 96.0f;
+	return -(a7 + a11);
+}
+
+/* E8: set a channel's gain (dB) and re-level the voices that are already
+ * sounding on it, in one place. No-op when unchanged. */
+static void tsf_channel_apply_gaindb(tsf* f, int channel, float newGainDB)
+{
+	struct tsf_channel* c = &f->channels->channels[channel];
+	float gainDBChange = newGainDB - c->gainDB;
+	struct tsf_voice *v = f->voices, *vEnd = f->voices ? f->voices + f->voiceNum : TSF_NULL;
+	if (gainDBChange == 0.0f) return;
+	for (; v != vEnd; v++)
+		if (v->playingPreset != -1 && v->playingChannel == channel)
+			v->noteGainDB += gainDBChange;
+	c->gainDB = newGainDB;
+}
+
+TSFDEF int tsf_set_compat(tsf* f, int flags)
+{
+	if (!f) return 0;
+	f->compatFlags = flags;
+	/* Re-derive every channel's gain from the now-selected curve so a mode
+	 * switch re-levels the whole instrument (and any sounding voices). */
+	if (f->channels)
+		for (int i = 0; i < f->channels->channelNum; i++)
+			tsf_channel_apply_gaindb(f, i, tsf_channel_gaindb_from_cc(f, f->channels->channels[i].midiVolume, f->channels->channels[i].midiExpression));
+	return 1;
+}
+
+TSFDEF int tsf_set_file_master_transpose(tsf* f, int semitones)
+{
+	if (!f) return 0;
+	if (semitones < -24) semitones = -24; else if (semitones > 24) semitones = 24;
+	f->fileMasterTranspose = semitones;
+	return 1;
+}
+
+TSFDEF int tsf_channel_set_file_part_transpose(tsf* f, int channel, int semitones)
+{
+	struct tsf_channel* c = tsf_channel_init(f, channel);
+	if (!c) return 0;
+	if (semitones < -24) semitones = -24; else if (semitones > 24) semitones = 24;
+	c->filePartTranspose = semitones;
+	return 1;
+}
+
+TSFDEF int tsf_channel_set_user_gain(tsf* f, int channel, float gain)
+{
+	struct tsf_channel* c = tsf_channel_init(f, channel);
+	if (!c) return 0;
+	if (gain < 0.0f) gain = 0.0f;
+	c->userGain = gain;
+	return 1;
+}
+
 TSFDEF int tsf_channel_set_pan(tsf* f, int channel, float pan)
 {
 	struct tsf_voice *v, *vEnd;
@@ -3355,15 +3585,12 @@ TSFDEF int tsf_channel_set_pan(tsf* f, int channel, float pan)
 
 TSFDEF int tsf_channel_set_volume(tsf* f, int channel, float volume)
 {
-	float gainDB = tsf_gainToDecibels(volume), gainDBChange;
-	struct tsf_voice *v, *vEnd;
 	struct tsf_channel *c = tsf_channel_init(f, channel);
 	if (!c) return 0;
-	if (gainDB == c->gainDB) return 1;
-	for (v = f->voices, vEnd = f->voices ? f->voices + f->voiceNum : TSF_NULL, gainDBChange = gainDB - c->gainDB; v != vEnd; v++)
-		if (v->playingPreset != -1 && v->playingChannel == channel)
-			v->noteGainDB += gainDBChange;
-	c->gainDB = gainDB;
+	/* Sets the channel gain directly from a linear 0..1 value (20*log10). This
+	 * is the low-level gain primitive; the CC7/CC11 MIDI path (TCMC_SET_VOLUME)
+	 * uses the E8 perceptual curve instead. */
+	tsf_channel_apply_gaindb(f, channel, tsf_gainToDecibels(volume));
 	return 1;
 }
 
@@ -3417,18 +3644,18 @@ TSFDEF int tsf_channel_set_sustain(tsf* f, int channel, int flag_sustain)
 
 TSFDEF int tsf_channel_note_on(tsf* f, int channel, int key, float vel)
 {
-	int shiftedKey;
 	if (!f->channels || channel < 0 || channel >= f->channels->channelNum) return 1;
 	f->channels->activeChannel = channel;
-	shiftedKey = key + f->channels->channels[channel].keyShift; /* GS key shift (NRPN 118) */
-	if (shiftedKey < 0) shiftedKey = 0; else if (shiftedKey > 127) shiftedKey = 127;
 	if (!vel)
 	{
 		tsf_channel_note_off(f, channel, key);
 		return 1;
 	}
-	int res = tsf_note_on(f, f->channels->channels[channel].presetIndex, shiftedKey, vel);
-	f->channels->channels[channel].fromKey = shiftedKey;
+	/* E6: transpose layers (app master + file master + file part) are applied
+	 * inside tsf_note_on_internal; the key is passed through unchanged so
+	 * note-off matching always stays on the received key. */
+	int res = tsf_note_on(f, f->channels->channels[channel].presetIndex, key, vel);
+	f->channels->channels[channel].fromKey = key;
 	return res;
 }
 
@@ -3436,34 +3663,30 @@ TSFDEF int tsf_channel_note_on_glissando(tsf* f, int channel, int key, float vel
 {
 	/* MIDI note-on with the portamento flag (status 0xB8-0xBF). The note glides
 	 * from the channel's from-key when CC65 has given it a time. */
-	int shiftedKey;
 	if (!f->channels || channel < 0 || channel >= f->channels->channelNum) return 1;
 	f->channels->activeChannel = channel;
-	shiftedKey = key + f->channels->channels[channel].keyShift;
-	if (shiftedKey < 0) shiftedKey = 0; else if (shiftedKey > 127) shiftedKey = 127;
 	if (!vel)
 	{
 		tsf_channel_note_off(f, channel, key);
 		return 1;
 	}
-	int res = tsf_note_on_glissando(f, f->channels->channels[channel].presetIndex, shiftedKey, vel);
-	f->channels->channels[channel].fromKey = shiftedKey;
+	int res = tsf_note_on_glissando(f, f->channels->channels[channel].presetIndex, key, vel);
+	f->channels->channels[channel].fromKey = key;
 	return res;
 }
 
 TSFDEF void tsf_channel_note_off(tsf* f, int channel, int key)
 {
 	unsigned sustain, sostenuto;
-	int shiftedKey;
 	struct tsf_voice *v = f->voices, *vEnd = f->voices ? f->voices + f->voiceNum : TSF_NULL, *vMatchFirst = TSF_NULL, *vMatchLast = TSF_NULL;
 	if (!f->channels || channel < 0 || channel >= f->channels->channelNum) return;
-	shiftedKey = key + f->channels->channels[channel].keyShift;
-	if (shiftedKey < 0) shiftedKey = 0; else if (shiftedKey > 127) shiftedKey = 127;
+	/* E6: transpose is a pitch layer only — voices store the received key, so
+	 * a note-off on the received key always releases them. */
 	f->channels->channels[channel].keyPressure[key & 0x7F] = 0;
 	for (; v != vEnd; v++)
 	{
 		//Find the first and last entry in the voices list with matching channel, key and look up the smallest play index
-		if (v->playingPreset == -1 || v->playingChannel != channel || v->playingKey != shiftedKey || v->ampenv.segment >= TSF_SEGMENT_RELEASE || v->heldSustain || v->heldSostenuto) continue;
+		if (v->playingPreset == -1 || v->playingChannel != channel || v->playingKey != key || v->ampenv.segment >= TSF_SEGMENT_RELEASE || v->heldSustain || v->heldSostenuto) continue;
 		else if (!vMatchFirst || v->playIndex < vMatchFirst->playIndex) vMatchFirst = vMatchLast = v;
 		else if (v->playIndex == vMatchFirst->playIndex) vMatchLast = v;
 	}
@@ -3474,7 +3697,7 @@ TSFDEF void tsf_channel_note_off(tsf* f, int channel, int key)
 	{
 		//Stop all voices with matching channel, key and the smallest play index which was enumerated above
 		if (v != vMatchFirst && v != vMatchLast &&
-			(v->playIndex != vMatchFirst->playIndex || v->playingPreset == -1 || v->playingChannel != channel || v->playingKey != shiftedKey || v->ampenv.segment >= TSF_SEGMENT_RELEASE)) continue;
+			(v->playIndex != vMatchFirst->playIndex || v->playingPreset == -1 || v->playingChannel != channel || v->playingKey != key || v->ampenv.segment >= TSF_SEGMENT_RELEASE)) continue;
 		//Don't turn off if sustain is active, just mark as held by sustain so we don't forget it
 		if (sustain)
 			v->heldSustain = 1;
@@ -3551,15 +3774,16 @@ TSFDEF int tsf_channel_midi_control(tsf* f, int channel, int controller, int con
 			tsf_channel_set_pitchwheel(f, channel, 8192);     /* pitch bend centre */
 			tsf_channel_set_sustain(f, channel, 0);           /* release pedal-held notes */
 			tsf_channel_set_sostenuto(f, channel, 0);
-			/* CC11 changed -> re-apply the volume curve with the KEPT CC7. */
-			tsf_channel_set_volume(f, channel, TSF_POWF((c->midiVolume / 16383.0f) * (c->midiExpression / 16383.0f), 3.0f));
+			/* CC11 changed -> re-apply the volume curve with the KEPT CC7 (E8). */
+			tsf_channel_apply_gaindb(f, channel, tsf_channel_gaindb_from_cc(f, c->midiVolume, c->midiExpression));
 			}
 			return 1;
 	}
 	return 1;
 TCMC_SET_VOLUME:
-	//Raising to the power of 3 seems to result in a decent sounding volume curve for MIDI
-	tsf_channel_set_volume(f, channel, TSF_POWF((c->midiVolume / 16383.0f) * (c->midiExpression / 16383.0f), 3.0f));
+	/* E8: CC7 and CC11 each contribute min(96, -40*log10(cc/127)) dB that add
+	 * (SF2 / FluidSynth); TSF_COMPAT_CLASSIC_CURVES restores the old cubed curve. */
+	tsf_channel_apply_gaindb(f, channel, tsf_channel_gaindb_from_cc(f, c->midiVolume, c->midiExpression));
 	return 1;
 TCMC_SET_PAN:
 	tsf_channel_set_pan(f, channel, c->midiPan / 16383.0f);
@@ -3568,13 +3792,10 @@ TCMC_SET_DATA:
 	if      (c->midiRPN == 0) tsf_channel_set_pitchrange(f, channel, (c->midiData >> 7) + 0.01f * (c->midiData & 0x7F));
 	else if (c->midiRPN == 1) tsf_channel_set_tuning(f, channel, (int)c->tuning + ((float)c->midiData - 8192.0f) / 8192.0f); //fine tune
 	else if (c->midiRPN == 2 && controller == 6) tsf_channel_set_tuning(f, channel, ((float)control_value - 64.0f) + (c->tuning - (int)c->tuning)); //coarse tune
-	/* NRPN: when midiRPN is 0xFFFF and an NRPN select is pending, handle known NRPNs.
-	 * GS key shift: NRPN 127/118 + data entry (CC6/38). Value 0..127 → -100..+100 semitones. */
-	if (c->midiRPN == 0xFFFF && c->nrpnActive && controller == 6 && c->nrpnMsb == 127 && c->nrpnLsb == 118)
-	{
-		c->keyShift = control_value - 100;
-		c->nrpnActive = 0;
-	}
+	/* E6: the old GS key-shift path (NRPN 127/118 + data entry) is removed.
+	 * Key shift now comes only from the file transpose layers (GS DT1 / XG)
+	 * through tsf_sysex, so NRPN select is tracked for E12 but acts on nothing
+	 * yet. */
 	return 1;
 }
 
@@ -3710,23 +3931,6 @@ TSFDEF int tsf_channel_set_sostenuto(tsf* f, int channel, int flag_sostenuto)
 	return 1;
 }
 
-/* GS key shift (NRPN 127/118 + data entry): offset applied to all notes of
- * the channel, -100..+100 semitones. */
-TSFDEF int tsf_channel_set_keyshift(tsf* f, int channel, int semitones)
-{
-	struct tsf_channel* c = tsf_channel_init(f, channel);
-	if (!c) return 0;
-	if (semitones < -100) semitones = -100; else if (semitones > 100) semitones = 100;
-	c->keyShift = semitones;
-	return 1;
-}
-
-TSFDEF int tsf_channel_get_keyshift(tsf* f, int channel)
-{
-	struct tsf_channel* c = tsf_channel_init(f, channel);
-	return (c ? c->keyShift : 0);
-}
-
 TSFDEF int tsf_channel_set_drum(tsf* f, int channel, int on)
 {
 	struct tsf_channel* c = tsf_channel_init(f, channel);
@@ -3793,68 +3997,258 @@ TSFDEF int tsf_set_chorus_preset(tsf* f, int preset)
 	return 1;
 }
 
-/* Minimal GS SysEx (Roland DT1) decoder.
- * Payload starts after 0xF0 0x41 <dev> 0x42 0x12 0x40 ... ends before 0xF7.
- * Handles:
- *  0x40 0x00 0x7F <mode>  GS Reset (0=GM, 0x7F=GS)
- *  0x40 0x10 <part> 0x15 <val>  Use for Rhythm Part
- *  0x40 0x1x <part> 0x01 <val>  Reverb Macro (0-7)
- *  0x40 0x1x <part> 0x02 <val>  Chorus Macro (0-7)
- *  0x40 0x1x <part> 0x03 <val>  Reverb Char (ignored)
- *  0x40 0x1x <part> 0x04 <val>  Reverb Level
- *  0x40 0x1x <part> 0x05 <val>  Reverb Time (ignored)
- *  0x40 0x1x <part> 0x06 <val>  Reverb Delay (ignored)
- *  0x40 0x1x <part> 0x07 <val>  Chorus Level
- *  0x40 0x1x <part> 0x08 <val>  Chorus Feedback (ignored)
- *  0x40 0x1x <part> 0x09 <val>  Chorus Delay (ignored)
- *  0x40 0x1x <part> 0x0A <val>  Chorus Rate (ignored)
- *  0x40 0x1x <part> 0x0B <val>  Chorus Depth (ignored)
- *  0x40 0x1x <part> 0x0C <val>  Chorus Send Level to Reverb (ignored)
- *  0x40 0x1x <part> 0x12 <val>  Mod Depth (ignored)
- *  0x40 0x1x <part> 0x13 <val>  Mod Rate (ignored)
- */
-TSFDEF int tsf_sysex_gs(tsf* f, const unsigned char* data, int len)
+/* ============================================================================
+ * System Exclusive (E6): one entry point for Universal / GS / XG
+ *
+ * Spec references (verify against these before changing behaviour):
+ *  - MIDI 1.0 System Exclusive messages (GM / GM2 System On/Off, master
+ *    volume / fine + coarse tuning) — Appendix A of the engine brief.
+ *  - Roland GS DT1 (SC-88Pro/8850 owner's manual, "Patch Part parameters"
+ *    and "System parameters"): 3-byte address + data, checksum
+ *    (128 - sum(42..data) mod 128) mod 128. Part nibble in the low nibble of
+ *    address byte 2: 0 -> ch 10 (idx 9), 1-9 -> ch 1-9 (idx n-1), A-F ->
+ *    ch 11-16 (idx n).
+ *  - Yamaha XG format specification: F0 43 1n 4C aa aa aa data F7, 1n =
+ *    0x10 (global) or 0x10+(n-1) (part n), address aa aa aa.
+ *
+ * Design: the file-level layers set here (master volume / pan / key shift,
+ * fine tuning, per-channel bank + part key shift) are *synth state* — they
+ * are cleared by every system reset (GM / GM2 / GS / XG). The app-owned
+ * layers from E4 (master transpose / tune, per-channel user gain) are NOT
+ * touched: they survive resets by contract.
+ * ========================================================================== */
+
+/* GS DT1 checksum: (128 - sum(bytes from 0x42 through last data) mod 128)
+ * mod 128; 0x80 is stored as 0x00. d points at the 0x41 manufacturer byte. */
+static int tsf_sysex_gs_checksum_ok(const unsigned char* d, int n)
 {
-	int addr, val, checksum, i;
-	if (!f || !data || len < 9) return 0;
-	if (data[0] != 0x41 || data[2] != 0x42 || data[3] != 0x12) return 0; /* not Roland GS DT1 */
+	int sum = 0, i;
+	for (i = 2; i < n - 1; i++) sum += d[i]; /* 0x42 0x12 address data */
+	int cks = (0x80 - (sum & 0x7F)) & 0x7F;
+	return cks == (d[n - 1] & 0x7F);
+}
 
-	addr = (data[4] << 16) | (data[5] << 8) | data[6];
-	val = data[7];
-	/* Checksum: sum of bytes 4..len-2, then 0x80 - (sum & 0x7F). 0x80 -> 0. */
-	checksum = 0;
-	for (i = 4; i < len - 1; i++) checksum += data[i];
-	checksum = 0x80 - (checksum & 0x7F);
-	if ((checksum & 0x7F) != data[len - 1]) return 0; /* bad checksum */
+/* GS part nibble -> channel index (SC-88 mapping). */
+static int tsf_sysex_gs_part_to_channel(int part)
+{
+	return (part == 0) ? 9 : (part <= 9) ? part - 1 : part;
+}
 
-	/* GS Reset / Exit GS mode */
-	if (addr == 0x40007F)
+/* Clear the E6 file layers (synth state) set by sysex. Called on every
+ * system reset; the E4 app layers are left alone. */
+static void tsf_sysex_clear_file(tsf* f)
+{
+	f->fileMasterTranspose = 0;
+	f->fileMasterTune = 0.0f;
+	f->fileMasterVolume = 1.0f;
+	f->fileMasterPan = 0.0f;
+}
+
+/* System reset: pick the bank mode (unless locked), reset the channels in
+ * place, and clear the file layers. */
+static void tsf_sysex_system_reset(tsf* f, int bankMode)
+{
+	tsf_set_bank_mode(f, bankMode);
+	tsf_reset_channels(f);
+	tsf_sysex_clear_file(f);
+}
+
+/* Universal messages: 7E (GM) and 7F (non-realtime master). d[0]=manuf,
+ * d[1]=device (any), d[2]=ID. Returns 1 handled, 0 ignored. */
+static int tsf_sysex_universal(tsf* f, const unsigned char* d, int n)
+{
+	if (n < 4) return 0;
+	if (d[0] == 0x7E)
 	{
-		if (val == 0 || val == 0x7F) { /* both reset */ }
-		return 1;
-	}
-
-	/* Part parameters (0x40 0x1x <part> <param> <val>) */
-	if ((addr & 0xFFF0FF) == 0x401015) /* Use for Rhythm Part */
-	{
-		/* val: 0=melodic, 1=percussion, 2=drum kit 2 -- not mapped yet */
-		return 1;
-	}
-
-	/* Reverb/Chorus macros per part */
-	if ((addr & 0xFFF000) == 0x401000)
-	{
-		int part = (addr >> 8) & 0x0F;
-		int param = addr & 0xFF;
-		int channel = (part == 0) ? 9 : (part == 0x0A ? 15 : part - 1); /* GS part mapping */
-		if (channel < 0 || channel > 15) return 1;
-		switch (param)
+		/* GM: 7E dd 09 <sub> — System On (01), System Off (02), GM2 On (03). */
+		if (d[2] != 0x09) return 0;
+		switch (d[3])
 		{
-			case 0x01: tsf_set_reverb_preset(f, val & 7); break;
-			case 0x02: tsf_set_chorus_preset(f, val & 7); break;
-			case 0x04: /* reverb level */ break;
-			case 0x07: /* chorus level */ break;
-			default: return 1; /* ignore others for now */
+		case 0x01: tsf_sysex_system_reset(f, TSF_BANK_GM);   return 1;
+		case 0x03: tsf_sysex_system_reset(f, TSF_BANK_GM2);  return 1;
+		case 0x02: return 1; /* System Off: no reset, leave the mode */
+		default:   return 0;
+		}
+	}
+	if (d[0] == 0x7F)
+	{
+		/* 7F dd 04 <func> <d1> <d2>: 01 volume, 03 fine tune, 04 coarse tune.
+		 * func 08 (MIDI Tuning Standard) is out of scope. */
+		if (d[2] != 0x04 || n < 6) return 0;
+		switch (d[3])
+		{
+		case 0x01: /* 14-bit master volume, 16383 = unity */
+		{
+			int vol = ((int)d[4] << 7) | d[5];
+			f->fileMasterVolume = (float)vol / 16383.0f;
+			return 1;
+		}
+		case 0x03: /* fine tuning: 0x2000 = 0, +/- 8192 steps = +/- 100 cents.
+		             * Live master calibration: re-pitch the sounding voices so a
+		             * held note follows the tuning (same re-pitch tsf_set_master_tune does). */
+		{
+			int raw = ((int)d[4] << 7) | d[5];
+			f->fileMasterTune = (float)((raw - 0x2000) * 100) / 8192.0f;
+			if (f->channels)
+				for (int i = 0; i < f->channels->channelNum; i++)
+					tsf_channel_applypitch(f, i, &f->channels->channels[i]);
+			return 1;
+		}
+		case 0x04: /* coarse tuning: d2 0x40 = 0, whole semitones */
+		{
+			tsf_set_file_master_transpose(f, (int)d[5] - 0x40);
+			return 1;
+		}
+		default: return 0;
+		}
+	}
+	return 0;
+}
+
+/* Roland GS DT1: 41 dd 42 12 A1 A2 A3 D1..Dn sum. Multiple data bytes write
+ * consecutive addresses (A3, A3+1, ...). Returns 1 handled, 0 ignored/invalid. */
+static int tsf_sysex_gs_dt1(tsf* f, const unsigned char* d, int n)
+{
+	int i, a1, a2, base, part, ch;
+	if (n < 9) return 0;                       /* need 42 12 A1 A2 A3 D1 sum */
+	if (d[0] != 0x41 || d[2] != 0x42 || d[3] != 0x12) return 0;
+	if (!tsf_sysex_gs_checksum_ok(d, n)) return 0;
+
+	a1 = d[4]; a2 = d[5]; base = d[6];
+
+	/* SC-88 System Mode Set: 00 00 7F (00/01) -> GS reset. */
+	if (a1 == 0x00 && a2 == 0x00 && base == 0x7F)
+	{
+		if (d[7] == 0x00 || d[7] == 0x01) { tsf_sysex_system_reset(f, TSF_BANK_GS); return 1; }
+		return 0;
+	}
+
+	if (a1 != 0x40) return 0;
+
+	/* GS Reset (00) / Exit GS (7F): reset, mode GS (brief Appendix B). Always
+	 * handled since it sets the mode. */
+	if (a2 == 0x00 && base == 0x7F)
+	{
+		if (d[7] == 0x00 || d[7] == 0x7F) { tsf_sysex_system_reset(f, TSF_BANK_GS); return 1; }
+		return 0;
+	}
+
+	/* Mode gate (FluidSynth parity): the remaining GS parameters apply only in
+	 * GS mode; in any other mode they are acknowledged and ignored. */
+	if (f->bankMode != TSF_BANK_GS) return 1;
+
+	/* Global parameters: 40 00 <param>. d[7] is the single data byte. */
+	if (a2 == 0x00)
+	{
+		if (base == 0x04) { f->fileMasterVolume = (float)d[7] / 127.0f; return 1; } /* master volume */
+		if (base == 0x05) { tsf_set_file_master_transpose(f, (int)d[7] - 0x40); return 1; } /* master key shift */
+		if (base == 0x06)
+		{
+			if (d[7] >= 0x01 && d[7] <= 0x7F) /* 0x00 = random/centre: no-op */
+				f->fileMasterPan = ((float)d[7] - 64.0f) / 63.0f;
+			return 1;
+		}
+		/* The effect macros (40 00 07 GS mode set, 40 01 xx reverb/chorus) are
+		 * E10; every other global parameter is acknowledged with no action. */
+		return 1;
+	}
+
+	/* Part parameters: 40 1x <param>. The part nibble is the low nibble of a2.
+	 * Data bytes are d[7..n-2] (d[n-1] is the checksum); multiple data bytes
+	 * write consecutive addresses (base, base+1, ...). */
+	if ((a2 & 0xF0) == 0x10)
+	{
+		part = a2 & 0x0F;
+		ch = tsf_sysex_gs_part_to_channel(part);
+		for (i = 7; i < n - 1; i++)
+		{
+			int param = base + (i - 7);
+			int val = d[i];
+			switch (param)
+			{
+			case 0x00: tsf_channel_midi_control(f, ch, 0, val); break;   /* bank = CC0 */
+			case 0x01: tsf_channel_program_change(f, ch, val); break;    /* program */
+			case 0x02: break;                                            /* Rx. channel: remap, never an effect */
+			case 0x15: /* Use for Rhythm Part: 0 off, 1/2 drum map */
+				tsf_channel_set_drum(f, ch, (val != 0));
+				if (val != 0) tsf_channel_program_change(f, ch, 0);
+				break;
+			case 0x16: tsf_channel_set_file_part_transpose(f, ch, val - 0x40); break; /* pitch key shift */
+			case 0x19: tsf_channel_midi_control(f, ch, 7, val); break;   /* part level = CC7 */
+			case 0x1C: if (val != 0) tsf_channel_midi_control(f, ch, 10, val); break; /* part pan = CC10 */
+			case 0x21: tsf_channel_midi_control(f, ch, 93, val); break;  /* chorus send = CC93 */
+			case 0x22: tsf_channel_midi_control(f, ch, 91, val); break;  /* reverb send = CC91 */
+			case 0x30: case 0x31: case 0x32: case 0x33:
+			case 0x34: case 0x35: case 0x36: case 0x37:
+				break; /* Tone Modify 1-8: E12 targets, tracked later */
+			default:
+				break; /* unhandled part param: acknowledged */
+			}
+		}
+		return 1;
+	}
+
+	return 1; /* recognised GS DT1, no matching parameter: acknowledged */
+}
+
+/* Yamaha XG: 43 1n 4C A1 A2 A3 <data...>. 1n = 0x10 (global) or 0x10+(n-1). */
+static int tsf_sysex_xg(tsf* f, const unsigned char* d, int n)
+{
+	int i, a1, a2, base, ch;
+	if (n < 7) return 0; /* need 4C A1 A2 A3 data */
+	if (d[2] != 0x4C) return 0;
+	a1 = d[3]; a2 = d[4]; base = d[5];
+
+	/* XG System On / factory reset (00 00 7E / 7F, data 0): always handled
+	 * since it sets the mode. */
+	if (d[1] == 0x10 && a1 == 0x00 && a2 == 0x00 && (base == 0x7E || base == 0x7F))
+	{
+		if (d[6] == 0) { tsf_sysex_system_reset(f, TSF_BANK_XG); return 1; }
+		return 0;
+	}
+
+	/* Mode gate (FluidSynth parity): the remaining XG parameters apply only in
+	 * XG mode; in any other mode they are acknowledged and ignored. */
+	if (f->bankMode != TSF_BANK_XG) return 1;
+
+	if (d[1] == 0x10)
+	{
+		/* Global: 00 00 04 master volume; 00 00 06 transpose; 02 01 00/01
+		 * (reverb type) and 02 01 20/21 (chorus type) are E10. */
+		if (a1 == 0x00 && a2 == 0x00)
+		{
+			if (base == 0x04) { f->fileMasterVolume = (float)d[6] / 127.0f; return 1; }
+			if (base == 0x06) { tsf_set_file_master_transpose(f, (int)d[6] - 0x40); return 1; }
+		}
+		if (a1 == 0x02 && a2 == 0x01) return 1; /* reverb / chorus type: E10 */
+		return 1;
+	}
+
+	/* Part: the address A2 is the part number (1-15) -> channel index A2-1. */
+	if (a1 == 0x08 && a2 >= 1 && a2 <= 15)
+	{
+		ch = a2 - 1;
+		for (i = 0; i + 6 < n; i++)
+		{
+			int param = base + i;
+			int val = d[6 + i];
+			switch (param)
+			{
+			case 0x00: tsf_channel_midi_control(f, ch, 0, val); break;   /* bank MSB = CC0 */
+			case 0x01: tsf_channel_midi_control(f, ch, 32, val); break;  /* bank LSB = CC32 */
+			case 0x02: tsf_channel_program_change(f, ch, val); break;    /* program */
+			case 0x07: /* Part Mode: 0 normal, 1-5 drum setups */
+				tsf_channel_set_drum(f, ch, (val != 0));
+				if (val != 0) tsf_channel_program_change(f, ch, 0);
+				break;
+			case 0x08: tsf_channel_set_file_part_transpose(f, ch, val - 0x40); break; /* note shift */
+			case 0x0B: tsf_channel_midi_control(f, ch, 7, val); break;   /* volume = CC7 */
+			case 0x0E: if (val != 0) tsf_channel_midi_control(f, ch, 10, val); break; /* pan = CC10 */
+			case 0x12: tsf_channel_midi_control(f, ch, 93, val); break;  /* chorus send = CC93 */
+			case 0x13: tsf_channel_midi_control(f, ch, 91, val); break;  /* reverb send = CC91 */
+			default:
+				break;
+			}
 		}
 		return 1;
 	}
@@ -3862,6 +4256,31 @@ TSFDEF int tsf_sysex_gs(tsf* f, const unsigned char* data, int len)
 	return 1;
 }
 
+TSFDEF int tsf_sysex(tsf* f, const unsigned char* data, int len)
+{
+	const unsigned char* d;
+	int n, start, end;
+	if (!f || !data || len <= 0) return 0;
+
+	/* Accept the message with or without the 0xF0 prefix / 0xF7 suffix. */
+	start = (data[0] == 0xF0) ? 1 : 0;
+	end = (len > start && data[len - 1] == 0xF7) ? len - 1 : len;
+	if (end - start <= 0) return 0;
+	d = data + start;
+	n = end - start;
+
+	if (d[0] == 0x7E || d[0] == 0x7F) return tsf_sysex_universal(f, d, n);
+	if (d[0] == 0x41) return tsf_sysex_gs_dt1(f, d, n);
+	if (d[0] == 0x43) return tsf_sysex_xg(f, d, n);
+	return 0; /* manufacturer this engine does not implement */
+}
+
+TSFDEF int tsf_sysex_gs(tsf* f, const unsigned char* data, int len)
+{
+	/* Backward-compatible wrapper: route a (unframed) GS DT1 payload through
+	 * the unified entry point. */
+	return tsf_sysex(f, data, len);
+}
 #ifdef __cplusplus
 }
 #endif

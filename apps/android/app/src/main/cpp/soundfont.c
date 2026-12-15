@@ -475,14 +475,8 @@ void kanta_sf_set_sostenuto(kanta_soundfont* bank, int channel, int flag_sostenu
 void kanta_sf_set_keyshift(kanta_soundfont* bank, int channel, int semitones) {
     if (!bank) return;
     if (channel < 0 || channel > 15) return;
-    if (semitones < -100) semitones = -100; else if (semitones > 100) semitones = 100;
-    tsf_channel_set_keyshift(bank->synth, channel, semitones);
-}
-
-int kanta_sf_get_keyshift(kanta_soundfont* bank, int channel) {
-    if (!bank) return 0;
-    if (channel < 0 || channel > 15) return 0;
-    return tsf_channel_get_keyshift(bank->synth, channel);
+    if (semitones < -24) semitones = -24; else if (semitones > 24) semitones = 24;
+    tsf_channel_set_file_part_transpose(bank->synth, channel, semitones);
 }
 
 void kanta_sf_channel_pressure(kanta_soundfont* bank, int channel, int pressure) {
