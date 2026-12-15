@@ -1,5 +1,9 @@
 Process: before substantive changes, follow [the engineering architecture contract](docs/ENGINEERING_ARCHITECTURE_CONTRACT.md) — including its mandatory session-handoff rule.
 
+## 2026-12-15 — TinySoundFont E8 level-curve re-pin
+
+Vendors fork main `ec03b9bff848ba84114d334cb1f16eec03611aee` (release `kanta-vendor-ec03b9b`). KANTA keeps the engine default — SF2/FluidSynth velocity attenuation `min(96,-40*log10(velocity))` and additive CC7/CC11 attenuation `min(96,-40*log10(cc/127))` dB; `TSF_COMPAT_CLASSIC_CURVES` stays an engine option, not selected. CC7/CC11 need no new JNI (existing `0xB0` route → `tsf_channel_midi_control`). The removed `tsf_channel_set_keyshift`/`get_keyshift` APIs: `kanta_sf_set_keyshift` now maps to the per-channel file-part transpose (−24..+24); the getter is gone. Host gate `tools/tests/test_android_tsf_e8_level_curves.py` + native `e8_level_curve_checks` in `soundfont-test.c`.
+
 ## 2026-11-30 — All-rejected Android imports do not leave empty albums
 
 `LibraryRepository.importSource` must remove and persist cleanup of a newly created source when a completed batch leaves no song rows. Keep partial-success albums. Preserve exception/cancellation rollback and do not remove an existing empty Individual Imports source, which remains reusable.
