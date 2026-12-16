@@ -42,6 +42,12 @@ public final class ReservationQueue {
     return items.isEmpty() ? null : items.get(0);
   }
 
+  public synchronized boolean containsSong(String songId) {
+    if (songId == null) return false;
+    for (Entry entry : items) if (songId.equals(entry.song.id)) return true;
+    return false;
+  }
+
   public synchronized boolean remove(UUID id) {
     return items.removeIf(e -> e.id.equals(id));
   }

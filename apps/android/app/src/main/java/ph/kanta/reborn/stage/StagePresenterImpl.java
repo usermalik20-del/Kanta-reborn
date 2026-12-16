@@ -314,6 +314,7 @@ public final class StagePresenterImpl extends FrameLayout
     // stage for the first sung line (the renderer owns the fade clock).
     lyricStage.setCountdownFade(android.os.SystemClock.elapsedRealtime(),
         countdownSeconds * 1000L);
+    boolean lyricsVisible = session.lyrics != null && !session.lyrics.isEmpty();
     countdownStage.start(countdownSeconds, new CountdownListener() {
       @Override public void onTick(int remaining) {
         if (listener != null) listener.onTick(remaining);
@@ -325,7 +326,7 @@ public final class StagePresenterImpl extends FrameLayout
         // lingering when the audio was already running (melody-synced countdown).
         handler.postDelayed(StagePresenterImpl.this::dismissFinalCue, 700);
       }
-    });
+    }, !lyricsVisible);
   }
 
   private void dismissFinalCue() {

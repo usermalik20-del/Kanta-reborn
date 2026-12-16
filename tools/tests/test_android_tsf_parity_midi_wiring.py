@@ -135,6 +135,24 @@ class TsfParityMidiWiringTests(unittest.TestCase):
         self.assertIn("instanceof SoundFontPlayback", body)
         self.assertIn(".effects(", body)
 
+    def test_limiter_and_predelay_dispatch(self):
+        self.assertIn("setReverbPredelay(long handle, float milliseconds)", (JAVA / "NativeSoundFont.java").read_text())
+        self.assertIn("setLimiter(long handle, boolean enabled, float thresholdDb)", (JAVA / "NativeSoundFont.java").read_text())
+        self.assertIn("kanta_sf_set_reverb_predelay", C)
+        self.assertIn("kanta_sf_set_limiter", C)
+        self.assertIn("NativeSoundFont.setReverbPredelay(bank, reverbPredelay);", P)
+        self.assertIn("NativeSoundFont.setLimiter(bank, limiterEnabled, limiterThresholdDb);", P)
+        self.assertIn("reverbPredelay", S)
+        self.assertIn("limiterEnabled", S)
+        self.assertIn("session.setReverbPredelay(bar.getProgress());", A)
+        self.assertIn("session.setLimiterEnabled(checked)", A)
+
+    def test_effect_presets_are_non_scrolling_grid(self):
+        body = A.split("private View effectPresetRow(", 1)[1].split("private String effectTooltip", 1)[0]
+        self.assertIn("GridLayout chips", body)
+        self.assertNotIn("HorizontalScrollView scroll", body)
+        self.assertIn("chips.setColumnCount(3)", body)
+
     def test_playback_effect_dispatch(self):
         body = P.split("public void effects(", 1)[1].split("\n  }", 1)[0]
         self.assertIn("captureEffectDefaults();", body)
@@ -201,6 +219,37 @@ class TsfParityMidiWiringTests(unittest.TestCase):
         # Bank select (CC0/CC32) is carried by the engine's generic CC route.
         self.assertIn("case 0xb0: tsf_channel_midi_control(bank->synth, channel, a, b);", C)
 
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class QueueInteractionTests(unittest.TestCase):
+    QUEUE = (ROOT / "apps/android/app/src/main/java/ph/kanta/reborn/ui/KantaQueueScreen.kt").read_text()
+    ACTIVITY = (JAVA / "MainActivity.java").read_text()
+    HOME = (JAVA / "ui/HomeScreen.java").read_text()
+    COUNTDOWN = (JAVA / "stage/CountdownStage.java").read_text()
+    PRESENTER = (JAVA / "stage/StagePresenterImpl.java").read_text()
+
+    def test_queue_has_playlist_play_and_stable_result_scroll(self):
+        self.assertIn("fun onAddToPlaylist(song: Song)", self.QUEUE)
+        self.assertIn('kanta.queue.play-result', self.QUEUE)
+        self.assertIn('kanta.queue.playlist', self.QUEUE)
+        self.assertIn('pendingResultScrollY = resultScroll.scrollY', self.QUEUE)
+        self.assertIn('resultScroll.scrollTo(0, pendingResultScrollY)', self.QUEUE)
+        self.assertIn('choosePlaylistForSong(song)', self.ACTIVITY)
+        self.assertIn('session.playSearchResult(song, session.singer)', self.ACTIVITY)
+
+    def test_search_result_actions_use_uniform_icon_bounds(self):
+        body = self.HOME.split('private void addMatchAction', 1)[1]
+        self.assertIn('icon.setBounds(0, 0, dp(16), dp(16));', body)
+        self.assertIn('"reserve".equals(action) ? dp(92)', body)
+        self.assertIn('"play".equals(action) ? dp(76)', body)
+
+    def test_countdown_suppresses_large_sticker_when_lyrics_exist(self):
+        self.assertIn('start(int countdownSeconds, CountdownListener listener, boolean showVisuals)', self.COUNTDOWN)
+        self.assertIn('boolean lyricsVisible = session.lyrics != null && !session.lyrics.isEmpty();', self.PRESENTER)
+        self.assertIn('}, !lyricsVisible);', self.PRESENTER)
 
 if __name__ == "__main__":
     unittest.main()
