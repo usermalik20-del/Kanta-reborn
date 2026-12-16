@@ -695,7 +695,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (!isBrowserActive()) session.toggle();
   }
 
-  private Runnable showCountdown(int seconds, Runnable complete) {
+  private Runnable showCountdown(int seconds, boolean lyricsAvailable, Runnable complete) {
     StagePresenter.CountdownListener listener = new StagePresenter.CountdownListener() {
       @Override public void onTick(int remaining) {}
       @Override public void onComplete() { complete.run(); }
@@ -722,7 +722,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           if (cue.getParent() instanceof ViewGroup) ((ViewGroup) cue.getParent()).removeView(cue);
         }, 700);
       }
-    });
+    }, !lyricsAvailable);
     return () -> {
       cue.cancel();
       if (cue.getParent() instanceof ViewGroup) ((ViewGroup) cue.getParent()).removeView(cue);
@@ -794,6 +794,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if ("Now Playing".equals(tab) && lowerUtilityAccessory == null
         && nowPlayingScreen != null && nowPlayingScreen.getParent() == body) {
       refreshNowPlayingScreen();
+      if (stagePresenter != null) stagePresenter.refresh();
+      return;
+    }
+    if ("Queue".equals(tab) && lowerUtilityAccessory == null
+        && queueScreenRef != null && queueScreenRef.getParent() == body) {
+      queueScreenRef.setQueue(session.queue.snapshot());
       if (stagePresenter != null) stagePresenter.refresh();
       return;
     }
@@ -4587,6 +4593,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 if (isBrowserActive()) return;
                 reserveFromSearch(song);
               }
+              @Override public void onPlay(Song song) {
+                if (isBrowserActive()) return;
+                if (!session.queue.containsSong(song.id)) session.reserve(song, session.singer);
+                session.playSearchResult(song, session.singer);
+              }
+              @Override public void onAddToPlaylist(Song song) {
+                if (isBrowserActive()) return;
+                choosePlaylistForSong(song);
+              }
               @Override public void onReordered(java.util.List<java.util.UUID> order) {
                 java.util.List<ReservationQueue.Entry> current = session.queue.snapshot();
                 if (order.size() != current.size()) return;
@@ -5296,13 +5311,19 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
     cardParams.bottomMargin = dp(10);
     card.setLayoutParams(cardParams);
-    card.addView(text(name, 13, KantaTheme.TEXT_PRIMARY), new LinearLayout.LayoutParams(dp(84), -2));
-    LinearLayout chips = row();
+    TextView title = text(name, 13, KantaTheme.TEXT_PRIMARY);
+    title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+    card.addView(title);
+    GridLayout chips = new GridLayout(this);
+    chips.setColumnCount(3);
+    chips.setUseDefaultMargins(false);
     final float density = getResources().getDisplayMetrics().density;
     for (int i = 0; i < labels.length; i++) {
       final int index = i;
       TextView chip = text(labels[i], 11, i == selected ? 0xFF041024 : KantaTheme.TEXT_SECONDARY);
-      chip.setSingleLine(true);
+      chip.setGravity(Gravity.CENTER);
+      chip.setPadding(dp(4), dp(7), dp(4), dp(7));
+      chip.setMinHeight(dp(36));
       chip.setBackground(KantaTheme.backgroundDrawable(
           i == selected ? 0xFF67E8F9 : 0xFF16325C, 999, 0xFF253659, 1, density));
       chip.setClickable(true);
@@ -5311,16 +5332,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       chip.setContentDescription(name + " " + labels[i] + ". " + description);
       chip.setTooltipText(description);
       chip.setOnClickListener(v -> pick.accept(index));
-      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
-      p.rightMargin = dp(6);
+      GridLayout.Spec column = GridLayout.spec(i % 3, 1f);
+      GridLayout.Spec row = GridLayout.spec(i / 3);
+      GridLayout.LayoutParams p = new GridLayout.LayoutParams(row, column);
+      p.width = 0;
+      p.setMargins(dp(3), dp(3), dp(3), dp(3));
       chips.addView(chip, p);
     }
-    HorizontalScrollView scroll = new HorizontalScrollView(this);
-    scroll.setScrollbarFadingEnabled(false);
-    scroll.setHorizontalScrollBarEnabled(false);
-    scroll.setClipToPadding(false);
-    scroll.addView(chips, new FrameLayout.LayoutParams(-2, -2));
-    card.addView(scroll, new LinearLayout.LayoutParams(0, -2, 1));
+    card.addView(chips, new LinearLayout.LayoutParams(-1, -2));
     return card;
   }
 
@@ -5364,6 +5383,38 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     header.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
     header.setLetterSpacing(0.12f);
     card.addView(header);
+
+    LinearLayout limiterRow = row();
+    limiterRow.addView(text("Output limiter", 13, KantaTheme.TEXT_PRIMARY),
+        new LinearLayout.LayoutParams(0, -2, 1));
+    Switch limiter = new Switch(this);
+    limiter.setText(R.string.soundfont_limiter_on);
+    limiter.setTextSize(12);
+    limiter.setChecked(session.limiterEnabled());
+    limiter.setContentDescription("Output limiter, off by default");
+    limiter.setOnCheckedChangeListener((button, checked) -> session.setLimiterEnabled(checked));
+    limiterRow.addView(limiter);
+    card.addView(limiterRow);
+
+    LinearLayout predelayRow = row();
+    TextView predelayLabel = text("Reverb pre-delay", 13, KantaTheme.TEXT_PRIMARY);
+    predelayRow.addView(predelayLabel, new LinearLayout.LayoutParams(dp(116), -2));
+    SeekBar predelay = new SeekBar(this);
+    predelay.setMax(100);
+    predelay.setProgress(Math.round(session.reverbPredelay()));
+    predelay.setContentDescription("Reverb pre-delay in milliseconds");
+    predelay.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+      @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+        predelayLabel.setText(getString(R.string.soundfont_reverb_predelay, value));
+      }
+      @Override public void onStartTrackingTouch(SeekBar bar) { }
+      @Override public void onStopTrackingTouch(SeekBar bar) {
+        session.setReverbPredelay(bar.getProgress());
+      }
+    });
+    predelayRow.addView(predelay, new LinearLayout.LayoutParams(0, -2, 1));
+    card.addView(predelayRow);
+
     final float[] c = session.chorusCustom();
     final float[] r = session.reverbCustom();
     card.addView(effectStepper("Chorus voices", fmtEffect(c[0], true), d ->

@@ -64,6 +64,12 @@ final class NativeSoundFont {
   /** Select a GS reverb preset (0..7: Room1/2/3, Hall1/2, Plate, Delay, PanningDelay). */
   static native void setReverbPreset(long handle, int preset);
 
+  /** Set reverb pre-delay in milliseconds (0..100). */
+  static native void setReverbPredelay(long handle, float milliseconds);
+
+  /** Enable the stereo-linked output limiter; threshold is clamped to -60..0 dBFS. */
+  static native void setLimiter(long handle, boolean enabled, float thresholdDb);
+
   /** Select a GS chorus preset (0..7: Chorus1/2/3/4, Feedback, Flanger, ShortDelay, ShortDelayFB). */
   static native void setChorusPreset(long handle, int preset);
 

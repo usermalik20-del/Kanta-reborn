@@ -75,6 +75,16 @@ JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setReverbPreset(JNIE
     kanta_sf_set_reverb_preset((kanta_soundfont*)(intptr_t)id, preset);
 }
 
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setReverbPredelay(JNIEnv* env, jclass cls, jlong id, jfloat milliseconds) {
+    (void)env; (void)cls;
+    kanta_sf_set_reverb_predelay((kanta_soundfont*)(intptr_t)id, milliseconds);
+}
+
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setLimiter(JNIEnv* env, jclass cls, jlong id, jboolean enabled, jfloat thresholdDb) {
+    (void)env; (void)cls;
+    kanta_sf_set_limiter((kanta_soundfont*)(intptr_t)id, enabled == JNI_TRUE, thresholdDb);
+}
+
 JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_setChorusPreset(JNIEnv* env, jclass cls, jlong id, jint preset) {
     (void)env; (void)cls;
     kanta_sf_set_chorus_preset((kanta_soundfont*)(intptr_t)id, preset);

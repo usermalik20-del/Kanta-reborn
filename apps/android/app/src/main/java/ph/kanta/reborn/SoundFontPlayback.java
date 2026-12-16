@@ -189,7 +189,8 @@ final class SoundFontPlayback implements PlaybackBackend {
    */
   public void effects(
       int reverbMode, int reverbPreset, float[] reverbCustom,
-      int chorusMode, int chorusPreset, float[] chorusCustom) {
+      int chorusMode, int chorusPreset, float[] chorusCustom,
+      float reverbPredelay, boolean limiterEnabled, float limiterThresholdDb) {
     enqueue(
         () -> {
           if (bank == 0) return;
@@ -206,6 +207,8 @@ final class SoundFontPlayback implements PlaybackBackend {
               NativeSoundFont.setReverbParams(
                   bank, defReverbRoom[0], defReverbDamp[0], defReverbWidth[0], defReverbLevel[0]);
           }
+          NativeSoundFont.setReverbPredelay(bank, reverbPredelay);
+          NativeSoundFont.setLimiter(bank, limiterEnabled, limiterThresholdDb);
           switch (chorusMode) {
             case 1:
               NativeSoundFont.setChorusPreset(bank, chorusPreset);

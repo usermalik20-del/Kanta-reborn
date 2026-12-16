@@ -872,7 +872,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   String soundFontName = "";
   private long generation = 0;
   interface CountdownHost {
-    Runnable show(int seconds, Runnable complete);
+    Runnable show(int seconds, boolean lyricsAvailable, Runnable complete);
   }
   private CountdownHost countdownHost;
   private Runnable cancelCountdownView;
@@ -991,6 +991,9 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     reverbPreset = boundedIntOption("soundfont.reverb.preset", 0, 0, 7);
     chorusEffectMode = boundedIntOption("soundfont.chorus.mode", 0, 0, 2);
     chorusPreset = boundedIntOption("soundfont.chorus.preset", 0, 0, 7);
+    reverbPredelay = boundedFloatOption("soundfont.reverb.predelay", 0f, 0f, 100f);
+    limiterEnabled = options.getBoolean("soundfont.limiter.enabled", false);
+    limiterThresholdDb = boundedFloatOption("soundfont.limiter.thresholdDb", -1f, -60f, 0f);
     readEffectParameters("soundfont.reverb.custom", reverbCustom,
         new float[] {0f, 0f, 0f, 0f}, new float[] {1f, 1f, 100f, 1f});
     readEffectParameters("soundfont.chorus.custom", chorusCustom,
@@ -2575,7 +2578,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                             // Unknown melody (non-MIDI or no cues): legacy behavior counts
                             // first and starts the audio when the count ends.
                             playTransitionChime();
-                          Runnable dismiss = countdownHost.show(countdownSeconds,
+                          Runnable dismiss = countdownHost.show(countdownSeconds, !cues.isEmpty(),
                                 () -> startReady(candidate));
                             countdownEndsAt = SystemClock.elapsedRealtime()
                                 + countdownSeconds * 1000L;
@@ -2599,7 +2602,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                                   if (startToken != generation || !foreground
                                       || (player != candidate && pending != candidate)) return;
                                   playTransitionChime();
-                                  Runnable showDismiss = countdownHost.show(countdownSeconds,
+                                  Runnable showDismiss = countdownHost.show(countdownSeconds, !cues.isEmpty(),
                                       () -> {});
                                   countdownEndsAt = SystemClock.elapsedRealtime()
                                       + countdownSeconds * 1000L;
@@ -2824,6 +2827,13 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   private int chorusEffectMode;
   private int chorusPreset;
   private final float[] chorusCustom = {2f, 0.5f, 1f, 10f, 0f}; // voices, level, speed, depth, type
+  private float reverbPredelay;
+  private boolean limiterEnabled;
+  private float limiterThresholdDb;
+
+  public synchronized float reverbPredelay() { return reverbPredelay; }
+  public synchronized boolean limiterEnabled() { return limiterEnabled; }
+  public synchronized float limiterThresholdDb() { return limiterThresholdDb; }
 
   public synchronized int reverbEffectMode() { return reverbEffectMode; }
 
@@ -2841,6 +2851,15 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     try {
       int value = options.getInt(key, fallback);
       return Math.max(min, Math.min(max, value));
+    } catch (ClassCastException invalid) {
+      return fallback;
+    }
+  }
+
+  private float boundedFloatOption(String key, float fallback, float min, float max) {
+    try {
+      float value = options.getFloat(key, fallback);
+      return Float.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
     } catch (ClassCastException invalid) {
       return fallback;
     }
@@ -2901,6 +2920,29 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     publish();
   }
 
+  public synchronized void setReverbPredelay(float milliseconds) {
+    if (!Float.isFinite(milliseconds)) return;
+    reverbPredelay = Math.min(100f, Math.max(0f, milliseconds));
+    options.edit().putFloat("soundfont.reverb.predelay", reverbPredelay).apply();
+    applySoundFontEffects();
+    publish();
+  }
+
+  public synchronized void setLimiterEnabled(boolean enabled) {
+    limiterEnabled = enabled;
+    options.edit().putBoolean("soundfont.limiter.enabled", enabled).apply();
+    applySoundFontEffects();
+    publish();
+  }
+
+  public synchronized void setLimiterThresholdDb(float thresholdDb) {
+    if (!Float.isFinite(thresholdDb)) return;
+    limiterThresholdDb = Math.min(0f, Math.max(-60f, thresholdDb));
+    options.edit().putFloat("soundfont.limiter.thresholdDb", limiterThresholdDb).apply();
+    applySoundFontEffects();
+    publish();
+  }
+
   public synchronized void setChorusPreset(int preset) {
     if (preset < -1 || preset > 7) return;
     chorusPreset = Math.max(0, preset);
@@ -2932,7 +2974,8 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     if (p instanceof SoundFontPlayback) {
       ((SoundFontPlayback) p).effects(
           reverbEffectMode, reverbPreset, reverbCustom.clone(),
-          chorusEffectMode, chorusPreset, chorusCustom.clone());
+          chorusEffectMode, chorusPreset, chorusCustom.clone(),
+          reverbPredelay, limiterEnabled, limiterThresholdDb);
     }
   }
 
@@ -2942,7 +2985,8 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
       synchronized (this) {
         ((SoundFontPlayback) candidate).effects(
             reverbEffectMode, reverbPreset, reverbCustom.clone(),
-            chorusEffectMode, chorusPreset, chorusCustom.clone());
+            chorusEffectMode, chorusPreset, chorusCustom.clone(),
+            reverbPredelay, limiterEnabled, limiterThresholdDb);
       }
     }
   }

@@ -615,8 +615,8 @@ public class HomeScreen extends LinearLayout {
       java.util.function.Consumer<ph.kanta.reborn.core.Song> play,
       java.util.function.Consumer<ph.kanta.reborn.core.Song> addToPlaylist) {
     if (generation == 0 || generation != activeSongLookupGeneration()) return;
+    int previousScrollY = matchesScroll.getScrollY();
     reservedSongs.removeAllViews();
-    matchesScroll.scrollTo(0, 0);
     if (songs.isEmpty()) {
       reservedSongs.addView(reservationText(context.getString(R.string.stage_search_preview_empty)));
       return;
@@ -624,6 +624,7 @@ public class HomeScreen extends LinearLayout {
     for (ph.kanta.reborn.core.Song song : songs) {
       reservedSongs.addView(stageMatchCard(song, generation, reserve, play, addToPlaylist));
     }
+    matchesScroll.post(() -> matchesScroll.scrollTo(0, previousScrollY));
   }
 
   /** Compact karaoke card: code badge, title, artist + format pills, instant actions. */
@@ -742,27 +743,29 @@ public class HomeScreen extends LinearLayout {
     button.setTag("kanta.stage.match." + action);
     button.setClickable(true);
     button.setFocusable(true);
+    Drawable icon = null;
+    if ("reserve".equals(action)) {
+      icon = context.getDrawable(R.drawable.kanta_transport_reserve).mutate();
+    } else if ("play".equals(action)) {
+      icon = context.getDrawable(R.drawable.kanta_play_color).mutate();
+    } else if ("playlist".equals(action)) {
+      icon = context.getDrawable(R.drawable.ic_bookmark_playlist).mutate();
+    }
+    if (icon != null) {
+      icon.setBounds(0, 0, dp(16), dp(16));
+      button.setCompoundDrawablesRelative(icon, null, null, null);
+      button.setCompoundDrawablePadding(dp(4));
+    }
     if (bright) {
       button.setTextColor(0xFF041024);
       button.setBackground(KantaTheme.backgroundDrawable(0xFF67E8F9, 14, 0, 0, density));
-      button.setMinWidth(dp(64));
-      button.setMinimumWidth(dp(64));
     } else {
       button.setTextColor(KantaTheme.TEXT_PRIMARY);
       button.setBackgroundResource(R.drawable.bg_stage_secondary_pill);
-      if ("play".equals(action)) {
-        Drawable icon = context.getDrawable(R.drawable.kanta_play_color).mutate();
-        icon.setBounds(0, 0, dp(11), dp(11));
-        button.setCompoundDrawablesRelative(icon, null, null, null);
-        button.setCompoundDrawablePadding(dp(3));
-      } else if ("playlist".equals(action)) {
-        Drawable icon = context.getDrawable(R.drawable.ic_bookmark_playlist).mutate();
-        icon.setBounds(0, 0, dp(16), dp(16));
-        button.setCompoundDrawablesRelative(icon, null, null, null);
-      }
     }
     button.setOnClickListener(v -> { if (v.isEnabled()) click.run(); });
-    LayoutParams params = new LayoutParams(-2, dp(36));
+    int width = "reserve".equals(action) ? dp(92) : ("play".equals(action) ? dp(76) : dp(40));
+    LayoutParams params = new LayoutParams(width, dp(36));
     params.setMarginStart(dp(4));
     row.addView(button, params);
   }
