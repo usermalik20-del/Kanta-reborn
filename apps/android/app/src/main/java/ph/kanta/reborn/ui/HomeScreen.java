@@ -752,7 +752,8 @@ public class HomeScreen extends LinearLayout {
       icon = context.getDrawable(R.drawable.ic_bookmark_playlist).mutate();
     }
     if (icon != null) {
-      icon.setBounds(0, 0, dp(16), dp(16));
+      icon.setBounds(0, 0, dp(18), dp(18));
+      icon.setTint(bright ? 0xFF041024 : 0xFF38BDF8);
       button.setCompoundDrawablesRelative(icon, null, null, null);
       button.setCompoundDrawablePadding(dp(4));
     }

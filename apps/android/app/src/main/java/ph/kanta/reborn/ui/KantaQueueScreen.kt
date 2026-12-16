@@ -563,7 +563,7 @@ class KantaQueueScreen(
         playlist.setImageResource(R.drawable.ic_bookmark_playlist)
         playlist.setColorFilter(ACCENT_CYAN)
         playlist.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
-        playlist.setPadding(dp(7f), dp(7f), dp(7f), dp(7f))
+        playlist.setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
         playlist.setBackgroundResource(R.drawable.bg_stage_secondary_pill)
         playlist.setContentDescription("Add ${song.title} to a playlist")
         playlist.setTag("kanta.queue.playlist")
