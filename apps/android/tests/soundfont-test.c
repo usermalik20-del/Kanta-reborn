@@ -233,6 +233,71 @@ static double frequency(kanta_soundfont* bank, float tuning) {
     assert(peak > .001f);
     return crossings * 44100.0 / (512 * 100);
 }
+static double onset_frequency(kanta_soundfont* bank, int settle_blocks, int measure_blocks) {
+    float block[1024];
+    for (int i = 0; i < settle_blocks; ++i) kanta_sf_render(bank, block, 512);
+    int crossings = 0;
+    float previous = 0, peak = 0;
+    for (int i = 0; i < measure_blocks; ++i) {
+        kanta_sf_render(bank, block, 512);
+        for (int j = 0; j < 512; ++j) {
+            float value = block[j * 2];
+            if (fabsf(value) > peak) peak = fabsf(value);
+            if (previous < 0 && value >= 0) crossings++;
+            previous = value;
+        }
+    }
+    assert(peak > 0.0005f);
+    return crossings * 44100.0 / (512 * measure_blocks);
+}
+
+static void portamento_neutral_checks(const char* path) {
+    // The "Later" karaoke file enables the E7 portamento switch (CC65=127)
+    // with a long CC5/CC37 glide time on its whistle channel; the original
+    // engine (the one the SHUB corpus is authored against) ignores portamento
+    // entirely, and KANTA must keep doing so. Each sub-check renders a note
+    // that an un-neutralized engine would glide from A4 (440 Hz) and asserts
+    // a direct A5 (~880 Hz) onset. A live glide, a silent second voice, or a
+    // dead note all read below the threshold, so the check negation-proofs
+    // the neutralization.
+    {
+        // CC65 switch path: source note held, destination glides from fromKey.
+        kanta_soundfont* bank = kanta_sf_open(path);
+        assert(bank);
+        kanta_sf_midi(bank, 0xb0, 7, 127);
+        kanta_sf_midi(bank, 0xb0, 11, 127);
+        kanta_sf_midi(bank, 0xb0, 65, 127);
+        kanta_sf_midi(bank, 0xb0, 5, 127);
+        kanta_sf_midi(bank, 0xb0, 37, 127);
+        kanta_sf_midi(bank, 0x90, 69, 110);
+        float settle[1024];
+        for (int i = 0; i < 8; ++i) kanta_sf_render(bank, settle, 512);
+        kanta_sf_midi(bank, 0x90, 81, 110);
+        kanta_sf_midi(bank, 0x80, 69, 0);
+        double onset = onset_frequency(bank, 4, 12);
+        assert(onset > 700.0 && onset < 990.0);
+        kanta_sf_close(bank);
+        assert(atomic_load(&allocated) == 0);
+    }
+    {
+        // CC84 one-shot path: no CC65, no sounding source — an un-neutralized
+        // engine still glides the next note-on from the nominal source key.
+        kanta_soundfont* bank = kanta_sf_open(path);
+        assert(bank);
+        kanta_sf_midi(bank, 0xb0, 7, 127);
+        kanta_sf_midi(bank, 0xb0, 11, 127);
+        kanta_sf_midi(bank, 0xb0, 5, 127);
+        kanta_sf_midi(bank, 0xb0, 37, 127);
+        kanta_sf_midi(bank, 0xb0, 84, 69);
+        kanta_sf_midi(bank, 0x90, 81, 110);
+        double onset = onset_frequency(bank, 4, 12);
+        assert(onset > 700.0 && onset < 990.0);
+        kanta_sf_close(bank);
+        assert(atomic_load(&allocated) == 0);
+    }
+    puts("SoundFont: E7 portamento CC65/CC84 neutralization and direct note onset passed");
+}
+
 static void open_reason_checks(void) {
     // A failed open must leave a truthful reason the importer can surface.
     assert(kanta_sf_open("/nonexistent/kanta-soundfont-test.sf2") == NULL);
@@ -415,6 +480,7 @@ int main(int argc, char** argv) {
     assert(atomic_load(&allocated) == 0);
 
     e8_level_curve_checks(argv[1]);
+    portamento_neutral_checks(argv[1]);
     lazy_checks(argv[1]);
 
     // SF3/Ogg regression: the minimal compressed bank must open, render the same
