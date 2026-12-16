@@ -1,3 +1,7 @@
+## Android TinySoundFont E0–E15 state — 2026-12-16
+
+The Android vendor pin is fork `usermalik20-del/tinysoundfont` main `40cb7de6f45c994732536254f7343a05071d818b` (`kanta-vendor-40cb7de`), byte-identical `tsf.h`/`HARDENING.md`, `stb_vorbis.c` unchanged. The engine now includes E7 portamento, E9 retrigger/weighted stealing, E10 effect buses (Freeverb) + `tsf_set_reverb_predelay`, E11 spec modulators, E12 GS NRPNs (opt-in), E13 `tsf_set_limiter` (off by default), E14 zero-copy APIs and E15 ARM perf; KANTA wires none of the new APIs, so the mapped-lazy path, the limiter-off default and the E8 SF2/FluidSynth level curves are all unchanged. `TSF_COMPAT_CLASSIC_CURVES` remains not enabled by the app. The SoundFonts-page highlight card uses the new `kanta_soundfont_engine_highlight.jpg` banner (2688×1512). See `vendor/PROVENANCE.json`, `docs/TESTING.md`, and `docs/ARCHITECTURE.md`. Device listening/acceptance is not implied by host tests or APK build.
+
 ## Android TinySoundFont E8 state — 2026-12-15
 
 The Android vendor pin is fork `usermalik20-del/tinysoundfont` main `ec03b9bff848ba84114d334cb1f16eec03611aee` (`kanta-vendor-ec03b9b`). KANTA uses E8's default SF2/FluidSynth level curves; CC7 and CC11 are already forwarded by the generic `0xB0` MIDI route and their attenuation contributions add in dB. `TSF_COMPAT_CLASSIC_CURVES` is not enabled by the app. See `vendor/PROVENANCE.json`, `docs/TESTING.md`, and `docs/ARCHITECTURE.md`. Device listening/acceptance is not implied by host tests or APK build.
