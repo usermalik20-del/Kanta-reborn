@@ -316,6 +316,17 @@ void kanta_sf_midi(kanta_soundfont* bank, int status, int a, int b) {
             else tsf_channel_note_off(bank->synth, channel, a);
             break;
         case 0xb0:
+            if (a == 65 || a == 84) {
+                /* E7 portamento is intentionally unsupported in KANTA: the SHUB
+                 * song corpus is authored for the original engine, which ignores
+                 * the CC65 switch and CC84 one-shot. Files such as "Later" set
+                 * CC65=127 with a long CC5 glide time on a lead channel, which
+                 * the E7 engine renders as a sustained howl that the reference
+                 * karaoke arrangement does not have. CC5/CC37 time data still
+                 * reaches the engine (harmless state) so no other behavior
+                 * changes. */
+                break;
+            }
             if (a == 6 || a == 38) {
                 /* RPN 0 pitch-bend sensitivity is semitone-based. Keep malformed
                  * files from turning a normal bend into an extreme glide. */
