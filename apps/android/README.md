@@ -1,5 +1,26 @@
 ## 2026-12-16 — TinySoundFont re-pin to `40cb7de` (E7–E15) + new engine highlight banner
 
+## 2026-12-17 — Stage match actions icon-only; interlude no longer shown during playback
+
+Stage screenshot follow-up (v1.0.0.1124). The match-row actions above the
+stage (Reserve / Play / Add to playlist) are now icon-only `ImageView` pills
+(`HomeScreen.addMatchAction`): one centred glyph per 40×36dp pill, no text
+label — the previous Play action combined an icon with a wrapping "▶ PLAY"
+label that rendered as "PLA / Y", and the compound-drawable glyphs were not
+centred. Tags, content descriptions, tints and generation-fenced clicks are
+unchanged.
+
+The pre-song interlude no longer lingers during a live performance:
+`SessionController.interludeShownNow()` returns false while the current song
+is playing with timed lyrics, so the interlude text, artwork (including its
+countdown art) and any interlude video drop out the moment audio starts and
+the lyric stage shows the first preloaded line instead. Cueless songs keep
+the interlude during playback; between-song waiting is unchanged.
+
+Contract: `test_android_stage_result_actions.py` re-pinned to the icon-only
+construction (it was stale on main, pinning the removed "+ RESERVE" label).
+Device visual acceptance is separate.
+
 ## 2026-12-17 — MIDI pitch safety for extreme RPN/portamento data
 
 The Android SoundFont wrapper now protects playback from portamento and extreme pitch-control sequences such as the `Later` opening. Root cause: the E7 engine's MIDI-spec portamento renders a lead channel that sets CC65=127 with a long CC5 glide time as a sustained sliding tone (the "howl") that the reference karaoke arrangement does not have; the file's RPN-0 pitch-bend range is actually a normal 2 semitones, so clamping pitch bend alone does not remove it. KANTA therefore treats E7 portamento as intentionally unsupported at the wrapper boundary — CC65 (portamento switch) and CC84 (one-shot) are dropped before reaching the engine — restoring the pre-E7 behaviour the SHUB song corpus was authored against, while ordinary notes and pitch bend are unchanged. The RPN-0 pitch-bend data-entry clamp (±24 semitones) and the `tsf_reset_channels()` call on seek replay are retained as secondary guards. The fix is a global decision at the safety boundary, not a song-name special case. A negation-proofed native regression (`portamento_neutral_checks`) fails on the unfixed engine (the note onset glides off-pitch) and passes with the fix; a spectrogram A/B against the reference karaoke track confirms the sweeping glide is replaced by discrete notes. Focused host wiring tests, native SoundFont regression, assembleDebug, lint, ktlint and detekt pass locally. Device A/B listening remains the final acceptance step.

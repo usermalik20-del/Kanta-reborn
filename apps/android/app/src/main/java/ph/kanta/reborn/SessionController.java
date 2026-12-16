@@ -468,6 +468,11 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   public synchronized boolean interludeShownNow() {
     String message = interludeText();
     if (message == null || message.isEmpty()) return false;
+    // Once the song is actually playing with timed lyrics, the lyric stage owns
+    // the stage from its first preloaded line: the waiting interlude (artwork,
+    // text and countdown included) must not linger over the live performance.
+    // Cueless songs keep the interlude, since it is their only stage content.
+    if (playing && !lyrics.isEmpty()) return false;
     int idx = current == null ? -1 : MidiLyrics.activeIndex(lyrics, position());
     return idx < 0;
   }
