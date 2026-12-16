@@ -1,5 +1,10 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+## 2026-12-16 — SoundFont output headroom adjustment
+
+The Android SoundFont wrapper now starts the synth at **-3 dB global gain** instead of -9 dB. This restores 6 dB of output level for the reported minimal/quiet instruments while retaining 3 dB of peak headroom; Android `AudioTrack` still owns the user volume control. The output limiter remains user-controlled and off by default. The submitted playback capture measured approximately -30 LUFS integrated with a -10.4 dBTP peak before this adjustment, confirming the issue was objectively under-level rather than only a timbre preference. Native SoundFont regression tests remain green; device listening is required to confirm punch and avoid clipping with the user's soundfont and songs.
+
+
 ## 2026-12-16 — Audio controls and queue interaction release follow-up
 
 The Android follow-up adds persisted output controls and queue interaction polish. The new SoundFont output limiter is exposed through native C, JNI, playback-worker dispatch, and the SoundFonts page; it is **off by default** and only changes audio when the user enables it. Reverb pre-delay is exposed as a persisted 0–100 ms slider and is applied on the playback worker. Existing reverb/chorus controls remain compatible. Up Next search results now provide Reserve, Play, and Add to playlist actions; result scroll position is retained across session publishes/reservations, and action icons use fixed bounds for consistent sizing. Countdown presentation is lyric-aware: when timed lyrics exist, the large sticker does not cover them and the lyric-stage countdown dots remain available. Local validation: focused host wiring tests, `assembleDebug`, lint, ktlint, detekt, and the native SoundFont regression pass. Device UI/audio acceptance remains separate.

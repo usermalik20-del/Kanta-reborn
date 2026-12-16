@@ -239,7 +239,9 @@ static int sf_regions_valid(const tsf* synth) {
 }
 
 static int sf_prepare(tsf* synth) {
-    tsf_set_output(synth, TSF_STEREO_INTERLEAVED, 44100, -9.0f);
+    // Keep modest peak headroom while avoiding the previous -9 dB master cut.
+    // Android applies the user volume independently through AudioTrack.
+    tsf_set_output(synth, TSF_STEREO_INTERLEAVED, 44100, -3.0f);
     if (!tsf_set_max_voices(synth, 128)) return 0;
     for (int channel = 0; channel < 16; ++channel) {
         if (!tsf_channel_set_presetindex(synth, channel, 0)) return 0;
