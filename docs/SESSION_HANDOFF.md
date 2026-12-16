@@ -1,81 +1,82 @@
-# Session Handoff — 2026-12-16 (TinySoundFont re-pin `40cb7de` + highlight banner)
+# Session Handoff — 2026-12-17 (Stage interlude + match-action fixes)
 
 ## State
 
-Branch `feature/tsf-pin-40cb7de` (2 commits on `e4e63dd` = current `origin/main`):
+Branch `fix/stage-interlude-and-match-actions` on top of `origin/main`
+(`a28c076`, which includes the merged PR #243 portamento fix). Fix is
+implemented and validated locally; device visual acceptance is the owner's
+next step after merge/publish.
 
-- `ca2b429` — new SoundFonts-page engine highlight banner.
-- `19c159e` — vendor re-pin to fork `40cb7de` + PROVENANCE + pin test + owner docs.
+## Problem (device screenshot, v1.0.0.1124)
 
-Fork `usermalik20-del/tinysoundfont` main is `40cb7de6f45c994732536254f7343a05071d818b`
-(fetched and confirmed); release tag `kanta-vendor-40cb7de` was created and
-pushed to the fork.
+Three defects on the Stage:
 
-**Handover correction:** the 2026-12-16 handover brief said the vendor pin was
-`992b46b` (66-commit delta). The repo said otherwise: `origin/main` was
-`e4e63dd` (the local checkout was two pins stale) and the actual previous pin
-was `ec03b9b` (42 commits behind `40cb7de`). Repo truth was used. The local
-checkout was fast-forwarded to `origin/main` before work started.
+1. **Interlude lingered during playback** — with the song already playing
+   (0:01 / 2:39) and lyrics loaded, the pre-song interlude (interlude artwork
+   carrying the countdown "3" + the "Get ready to sing…" line) still owned the
+   stage. `interludeShownNow()` was true for any position before the first
+   sung cue, so the waiting interlude survived the whole intro.
+2. **Countdown "3" visible during playback** — the "3" is baked into the
+   user's interlude artwork, so it disappears with the interlude (item 1).
+3. **Match-row actions mangled** — the Reserve / Play / Add-to-playlist
+   buttons above the stage: the Play action combined a compound-drawable play
+   icon with the text label "▶ PLAY", which wrapped to "PLA / Y" in the 40dp
+   pill (double play glyph + wrapped text); compound-drawable glyphs were not
+   centred in the pills.
 
-## Changes in this batch
+## Changes
 
-- Vendor re-pin: `vendor/tsf.h` + `vendor/HARDENING.md` copied byte-for-byte
-  from fork `40cb7de` (LF, `cmp`-verified); `LICENSE`, `tsf_playback.h`,
-  `stb_vorbis.c` unchanged. `vendor/PROVENANCE.json`: revision = full sha,
-  per-file SHA-256 of the vendored bytes (all re-verified against disk),
-  description extended with the E7–E15 feature list, `localDelta` still "None".
-- Delta `ec03b9b → 40cb7de`: E16 vendor packaging, E1 A/B parity harness,
-  E7 MIDI-spec portamento, E9 same-note retrigger + weighted voice stealing,
-  E10 per-voice effect buses (Freeverb) + GS/XG macros + `tsf_set_reverb_predelay`,
-  E11 spec-correct SF2.01/04 modulators, E12 GS Tone Modify/drum NRPNs (opt-in),
-  E13 `tsf_set_limiter` (off by default), E14 zero-copy APIs, E15 ARM render perf
-  (bit-identical), plus the fork CI policy (x86 baselines informational,
-  ARM64/ARMv7 hard gate).
-- **No app wiring changes.** None of the new engine APIs are called
-  (`tsf_set_limiter` / `tsf_set_reverb_predelay` present but unused → limiter
-  stays off). Mapped-lazy entry points (`tsf_load_lazy_mapped`,
-  `tsf_prefetch_preset`, `tsf_set_lazy_cache_limit`, `tsf_find_smpl`,
-  `tsf_load_filename_lazy`, `tsf_load_memory_lazy`, `tsf_load_internal_ex`)
-  all still exist in the new `tsf.h` — `soundfont.c` call sites untouched.
-  E8 SF2/FluidSynth level-curve default untouched. JNI surface untouched
-  (26 `Java_ph_kanta_*` exports in `soundfont-jni.c`, file not modified).
-- Pin test updated: `tools/tests/test_android_tsf_e8_level_curves.py`
-  `test_vendor_pin_is_the_merged_engine_revision` asserts `40cb7de…` (renamed
-  from `..._merged_e8_revision`, which hard-coded the old sha).
-- Banner: `drawable-nodpi/kanta_soundfont_engine_highlight.jpg` replaced with
-  the supplied "Kanta TSF++ MIDI Engine" artwork — 2688×1512 (same as before),
-  `FIT_CENTER` card, drawable id and `MainActivity` reference unchanged.
-- Owner docs updated in the same branch: `README.md`, `apps/android/README.md`,
-  `docs/ARCHITECTURE.md`, `docs/CODEBASE_CONTEXT_PACKET.md`,
-  `docs/TESTING.md`, `docs/RECONSTRUCTION.md`, `AGENTS.md` (and this file).
+- `SessionController.interludeShownNow()` returns false while the current
+  song is actually playing (`playing == true`) and carries timed lyrics.
+  All interlude gates (embedded `StagePresenterImpl`, fullscreen/PiP
+  `StageView`, `InterludeVideoHost`, watermark) drop interlude text/artwork/
+  video the moment audio starts; the lyric stage owns the stage from its
+  first preloaded (dim) line. Cueless songs keep the interlude during
+  playback (their only stage content); between-song wait (nothing playing)
+  is unchanged.
+- `HomeScreen.addMatchAction` (label parameter removed) builds the three
+  Stage match-row actions as icon-only `ImageView` pills: one
+  `CENTER_INSIDE` glyph centred in the same 40×36dp geometry. Tints, pill
+  backgrounds, tags (`kanta.stage.match.*`), content descriptions and the
+  generation-fenced click dispatch are unchanged.
+- Contract pins re-pinned (stale on base `a28c076`):
+  - `test_android_stage_result_actions.py::test_direct_play_does_not_change_
+    up_next` — was pinning the removed "+ RESERVE" label (pre-existing red on
+    base); now pins icon-only construction and the absence of the old label
+    literals.
+  - `test_android_tsf_parity_midi_wiring.py::QueueInteractionTests::
+    test_search_result_actions_use_uniform_icon_bounds` — was pinning the
+    off-centre `setBounds(18dp)` compound-drawable approach; now pins
+    ImageView + CENTER_INSIDE + fixed 40×36dp cell.
+- Docs: dated 2026-12-17 entries in `docs/ARCHITECTURE.md` and
+  `apps/android/README.md`.
 
-## Validation (all local, this session)
+## Validation (local, base `a28c076`)
 
-- Native: `cc -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -Werror -pthread
-  apps/android/tests/soundfont-test.c -lm` → build clean, run exit 0 on
-  `apps/android/tests/fixtures/kanta-tone.sf2` (incl. `e8_level_curve_checks`,
-  lazy bit-identity, SF3/HiDef paths).
-- Host: `python3 -m unittest discover -s tools/tests` → **497 tests OK**.
-  Re-run after doc edits: pin + doc-sync + lazy tests → 22 OK.
-- Android: `./gradlew assembleDebug` **BUILD SUCCESSFUL** (8m30s, all ABIs
-  rebuilt with the new `tsf.h`, APK packaged with the new banner);
-  `:app:ktlintCheck` + `:app:detekt` BUILD SUCCESSFUL (up-to-date);
-  `:app:lint` BUILD SUCCESSFUL.
-- Doc-sync: `python3 tools/check-documentation-sync.py e4e63dd HEAD` → PASS
-  (all five required owner docs changed).
-- Fork: tag `kanta-vendor-40cb7de` pushed (verified via `git ls-remote`).
-- **Not done:** CI (runs on the PR), publish, physical-device A/B listen.
+- Baseline on base before edits: `tools/tests` = 3 failed / 591 passed
+  (`test_android_music_sources`, `test_android_score_presets` — unrelated,
+  pre-existing; `test_android_stage_result_actions` — stale pin in this
+  change's area).
+- After changes: `tools/tests` = **2 failed / 592 passed** — only the two
+  unrelated pre-existing failures remain; the stale result-actions pin now
+  passes.
+- `./gradlew assembleDebug ktlintCheck detekt`: **BUILD SUCCESSFUL**
+  (compileDebugJavaWithJavac executed; lintDebug ran; app-debug.apk
+  produced, all ABIs).
+- NOT done: device visual acceptance (Stage screenshot check: interlude gone
+  during playback with dim first lyric line; three centred icon pills in the
+  match rows above the stage).
 
-## Exact next action
+## Next action
 
-1. Push `feature/tsf-pin-40cb7de` and open the PR; watch CI (Android
-   validation + contracts + doc-sync; ASan/UBSan run in CI only).
-2. Owner merges → publish → install on SO-51A → **A/B listen**:
-   reverb/chorus ON (E10 Freeverb timbre), a dense/polyphonic song (E9
-   stealing), a portamento passage if one exists (E7); E12 must be silent on
-   stock files and the E13 limiter must stay off (no wiring exists to enable it).
-3. Optional separate package (owner's call): wire `tsf_set_limiter(f, on,
-   threshold_db)` → JNI + UI toggle (default OFF) and
-   `tsf_set_reverb_predelay(f, ms)` 0–100 ms → UI slider. Both are single-call
-   APIs; note `tsf_set_limiter` takes three arguments (enabled + threshold_db),
-   not two.
+1. Push branch, open PR on `usermalik20-del/Kanta-reborn` (CI: android
+   validation + contracts + doc-sync).
+2. Owner merges on green, publishes, installs on device and verifies:
+   - Start a MIDI song → at 0:00 the interlude shows; the moment audio
+     starts the interlude (sticker + "3" + text) is gone and the first lyric
+     line is visible (dim) during the intro.
+   - Search a song on the Stage → the three row actions are icon-only and
+     centred (no "PLA / Y" wrapping).
+3. The two pre-existing contract failures (`test_android_music_sources`,
+   `test_android_score_presets`) are unrelated drift on main and should get
+   their own focused re-pin if the owner wants them green.

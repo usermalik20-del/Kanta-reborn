@@ -249,9 +249,15 @@ class QueueInteractionTests(unittest.TestCase):
         self.assertIn('session.playSearchResult(song, session.singer)', self.ACTIVITY)
 
     def test_search_result_actions_use_uniform_icon_bounds(self):
-        body = self.HOME.split('private void addMatchAction', 1)[1]
-        self.assertIn('icon.setBounds(0, 0, dp(18), dp(18));', body)
-        self.assertIn('int width = dp(40);', body)
+        # Icon-only pills: one CENTER_INSIDE glyph centred in a fixed 40x36dp
+        # cell per action. The replaced compound-drawable setBounds approach
+        # left the glyphs off-centre and still allowed wrapping text labels.
+        body = self.HOME.split('private void addMatchAction', 1)[1].split('\n  /**', 1)[0]
+        self.assertIn('ImageView button = new ImageView(context);', body)
+        self.assertIn('ImageView.ScaleType.CENTER_INSIDE', body)
+        self.assertIn('LayoutParams(dp(40), dp(36))', body)
+        self.assertNotIn('setBounds', body)
+        self.assertNotIn('setText', body)
 
     def test_countdown_suppresses_large_sticker_when_lyrics_exist(self):
         self.assertIn('start(int countdownSeconds, CountdownListener listener, boolean showVisuals)', self.COUNTDOWN)

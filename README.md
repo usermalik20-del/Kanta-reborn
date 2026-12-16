@@ -1,5 +1,16 @@
 # KANTA — Your music. Your stage.
 
+## 2026-12-17 — Stage: interlude clears when the song starts; icon-only match actions
+
+Stage follow-up from a device screenshot (v1.0.0.1124). The pre-song interlude
+(sticker and message, including its countdown artwork) no longer stays on the
+stage after the song has started playing: the moment audio starts, the lyric
+stage takes over from its first line (dim during the intro). Songs without
+timed lyrics keep the interlude as their stage content, and the between-song
+wait is unchanged. The three actions on each Stage search-result row above the
+stage (Reserve, Play, Add to playlist) are now icon-only and centred — the
+wrapping "PLAY" text label that rendered as "PLA / Y" is removed.
+
 ## 2026-12-17 — MIDI pitch safety for extreme RPN/portamento data
 
 The Android SoundFont wrapper now protects playback from portamento and extreme pitch-control sequences such as the `Later` opening. Root cause: the E7 engine's MIDI-spec portamento renders a lead channel that sets CC65=127 with a long CC5 glide time as a sustained sliding tone (the "howl") that the reference karaoke arrangement does not have; the file's RPN-0 pitch-bend range is actually a normal 2 semitones, so clamping pitch bend alone does not remove it. KANTA therefore treats E7 portamento as intentionally unsupported at the wrapper boundary — CC65 (portamento switch) and CC84 (one-shot) are dropped before reaching the engine — restoring the pre-E7 behaviour the SHUB song corpus was authored against, while ordinary notes and pitch bend are unchanged. The RPN-0 pitch-bend data-entry clamp (±24 semitones) and the `tsf_reset_channels()` call on seek replay are retained as secondary guards. The fix is a global decision at the safety boundary, not a song-name special case. A negation-proofed native regression (`portamento_neutral_checks`) fails on the unfixed engine (the note onset glides off-pitch) and passes with the fix; a spectrogram A/B against the reference karaoke track confirms the sweeping glide is replaced by discrete notes. Focused host wiring tests, native SoundFont regression, assembleDebug, lint, ktlint and detekt pass locally. Device A/B listening remains the final acceptance step.

@@ -17,11 +17,19 @@ class StageResultActionsTest(unittest.TestCase):
         self.assertIn('if (queued) queue.remove(entry.id);', prepare)
         self.assertIn('if (queued) saveQueue();', prepare)
         home = (JAVA / 'ui/HomeScreen.java').read_text()
-        # The Stage result card dispatches reserve and play through separate pills.
-        self.assertIn('addMatchAction(card, "+ RESERVE",', home)
-        self.assertIn('addMatchAction(card, "▶ PLAY",', home)
-        self.assertIn('TextView button = new TextView(context);', home)
-        self.assertNotIn('Button button = new Button(context);', home.split('private void addMatchAction(', 1)[1])
+        # The Stage result card dispatches reserve, play and playlist through
+        # separate icon-only pills; a wrapping text label is a regression.
+        self.assertIn('"reserve", true, () ->', home)
+        self.assertIn('"play", false, () ->', home)
+        self.assertIn('"playlist", false,', home)
+        self.assertNotIn('"▶ PLAY"', home)
+        self.assertNotIn('"+ RESERVE"', home)
+        # Icon-only affordance: the glyph is centered in the pill, no text at all.
+        match_action = home.split('private void addMatchAction(', 1)[1].split('\n  /**', 1)[0]
+        self.assertIn('ImageView button = new ImageView(context);', match_action)
+        self.assertIn('ImageView.ScaleType.CENTER_INSIDE', match_action)
+        self.assertNotIn('setText', match_action)
+        self.assertNotIn('setCompoundDrawables', match_action)
 
     def test_inline_keyboard_keeps_space_and_adjustment_actions(self):
         keyboard_path = JAVA / 'ui/components/InlineKeyboard.java'

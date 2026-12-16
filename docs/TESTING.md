@@ -1,5 +1,33 @@
 ## TinySoundFont E0–E15 re-pin (2026-12-16)
 
+## 2026-12-17 — Stage match-action and interlude-gate contract re-pins
+
+Two source contracts were stale on main head `a28c076` and were re-pinned in
+the stage fix change (re-pins, not weakenings):
+
+- `tools/tests/test_android_stage_result_actions.py::test_direct_play_does_
+  not_change_up_next` was pinning the removed `"+ RESERVE"` text label
+  (pre-existing red on base). It now pins the icon-only construction:
+  `ImageView` + `CENTER_INSIDE` inside `HomeScreen.addMatchAction`, no
+  `setText`/`setCompoundDrawables` in that method, and the old label
+  literals (`"▶ PLAY"`, `"+ RESERVE"`) absent from the file; the direct-play /
+  up-next dispatch assertions are unchanged.
+- `tools/tests/test_android_tsf_parity_midi_wiring.py::QueueInteractionTests::
+  test_search_result_actions_use_uniform_icon_bounds` was pinning the
+  off-centre `icon.setBounds(0, 0, dp(18), dp(18))` compound-drawable
+  approach; it now pins `ImageView` + `CENTER_INSIDE` + the fixed
+  `LayoutParams(dp(40), dp(36))` cell and rejects `setBounds`/`setText` in
+  the method.
+
+The interlude playback gate lives inside `SessionController.interludeShownNow()`
+(new `playing && !lyrics.isEmpty()` term); the existing stage-recovery
+contracts (presenter gate `current != null && session.interludeShownNow()`,
+fullscreen `StageView` gates) are unchanged and still pin the ownership
+split. Local run: `tools/tests` 592 passed / 2 failed — the failures
+(`test_android_music_sources`, `test_android_score_presets`) are pre-existing
+on base and unrelated (imports dock, score preset). `assembleDebug` +
+`ktlintCheck` + `detekt`: BUILD SUCCESSFUL.
+
 ## 2026-12-17 — MIDI pitch safety for extreme RPN/portamento data
 
 The Android SoundFont wrapper now protects playback from portamento and extreme pitch-control sequences such as the `Later` opening. Root cause: the E7 engine's MIDI-spec portamento renders a lead channel that sets CC65=127 with a long CC5 glide time as a sustained sliding tone (the "howl") that the reference karaoke arrangement does not have; the file's RPN-0 pitch-bend range is actually a normal 2 semitones, so clamping pitch bend alone does not remove it. KANTA therefore treats E7 portamento as intentionally unsupported at the wrapper boundary — CC65 (portamento switch) and CC84 (one-shot) are dropped before reaching the engine — restoring the pre-E7 behaviour the SHUB song corpus was authored against, while ordinary notes and pitch bend are unchanged. The RPN-0 pitch-bend data-entry clamp (±24 semitones) and the `tsf_reset_channels()` call on seek replay are retained as secondary guards. The fix is a global decision at the safety boundary, not a song-name special case. A negation-proofed native regression (`portamento_neutral_checks`) fails on the unfixed engine (the note onset glides off-pitch) and passes with the fix; a spectrogram A/B against the reference karaoke track confirms the sweeping glide is replaced by discrete notes. Focused host wiring tests, native SoundFont regression, assembleDebug, lint, ktlint and detekt pass locally. Device A/B listening remains the final acceptance step.

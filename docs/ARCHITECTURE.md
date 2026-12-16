@@ -1,5 +1,36 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+## 2026-12-17 — Stage match actions icon-only; interlude no longer shown during playback
+
+Device screenshot (v1.0.0.1124) showed three defects on the Stage: (1) the
+match-row actions above the stage (Reserve / Play / Add to playlist) were
+mangled — the Play action rendered its play icon **plus** a wrapping "▶ PLAY"
+text label inside the 40dp pill ("PLA / Y"), and the glyphs sat off-centre;
+(2) the pre-song interlude (interlude artwork carrying the countdown "3" and
+the "Get ready to sing…" line) was still owning the stage once the song had
+started and the lyrics were already loaded.
+
+Two fixes at the owning boundaries:
+
+- `SessionController.interludeShownNow()` now returns false while the current
+  song is actually playing (`playing == true`) and carries timed lyrics. Every
+  interlude gate (embedded `StagePresenterImpl`, fullscreen/PiP `StageView`,
+  `InterludeVideoHost`, watermark selection) therefore drops the interlude
+  text, artwork and countdown art the moment audio starts; the lyric stage
+  owns the stage from its first preloaded (dim) line — the standard karaoke
+  intro. Cueless songs keep the interlude during playback (it is their only
+  stage content); the between-song wait (nothing playing) is unchanged.
+- `HomeScreen.addMatchAction` builds the three Stage match-row actions as
+  icon-only `ImageView` pills: one `CENTER_INSIDE` glyph centred in the same
+  40×36dp geometry, no text label. Tints, pill backgrounds, tags, content
+  descriptions and the generation-fenced click dispatch are unchanged.
+
+`tools/tests/test_android_stage_result_actions.py::test_direct_play_does_not_
+change_up_next` was stale on main head (it pinned the removed "+ RESERVE"
+label) and is re-pinned to the icon-only construction: ImageView +
+CENTER_INSIDE, no `setText`/compound drawables in `addMatchAction`, and the
+old label literals absent. Device visual acceptance is separate.
+
 ## 2026-12-17 — MIDI pitch safety for extreme RPN/portamento data
 
 The Android SoundFont wrapper now protects playback from portamento and extreme pitch-control sequences such as the `Later` opening. Root cause: the E7 engine's MIDI-spec portamento renders a lead channel that sets CC65=127 with a long CC5 glide time as a sustained sliding tone (the "howl") that the reference karaoke arrangement does not have; the file's RPN-0 pitch-bend range is actually a normal 2 semitones, so clamping pitch bend alone does not remove it. KANTA therefore treats E7 portamento as intentionally unsupported at the wrapper boundary — CC65 (portamento switch) and CC84 (one-shot) are dropped before reaching the engine — restoring the pre-E7 behaviour the SHUB song corpus was authored against, while ordinary notes and pitch bend are unchanged. The RPN-0 pitch-bend data-entry clamp (±24 semitones) and the `tsf_reset_channels()` call on seek replay are retained as secondary guards. The fix is a global decision at the safety boundary, not a song-name special case. A negation-proofed native regression (`portamento_neutral_checks`) fails on the unfixed engine (the note onset glides off-pitch) and passes with the fix; a spectrogram A/B against the reference karaoke track confirms the sweeping glide is replaced by discrete notes. Focused host wiring tests, native SoundFont regression, assembleDebug, lint, ktlint and detekt pass locally. Device A/B listening remains the final acceptance step.

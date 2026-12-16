@@ -692,14 +692,14 @@ public class HomeScreen extends LinearLayout {
     info.addView(subRow, subParams);
     card.addView(info, new LayoutParams(0, -2, 1f));
 
-    addMatchAction(card, "",
+    addMatchAction(card,
         context.getString(R.string.stage_reserve_result, song.title, song.code),
         "reserve", true, () -> { if (generation == activeSongLookupGeneration()) reserve.accept(song); });
-    addMatchAction(card, "▶ PLAY",
+    addMatchAction(card,
         context.getString(R.string.stage_play_result, song.title, song.code),
         "play", false, () -> { if (generation == activeSongLookupGeneration()) play.accept(song); });
     if (addToPlaylist != null) {
-      addMatchAction(card, "",
+      addMatchAction(card,
           context.getString(R.string.playlist_add_result, song.title, song.code),
           "playlist", false,
           () -> { if (generation == activeSongLookupGeneration()) addToPlaylist.accept(song); });
@@ -727,46 +727,38 @@ public class HomeScreen extends LinearLayout {
     showMatches(generation, songs, reserve, play, null);
   }
 
-  private void addMatchAction(LinearLayout row, String label, String description, String action,
+  /**
+   * Icon-only row action (reserve / play / playlist). The icon is the whole
+   * affordance - no text label, which used to wrap and mangle at 40dp width -
+   * and CENTER_INSIDE keeps every glyph centered in the same pill geometry, so
+   * the three buttons stay aligned regardless of action.
+   */
+  private void addMatchAction(LinearLayout row, String description, String action,
       boolean bright, Runnable click) {
-    TextView button = new TextView(context);
-    button.setText(label);
-    button.setTextSize("reserve".equals(action) ? 10 : 9);
-    button.setTypeface(null, Typeface.BOLD);
-    button.setGravity(Gravity.CENTER);
-    button.setIncludeFontPadding(false);
-    button.setMinWidth(0);
-    button.setMinimumWidth(0);
-    button.setMinHeight(0);
-    button.setMinimumHeight(0);
+    int iconRes;
+    if ("reserve".equals(action)) {
+      iconRes = R.drawable.kanta_transport_reserve;
+    } else if ("play".equals(action)) {
+      iconRes = R.drawable.kanta_play_color;
+    } else if ("playlist".equals(action)) {
+      iconRes = R.drawable.ic_bookmark_playlist;
+    } else {
+      return;
+    }
+    ImageView button = new ImageView(context);
+    button.setImageResource(iconRes);
+    button.setColorFilter(bright ? 0xFF041024 : 0xFF38BDF8);
+    button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+    button.setPadding(dp(8), dp(8), dp(8), dp(8));
     button.setContentDescription(description);
     button.setTag("kanta.stage.match." + action);
-    button.setClickable(true);
-    button.setFocusable(true);
-    Drawable icon = null;
-    if ("reserve".equals(action)) {
-      icon = context.getDrawable(R.drawable.kanta_transport_reserve).mutate();
-    } else if ("play".equals(action)) {
-      icon = context.getDrawable(R.drawable.kanta_play_color).mutate();
-    } else if ("playlist".equals(action)) {
-      icon = context.getDrawable(R.drawable.ic_bookmark_playlist).mutate();
-    }
-    if (icon != null) {
-      icon.setBounds(0, 0, dp(18), dp(18));
-      icon.setTint(bright ? 0xFF041024 : 0xFF38BDF8);
-      button.setCompoundDrawablesRelative(icon, null, null, null);
-      button.setCompoundDrawablePadding(dp(4));
-    }
     if (bright) {
-      button.setTextColor(0xFF041024);
       button.setBackground(KantaTheme.backgroundDrawable(0xFF67E8F9, 14, 0, 0, density));
     } else {
-      button.setTextColor(KantaTheme.TEXT_PRIMARY);
       button.setBackgroundResource(R.drawable.bg_stage_secondary_pill);
     }
     button.setOnClickListener(v -> { if (v.isEnabled()) click.run(); });
-    int width = dp(40);
-    LayoutParams params = new LayoutParams(width, dp(36));
+    LayoutParams params = new LayoutParams(dp(40), dp(36));
     params.setMarginStart(dp(4));
     row.addView(button, params);
   }
