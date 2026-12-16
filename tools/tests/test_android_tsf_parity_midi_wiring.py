@@ -56,6 +56,13 @@ class TsfParityMidiWiringTests(unittest.TestCase):
         # Non-Roland SysEx and F7 escape runs are skipped, as before.
         self.assertIn("} else if (status == 0xf7) {", M)
 
+    def test_later_howl_guards_pitch_range_and_seek_state(self):
+        self.assertIn("NativeSoundFont.resetChannels(bank);", P)
+        self.assertIn("void kanta_sf_reset_channels", C)
+        self.assertIn("if (a == 6 || a == 38)", C)
+        self.assertIn("b > 24", C)
+        self.assertIn("tsf_reset_channels(bank->synth)", C)
+
     def test_playback_routes_parity_events_explicitly(self):
         for needle in (
             "if (message.payload != null) {",
@@ -217,7 +224,8 @@ class TsfParityMidiWiringTests(unittest.TestCase):
         self.assertNotIn("case 0xc0: tsf_channel_set_presetnumber(", C)
         self.assertIn("int index = tsf_resolve_preset(bank->synth, 0, 0, program, 0);", C)
         # Bank select (CC0/CC32) is carried by the engine's generic CC route.
-        self.assertIn("case 0xb0: tsf_channel_midi_control(bank->synth, channel, a, b);", C)
+        self.assertIn("case 0xb0:", C)
+        self.assertIn("tsf_channel_midi_control(bank->synth, channel, a, b);", C)
 
 
 if __name__ == "__main__":
@@ -243,8 +251,7 @@ class QueueInteractionTests(unittest.TestCase):
     def test_search_result_actions_use_uniform_icon_bounds(self):
         body = self.HOME.split('private void addMatchAction', 1)[1]
         self.assertIn('icon.setBounds(0, 0, dp(18), dp(18));', body)
-        self.assertIn('"reserve".equals(action) ? dp(92)', body)
-        self.assertIn('"play".equals(action) ? dp(76)', body)
+        self.assertIn('int width = dp(40);', body)
 
     def test_countdown_suppresses_large_sticker_when_lyrics_exist(self):
         self.assertIn('start(int countdownSeconds, CountdownListener listener, boolean showVisuals)', self.COUNTDOWN)

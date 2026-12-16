@@ -281,6 +281,7 @@ final class SoundFontPlayback implements PlaybackBackend {
     output.flush();
     headBias = Integer.toUnsignedLong(output.getPlaybackHeadPosition());
     allNotesOff();
+    NativeSoundFont.resetChannels(bank);
     event = 0;
     sourceTime = 0;
     while (sourceTime < target) {

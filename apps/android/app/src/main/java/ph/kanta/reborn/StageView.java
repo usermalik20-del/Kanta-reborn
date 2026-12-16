@@ -197,7 +197,7 @@ final class StageView extends View {
           : (cue != null && index + 1 < session.lyrics.size()
               ? session.lyrics.get(index + 1).line : "");
       float font = StageLyricLayout.preferredSize(
-          getResources(), Math.max(0, getWidth() - 2 * safeInset), true)
+          getResources(), Math.max(0, Math.min(getWidth(), getHeight()) - 2 * safeInset), true)
           * session.lyricScale;
       if (interludeVisible && session.interludeTextSizeSp() > 0) {
         font = session.interludeTextSizeSp() * getResources().getDisplayMetrics().scaledDensity;

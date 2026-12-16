@@ -275,7 +275,7 @@ public final class LyricStage extends View {
     ph.kanta.reborn.core.DuetState duet = duetCues == cues
         ? ph.kanta.reborn.core.DuetState.resolve(duetList, position) : null;
     if (duet != null && duet.duet && !interlude) {
-      activePaint.setTextSize(StageLyricLayout.preferredSize(getResources(), getWidth(), false)
+      activePaint.setTextSize(StageLyricLayout.preferredSize(getResources(), Math.max(0, Math.min(getWidth(), getHeight())), true)
           * style.lyricSizeScale);
       duetRenderer.draw(canvas, duet, position, duetFocus, activePaint,
           20 * density + safeInset, padding + safeInset + 20 * density, width,
@@ -319,7 +319,7 @@ public final class LyricStage extends View {
       // first cue (the first pair is already preloaded dim in both slots).
       float size = interlude && style.interludeSizeSp > 0
           ? style.interludeSizeSp * getResources().getDisplayMetrics().scaledDensity
-          : StageLyricLayout.preferredSize(getResources(), getWidth(), false) * style.lyricSizeScale;
+          : StageLyricLayout.preferredSize(getResources(), Math.max(0, Math.min(getWidth(), getHeight())), true) * style.lyricSizeScale;
       activePaint.setTextSize(size);
       // Each line takes its full-size turn in a fixed slot, so a sung line never
       // changes size or position when it becomes active. The inactive slot keeps
