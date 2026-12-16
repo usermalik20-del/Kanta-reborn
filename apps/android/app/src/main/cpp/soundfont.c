@@ -301,6 +301,11 @@ void kanta_sf_close(kanta_soundfont* bank) {
     tsf_close(bank->synth);
     free(bank);
 }
+void kanta_sf_reset_channels(kanta_soundfont* bank) {
+    if (!bank || !bank->synth) return;
+    tsf_reset_channels(bank->synth);
+}
+
 void kanta_sf_midi(kanta_soundfont* bank, int status, int a, int b) {
     if (!bank || status < 0x80 || status > 0xef || a < 0 || a > 127 || b < 0 || b > 127) return;
     int channel = status & 15;
@@ -310,7 +315,16 @@ void kanta_sf_midi(kanta_soundfont* bank, int status, int a, int b) {
             if (b) tsf_channel_note_on(bank->synth, channel, a, b / 127.0f);
             else tsf_channel_note_off(bank->synth, channel, a);
             break;
-        case 0xb0: tsf_channel_midi_control(bank->synth, channel, a, b); break;
+        case 0xb0:
+            if (a == 6 || a == 38) {
+                /* RPN 0 pitch-bend sensitivity is semitone-based. Keep malformed
+                 * files from turning a normal bend into an extreme glide. */
+                struct tsf_channel* c = bank->synth->channels
+                    ? &bank->synth->channels->channels[channel] : NULL;
+                if (a == 6 && c && c->midiRPN == 0 && b > 24) b = 24;
+            }
+            tsf_channel_midi_control(bank->synth, channel, a, b);
+            break;
         case 0xc0: tsf_channel_program_change(bank->synth, channel, a); break;
         case 0xe0: tsf_channel_set_pitchwheel(bank->synth, channel, (b << 7) | a); break;
         default: break;

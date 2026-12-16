@@ -37,6 +37,9 @@ final class NativeSoundFont {
 
   static native void close(long handle);
 
+  /** Reset per-channel performance state to GM power-on values. */
+  static native void resetChannels(long handle);
+
   static native void midi(long handle, int status, int a, int b);
 
   static native void tune(long handle, float semitones);

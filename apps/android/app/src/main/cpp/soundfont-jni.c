@@ -37,6 +37,9 @@ JNIEXPORT jint JNICALL Java_ph_kanta_reborn_NativeSoundFont_openReason(JNIEnv* e
 JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_close(JNIEnv* env, jclass cls, jlong id) {
     (void)env; (void)cls; kanta_sf_close((kanta_soundfont*)(intptr_t)id);
 }
+JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_resetChannels(JNIEnv* env, jclass cls, jlong id) {
+    (void)env; (void)cls; kanta_sf_reset_channels((kanta_soundfont*)(intptr_t)id);
+}
 JNIEXPORT void JNICALL Java_ph_kanta_reborn_NativeSoundFont_midi(JNIEnv* env, jclass cls, jlong id, jint status, jint a, jint b) {
     (void)env; (void)cls; kanta_sf_midi((kanta_soundfont*)(intptr_t)id, status, a, b);
 }

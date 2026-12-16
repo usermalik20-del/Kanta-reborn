@@ -1,5 +1,10 @@
 ## TinySoundFont E0–E15 re-pin (2026-12-16)
 
+## 2026-12-17 — MIDI pitch safety for extreme RPN/portamento data
+
+The Android SoundFont wrapper now protects playback from malformed or extreme MIDI pitch-control sequences such as the `Later` opening. RPN-0 pitch-bend sensitivity data-entry values are clamped to the normal ±24-semitone range before reaching the engine, preserving ordinary pitch bend while preventing a 0–127 data-entry value from becoming an extreme glide. Seek replay also calls `tsf_reset_channels()` after all-notes-off so pitch wheel, RPN/NRPN selection, portamento switch, pedals and pressure state cannot leak into replay. The fix is intentionally global at the safety boundary, not a song-name special case. Focused host wiring tests, native SoundFont regression, assembleDebug, lint, ktlint and detekt pass locally. Device A/B listening against the reference karaoke track remains required.
+
+
 ## 2026-12-16 — SoundFont output headroom adjustment
 
 The Android SoundFont wrapper now starts the synth at **-3 dB global gain** instead of -9 dB. This restores 6 dB of output level for the reported minimal/quiet instruments while retaining 3 dB of peak headroom; Android `AudioTrack` still owns the user volume control. The output limiter remains user-controlled and off by default. The submitted playback capture measured approximately -30 LUFS integrated with a -10.4 dBTP peak before this adjustment, confirming the issue was objectively under-level rather than only a timbre preference. Native SoundFont regression tests remain green; device listening is required to confirm punch and avoid clipping with the user's soundfont and songs.

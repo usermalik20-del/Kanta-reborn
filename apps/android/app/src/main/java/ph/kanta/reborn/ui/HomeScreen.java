@@ -692,7 +692,7 @@ public class HomeScreen extends LinearLayout {
     info.addView(subRow, subParams);
     card.addView(info, new LayoutParams(0, -2, 1f));
 
-    addMatchAction(card, "+ RESERVE",
+    addMatchAction(card, "",
         context.getString(R.string.stage_reserve_result, song.title, song.code),
         "reserve", true, () -> { if (generation == activeSongLookupGeneration()) reserve.accept(song); });
     addMatchAction(card, "▶ PLAY",
@@ -765,7 +765,7 @@ public class HomeScreen extends LinearLayout {
       button.setBackgroundResource(R.drawable.bg_stage_secondary_pill);
     }
     button.setOnClickListener(v -> { if (v.isEnabled()) click.run(); });
-    int width = "reserve".equals(action) ? dp(92) : ("play".equals(action) ? dp(76) : dp(40));
+    int width = dp(40);
     LayoutParams params = new LayoutParams(width, dp(36));
     params.setMarginStart(dp(4));
     row.addView(button, params);

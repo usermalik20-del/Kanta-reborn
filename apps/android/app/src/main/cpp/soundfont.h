@@ -11,6 +11,7 @@ kanta_soundfont* kanta_sf_open_fd(int descriptor);
  * 1 unreadable, 2 address space, 3 bad structure, 4 not enough memory. */
 int kanta_sf_last_open_reason(void);
 void kanta_sf_close(kanta_soundfont* bank);
+void kanta_sf_reset_channels(kanta_soundfont* bank);
 void kanta_sf_midi(kanta_soundfont* bank, int status, int a, int b);
 void kanta_sf_tune(kanta_soundfont* bank, float semitones);
 void kanta_sf_render(kanta_soundfont* bank, float* samples, int frames);
