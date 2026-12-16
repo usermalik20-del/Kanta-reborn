@@ -11,9 +11,9 @@ HEADER = CPP / "vendor/tsf.h"
 
 
 class TsfE8LevelCurveTests(unittest.TestCase):
-    def test_vendor_pin_is_the_merged_e8_revision(self):
+    def test_vendor_pin_is_the_merged_engine_revision(self):
         provenance = json.loads((CPP / "vendor/PROVENANCE.json").read_text())
-        self.assertEqual(provenance["revision"], "ec03b9bff848ba84114d334cb1f16eec03611aee")
+        self.assertEqual(provenance["revision"], "40cb7de6f45c994732536254f7343a05071d818b")
         self.assertEqual(
             provenance["files"]["tsf.h"], hashlib.sha256(HEADER.read_bytes()).hexdigest()
         )

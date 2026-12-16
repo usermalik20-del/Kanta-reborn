@@ -73,6 +73,14 @@ Runtime:
   missing audio baseline fails the lane; `TSF_RECORD_BASELINE=1` (workflow input `record_baseline`)
   prints `RECORD` instead, and `tests/baselines/record-from-log.py` turns those lines into baseline files.
   See `tests/baselines/README.md`.
+- Baseline gate policy (owner decision, 2026-12-16): the app targets
+  arm64-v8a/armeabi-v7a only, so the **ARM64 and ARMv7 lanes carry the hard
+  baseline gate**. The four x86 lanes (ASan gcc/clang, ASan gcc SF3, 32-bit)
+  set `TSF_SKIP_BASELINE=1`: a hash mismatch prints a `WARNING` and continues
+  (informational), while every other check — ASan/UBSan, fuzz, allocation
+  injection, all functional tests — still fails the lane as before. The x86
+  baseline files are kept so the warning has something to compare against; a
+  mismatch there is still a signal worth a look, just not a merge blocker.
 - The gcc CI job asserts the valid-font audio hash against the upstream v0.9 reference
   (`d77c557477edc394`) and the valid-MIDI message hash against `f5b1513f9f7e8e13`, so a silent
   change in audio output or MIDI parsing fails the build instead of only being printed.
@@ -115,18 +123,38 @@ modulated. `tsf_voice_lowpass_ramp()` runs once per rendered sample.
 - Preset (`pmod`) and instrument (`imod`) modulator records are read into each
   region (up to `TSF_MAX_MODULATORS`, default 8). Bag modulator index chains are
   clamped and forced monotonic during sanitization, like the generator chains.
-- Sources: MIDI continuous controllers (any CC number), channel pressure, note
-  velocity, key number, pitch wheel and pitch wheel sensitivity. Curve, polarity
-  and direction bits are applied (linear / concave / convex / switch, unipolar /
-  bipolar, positive / negative) and the second source together with the absolute
-  value transform are honoured.
-- Destinations: `initialFilterFc`, `initialAttenuation`, `modLfoToPitch`,
-  `vibLfoToPitch`, `modEnvToFilterFc`, `modLfoToFilterFc`, `modLfoToVolume`,
-  `chorusEffectsSend`, `reverbEffectsSend`, coarse and fine tune. Other
-  destinations are ignored (no invented behaviour).
-- Sources that cannot change while a note sounds (velocity, key) are evaluated at
-  note-on; sources that can (CC, channel pressure, pitch wheel) are re-evaluated
-  every render block, so mod wheel vibrato works on a sounding note.
+- **Source and destination IDs are the SF2.01 file encoding** (the bytes in
+  pmod/imod records, section 8.2.1 and 8.1) — the same values FluidSynth reads:
+  source index 0 (none, value 1), 2 (note-on velocity), 3 (note-on keynumber),
+  10 (poly pressure), 13 (channel pressure), 14 (pitch wheel), 16 (pitch wheel
+  sensitivity), and the `0x0080` flag selecting a MIDI CC (value = `cc`). Every
+  other 7-bit value is reserved: the whole modulator is ignored (contributes
+  zero). Earlier revisions of this engine used an internal GC-slot palette
+  (src 11–26 / 31–46 / 54–85 / 87–150 → CCs) and `0x8000` extension sources;
+  both are gone — they silently mis-read real-font modulators.
+- Curve, polarity and direction bits are applied (linear / concave / convex /
+  switch, unipolar / bipolar, positive / negative) and the second source
+  together with the absolute value transform are honoured.
+- Destinations (SF2.01 generator IDs): `modLfoToPitch` (5), `vibLfoToPitch` (6),
+  `modEnvToPitch` (7), `initialFilterFc` (8), `initialFilterQ` (9),
+  `modLfoToFilterFc` (10), `modEnvToFilterFc` (11), `modLfoToVolume` (13),
+  `chorusEffectsSend` (15), `reverbEffectsSend` (16), `pan` (17),
+  `initialAttenuation` (48), `coarseTune` (51), `fineTune` (52), the LFO delay +
+  frequency set 21–24, the modulation-envelope set 25–32 and the
+  volume-envelope set 33–40 (delay / attack / hold / decay / sustain / release
+  + keynumTo hold / decay). Everything else is ignored (no invented
+  behaviour).
+- Note-on (static) contributions apply at note-on: the 25–40 sets add to the
+  per-voice envelope parameters (times in timecents, vol-env sustain in cB
+  attenuation, mod-env sustain in 0.1 %, keynumTo terms in timecents per key)
+  and 21–24 to the per-voice LFO delay (timecents) and frequency (cents).
+  Velocity (2) and keynumber (3) are fixed at note-on; dynamic sources (CC,
+  poly/channel pressure, pitch wheel) are re-evaluated every render block, so
+  mod wheel vibrato works on a sounding note.
+- **LFO raw-value convention:** FreqModLFO / FreqVibLFO keep the file's raw
+  cents value and it is passed to the LFO unclamped — real fonts (the test
+  font included) use negative values for rates below the spec minimum, and
+  clamping them changed the default render.
 - The SF2.01 default modulators are installed for channel pressure -> vibrato
   depth and mod wheel -> vibrato depth (sections 8.4.3 / 8.4.4). The ones this
   engine already implements elsewhere (velocity/volume/expression attenuation,
@@ -273,20 +301,31 @@ ignored, matching FluidSynth).
   (`00 00 7F 00/01`) → bank mode GS + reset + clear.
 - Master Volume (`40 00 04`, 127 = unity), Master Key Shift (`40 00 05`,
   0x40 = 0, ±24) and Master Pan (`40 00 06`, 0x40 = centre, `0x00` = no-op).
+- Global effect macros (E10): `40 01 3F` reverb preset (00/07 off, 01–06 =
+  Room 1 / Room 2 / Room 3 / Hall 1 / Hall 2 / Plate), `40 01 3C` reverb
+  pre-delay (0–100 ms), `40 01 3A` chorus preset (00 off, 01–08),
+  `40 01 35` delay / panning delay (acknowledged, no dedicated delay unit
+  yet). All are gated to GS mode and frozen by `tsf_lock_effects` (the
+  direct APIs `tsf_set_reverb_preset` / `tsf_set_chorus_preset` /
+  `tsf_set_reverb_predelay` are not gated).
 - Part parameters (`40 1x P`): the part nibble maps to a channel
   (`0`→idx 9, `1–9`→idx n−1, `A–F`→idx n): `00`→CC0 (bank MSB), `01`→program
   change, `15`→Use-for-Rhythm-Part (1/2 = drum: sets the drum flag + program 0),
   `16`→part key shift (file part transpose, ±24), `19`→CC7, `1C`→CC10,
-  `21`→CC93, `22`→CC91. `30–37` (Tone Modify 1–8) are acknowledged, no action
-  (E12 targets). Multiple data bytes write **consecutive addresses** on the
-  same part.
+  `21`→CC93, `22`→CC91. `30–37` (Tone Modify 1–8) are now applied as the
+  absolute GS values (E12 — see **GS Tone Modify and drum NRPN** below;
+  0x0E–0x72, 0x40 = 0). Multiple data bytes write **consecutive addresses**
+  on the same part.
   - **The pre-E6 part-nibble bug is fixed:** nibble `0xA` now targets channel
     11 (idx 10), not channel 16, and the rhythm-part address now acts at all.
 
 **XG (43 1n 4C …):** `1n` = `0x10` (global) or `0x10+(n−1)` (part n).
 - System On / factory reset (`00 00 7E/7F`, data 0) → bank mode XG + reset +
   clear. Master Volume (`00 00 04`), Master Transpose (`00 00 06`, ±24).
-  Reverb/Chorus type (`02 01 …`) is acknowledged (E10).
+  Reverb type (`02 01 00/01`: Hall / Room / Stage / Plate) and chorus type
+  (`02 01 20/21`: Chorus / Celeste / Flanger) map onto the nearest GS presets
+  (tuned approximation — Stage has no GS equivalent → Hall 2, Celeste →
+  Chorus 2); frozen by `tsf_lock_effects`.
 - Part parameters (`08 nn P`, nn = part number 1–15 → idx nn−1): `00`→CC0,
   `01`→CC32, `02`→program change, `07`→Part Mode (1–5 = drum: sets the drum
   flag + program 0), `08`→note shift (file part transpose, ±24), `0B`→CC7,
@@ -310,10 +349,54 @@ note-off always matches on the received key.
   fine tuning (live re-pitch) / coarse tuning, MIDI-Tuning-Standard out-of-
   scope, GS Reset / Mode Off / SC-88, GS master volume / key shift (±24 clamp) /
   pan (measured vs the centred baseline), the part-nibble map, part program /
-  bank / level / pan / sends, multi-byte writes, Tone-Modify no-op, drum-channel
+  bank / level / pan / sends, multi-byte writes, Tone-Modify acknowledgement
+  (applied since E12), drum-channel
   transpose exclusion, the GS and XG mode gates, XG System On, XG master volume
   / transpose, XG part bank / program / mode / note shift / level / pan / sends,
   and the XG MSB-127 drum rule.
+
+## GS Tone Modify and drum NRPN (E12)
+Roland "Tone Modify" and the drum-voice NRPNs are interpreted (FluidSynth only
+handles the SoundFont NRPN, MSB 120, and ignores these — this is beyond
+FluidSynth). Both Tone Modify forms write the **same** per-channel state, so
+NRPN and SysEx stay consistent.
+
+- **State** (per `struct tsf_channel`, zeroed on init and cleared by
+  `tsf_reset_channels`): `toneMod` (vibrato rate/depth/delay, TVF cutoff /
+  resonance, attack / decay / release scale) and `drumNrpn[128]`
+  (pitch, level dB, pan, reverb send, chorus send, per key).
+- **NRPN selection** (in `tsf_channel_midi_control`): RPN (CC100/101) and NRPN
+  (CC99/98) are **mutually exclusive** — selecting one clears the other. NRPN
+  **null** (127/127) clears the selection immediately; CC121 clears NRPN as
+  before. Data entries (CC70/CC71) are 7-bit **relative** values, 0x40 = no
+  change.
+- **Tone Modify NRPN** — MSB 01, LSB: 08 vibrato rate, 09 vibrato depth, 0A
+  vibrato delay, 20 TVF cutoff, 21 TVF resonance, 63 attack, 64 decay, 66
+  release. **GS SysEx absolute form** — `40 1x 30–37` (vib rate, vib depth,
+  cutoff, resonance, attack, decay, release, vib delay), 0x0E–0x72 with 0x40 = 0
+  and the range clamped. Both land on the same `toneMod` fields.
+- **Application at note-on** (all channels): the envelope times are scaled by
+  the attack/decay/release scales before `tsf_voice_envelope_setup`; TVF
+  cutoff / resonance fold into the per-voice lowpass setup; vibrato rate /
+  depth / delay adjust the vibrato LFO and `modVibLfoToPitch`. The exact
+  cent-scale ranges are starting values to tune by ear (the GS spec does not
+  publish the internal units).
+- **Drum NRPN** — MSB 18 (24) pitch coarse (semitones), 1A (26) level, 1C (28)
+  pan, 1D (29) reverb send, 1E (30) chorus send; **LSB = the drum key**. Stored
+  per channel and per key, applied **only on drum channels** at note-on. Pitch
+  adds to `modPitchCents`; level adds to `noteGainDB`; reverb / chorus sends add
+  to the per-voice sends; **pan** is added to `voice->modPan` so it flows through
+  `tsf_channel_setup_voice` (the channel note-on path — the path the app and
+  MIDI files use); the direct-note path is left unchanged.
+- With **no** NRPN / Tone Modify sent, the state is zero and the render is
+  bit-identical (`f47aab2025f11bf4` O2 / `ca3c62f05681f7a9` O0 unchanged).
+
+Measured behaviour (`tests/gsnrpn.c`, 14 checks, `[7c]` lane): Tone Modify
+cutoff (NRPN relative + GS SysEx absolute) darkens the note, a +4/−4 relative
+round-trip returns to the stock hash, NRPN null makes the following data entry a
+no-op, RPN selection clears the NRPN selection, and drum level / pitch / pan /
+reverb-send each act on the target key **only** (per-key isolation), with
+`tsf_reset_channels` clearing the Tone Modify state.
 
 ## Level curves (E8)
 By default the engine uses the SF2 / FluidSynth perceptual level curves (this
@@ -345,6 +428,113 @@ other values are ~cc/127. `tests/levels.c` (16 checks) pins each curve at the
 clean half-scale anchor (12.04 / 18.06 / 6.02 dB), the CC7+CC11 additivity, the
 0.4 attenuation scale, the compat round-trip, and the GS part-level → CC7 routing.
 
+## Portamento per MIDI (E7)
+Portamento was previously "a latched CC65 that the note-on portamento flag
+(status 0xB8–0xBF) triggered", with `portamentoTimeMs = CC65 * 127` (CC65 = 127
+meant a 16.1 s glide) and a glide that only ever started from a currently
+sounding voice. It now follows MIDI 1.0:
+
+- **CC65 ≥ 64 is the portamento switch** (`portamentoOn`); CC65 < 64 turns it off.
+- **CC5 (MSB) + CC37 (LSB) are the 14-bit time** (`portamentoTime14`,
+  `(CC5 << 7) | CC37`). The time curve is exponential and monotonic:
+
+  `ms(t) = round(4000 * (2^(t / 16383) - 1))` for `t` = 0…16383
+  (documented anchors: `t` = 128 → 22 ms, 255 → 43 ms, 5120 (CC5 = 40) → 967 ms,
+  8192 → 1657 ms, 14080 (CC5 = 110) → 3257 ms, 16383 → 4000 ms),
+  `ms(0) = 0` and `ms(16383) = 4000` are exact endpoints.
+
+  This is the engine's own curve, chosen so the useful range (roughly 20 ms …
+  2 s) is spread over the CC5 range instead of bunched at the bottom. It is
+  **not** FluidSynth's curve and no FluidSynth parity is claimed for it; it was
+  not calibrated against a FluidSynth render.
+- **`t` = 0 means "no time of its own"**: a glide armed with it uses a
+  documented **100 ms** default, so CC65 = 127 with CC5 = CC37 = 0 can no longer
+  produce an absurd (16 s) glide.
+- **CC84 (portamento control)** names the source key of the **next** note-on,
+  used **once** whatever CC65 says, and is then cleared. Nothing has to be
+  sounding on that key: the glide then starts at the nominal pitch of the named
+  key, `(srcKey - key) * pitch_keytrack` cents of the new voice's region. When a
+  voice *is* sounding on that key on the same channel and preset, its real
+  (detuned) `pitchInputTimecents` is used instead — the pre-E7 behaviour, which
+  is now only the special case.
+- **CC65 on, no CC84**: the glide starts from the channel's previous note-on key
+  (`fromKey`), same source rule as above. A repeated key has nothing to glide to
+  and arms no glide state.
+- **Deprecated, still compiling**: `tsf_note_on_glissando` /
+  `tsf_channel_note_on_glissando` force a glide from the previous note whatever
+  CC65 says, using the current CC5/CC37 time (or 100 ms when that is 0). Their
+  header comments and the internal comment now say so; the stale "status
+  0xB8–0xBF portamento flag" comments are gone.
+- **CC121** resets the portamento switch (CC65 is inside the 64–69 pedal range it
+  zeroes) but keeps the tuned CC5/CC37 time and a pending CC84;
+  `tsf_reset_channels` (GM power-on) clears the switch, the time, and a pending
+  CC84.
+
+The default render is unchanged: portamento is off at power-on (CC65 = 0), so
+the committed baselines still match (`f47aab2025f11bf4` aarch64 gcc -O2, and
+`2b048a59a25847b3` at -O0). `tests/portamento.c` (47 checks, also run through
+the sanitizer lane) pins the curve (endpoints, monotonicity over all 16383
+values, CC37 finer than CC5), the CC65 switch threshold (63 off / 64 on), the
+prove-it-first cases (CC65 = 127 + CC5 = 40 now glides where the pre-E7 engine
+glided 0 samples; CC65 = 127 with CC5 = CC37 = 0 gives 100 ms instead of the
+16.1 s the old mapping produced), CC121 and power-on reset behaviour, CC84 one-
+shot/per-channel/own-key semantics, and the glide measured from the **rendered
+audio** (autocorrelation pitch of the onset, mid-glide and arrival windows:
+starts at key 55, rises monotonically, arrives within 0.6 semitone of key 72),
+with a negation proof that the same note without CC84 starts on its own key.
+
+## Same-note retrigger and voice stealing (E9)
+- **Same-note retrigger.** A note-on for a key that is already sounding on the
+  same channel (same preset, `playingKey` + `playingChannel`) now **releases**
+  the old voice with `tsf_voice_end` instead of letting a second voice start
+  next to it. A voice of that key that is already in its release phase is
+  dropped (`tsf_voice_kill`) to free its slot, so repeating one key leaves at
+  most one live and one releasing voice per key and channel (per region of a
+  layered preset). Before E9, 16 note-ons of one key with CC64 = 127 left 16
+  sounding voices; now 2.
+- **Weighted stealing.** When a note needs a voice, every slot is busy and
+  `tsf_set_max_voices` has set a limit, the engine scores every sounding voice
+  and kills the **lowest** score. The terms and their defaults are the ones
+  FluidSynth documents for `synth.overflow.*` (`doc/fluidsettings.xml`), where a
+  higher score means "more important, less likely to be killed":
+
+  | weight | default | added to a voice when |
+  |---|---|---|
+  | percussion | +4000 | its channel has the E5 drum flag (`tsf_channel_set_drum` / GM channel 10), never `channel == 9` |
+  | released | -2000 | it has already received a note-off (amp envelope in release) |
+  | sustained | -1000 | it is held by the sustain (CC64) or sostenuto (CC66) pedal |
+  | important | +5000 | its channel was marked with `tsf_channel_set_important` |
+  | volume | 500 | multiplied by the voice amplitude normalised to 0..1 (its gain without the global gain, times the amplitude-envelope level) |
+  | age | 1000 | divided by `1 + seconds active` (see below) |
+
+  `score = percussion + released + sustained + important + volume*amp +
+  age/(1 + ageSeconds)`. The age term is the documented weight divided by
+  `1 + seconds active` rather than the raw reciprocal: a voice started in the
+  same block as the note that overflowed would otherwise score millions and
+  out-rank the important-channel bonus, which would break "the melody on the
+  important channel survives a dense chord". It still falls monotonically with
+  age, so an old voice always scores below a new one (older = stolen first).
+  `tsf_set_overflow_weights(f, w)` sets all six; `tsf_set_overflow_weights(f,
+  TSF_NULL)` restores the defaults; `tsf_get_overflow_weights(f, w)` reads them
+  back. `tsf_channel_set_important(f, ch, on)` / `tsf_channel_is_important`
+  expose the important flag, which is app-owned state: it survives CC121 and
+  `tsf_reset_channels` (GM / GS / XG resets), like the E4 transpose and gain
+  layers. `tsf_get_voice_count(f)` returns the same value as
+  `tsf_active_voice_count(f)` and is the E9 name for it.
+- `tsf_set_compat(f, TSF_COMPAT_CLASSIC_VOICE_HANDLING)` restores the pre-E9
+  voice handling (same-key note-ons stack voices, old steal order).
+- `tests/retrigger.c` (42 checks, plain + SF3 lane + valgrind) pins the
+  prove-it-first pair (16 retriggers with sustain → 2 voices; max 8 voices with
+  an important-channel melody → the melody survives a 12-note chord), each
+  score term (a released voice is stolen before a sounding one, a
+  sustain-held voice before a held one, a percussion voice beats an older
+  melodic one), the important-bonus being what protects the melody, the flag
+  surviving a channel reset, the documented defaults, and the compat switch.
+- E9 does **not** change the default render: the baseline material has no
+  same-key retrigger and stays under the default (unlimited) voice count, so
+  the regression hashes are unchanged (`f47aab2025f11bf4` O2 /
+  `2b048a59a25847b3` O0 on aarch64-linux-gcc).
+
 ## Chorus and reverb
 - `ChorusEffectsSend` (generator 15) and `ReverbEffectsSend` (generator 16) are
   parsed, and `tsf_channel_set_reverb/set_chorus` plus CC91 / CC93 set per
@@ -355,6 +545,228 @@ clean half-scale anchor (12.04 / 18.06 / 6.02 dB), the CC7+CC11 additivity, the
 - Honest limitation: the sends are folded into a single amount for the mix
   (the maximum send over the sounding voices) instead of separate per voice
   buses, so two instruments with very different sends share one wet level.
+
+## Output limiter (E13)
+`tsf_set_limiter(f, enabled, threshold_db)` puts a stereo-linked peak limiter on
+the **final output stage**. It is **off by default**, and while it is off (or
+while the signal never crosses the threshold) it touches no sample at all.
+
+Where it sits. `tsf_render_float` is the single choke point every output mode
+uses (`tsf_render_short` renders into floats and converts afterwards), and its
+tail is `voices -> tsf_effects_process -> tsf_master_bus -> tsf_limiter_process`.
+The limiter runs last, so the ceiling applies to exactly the samples the caller
+receives: after the per-voice buses and Freeverb, and after the E6 master
+volume/pan. There is no separate effects-off path to duplicate.
+The limiter has no effect on `tsf_reset_channels` / SysEx state.
+
+Algorithm (constant CPU, no allocation, ~10 ops per frame):
+- one linked gain from `peak = max(|L|, |R|)` (mono mode: `|sample|`), applied to
+  both channels, so the stereo image never shifts;
+- per frame `target = peak > threshold ? threshold / peak : 1.0`
+  (`threshold/peak` is the same number as
+  `tsf_decibelsToGain(threshold_db - tsf_gainToDecibels(peak))`, without the two
+  log/pow calls);
+- `target < gain`: the gain is set to the target in that same frame. The brief
+  asked for a ~1 ms attack; a one-pole attack approaches its target from above,
+  so a step transient (a full chord starting on a zero crossing) overshoots the
+  ceiling by 10 dB and more for several ms, which would break the acceptance
+  criterion ("never above threshold + 0.1 dB"). The attack budget is therefore
+  spent as 0 ms (inside the ~1 ms target) and the ceiling holds on the very
+  first frame above it. Measured: the limited peak lands within 0.001 dB of the
+  threshold;
+- `target > gain`: one-pole release, `gain += (target - gain) * rel` with
+  `rel = 1 - exp(-1 / (0.100 * sampleRate))` (tau = 100 ms), precomputed by
+  `tsf_set_limiter` and rebuilt once per block if `tsf_set_output` later changes
+  the sample rate;
+- the release snaps to **exactly** 1.0f when the remaining reduction drops below
+  `1e-3` (-60 dB, under half a 16-bit LSB), which restores the bit-exact bypass
+  for the following frames. The snap level is also a float floor: near 1.0 one
+  ulp is 6e-8, so under a 1e-3 reduction the increment `(1 - gain) * rel` would
+  fall below half an ulp and the gain would stall there forever (measured: a
+  1e-4 snap level stalled at 0.99986857);
+- `threshold_db` is clamped to `[-60, 0]` so the linear threshold stays > 0 (a
+  ceiling above 0 dBFS is not a limiter).
+
+State: `limiterEnabled`, `limiterThresholdDB`, `limiterThresholdLin` (10^(dB/20)),
+`limiterReleaseCoef`, `limiterGain` (1.0 = no reduction) and `limiterRate` (the
+rate the coefficient belongs to) live in `struct tsf` — no extra allocation and
+nothing to free, so enabling the limiter is allocation free too and the
+realtime guarantee of `tests/realtime.c` is unaffected. `tsf_copy` copies the
+state with the rest of the struct.
+
+Reset semantics: **`tsf_reset` does not clear the limiter state.** It ends the
+voices and drops the channel array, but it does not clear the effect buffers'
+reverb tail either, and the limiter gain is the same kind of
+transport-adjacent filter state (a seek should not un-duck the 100 ms release).
+`tsf_set_limiter` always restarts the gain at exactly 1.0, so a caller that
+wants a clean slate on seek calls it again (or disables and re-enables).
+`tests/limiter.c` pins both halves of that choice.
+
+Bit identity. The limiter multiplies only when `gain < 1.0f`; with `gain == 1.0f`
+the loop reads the peak and writes nothing. So:
+- `tsf_set_limiter(f, 0, -3)` renders bit-identically to never calling the API,
+  with the effects stage on and off;
+- quiet material (nothing above the threshold) renders bit-identically with the
+  limiter enabled, in stereo and in mono;
+- the default render is unchanged, so the suite's audio hash stays
+  `f47aab2025f11bf4` (gcc -O2) / `ca3c62f05681f7a9` (gcc -O0, this aarch64 box;
+  the committed local baseline).
+
+CPU: `tests/limiter.c` renders 10 s of 48 kHz stereo, 8 voices with reverb and
+chorus, limiter off and on: **0.044 s vs 0.045 s wall**, i.e. **+1 ms per 10 s of
+audio = 0.01 % of one core** (the total render is 0.45 % of a core). The test
+asserts the limiter's own cost stays under 1 % of a core and that the total
+render stays within 2x of the limiter-off render.
+
+Measured behaviour (`tests/limiter.c`, 34 checks): a 12-note chord stack at
+velocity 1.0 peaks at +15.1 dBFS unlimited and lands at -3.00 dBFS with the
+limiter at -3 dB (18.1 dB of reduction); the -6 dB and -1 dB thresholds put the
+peak at -6.00 and -1.00 dBFS; mono (+9.5 dBFS unlimited) lands at -3.00 dBFS;
+the quiet probe sits 14.8 dB under the threshold and hashes identically with
+the limiter on; after an instantly killed loud stack the gain is 0.2123
+(13.5 dB of reduction) on the first quiet block and 0.7250 (2.8 dB) 100 ms
+later (one-pole release), and the tail from 2 s on is bit-identical to the
+unlimited render.
+
+## Lazy sample loading (mapped memory + E14 public API)
+The metadata-only load path reads presets through `tsf_load_internal_ex` with
+a `tsf_lazy_source`: `fontSamples16` points straight at the caller's bytes
+(the `smpl` chunk of an mmap or a memory buffer) and **no decode buffer is
+allocated** — verified by `tests/lazy.c`, which renders identical audio for
+eager, lazy-memory and lazy-file and checks the pointer identity
+(`fontSamples16 == source + smpl_offset`). Page residency is the OS's;
+`tsf_prefetch_preset` warms the exact frames a preset will tap (two ahead,
+for the interpolator) under the advisory `tsf_set_lazy_cache_limit` budget.
+`tsf_close` never frees caller-owned bytes: `ownedMap == NULL` marks them
+external, and only the tsf-owned mmap from `tsf_load_filename_lazy` is unmapped
+inside `tsf_close` (the ASan/UBSan lane proves the ownership split).
+
+The E14 public API on top of that:
+- `tsf_probe_smpl_chunk(stream, &offset, &bytes)` — walks the RIFF headers
+  through the caller's stream (with a position-tracking proxy) without
+  reading sample data. Same walker and same `sfbk` form constraint as
+  `tsf_find_smpl`, so a probed offset always feeds a load that will succeed.
+  Returns 0 for SF3 / compressed banks and truncated images.
+- `tsf_load_with_external_pcm16(stream, samples, frames)` — builds the lazy
+  source from caller-provided little-endian PCM16 and calls the shared load
+  path with `validated_pcm = 1`. No struct changes were needed: the
+  lazy-source mechanism already carried the "external bytes, never freed"
+  semantics. NULL on big-endian hosts, SF3, or a bank smaller than two frames.
+- `tsf_preset_sample_ranges(f, preset, key_lo, key_hi, cb, user)` — emits the
+  per-region `[offset, end)` frame ranges for the regions whose key window
+  overlaps the query, clamped to `sampleTotal`, for page-in before playback.
+
+Measured behaviour (`tests/zerocopy.c`, 26 checks, lane `[7d]`): the probe
+agrees with `tsf_find_smpl` on the fixture and rejects a truncated image and a
+non-`sfbk` form; the ranges stay inside the bank and the 0-0 key window never
+reports more than 0-127; the external-PCM16 load points at the caller's bytes
+(`fontSamples16 == buf + smpl_offset`), matches `sampleTotal` / preset count,
+and renders **bit-identical** to the eager load on the full lazy.c note
+sequence (same hash); `tsf_close` leaves the caller's buffer intact.
+## Render performance on ARM (E15)
+Measured first, then changed only what the measurement pointed at.
+
+How it was measured. `tests/perf.c` (wired as the `[extra] perf` lane) renders
+512-frame blocks at 48 kHz stereo with 32, 64 and 128 voices, dry (no effect
+stage, the stock path) and wet (`tsf_set_effects(0.5, 0.5)` with CC91/CC93 = 64
+on all 16 channels), five repetitions of 50 blocks each and reports the
+minimum, so a single scheduling hiccup cannot set the number. The voices are 8
+distinct keys on each of the 16 channels of `examples/florestan-subset.sf2`;
+the test asserts that the fixture really sustains the requested voice count
+through the timed loop, that the render is deterministic (the FNV hash repeats)
+and prints the hash of every row.
+
+Device and sampling profiler. On the SO-51A (Sony Xperia 1 III, Snapdragon 888
+/ kona, Android 12) `simpleperf` from NDK 27.2.12479018 runs but cannot record:
+`perf_event_open` is refused for an untrusted app (`simpleperf list` lists no
+hardware or PMU events, `simpleperf record -e cpu-clock` answers "Event type
+'cpu-clock' is not supported on the device"), and Shizuku is not running, so no
+`adb shell` route either. The hotspot therefore comes from two substitutes that
+do work inside the sandbox: (a) wall clock from `tests/perf.c` and (b)
+callgrind instruction counts (`valgrind --tool=callgrind`) on a fixed
+8-block driver. Callgrind is deterministic and machine independent, which makes
+it the better A/B reference; wall clock is what the app actually feels.
+
+Where the time went (before the change, 128 voices dry, callgrind, 8 blocks =
+79.4 M instructions = 9.93 M per 512-frame block):
+- `tsf_sample_read` (the PCM16 load) **26.6 %** — the conversion
+  `(float)(fontSamples16[pos] / 32767.0)` is a double division per tap, four
+  taps per voice per sample, plus a bounds check and a `fontSamples16` branch
+  per tap;
+- the Catmull-Rom polynomial `b + 0.5f*x*(...)` about 12 %;
+- `tsf_voice_render`'s per-sample bookkeeping (effect-bus index and
+  `f->effects` reload per sample, gains, `fmaf` stores, phase update) the rest;
+- `powf`/`pow` 2.3 % (envelope and LFO coefficients, per 64-sample block, not
+  per sample), modulators 3.5 % (per block).
+
+What changed (three surgical edits, all inside `tsf.h`, no new API, no new
+dependency, no NEON):
+1. `tsf_sample_read`: on binary64-double platforms the divisor is applied as
+   `* TSF_PCM16_SCALE` (`1.0 / 32767.0`) instead of `/ 32767.0`. Both forms
+   round to the nearest double and then to float, and on binary64 they give the
+   same float for **all 65536** PCM16 values — an exhaustive check
+   (`tests/perf.c`, first check) that runs in every lane, including ARMv7. The
+   multiply retires in one cycle where the division stalls the pipe.
+   Exception: the 32-bit x86 **x87 FPU** rounds both forms to 80-bit extended
+   precision instead, where they diverge for 2 of the 65536 values. That path
+   therefore keeps the original division — the `__i386__ && !__SSE2__` branch
+   in `tsf_pcm16_to_float` — so the PCM16 change adds no m32 drift of its own.
+   The m32 baseline was nonetheless re-recorded to `aaf564bc078c27a0`: on x87
+   the forced inlining (change 3) alters which expressions GCC contracts into
+   FMA, a few-ulp difference. That platform is not app-relevant (Android is
+   arm64-v8a/armeabi-v7a only), so the x86-64/ARM/clang baselines are the
+   product-relevant ones and all of them are unchanged.
+2. `tsf_voice_render`: the effect-bus pointer, the bus bound and the running
+   bus index are hoisted out of the per-sample loop (they cannot change while a
+   block renders; the three `+=` writes keep their exact operands and order).
+3. `tsf_sample_read`, `tsf_voice_interpolate`, `tsf_voice_lowpass_ramp` and
+   `tsf_voice_lowpass_process` are marked `TSF_FORCE_INLINE`
+   (`inline __attribute__((always_inline))` on GCC/Clang, `__forceinline` on
+   MSVC, plain `inline` elsewhere). They are called once per rendered sample per
+   voice; inlining removes the call, the argument setup and the boundary
+   re-derivation. The first attempt additionally skipped the per-tap bounds
+   check for the common interior case — it was dropped: it saved only 7 % of the
+   instructions once the helpers were inlined and it disturbed GCC's FMA
+   contraction choice (1-2 ulp, hash changed).
+
+Result on the SO-51A (gcc 14.2 `-O2`, 48 kHz stereo, min of 5x50 blocks; three
+interleaved A/B rounds, spread under 1 %):
+
+| voices | mode | before us/block | after us/block | change | % of one core before -> after |
+| --- | --- | --- | --- | --- | --- |
+| 32 | dry | 353.1 | 286.3 | -18.9 % | 3.31 -> 2.68 |
+| 32 | wet | 453.2 | 379.6 | -16.2 % | 4.25 -> 3.56 |
+| 64 | dry | 705.0 | 571.6 | -18.9 % | 6.61 -> 5.36 |
+| 64 | wet | 851.0 | 704.2 | -17.3 % | 7.97 -> 6.60 |
+| 128 | dry | 1409.9 | 1143.2 | -18.9 % | 13.22 -> 10.71 |
+| 128 | wet | 1647.1 | 1355.0 | -17.7 % | 15.44 -> 12.71 |
+
+Instructions retired fell by 32 % (9.93 M -> 6.73 M per 512-frame block at 128
+voices, callgrind); the smaller wall-clock gain is the expected shape, because
+what is left is mostly the four sample loads and the serial double phase
+accumulator. `ns/frame` in the table is per output frame (L+R) and `%` is the
+share of one core that real-time rendering at 48 kHz needs: 128 voices dry
+costs 10.7 % of a core, wet 12.7 %.
+
+Devices not measured. This environment has exactly one device (the SO-51A), so
+the "one low-end device" column of the brief is missing; `tests/perf.c` is the
+harness for it — build `tests/perf.c` against `tsf.h` on the target and read
+the same table (`gcc -O2 -I. -o perf tests/perf.c -lm && ./perf font.sf2`).
+Expect the cost in "% of one core" to scale roughly with single-core
+performance; the 32-voice dry figure (2.7 %) leaves ~37x headroom for a slower
+core.
+
+Bit identity. Speed-only means the audio must not move, and it does not: the
+`[ 1/10] regression` hash is unchanged (`f47aab2025f11bf4` gcc -O2 aarch64,
+`ca3c62f05681f7a9` clang -O2, `2b048a59a25847b3` gcc -O0), and the perf lane's
+own six hashes are byte-identical before and after. Locally verified by
+rendering a 32-voice dry buffer with the pre-E15 and post-E15 header and
+comparing the raw float bytes: identical under gcc -O0/-O1/-O2/-O3/-Os and
+clang -O0/-O2/-O3/-Os. The one real hazard here is FMA contraction (the repo
+already pins the mix store with an explicit `fmaf` for that reason): inlining
+can change which expressions GCC contracts, so the x86 lanes must confirm the
+same byte identity; nothing in the change reorders or re-associates an
+arithmetic operation.
 
 ## Realtime guarantees
 - Rendering performs no allocation: verified by `tests/realtime.c`, which
@@ -372,7 +784,24 @@ clean half-scale anchor (12.04 / 18.06 / 6.02 dB), the CC7+CC11 additivity, the
   compiled in), so any chunk that followed it was misread. `tests/data/tone.sf3`
   has an odd sized Ogg payload and covers this.
 
+## A/B parity harness (E1)
+`tools/ab/run_ab.py` is the first measured parity baseline: it compiles
+`tsfrender.c` against the current `tsf.h`, generates the Appendix-D corpus
+(`make_corpus.py`: synthetic bank-0 sine/saw + bank-8 attenuated preset +
+bank-128 drum kit, 16 MIDI files), renders every case with this engine and with
+an installed FluidSynth binary (dry + wet + per-channel solo), and scores
+conformance / channel balance / pitch & timing / timbre / wet effects
+(40/25/15/10/10 %). All expectations derive from the public specifications
+(SF2.04, MIDI 1.0 / RP-015, GS/XG) or from the engine's own reference render;
+FluidSynth is used only as an installed binary, never as source.
+Current baseline: 75 % (conformance 8/16). The failing checks are tracked
+engine gaps, not harness errors — the report prints the actual measurement
+for each. Known harness-side open item: the `portamento` check's glide
+detector predates E7 (E7's own suite verifies the glide from rendered audio);
+it needs a corpus/timing update, not an engine change. The CI lane
+("A/B parity vs FluidSynth (informational)") fails only on harness breakage
+and uploads the report as an artifact.
+
 ## Not claimed
 - No ASan/UBSan run happens on the local ARM64 emulator (libasan/libubsan cannot
   be linked and optimized builds SIGILL there); sanitizer evidence comes from CI.
-- Poly (key) pressure is not tracked; modulators that use it evaluate to 0.
