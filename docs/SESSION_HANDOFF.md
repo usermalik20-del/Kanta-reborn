@@ -1,79 +1,81 @@
-# Session Handoff — 2026-12-15 (TinySoundFont E8 app wiring)
+# Session Handoff — 2026-12-16 (TinySoundFont re-pin `40cb7de` + highlight banner)
 
 ## State
 
-Branch `feature/tsf-parity-e5-wiring` (unchanged branch name; content is now the
-E8 wiring package). All changes are **uncommitted** on top of
-`b90c456` (TSF parity E5 wiring). Fork `usermalik20-del/tinysoundfont` main is
-`ec03b9bff848ba84114d334cb1f16eec03611aee` (PR #10 merge) and is **already
-merged upstream**; release tag `kanta-vendor-ec03b9b` was created and pushed.
+Branch `feature/tsf-pin-40cb7de` (2 commits on `e4e63dd` = current `origin/main`):
+
+- `ca2b429` — new SoundFonts-page engine highlight banner.
+- `19c159e` — vendor re-pin to fork `40cb7de` + PROVENANCE + pin test + owner docs.
+
+Fork `usermalik20-del/tinysoundfont` main is `40cb7de6f45c994732536254f7343a05071d818b`
+(fetched and confirmed); release tag `kanta-vendor-40cb7de` was created and
+pushed to the fork.
+
+**Handover correction:** the 2026-12-16 handover brief said the vendor pin was
+`992b46b` (66-commit delta). The repo said otherwise: `origin/main` was
+`e4e63dd` (the local checkout was two pins stale) and the actual previous pin
+was `ec03b9b` (42 commits behind `40cb7de`). Repo truth was used. The local
+checkout was fast-forwarded to `origin/main` before work started.
 
 ## Changes in this batch
 
 - Vendor re-pin: `vendor/tsf.h` + `vendor/HARDENING.md` copied byte-for-byte
-  from fork `ec03b9b`; `vendor/PROVENANCE.json` updated (revision + tsf.h,
-  HARDENING.md hashes). `stb_vorbis.c` unchanged (hash already correct).
-- App default decision: KANTA keeps the engine default (SF2/FluidSynth level
-  curves). No `tsf_set_compat` call anywhere in the app; `TSF_COMPAT_CLASSIC_CURVES`
-  remains an engine option only. CC7/CC11 need no new JNI — they already travel
-  through `kanta_sf_midi` → `tsf_channel_midi_control`, and E8's additive
-  gain-dB path is automatic inside the engine.
-- API reconciliation: E8 removed `tsf_channel_set_keyshift`/`tsf_channel_get_keyshift`
-  (E4's transpose layers subsumed them). `kanta_sf_set_keyshift` now maps to
-  `tsf_channel_set_file_part_transpose` (clamp −24..+24, the engine range);
-  `kanta_sf_get_keyshift` was removed from the C API, the JNI and
-  `NativeSoundFont.java` (no Java caller existed). The JNI name
-  `setKeyShift` is kept for ABI/stability of the native binding surface.
-- Native regression: new `e8_level_curve_checks` in
-  `apps/android/tests/soundfont-test.c` — opens the tone fixture, pins CC7
-  half-scale, CC11 half-scale, combined additivity, and the
-  `TSF_COMPAT_CLASSIC_CURVES` delta. Host parity test
-  `tools/tests/test_android_tsf_e8_level_curves.py` (3 checks) pins the vendor
-  revision/hashes, the default-curve decision, and the native regression
-  presence.
-- CI: `android-validation.yml` gained a "Verify TinySoundFont E8 level-curve
-  wiring" step running the E8 + parity host tests.
-- Five owner docs updated (2026-12-15 entries): `docs/ARCHITECTURE.md`,
-  `docs/CODEBASE_CONTEXT_PACKET.md`, `apps/android/README.md`,
-  `vendor/HARDENING.md` (from fork, includes E8 section), `docs/RECONSTRUCTION.md`,
-  plus `docs/TESTING.md` E8 run instructions and the keyshift-semantics fix
-  in all docs that referenced the removed `tsf_channel_set_keyshift`.
+  from fork `40cb7de` (LF, `cmp`-verified); `LICENSE`, `tsf_playback.h`,
+  `stb_vorbis.c` unchanged. `vendor/PROVENANCE.json`: revision = full sha,
+  per-file SHA-256 of the vendored bytes (all re-verified against disk),
+  description extended with the E7–E15 feature list, `localDelta` still "None".
+- Delta `ec03b9b → 40cb7de`: E16 vendor packaging, E1 A/B parity harness,
+  E7 MIDI-spec portamento, E9 same-note retrigger + weighted voice stealing,
+  E10 per-voice effect buses (Freeverb) + GS/XG macros + `tsf_set_reverb_predelay`,
+  E11 spec-correct SF2.01/04 modulators, E12 GS Tone Modify/drum NRPNs (opt-in),
+  E13 `tsf_set_limiter` (off by default), E14 zero-copy APIs, E15 ARM render perf
+  (bit-identical), plus the fork CI policy (x86 baselines informational,
+  ARM64/ARMv7 hard gate).
+- **No app wiring changes.** None of the new engine APIs are called
+  (`tsf_set_limiter` / `tsf_set_reverb_predelay` present but unused → limiter
+  stays off). Mapped-lazy entry points (`tsf_load_lazy_mapped`,
+  `tsf_prefetch_preset`, `tsf_set_lazy_cache_limit`, `tsf_find_smpl`,
+  `tsf_load_filename_lazy`, `tsf_load_memory_lazy`, `tsf_load_internal_ex`)
+  all still exist in the new `tsf.h` — `soundfont.c` call sites untouched.
+  E8 SF2/FluidSynth level-curve default untouched. JNI surface untouched
+  (26 `Java_ph_kanta_*` exports in `soundfont-jni.c`, file not modified).
+- Pin test updated: `tools/tests/test_android_tsf_e8_level_curves.py`
+  `test_vendor_pin_is_the_merged_engine_revision` asserts `40cb7de…` (renamed
+  from `..._merged_e8_revision`, which hard-coded the old sha).
+- Banner: `drawable-nodpi/kanta_soundfont_engine_highlight.jpg` replaced with
+  the supplied "Kanta TSF++ MIDI Engine" artwork — 2688×1512 (same as before),
+  `FIT_CENTER` card, drawable id and `MainActivity` reference unchanged.
+- Owner docs updated in the same branch: `README.md`, `apps/android/README.md`,
+  `docs/ARCHITECTURE.md`, `docs/CODEBASE_CONTEXT_PACKET.md`,
+  `docs/TESTING.md`, `docs/RECONSTRUCTION.md`, `AGENTS.md` (and this file).
 
-## Validation (as of this handoff)
+## Validation (all local, this session)
 
-- Native regression: PASS on host (gcc, `-Wall -Wextra -Werror`), full
-  `soundfont-test.c` suite green including E8 checks, lazy, HiDef, tone.
-- E8 host parity test: 3/3 PASS.
-- Parity MIDI wiring host test: 12/12 PASS.
-- Vendor pin host test: 5/5 PASS.
-- Full `tools/tests` discovery: **2 known stale failures**
-  (`test_music_sources`, `test_score_presets`) — pre-existing, unrelated to
-  this batch (present in the base commit as well).
-- ktlint / detekt / assembleDebug: **not yet run** (gradle environment);
-  must run before push.
-- Device listening: **not done** — E8 changes default render levels; this is
-  the outstanding owner acceptance item.
+- Native: `cc -D_POSIX_C_SOURCE=200809L -std=c11 -Wall -Wextra -Werror -pthread
+  apps/android/tests/soundfont-test.c -lm` → build clean, run exit 0 on
+  `apps/android/tests/fixtures/kanta-tone.sf2` (incl. `e8_level_curve_checks`,
+  lazy bit-identity, SF3/HiDef paths).
+- Host: `python3 -m unittest discover -s tools/tests` → **497 tests OK**.
+  Re-run after doc edits: pin + doc-sync + lazy tests → 22 OK.
+- Android: `./gradlew assembleDebug` **BUILD SUCCESSFUL** (8m30s, all ABIs
+  rebuilt with the new `tsf.h`, APK packaged with the new banner);
+  `:app:ktlintCheck` + `:app:detekt` BUILD SUCCESSFUL (up-to-date);
+  `:app:lint` BUILD SUCCESSFUL.
+- Doc-sync: `python3 tools/check-documentation-sync.py e4e63dd HEAD` → PASS
+  (all five required owner docs changed).
+- Fork: tag `kanta-vendor-40cb7de` pushed (verified via `git ls-remote`).
+- **Not done:** CI (runs on the PR), publish, physical-device A/B listen.
 
-## Next action
+## Exact next action
 
-1. Run `./gradlew ktlintCheck detekt assembleDebug` in `apps/android/` and fix
-   any findings (expected clean — no Java/Kotlin behavior change, only a
-   Javadoc line and one removed native method declaration).
-2. Commit the batch (explicit pathspecs for vendor/, soundfont.c/.h, JNI,
-   NativeSoundFont.java, soundfont-test.c, the new host test, the workflow
-   step, and the six docs). Push `feature/tsf-parity-e5-wiring`.
-3. Open/refresh the PR to Kanta-reborn and monitor `android-validation` +
-   `doc-sync` to green. ASan/UBSan native gate runs in CI (Alpine local has
-   no sanitizer runtimes).
-4. Report: host/native/CI green vs device listening as separate states.
-
-## Known unresolved
-
-- `e8_level_curve_checks` CC7/CC11 half-scale assertions: the engine applies
-  the 0.4 initial-attenuation scale on top of the CC curves; the exact dB
-  constant is derived from the fixture's GM default volume. If the tone
-  fixture or engine default volume changes, the assertion tolerance may need
-  re-derivation — the regression is the pin, not a magic number to "fix"
-  without a fixture/engine change.
-- E1 A/B parity harness is still broken (see 2026-12-14 daily log); not in
-  scope for this batch.
+1. Push `feature/tsf-pin-40cb7de` and open the PR; watch CI (Android
+   validation + contracts + doc-sync; ASan/UBSan run in CI only).
+2. Owner merges → publish → install on SO-51A → **A/B listen**:
+   reverb/chorus ON (E10 Freeverb timbre), a dense/polyphonic song (E9
+   stealing), a portamento passage if one exists (E7); E12 must be silent on
+   stock files and the E13 limiter must stay off (no wiring exists to enable it).
+3. Optional separate package (owner's call): wire `tsf_set_limiter(f, on,
+   threshold_db)` → JNI + UI toggle (default OFF) and
+   `tsf_set_reverb_predelay(f, ms)` 0–100 ms → UI slider. Both are single-call
+   APIs; note `tsf_set_limiter` takes three arguments (enabled + threshold_db),
+   not two.
