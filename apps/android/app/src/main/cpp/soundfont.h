@@ -19,6 +19,8 @@ void kanta_sf_render_short(kanta_soundfont* bank, int16_t* samples, int frames);
 void kanta_sf_set_chorus(kanta_soundfont* bank, int nr_voices, float level, float speed_hz, float depth_ms, int type);
 void kanta_sf_set_reverb_params(kanta_soundfont* bank, float roomsize, float damping, float width, float level);
 void kanta_sf_set_reverb_preset(kanta_soundfont* bank, int preset);
+void kanta_sf_set_reverb_predelay(kanta_soundfont* bank, float milliseconds);
+void kanta_sf_set_limiter(kanta_soundfont* bank, int enabled, float threshold_db);
 void kanta_sf_set_chorus_preset(kanta_soundfont* bank, int preset);
 int kanta_sf_sysex_gs(kanta_soundfont* bank, const unsigned char* data, int len);
 void kanta_sf_key_pressure(kanta_soundfont* bank, int channel, int key, int pressure);

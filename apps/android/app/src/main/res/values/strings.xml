@@ -42,6 +42,8 @@
     <string name="queue_remove_song">Remove %1$s from queue</string>
     <string name="queue_drag_handle">Drag to reorder</string>
     <string name="queue_empty_queue">No songs reserved yet. Tap + RESERVE to add songs to your setlist.</string>
+    <string name="soundfont_limiter_on">On</string>
+    <string name="soundfont_reverb_predelay">Reverb pre-delay %1$d ms</string>
     <string name="label_no_songs_found">No songs found</string>
     <string name="label_section">Section</string>
     <string name="updater_current_version">Current version\n%1$s</string>

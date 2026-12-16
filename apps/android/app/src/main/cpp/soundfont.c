@@ -447,6 +447,20 @@ void kanta_sf_set_reverb_preset(kanta_soundfont* bank, int preset) {
     tsf_set_reverb_preset(bank->synth, preset);
 }
 
+void kanta_sf_set_reverb_predelay(kanta_soundfont* bank, float milliseconds) {
+    if (!bank || !isfinite(milliseconds)) return;
+    if (milliseconds < 0.0f) milliseconds = 0.0f;
+    else if (milliseconds > 100.0f) milliseconds = 100.0f;
+    tsf_set_reverb_predelay(bank->synth, milliseconds);
+}
+
+void kanta_sf_set_limiter(kanta_soundfont* bank, int enabled, float threshold_db) {
+    if (!bank || !isfinite(threshold_db)) return;
+    if (threshold_db < -60.0f) threshold_db = -60.0f;
+    else if (threshold_db > 0.0f) threshold_db = 0.0f;
+    tsf_set_limiter(bank->synth, enabled != 0, threshold_db);
+}
+
 void kanta_sf_set_chorus_preset(kanta_soundfont* bank, int preset) {
     if (!bank) return;
     if (preset < 0 || preset > 7) return;

@@ -223,11 +223,16 @@ public final class CountdownStage extends View {
 
   /** Starts the countdown. A non-positive request falls back to the KANTA default of four. */
   public void start(int countdownSeconds, CountdownListener listener) {
+    start(countdownSeconds, listener, true);
+  }
+
+  /** Starts the timer, optionally suppressing the large sticker when lyrics are visible. */
+  public void start(int countdownSeconds, CountdownListener listener, boolean showVisuals) {
     cancel();
     this.listener = listener;
-    // SessionController only calls this for an explicit playback countdown;
-    // the cue must be visible even if a prior style refresh disabled artwork.
-    visualsEnabled = true;
+    // When timed lyrics are present, LyricStage owns the small countdown dots. The large
+    // sticker remains as a timer-only overlay so it cannot cover the lyric lines.
+    visualsEnabled = showVisuals;
     this.maxSeconds =
         countdownSeconds <= 0 ? 4 : Math.min(9, Math.max(1, countdownSeconds));
     this.currentStep = this.maxSeconds;

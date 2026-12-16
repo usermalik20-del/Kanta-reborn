@@ -49,6 +49,10 @@ class KantaQueueScreen(
 
         fun onReserve(song: Song)
 
+        fun onPlay(song: Song)
+
+        fun onAddToPlaylist(song: Song)
+
         /** Committed row order after a drag; the controller re-applies it to the queue. */
         fun onReordered(order: List<UUID>)
 
@@ -123,6 +127,8 @@ class KantaQueueScreen(
     private lateinit var clearSearch: TextView
     private lateinit var chipRow: LinearLayout
     private lateinit var resultCards: LinearLayout
+    private lateinit var resultScroll: ScrollView
+    private var pendingResultScrollY = 0
     private lateinit var reservedHeader: TextView
     private lateinit var queueSummary: TextView
     private lateinit var nextUpRows: LinearLayout
@@ -234,7 +240,7 @@ class KantaQueueScreen(
         addChip(R.string.queue_filter_favorites, "favorites")
         topPane.addView(chipScroll, chipScrollParams())
 
-        val resultScroll = ScrollView(context)
+        resultScroll = ScrollView(context)
         resultScroll.setFillViewport(true)
         resultScroll.setOverScrollMode(OVER_SCROLL_NEVER)
         resultScroll.setVerticalScrollBarEnabled(false)
@@ -423,16 +429,14 @@ class KantaQueueScreen(
     // Result cards ---------------------------------------------------------------
 
     fun setMatches(songs: List<Song>) {
+        pendingResultScrollY = resultScroll.scrollY
         resultCards.removeAllViews()
         if (songs.isEmpty()) {
             showEmptyResults()
             return
         }
         for (song in songs) resultCards.addView(resultCard(song))
-        if (parent != null) {
-            val scroll = resultCards.parent as ScrollView
-            scroll.post { scroll.scrollTo(0, 0) }
-        }
+        resultScroll.post { resultScroll.scrollTo(0, pendingResultScrollY) }
     }
 
     private fun showEmptyResults() {
@@ -540,7 +544,33 @@ class KantaQueueScreen(
         reserve.setTag("kanta.queue.reserve")
         reserve.setContentDescription(context.getString(R.string.stage_reserve_result, song.title, song.code))
         reserve.setOnClickListener { reserveFeedback(reserve, song) }
-        card.addView(reserve, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34f)))
+        card.addView(reserve, LayoutParams(dp(92f), dp(34f)))
+
+        val play = ImageView(context)
+        play.setImageResource(R.drawable.kanta_play_color)
+        play.setColorFilter(ACCENT_CYAN)
+        play.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
+        play.setPadding(dp(7f), dp(7f), dp(7f), dp(7f))
+        play.setBackgroundResource(R.drawable.bg_stage_secondary_pill)
+        play.setContentDescription("Play ${song.title}")
+        play.setTag("kanta.queue.play-result")
+        play.setOnClickListener { listener?.onPlay(song) }
+        val playParams = LayoutParams(dp(40f), dp(34f))
+        playParams.setMargins(dp(6f), 0, 0, 0)
+        card.addView(play, playParams)
+
+        val playlist = ImageView(context)
+        playlist.setImageResource(R.drawable.ic_bookmark_playlist)
+        playlist.setColorFilter(ACCENT_CYAN)
+        playlist.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
+        playlist.setPadding(dp(7f), dp(7f), dp(7f), dp(7f))
+        playlist.setBackgroundResource(R.drawable.bg_stage_secondary_pill)
+        playlist.setContentDescription("Add ${song.title} to a playlist")
+        playlist.setTag("kanta.queue.playlist")
+        playlist.setOnClickListener { listener?.onAddToPlaylist(song) }
+        val playlistParams = LayoutParams(dp(40f), dp(34f))
+        playlistParams.setMargins(dp(6f), 0, 0, 0)
+        card.addView(playlist, playlistParams)
         return card
     }
 
@@ -698,8 +728,10 @@ class KantaQueueScreen(
             play.setImageResource(R.drawable.kanta_play_color)
             play.setContentDescription(context.getString(R.string.queue_sing_now))
             play.setTag("kanta.queue.play")
+            play.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
+            play.setPadding(dp(6f), dp(6f), dp(6f), dp(6f))
             play.setOnClickListener { listener?.onItemClicked(0) }
-            row.addView(play, LayoutParams(dp(28f), dp(28f)))
+            row.addView(play, LayoutParams(dp(40f), dp(34f)))
         }
 
         val remove = ImageView(context)
@@ -707,8 +739,10 @@ class KantaQueueScreen(
         remove.setColorFilter(TEXT_SECONDARY)
         remove.setContentDescription(context.getString(R.string.queue_remove_song, entry.song.title))
         remove.setTag("kanta.queue.remove")
+        remove.setScaleType(ImageView.ScaleType.CENTER_INSIDE)
+        remove.setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
         remove.setOnClickListener { listener?.onRemove(index) }
-        row.addView(remove, LayoutParams(dp(28f), dp(28f)))
+        row.addView(remove, LayoutParams(dp(40f), dp(34f)))
         return row
     }
 
