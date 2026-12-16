@@ -242,7 +242,7 @@ class QueueInteractionTests(unittest.TestCase):
 
     def test_search_result_actions_use_uniform_icon_bounds(self):
         body = self.HOME.split('private void addMatchAction', 1)[1]
-        self.assertIn('icon.setBounds(0, 0, dp(16), dp(16));', body)
+        self.assertIn('icon.setBounds(0, 0, dp(18), dp(18));', body)
         self.assertIn('"reserve".equals(action) ? dp(92)', body)
         self.assertIn('"play".equals(action) ? dp(76)', body)
 
