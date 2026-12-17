@@ -775,6 +775,15 @@ public final class StagePresenterImpl extends FrameLayout
         interlude instanceof android.graphics.drawable.BitmapDrawable
             ? ((android.graphics.drawable.BitmapDrawable) interlude).getBitmap()
             : null);
+
+    // The grand title card opens each played song: title + singer until the
+    // interlude window opens.
+    boolean titleCard = session.titleCardActive();
+    lyricStage.setTitleCard(titleCard,
+        titleCard && current != null ? current.title : null,
+        titleCard ? (!session.singer.isEmpty() ? session.singer
+            : current != null ? current.artist : null) : null,
+        session.titleCardEndRealtime());
     // The persisted stage style reaches the embedded renderer the same way it
     // reaches the fullscreen/PiP surfaces: a value snapshot pushed on publish.
     ph.kanta.reborn.core.Song styleSong = session.currentSong();

@@ -1,5 +1,19 @@
 ## TinySoundFont E0–E15 re-pin (2026-12-16)
 
+## 2026-12-18 — Pre-song sequence and title card contract
+
+`tools/tests/test_pre_song_sequence_and_title_card.py` (8 checks): the title-card
+windows are derived at audio start from the first cue and the countdown length;
+the interlude window gate (title card → interlude → hard countdown cut, cueless
+legacy kept); the countdown default of 5 s; both renderers project/draw the title
+card (singer with artist fallback, allocation-free draw path); the classic pair
+cap + single-line shrink in both renderers.
+
+Local: ktlint/detekt PASS, compileDebug + compileDebugAndroidTest PASS,
+coreRegression 73997 PASS, tools/tests 613 passed / 2 failed (same 2 pre-existing
+on base: music_sources, score_presets). Device acceptance remains separate
+(title card → interlude → countdown on the SO-51A, classic portrait layout).
+
 ## 2026-12-18 — Stage modes, lyric size, font push, interlude countdown contracts
 
 `tools/tests/test_android_stage_modes_and_fonts.py` (7 checks):

@@ -1,5 +1,35 @@
 ## 2026-12-16 — TinySoundFont re-pin to `40cb7de` (E7–E15) + new engine highlight banner
 
+## 2026-12-18 — Pre-song sequence: grand title card, interlude intro, countdown before the first line
+
+- **Grand title card.** `SessionController` now owns a title-card window
+  (`titleCardStartReal` / `titleCardEndReal`), computed in the `started()` callback
+  from the first-cue position (`melodyStart`) and the configured countdown length:
+  the card opens at audio start and lasts up to 3 s, truncated by the countdown start.
+  `titleCardActive()` + `titleCardStartRealtime()` / `titleCardEndRealtime()` expose
+  it. `StagePresenterImpl.refresh()` projects it onto `LyricStage.setTitleCard`
+  (title + singer, falling back to artist); `StageView` draws the fullscreen variant
+  directly from the session. Both renderers draw the card on dedicated
+  non-allocating paints (rule line + diamond, title glow, letter-spaced uppercase
+  singer, 400 ms ease-in entrance, slow pulse; the singer string is cached in the
+  setter / `refresh()`, never in the draw path).
+- **Interlude owns the intro.** `interludeShownNow()` no longer hides the interlude
+  for the whole playback (the #244 gate `playing && !lyrics.isEmpty() -> false` is
+  gone): while playing before the first cue, the interlude is suppressed by the title
+  card (`now < titleCardEndReal`) and hard-cut when the countdown starts
+  (`now >= interludeCutReal`, set to `t0 + melodyStart - countdownLength` in
+  `started()`), so it never lingers with the count. Cueless songs keep the legacy
+  all-playback interlude.
+- **Countdown default 5 s.** `SettingsStore.getCountdownLength()` default is now 5
+  (the count already landed `countdownLength` before the first cue via
+  `MelodyStartPlan`).
+- **Classic pair on narrow stages.** Both renderers cap the pair block at
+  `min(0.9 * width, font * 20)` and shrink the font (`size * cap / longestLine`)
+  when either row would wrap, so portrait main stages keep single-line staggered
+  rows centred inside the stage.
+
+New contract: `tools/tests/test_pre_song_sequence_and_title_card.py` (8 checks).
+
 ## 2026-12-18 — Fullscreen landscape only, size slider, live font push, classic color, countdown lyrics
 
 - **Fullscreen landscape only:** `MainActivity.fullscreen()` requests

@@ -1,5 +1,18 @@
 # KANTA — Your music. Your stage.
 
+## 2026-12-18 — Pre-song sequence: grand title card, interlude intro, 5-second countdown
+
+Every played song now opens the same way: a **grand title card** (song title + singer,
+centred, with a decorative rule and a soft entrance) for about three seconds, then the
+**interlude image** owns the intro while the backing track waits for the first sung line,
+and the **vocal countdown** lands about five seconds before the lyrics begin — the
+interlude is gone by the time the count starts and never lingers with it. The countdown
+length is still the user's setting (default is now 5).
+
+Also fixed: in **Classic** alignment on narrow portrait stages the staggered pair is now
+capped to 90% of the stage width with the font shrunk so both rows stay on a single line
+(the embedded main stage no longer wraps a row to the opposite edge).
+
 ## 2026-12-18 — Fullscreen landscape only, size slider, classic color, interlude + countdown lyrics
 
 - **Fullscreen is landscape-only.** The fullscreen button enters landscape directly; Portrait is removed from the Display orientation setting (Auto / Landscape only), and closing fullscreen restores the app's orientation lock. The standby Stage now has two modes: embedded and fullscreen landscape.
