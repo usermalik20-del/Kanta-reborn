@@ -1,5 +1,36 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+## 2026-12-17 — Classic karaoke alignment
+
+Owner request from a design pass: the stage lyrics should be able to render
+in the classic karaoke style — staggered left/right rows, a real text outline
+instead of the drop shadow, and a sweep that turns the sung part navy while
+the upcoming text stays white.
+
+What the look required, and where each piece lives:
+
+- A stroke under the fill. `StaticLayout.draw` honors the layout paint's
+  style, so `StageLyricLayout.paintClassic` draws the layout twice — STROKE
+  (round join, width = outline-level ratio × text size) then FILL — and the
+  existing sweep in `drawHighlight` now repaints through `paintSung`, so the
+  swept region keeps the outline while changing to navy/white.
+- Per-row alignment inside one fixed box: the new 8-arg `fit` takes separate
+  top/bottom `Layout.Alignment` values (the legacy 7-arg form delegates with
+  the same value for both rows), letting the sung row sit left and the next
+  row right without a second layout.
+- "Sung" state per slot: `setSungState` flags the rows whose cue index is
+  behind the active cue; they render navy until the pair is replaced.
+- Gating: both renderers enable the look only when the stored alignment is
+  `classic` **and** the interlude is not on stage, so the standby message
+  keeps its own design; the alignment pill group gains a fourth option
+  (index 3) and the Mini Stage preview mirrors the pair with the same
+  constants.
+
+Validation: contract test `test_lyric_classic_mode.py` (6 checks,
+negation-proofed — restoring the pre-change `StageLyricLayout` takes 3 of the
+6 red), ktlint/detekt, Java + androidTest compilation, coreRegression, and
+the full host suite (no new failures vs base).
+
 ## 2026-12-17 — Stage match actions icon-only; interlude no longer shown during playback
 
 Device screenshot (v1.0.0.1124) reconstruction: (1) the pre-song interlude —

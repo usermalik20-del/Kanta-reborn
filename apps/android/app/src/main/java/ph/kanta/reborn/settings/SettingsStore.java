@@ -257,7 +257,7 @@ public final class SettingsStore {
     prefs.edit().putInt(KEY_LYRIC_OUTLINE, Math.max(0, Math.min(2, v))).apply();
   }
 
-  /** center | bottom | left. */
+  /** center | bottom | left | classic (staggered left/right, outlined, white-to-navy sweep). */
   public String getLyricAlignment() { return prefs.getString(KEY_LYRIC_ALIGNMENT, "bottom"); }
   public void setLyricAlignment(String v) {
     prefs.edit().putString(KEY_LYRIC_ALIGNMENT, v == null ? "center" : v).apply();

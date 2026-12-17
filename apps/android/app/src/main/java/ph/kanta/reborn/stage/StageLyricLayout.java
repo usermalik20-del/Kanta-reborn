@@ -2,6 +2,7 @@ package ph.kanta.reborn.stage;
 
 import android.content.res.Resources;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.os.Build;
@@ -20,6 +21,39 @@ public final class StageLyricLayout {
     this.current = current;
     this.next = next;
     this.gap = next == null ? 0 : gap;
+  }
+
+  /**
+   * Classic karaoke look: a real outline (stroke pass under the fill pass) and a
+   * white-to-navy sweep. Unsung text is white with a black outline; text that
+   * has been sung is navy with a white outline. Null keeps the shadow look.
+   */
+  public static final class Classic {
+    public static final int UNSUNG_FILL = 0xFFFFFFFF;
+    public static final int UNSUNG_STROKE = 0xFF000000;
+    public static final int SUNG_FILL = 0xFF0A2864;
+    public static final int SUNG_STROKE = 0xFFFFFFFF;
+    /** Stroke width as a fraction of the text size (half of it shows outside the glyph). */
+    public final float strokeRatio;
+
+    private Classic(float strokeRatio) { this.strokeRatio = strokeRatio; }
+
+    /** outline level: 0 none, 1 thin (default), 2 thick - same meaning as the Text outline setting. */
+    public static Classic forOutline(int level) {
+      return new Classic(level <= 0 ? 0f : level == 1 ? .10f : .15f);
+    }
+  }
+
+  private Classic classic;
+  private boolean topDone, bottomDone;
+
+  /** Switch this layout to the classic outline + sweep look. */
+  public void setClassic(Classic classic) { this.classic = classic; }
+
+  /** Slots whose line is already fully sung stay navy until the line is replaced. */
+  public void setSungState(boolean topDone, boolean bottomDone) {
+    this.topDone = topDone;
+    this.bottomDone = bottomDone;
   }
 
   public int height() {
@@ -48,7 +82,20 @@ public final class StageLyricLayout {
   public static StageLyricLayout fit(String text, TextPaint style, String preview,
       TextPaint previewStyle, int width, int height, int gap, float minimumPreviewSize,
       Layout.Alignment alignment) {
-    StaticLayout full = fitLine(text, style, style.getTextSize(), width, height, alignment);
+    return fit(text, style, preview, previewStyle, width, height, gap, minimumPreviewSize,
+        alignment, alignment);
+  }
+
+  /**
+   * Same as above with a separate alignment per row. The classic layout uses
+   * ALIGN_NORMAL for the top row and ALIGN_OPPOSITE for the bottom row, so the
+   * pair staggers left / right inside the same full-width box.
+   */
+  public static StageLyricLayout fit(String text, TextPaint style, String preview,
+      TextPaint previewStyle, int width, int height, int gap, float minimumPreviewSize,
+      Layout.Alignment topAlignment, Layout.Alignment bottomAlignment) {
+    Layout.Alignment alignment = bottomAlignment;
+    StaticLayout full = fitLine(text, style, style.getTextSize(), width, height, topAlignment);
     if (preview.isEmpty()) {
       // Two rows are always present: reserve the second row at the same size so the
       // block keeps a constant height and the row anchor never drifts when the song
@@ -132,6 +179,15 @@ public final class StageLyricLayout {
       float bottomCharacters, int highlightColor) {
     canvas.save();
     canvas.translate(x, y);
+    if (classic != null) {
+      drawClassicSlot(canvas, current, topCharacters, topDone);
+      if (next != null) {
+        canvas.translate(0, current.getHeight() + gap);
+        drawClassicSlot(canvas, next, bottomCharacters, bottomDone);
+      }
+      canvas.restore();
+      return;
+    }
     current.draw(canvas);
     if (topCharacters > 0f) drawHighlight(canvas, current, topCharacters, highlightColor);
     if (next != null) {
@@ -142,10 +198,48 @@ public final class StageLyricLayout {
     canvas.restore();
   }
 
+  private void drawClassicSlot(Canvas canvas, StaticLayout layout, float characters, boolean done) {
+    if (done) {
+      paintClassic(canvas, layout, Classic.SUNG_FILL, Classic.SUNG_STROKE);
+      return;
+    }
+    paintClassic(canvas, layout, Classic.UNSUNG_FILL, Classic.UNSUNG_STROKE);
+    if (characters > 0f) drawHighlight(canvas, layout, characters, Classic.SUNG_FILL);
+  }
+
+  /** Outline first, fill on top: the inner half of the stroke is hidden, the outer half shows. */
+  private void paintClassic(Canvas canvas, StaticLayout layout, int fill, int stroke) {
+    TextPaint paint = layout.getPaint();
+    int color = paint.getColor();
+    Paint.Style style = paint.getStyle();
+    float width = paint.getStrokeWidth();
+    Paint.Join join = paint.getStrokeJoin();
+    float strokeWidth = classic.strokeRatio * paint.getTextSize();
+    if (strokeWidth > 0f) {
+      paint.setStyle(Paint.Style.STROKE);
+      paint.setStrokeWidth(strokeWidth);
+      paint.setStrokeJoin(Paint.Join.ROUND);
+      paint.setColor(stroke);
+      layout.draw(canvas);
+    }
+    paint.setStyle(Paint.Style.FILL);
+    paint.setColor(fill);
+    layout.draw(canvas);
+    paint.setStyle(style);
+    paint.setStrokeWidth(width);
+    paint.setStrokeJoin(join);
+    paint.setColor(color);
+  }
+
   private final Path selection = new Path();
   private final Path glyph = new Path();
   private final Path lineBounds = new Path();
   private final RectF glyphBounds = new RectF();
+
+  private void paintSung(Canvas canvas, StaticLayout layout, int color) {
+    if (classic != null) paintClassic(canvas, layout, color, Classic.SUNG_STROKE);
+    else layout.draw(canvas);
+  }
 
   private void drawHighlight(Canvas canvas, StaticLayout layout, float characters, int color) {
     int line = 0;
@@ -160,7 +254,7 @@ public final class StageLyricLayout {
       if (line < layout.getLineCount()) {
         canvas.clipRect(-layout.getWidth(), 0, 2f * layout.getWidth(), layout.getLineTop(line));
       }
-      layout.draw(canvas);
+      paintSung(canvas, layout, color);
       canvas.restore();
     }
     if (line < layout.getLineCount() && characters > layout.getLineStart(line)) {
@@ -190,7 +284,7 @@ public final class StageLyricLayout {
       }
       canvas.save();
       canvas.clipPath(selection);
-      layout.draw(canvas);
+      paintSung(canvas, layout, color);
       canvas.restore();
     }
     paint.setColor(originalColor);

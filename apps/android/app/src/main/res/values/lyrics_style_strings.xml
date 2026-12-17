@@ -17,6 +17,7 @@
     <string name="lyrics_align_center">Center</string>
     <string name="lyrics_align_bottom">Bottom</string>
     <string name="lyrics_align_left">Left</string>
+    <string name="lyrics_align_classic">Classic</string>
     <string name="lyrics_overlays_heading">Stage overlays</string>
     <string name="lyrics_show_title">Show song title &amp; singer</string>
     <string name="lyrics_show_watermark">Show KANTA watermark</string>

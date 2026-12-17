@@ -1,5 +1,33 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+## 2026-12-17 — Classic karaoke alignment
+
+The lyric alignment setting (`center | bottom | left`, persisted by
+`SettingsStore` and exposed through `SessionController.lyricAlignment()`)
+accepts a fourth value, `classic`. Ownership:
+
+- `StageLyricLayout` is the sole owner of the classic look: a `Classic` value
+  spec (stroke ratio derived from the 0/1/2 outline level), `setSungState`
+  per row, and `fit(text, paint, preview, previewPaint, w, h, gap,
+  minPreview, topAlign, bottomAlign)`; the legacy 7-arg `fit` delegates with
+  the same alignment for both rows, so every existing render path is
+  unchanged. Drawing is outline-first / fill-second (`paintClassic`), and the
+  existing sweep (`drawHighlight`) routes its repainted region through
+  `paintSung`, so swept glyphs keep the outline while turning navy/white.
+- `LyricStage` (live stage) and `StageView` (fullscreen/PiP) each compute the
+  classic flag as `"classic".equals(alignment) && !interlude` at their
+  existing style-refresh points: they clear the drop shadow on their two
+  lyric paints, request the staggered pair (ALIGN_NORMAL top / ALIGN_OPPOSITE
+  bottom), set the per-slot sung state from the active cue index, and anchor
+  the block like the bottom alignment.
+- `MainActivity` exposes the option in the alignment pill group (index 3) and
+  `MiniStagePreview.drawClassicPair` renders the same navy/white constants so
+  the editor preview mirrors the live stage.
+
+The interlude never goes classic, and non-classic frames pay no extra work:
+the gate is a string compare on the existing alignment value, and the extra
+`fit` overload is a pure delegation.
+
 ## 2026-12-17 — Stage match actions icon-only; interlude no longer shown during playback
 
 Device screenshot (v1.0.0.1124) showed three defects on the Stage: (1) the

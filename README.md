@@ -1,5 +1,16 @@
 # KANTA — Your music. Your stage.
 
+## 2026-12-17 — Lyric stage: new "Classic" karaoke alignment
+
+The lyrics style editor's alignment row gains a fourth option, **Classic**:
+the sung line sits on the left and the next line on the right inside the same
+block, unsung text renders as a white fill with a black outline, and the
+sweep paints the already-sung part navy with a white outline — the classic
+karaoke look. The outline thickness follows the existing Text outline setting
+(none / thin / thick), and the row gap widens with the font size. All other
+alignments keep the existing shadow look, and the standby interlude is never
+affected.
+
 ## 2026-12-17 — Stage: interlude clears when the song starts; icon-only match actions
 
 Stage follow-up from a device screenshot (v1.0.0.1124). The pre-song interlude

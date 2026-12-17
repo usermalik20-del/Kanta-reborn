@@ -206,6 +206,8 @@ final class StageView extends View {
           ? fadeColor(session.interludeTextColor(), interludeAlpha)
           : session.lyricActiveColor();
       String align = session.lyricAlignment();
+      // Classic karaoke: staggered left/right rows, real outline, white-to-navy sweep.
+      final boolean classic = "classic".equals(align) && !interludeVisible;
       // Two rows are always present: the sung line and the next line, in fixed rows.
       boolean showUpcoming = true;
       if (session.lyricAllCaps()) {
@@ -277,8 +279,18 @@ final class StageView extends View {
           preview.setTextSize(font);
           Layout.Alignment la = "left".equals(align)
               ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER;
-          visibleLyrics = StageLyricLayout.fit(current, lyricPaint, upcomingLine, preview,
-              width, height, dp(12), dp(18), la);
+          if (classic) {
+            // The stroke replaces the drop shadow, and the rows get a roomier gap.
+            lyricPaint.clearShadowLayer();
+            preview.clearShadowLayer();
+            visibleLyrics = StageLyricLayout.fit(current, lyricPaint, upcomingLine, preview,
+                width, height, Math.max(dp(12), Math.round(font * .22f)), dp(18),
+                Layout.Alignment.ALIGN_NORMAL, Layout.Alignment.ALIGN_OPPOSITE);
+            visibleLyrics.setClassic(StageLyricLayout.Classic.forOutline(session.lyricOutline()));
+          } else {
+            visibleLyrics = StageLyricLayout.fit(current, lyricPaint, upcomingLine, preview,
+                width, height, dp(12), dp(18), la);
+          }
         }
         // The lit slot follows the sung line. Colors are applied per frame (the
         // layouts keep the same paint references), so a slot swap never rebuilds
@@ -291,6 +303,12 @@ final class StageView extends View {
                 : (echo ? 0x55FFFFFF : upcomingColor));
           }
         }
+        if (visibleLyrics != null && classic) {
+          // A slot whose line came before the sung one stays navy until it is replaced.
+          visibleLyrics.setSungState(
+              slots != null && slots.topIndex >= 0 && slots.topIndex < index,
+              slots != null && slots.bottomIndex >= 0 && slots.bottomIndex < index);
+        }
         float x = (w - width) / 2f;
         if (interludeVisible && "side".equals(session.interludeImagePlacement())
             && w > h)
@@ -300,7 +318,7 @@ final class StageView extends View {
         float refHeight = font * 2.4f + dp(18);
         float blockTop = contentTop + safeInset + padding
             + Math.max(0, height - refHeight) * (fullscreenMode ? .45f : .5f);
-        if ("bottom".equals(align)) {
+        if ("bottom".equals(align) || classic) {
           blockTop = contentTop + safeInset + padding
               + Math.max(0, height - visibleLyrics.height());
         }
