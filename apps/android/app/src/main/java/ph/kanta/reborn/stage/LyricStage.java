@@ -275,7 +275,10 @@ public final class LyricStage extends View {
     // interlude keeps its own look.
     final boolean classic = "classic".equals(style.alignment) && !interlude;
     if (classic) {
-      for (TextPaint p : new TextPaint[] {activePaint, upcomingPaint, echoPaint}) p.clearShadowLayer();
+      // Unrolled: the draw path must not allocate (lint DrawAllocation debt gate).
+      activePaint.clearShadowLayer();
+      upcomingPaint.clearShadowLayer();
+      echoPaint.clearShadowLayer();
     }
     // Only songs carrying explicit duet tags take the duet path; legacy lyrics keep
     // the existing ping-pong slots and pay no extra per-frame work.

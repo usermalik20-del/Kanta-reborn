@@ -42,8 +42,12 @@ class ClassicAlignmentContractTests(unittest.TestCase):
     def test_classic_is_opt_in_and_never_applied_to_the_interlude(self):
         stage = src('stage/LyricStage.java')
         self.assertIn('"classic".equals(style.alignment) && !interlude', stage)
-        # The shadow is cleared only on the classic path, per renderer.
-        self.assertIn('p.clearShadowLayer()', stage)
+        # The shadow is cleared on the classic path without draw-path
+        # allocation (lint DrawAllocation debt gate): unrolled calls, no array.
+        self.assertIn('activePaint.clearShadowLayer();', stage)
+        self.assertIn('upcomingPaint.clearShadowLayer();', stage)
+        self.assertIn('echoPaint.clearShadowLayer();', stage)
+        self.assertNotIn('new TextPaint[] {', stage)
         preview = src('StageView.java')
         self.assertIn('"classic".equals(align) && !interludeVisible', preview)
         # The classic layout reuses the same fit(), so two fixed rows stay reserved.
