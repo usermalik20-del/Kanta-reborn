@@ -1,5 +1,20 @@
 ## TinySoundFont E0–E15 re-pin (2026-12-16)
 
+## 2026-12-17 — Classic karaoke alignment contract
+
+`tools/tests/test_lyric_classic_mode.py` pins the new classic alignment (6
+checks): the fourth pill option and its index mapping, the unsung/sung color
+constants and the outline-level → stroke-ratio mapping, the interlude
+exclusion in both renderers, the staggered top/bottom alignments plus the
+legacy `fit` delegation, the outline-first sweep path, and the MiniStagePreview
+mirror. Negation-proofed: restoring the pre-change `StageLyricLayout` fails 3
+of the 6.
+
+The existing lyric contracts (`test_lyric_two_rows_and_cleanup.py`,
+`test_lyric_reading_and_boundary.py`,
+`test_lyric_ping_pong_and_visual_fixes.py`) still pass unchanged: the classic
+branch is additive and the default render path is untouched.
+
 ## 2026-12-17 — Stage match-action and interlude-gate contract re-pins
 
 Two source contracts were stale on main head `a28c076` and were re-pinned in

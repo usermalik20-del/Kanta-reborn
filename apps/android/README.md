@@ -1,5 +1,24 @@
 ## 2026-12-16 — TinySoundFont re-pin to `40cb7de` (E7–E15) + new engine highlight banner
 
+## 2026-12-17 — Classic karaoke alignment (fourth alignment option)
+
+The persisted lyric alignment (`center | bottom | left`) accepts a fourth
+value, `classic`. `StageLyricLayout` gains a `Classic` spec (stroke ratio per
+outline level: none / thin `.10` / thick `.15` of text size; unsung = white
+fill + black stroke, swept = navy `0xFF0A2864` fill + white stroke),
+per-slot `setSungState`, and an 8-arg `fit()` with a per-row `Layout.Alignment`
+(the legacy 7-arg form delegates with the same alignment for both rows, so
+existing callers are unchanged). `LyricStage` (embedded stage) and `StageView`
+(fullscreen/PiP) take the classic branch only when the stored alignment is
+`classic` **and** the interlude is not on stage: the drop shadow is cleared on
+the two lyric paints, the rows stagger ALIGN_NORMAL / ALIGN_OPPOSITE with a
+gap that scales with the font size, the block anchors like the bottom
+alignment, and `drawHighlight` repaints swept glyphs through the outline pass
+so the sweep turns navy. `MainActivity`'s alignment pill group offers the
+option at index 3; `MiniStagePreview.drawClassicPair` mirrors the pair with
+the same constants so the editor preview matches the live stage. New contract:
+`tools/tests/test_lyric_classic_mode.py` (6 checks, negation-proofed).
+
 ## 2026-12-17 — Stage match actions icon-only; interlude no longer shown during playback
 
 Stage screenshot follow-up (v1.0.0.1124). The match-row actions above the
