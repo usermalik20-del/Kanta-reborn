@@ -1,0 +1,106 @@
+"""Batch: fullscreen = landscape only, font selection reaches the live stage,
+and the interlude keeps the dim first lyric line during the countdown.
+
+Owner request (2026-12-17):
+- Portrait Fullscreen is retired: the fullscreen button enters landscape
+  directly and the Display setting offers Auto / Landscape only.
+- Selecting a lyric font must persist in the current view: FontStore lives
+  outside the session publish flow, so every live stage surface is pushed the
+  new face (the draw-path typeface diff then applies it).
+- The interlude stays on stage until the first sung line, and across the vocal
+  countdown the preloaded dim first line renders alongside it instead of the
+  stage going blank of lyrics.
+"""
+
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+JAVA = ROOT / 'apps/android/app/src/main/java/ph/kanta/reborn'
+
+
+def src(*parts):
+    return (JAVA / Path(*parts)).read_text(encoding='utf-8')
+
+
+class FullscreenLandscapeOnlyTests(unittest.TestCase):
+    def test_fullscreen_enters_landscape_and_restores_on_dismiss(self):
+        activity = src('MainActivity.java')
+        block = activity.split('void fullscreen() {', 1)[1]
+        # Landscape is requested before the dialog is shown.
+        self.assertIn('setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);',
+                      block)
+        self.assertLess(block.index('SCREEN_ORIENTATION_SENSOR_LANDSCAPE'),
+                        block.index('fullscreen.show();'))
+        # The stored orientation lock comes back when the dialog closes.
+        dismiss = block.split('fullscreen.setOnDismissListener(', 1)[1]
+        self.assertIn('applyRequestedOrientation();', dismiss.split('fullscreenControls = null;', 1)[0])
+
+    def test_portrait_option_is_retired(self):
+        activity = src('MainActivity.java')
+        # The orientation pills offer Auto and Landscape only.
+        pills = activity.split('pillGroup("kanta.display.orientation"', 1)[1].split('}));', 1)[0]
+        self.assertNotIn('display_portrait', pills)
+        self.assertIn('"landscape".equals(orientation) ? 1 : 0', pills)
+        self.assertIn('index == 0 ? "auto" : "landscape"', pills)
+        # No portrait lock anywhere in the orientation applier.
+        applier = activity.split('private void applyRequestedOrientation()', 1)[1].split('\n  }', 1)[0]
+        self.assertNotIn('SCREEN_ORIENTATION_PORTRAIT', applier)
+        # The retired string is gone from resources.
+        strings = (ROOT / 'apps/android/app/src/main/res/values/strings.xml').read_text(encoding='utf-8')
+        self.assertNotIn('name="display_portrait"', strings)
+
+    def test_legacy_stored_portrait_normalizes_to_auto(self):
+        store = src('settings/SettingsStore.java')
+        getter = store.split('public String getDisplayOrientation()', 1)[1].split('\n  }', 1)[0]
+        self.assertNotIn('"portrait".equals(o)', getter)
+        self.assertIn('return "landscape".equals(o) ? o : "auto";', getter)
+
+
+class FontSelectionReachesLiveStageTests(unittest.TestCase):
+    def test_font_change_invalidates_every_live_stage_surface(self):
+        activity = src('MainActivity.java')
+        note = activity.split('private void noteLyricsFontChanged()', 1)[1].split('\n  }', 1)[0]
+        self.assertIn('stagePresenter.fontChanged();', note)
+        self.assertIn('fullscreenStage.fontChanged();', note)
+        self.assertIn('externalStage.fontChanged();', note)
+        # Every surface exposes the push.
+        self.assertIn('public void fontChanged()', src('stage/LyricStage.java'))
+        self.assertIn('public void fontChanged()', src('stage/StagePresenterImpl.java'))
+        self.assertIn('void fontChanged()', src('StageSurface.java'))
+        # LyricStage resets the applied-face memo so the draw-path diff re-runs.
+        stage = src('stage/LyricStage.java')
+        block = stage.split('public void fontChanged()', 1)[1].split('}', 1)[0]
+        self.assertIn('appliedTypeface = null;', block)
+        self.assertIn('invalidate();', block)
+
+
+class InterludeCountdownLyricsTests(unittest.TestCase):
+    def test_prepare_exposes_identity_and_cues_before_the_countdown(self):
+        session = src('SessionController.java')
+        prepare = session.split('private void prepare(ReservationQueue.Entry entry, boolean queued, int countdownSeconds)',
+                               1)[1]
+        post = prepare.split('main.post(', 1)[1].split('PlaybackBackend.Callback callbacks =', 1)[0]
+        self.assertIn('current = entry.song;', post)
+        self.assertIn('lyrics = cues;', post)
+        # started() still re-asserts both when audio lands.
+        started = session.split('public void started(PlaybackBackend candidate)', 1)[1].split('public void completed(', 1)[0]
+        self.assertIn('lyrics = cues;', started)
+        self.assertIn('current = entry.song;', started)
+
+    def test_fullscreen_stage_keeps_the_dim_pair_during_the_countdown(self):
+        view = src('StageView.java')
+        self.assertIn('boolean countdownActive = session.countdownRemainingMs() >= 0;', view)
+        # Slots are no longer dropped just because the interlude is visible.
+        self.assertNotIn('session.current == null || session.lyrics.isEmpty() || interludeVisible', view)
+        self.assertIn('interludeVisible && !countdownActive ? ""', view)
+
+    def test_embedded_stage_keeps_the_dim_pair_during_the_countdown(self):
+        stage = src('stage/LyricStage.java')
+        self.assertIn('boolean countdownActive = countdownFadeDurationMs > 0 && countdownFadeStartMs >= 0;', stage)
+        self.assertIn('(interlude && !countdownActive) || cues.length == 0', stage)
+        self.assertIn('(interlude && !countdownActive) ? "" : slotLine(slots, bottomIndex);', stage)
+
+
+if __name__ == '__main__':
+    unittest.main()

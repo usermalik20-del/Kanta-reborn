@@ -1,5 +1,26 @@
 ## TinySoundFont E0–E15 re-pin (2026-12-16)
 
+## 2026-12-18 — Stage modes, lyric size, font push, interlude countdown contracts
+
+`tools/tests/test_android_stage_modes_and_fonts.py` (7 checks):
+- Fullscreen requests `SCREEN_ORIENTATION_SENSOR_LANDSCAPE` before `show()` and
+  restores the lock on dismiss; no Portrait pill, no `display_portrait` string,
+  no portrait branch in `applyRequestedOrientation`; stored portrait normalizes
+  to auto.
+- `noteLyricsFontChanged()` pushes `fontChanged()` to presenter/fullscreen/
+  external; `LyricStage.fontChanged()` resets `appliedTypeface` and invalidates.
+- `prepare()` exposes `current`/`lyrics` before the countdown; both renderers
+  keep the dim pair during the countdown.
+- Re-pins: `test_imports_track_actions_and_songbook.py`
+  (`test_lyric_size_slider_and_adaptive_ghost_fade`),
+  `test_stage_style_upgrade.py` (`test_lyric_size_slider_drives_stage_and_preview`),
+  `test_lyric_classic_mode.py` (unsung fill color + pair cap).
+
+Local: ktlint/detekt PASS, compileDebug+AndroidTest PASS, tools/tests 606
+passed / 2 failed (same 2 pre-existing on base: music_sources, score_presets).
+Device acceptance remains separate (landscape fullscreen on the SO-51A, size
+slider preview, classic color, countdown + interlude).
+
 ## 2026-12-17 — Classic karaoke alignment contract
 
 `tools/tests/test_lyric_classic_mode.py` pins the new classic alignment (6

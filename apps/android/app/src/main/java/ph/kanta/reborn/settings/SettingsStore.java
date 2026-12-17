@@ -308,7 +308,9 @@ public final class SettingsStore {
 
   public String getDisplayOrientation() {
     String o = prefs.getString(KEY_DISPLAY_ORIENTATION, "auto");
-    return "landscape".equals(o) || "portrait".equals(o) ? o : "auto";
+    // 'portrait' was retired with the fullscreen-landscape change; legacy
+    // stored values normalize to auto instead of a dead option.
+    return "landscape".equals(o) ? o : "auto";
   }
   public void setDisplayOrientation(String v) {
     prefs.edit().putString(KEY_DISPLAY_ORIENTATION,

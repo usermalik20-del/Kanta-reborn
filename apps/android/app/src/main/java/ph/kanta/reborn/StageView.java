@@ -174,13 +174,16 @@ final class StageView extends View {
       // is clear where the first sung line lands.
       float interludeAlpha = interlude ? interludeFadeAlpha() : 1f;
       boolean interludeVisible = interlude && interludeAlpha > 0f;
+      // During the vocal countdown the dim first line renders alongside the
+      // (fading) interlude: the singer reads ahead while the count runs.
+      boolean countdownActive = session.countdownRemainingMs() >= 0;
       // Ping-pong slots mirror the main stage: even lines own the top row, odd
       // lines the bottom row, the lit slot follows the sung line, and the dim
       // slot is pre-swapped to the upcoming line right before it is needed.
       // Before the first cue the first pair is preloaded dim so the singer can
       // read ahead immediately.
       LyricWordAnimation.PingPongSlots slots =
-          session.current == null || session.lyrics.isEmpty() || interludeVisible
+          session.current == null || session.lyrics.isEmpty()
               ? null
               : LyricWordAnimation.pingPong(lyricStarts(session.lyrics), index, position);
       boolean topActive = slots != null && index >= 0 && slots.topIndex == index;
@@ -192,7 +195,7 @@ final class StageView extends View {
       MidiLyrics.Cue bottomCue = slots != null && slots.bottomIndex >= 0
           ? session.lyrics.get(slots.bottomIndex) : null;
       String next = session.current == null ? "Reserve your next song in CONTROL"
-          : interludeVisible ? ""
+          : interludeVisible && !countdownActive ? ""
           : slots != null ? slotLine(slots.bottomIndex)
           : (cue != null && index + 1 < session.lyrics.size()
               ? session.lyrics.get(index + 1).line : "");
@@ -219,6 +222,9 @@ final class StageView extends View {
       String upcomingLine = showUpcoming ? next : "";
       boolean echo = bottomCue != null && bottomCue.echo;
       int width = getWidth() - dp(36) - 2 * safeInset;
+      // Wide stages (fullscreen landscape) cap the classic pair block and centre
+      // it, so the staggered rows do not sit at the very screen edges.
+      final int pairWidth = classic ? Math.min(width, Math.round(font * 20f)) : width;
       int padding = Math.min(dp(18), lyricHeight / 10);
       int height = lyricHeight - 2 * padding;
       // Ordinary alternating lyrics keep the existing renderer with no duet work; the
@@ -237,7 +243,7 @@ final class StageView extends View {
         cachedWidth = -1;
       } else if (width > 0) {
         if (!current.equals(cachedCurrent) || !upcomingLine.equals(cachedNext)
-            || echo != cachedEcho || width != cachedWidth || height != cachedHeight
+            || echo != cachedEcho || pairWidth != cachedWidth || height != cachedHeight
             || font != cachedSize || lineColor != cachedColor
             || upcomingColor != cachedUpcomingColor || !align.equals(cachedAlign)) {
           // Fixed slots: the ghost crossfade only covers the real handoff when
@@ -264,7 +270,7 @@ final class StageView extends View {
           cachedCurrent = current;
           cachedNext = upcomingLine;
           cachedEcho = echo;
-          cachedWidth = width;
+          cachedWidth = pairWidth;
           cachedHeight = height;
           cachedSize = font;
           cachedColor = lineColor;
@@ -284,9 +290,9 @@ final class StageView extends View {
             lyricPaint.clearShadowLayer();
             preview.clearShadowLayer();
             visibleLyrics = StageLyricLayout.fit(current, lyricPaint, upcomingLine, preview,
-                width, height, Math.max(dp(12), Math.round(font * .22f)), dp(18),
+                pairWidth, height, Math.max(dp(12), Math.round(font * .22f)), dp(18),
                 Layout.Alignment.ALIGN_NORMAL, Layout.Alignment.ALIGN_OPPOSITE);
-            visibleLyrics.setClassic(StageLyricLayout.Classic.forOutline(session.lyricOutline()));
+            visibleLyrics.setClassic(StageLyricLayout.Classic.forOutline(session.lyricOutline(), lineColor));
           } else {
             visibleLyrics = StageLyricLayout.fit(current, lyricPaint, upcomingLine, preview,
                 width, height, dp(12), dp(18), la);
@@ -309,7 +315,7 @@ final class StageView extends View {
               slots != null && slots.topIndex >= 0 && slots.topIndex < index,
               slots != null && slots.bottomIndex >= 0 && slots.bottomIndex < index);
         }
-        float x = (w - width) / 2f;
+        float x = (w - pairWidth) / 2f;
         if (interludeVisible && "side".equals(session.interludeImagePlacement())
             && w > h)
           x += width * .25f;

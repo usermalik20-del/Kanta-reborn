@@ -36,23 +36,22 @@ class LyricsStyleContractTests(unittest.TestCase):
         self.assertNotIn('FONT_CHIP_IDS', activity)
         self.assertNotIn('kanta.visuals.lyrics.font.change', activity)
 
-    def test_lyric_size_presets_drive_stage_and_preview(self):
-        # Owner request (2026-12-07): the free 75-150% slider is replaced by
-        # five labelled preset buttons, 20/40/60/80/100.
+    def test_lyric_size_slider_drives_stage_and_preview(self):
+        # Owner request (2026-12-17): the preset buttons are replaced by a free
+        # slider, 20%..200% in 5% steps, default 60%, live in the mini preview.
         activity = src('MainActivity.java')
-        self.assertNotIn('size.setTag("kanta.lyrics.size")', activity)
-        size_block = activity.split('pillGroup("kanta.lyrics.size"', 1)[1].split('target.addView(size);', 1)[0]
-        self.assertIn('"20", "40", "60", "80", "100"', size_block)
-        self.assertIn('session.lyricSize(LYRIC_SIZE_PRESETS[index]);', size_block)
+        self.assertNotIn('pillGroup("kanta.lyrics.size"', activity)
+        self.assertNotIn('LYRIC_SIZE_PRESETS', activity)
+        size_block = activity.split('size.setTag("kanta.lyrics.size")', 1)[1].split('target.addView(size);', 1)[0]
+        self.assertIn('size.setMax(36)', size_block)
+        self.assertIn('int percent = 20 + 5 * value;', size_block)
+        self.assertIn('session.lyricSize(percent / 100f);', size_block)
         self.assertIn('refreshVisualsPreview()', size_block)
-        presets = activity.split('LYRIC_SIZE_PRESETS = ', 1)[1].split('};', 1)[0]
-        self.assertIn('0.2f', presets)
-        self.assertIn('1.0f', presets)
-        # The stored scale is bounded to the offered preset range on load and set.
+        # The stored scale is bounded to 20..200% on load and set; default is 60%.
         session = src('SessionController.java')
-        self.assertIn('Math.max(.2f, Math.min(1f, options.getFloat("lyricScale", 1)))', session)
+        self.assertIn('Math.max(.2f, Math.min(2f, options.getFloat("lyricScale", .6f)))', session)
         setter = session.split('void lyricSize(float scale)', 1)[1].split('}', 1)[0]
-        self.assertIn('Math.max(.2f, Math.min(1f, scale))', setter)
+        self.assertIn('Math.max(.2f, Math.min(2f, scale))', setter)
         # The mini stage preview and both renderers read the same user scale.
         self.assertIn('preview.setLyricLines(currentLine, nextLine, fonts.typeface(), session.lyricScale);', activity)
         style = src('stage/StageStyle.java')

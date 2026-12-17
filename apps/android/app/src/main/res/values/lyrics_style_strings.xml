@@ -3,6 +3,7 @@
     <string name="lyrics_font_default">KANTA Default</string>
     <string name="lyrics_font_import">Import custom font</string>
     <string name="lyrics_size">Size</string>
+    <string name="lyrics_size_value">Size · %1$d%%</string>
     <string name="lyrics_styling_heading">Text styling</string>
     <string name="lyrics_all_caps">ALL CAPS</string>
     <string name="lyrics_bold">Bold</string>

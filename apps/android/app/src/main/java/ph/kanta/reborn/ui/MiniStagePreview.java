@@ -201,7 +201,7 @@ public final class MiniStagePreview extends FrameLayout {
     drawOutlined(c, first, 12 * density, h * 0.70f, size, Paint.Align.LEFT, 0xFF0A2864, 0xFFFFFFFF);
     if (style.showUpcoming && !second.isEmpty()) {
       drawOutlined(c, second, w - 12 * density, h * 0.88f, size, Paint.Align.RIGHT,
-          0xFFFFFFFF, 0xFF000000);
+          style.activeColor, 0xFF000000);
     }
   }
 

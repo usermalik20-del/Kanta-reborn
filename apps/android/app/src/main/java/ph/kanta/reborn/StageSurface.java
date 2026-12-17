@@ -102,6 +102,12 @@ final class StageSurface extends FrameLayout implements TextureView.SurfaceTextu
     presence.setVisibility(GONE);
   }
 
+  /** Font selection lives in FontStore, outside the style snapshot: redraw so the
+   *  draw-path typeface diff applies the new face to an idle stage. */
+  void fontChanged() {
+    if (lyrics != null) lyrics.invalidate();
+  }
+
   void refresh() {
     // The interlude clip sits behind the text and only follows the session here.
     interludeVideoHost.sync();
