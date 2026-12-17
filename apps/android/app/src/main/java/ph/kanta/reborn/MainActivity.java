@@ -3095,23 +3095,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   }
 
-  /** The offered lyric size presets, as fractions of the screen-proportional base size. */
-  private static final float[] LYRIC_SIZE_PRESETS = { 0.2f, 0.4f, 0.6f, 0.8f, 1.0f };
-
-  /** The preset button closest to the stored scale (legacy values snap to their neighbour). */
-  private static int lyricSizePresetIndex(float scale) {
-    int best = 0;
-    float bestDistance = Float.MAX_VALUE;
-    for (int i = 0; i < LYRIC_SIZE_PRESETS.length; i++) {
-      float distance = Math.abs(scale - LYRIC_SIZE_PRESETS[i]);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = i;
-      }
-    }
-    return best;
-  }
-
   private void addLyricsVisualControls(LinearLayout target) {
     target.addView(sectionHeader(getString(R.string.visuals_tab_lyrics)));
     target.addView(text(getString(R.string.visuals_lyrics_intro), 14, KantaTheme.TEXT_SECONDARY));
@@ -3135,15 +3118,26 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       refreshVisualsPreview();
     }));
     target.addView(dim);
-    // Size is a fixed set of presets, not a free slider: five labelled buttons
-    // are faster to hit than fine-tuning a scale nobody remembers.
+    // Free slider, 20%..200% in 5% steps, with a live value label; the mini
+    // stage preview follows every drag.
     target.addView(text(getString(R.string.lyrics_size), 15, KantaTheme.TEXT_PRIMARY));
-    LinearLayout size = pillGroup("kanta.lyrics.size",
-        new String[] { "20", "40", "60", "80", "100" },
-        lyricSizePresetIndex(session.lyricScale), index -> {
-          session.lyricSize(LYRIC_SIZE_PRESETS[index]);
-          refreshVisualsPreview();
-        });
+    TextView sizeLabel = text(getString(R.string.lyrics_size_value,
+        Math.round(session.lyricScale * 100)), 15, KantaTheme.TEXT_PRIMARY);
+    sizeLabel.setTag("kanta.lyrics.size.value");
+    SeekBar size = new SeekBar(this);
+    size.setTag("kanta.lyrics.size");
+    size.setMax(36); // 20% + 5% per step -> 20%..200%
+    size.setProgress(Math.max(0, Math.min(36,
+        (Math.round(session.lyricScale * 100) - 20) / 5)));
+    size.setProgressDrawable(getDrawable(R.drawable.kanta_chunky_slider_track));
+    size.setThumb(getDrawable(R.drawable.kanta_chunky_slider_thumb));
+    size.setMinimumHeight(dp(56));
+    size.setOnSeekBarChangeListener(seekListener(value -> {
+      int percent = 20 + 5 * value;
+      sizeLabel.setText(getString(R.string.lyrics_size_value, percent));
+      session.lyricSize(percent / 100f);
+      refreshVisualsPreview();
+    }));
     target.addView(size);
 
 
@@ -3477,6 +3471,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if (lyricsFontChipRow != null && lyricsFontChipRow.isAttachedToWindow()) {
       restyleFontChips(lyricsFontChipRow, new SettingsStore(this).getLyricFont());
     }
+    // Font selection lives in FontStore, outside the session publish flow: push the
+    // new face to every live stage surface so the current view updates in place.
+    if (stagePresenter != null) stagePresenter.fontChanged();
+    if (fullscreenStage != null) fullscreenStage.fontChanged();
+    if (externalStage != null) externalStage.fontChanged();
     refreshVisualsPreview();
   }
 
@@ -5035,13 +5034,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private SeekBar musicVolumeSlider;
   private boolean draggingMusicVolume;
 
-  /** Applies the user's orientation lock; auto keeps free rotation. */
+  /** Applies the user's orientation lock; auto keeps free rotation. Portrait is
+   *  no longer offered - the fullscreen Stage owns landscape. */
   private void applyRequestedOrientation() {
     setRequestedOrientation("landscape".equals(session.displayOrientation())
         ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        : "portrait".equals(session.displayOrientation())
-            ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
   }
 
   /** Holds the wake lock while the toggle is on and a song is active. */
@@ -5059,9 +5057,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     String orientation = session.displayOrientation();
     display.addView(pillGroup("kanta.display.orientation",
         new String[] {getString(R.string.display_auto),
-            getString(R.string.display_landscape), getString(R.string.display_portrait)},
-        "landscape".equals(orientation) ? 1 : "portrait".equals(orientation) ? 2 : 0, index -> {
-          session.setDisplayOrientation(index == 0 ? "auto" : index == 1 ? "landscape" : "portrait");
+            getString(R.string.display_landscape)},
+        "landscape".equals(orientation) ? 1 : 0, index -> {
+          session.setDisplayOrientation(index == 0 ? "auto" : "landscape");
           applyRequestedOrientation();
         }));
     display.addView(styleToggle("kanta.display.keep_screen_on",
@@ -6822,6 +6820,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     fullscreen.setOnDismissListener(
         d -> {
           if (fullscreen != d) return;
+          applyRequestedOrientation();
           fullscreenControls = null;
           fullscreen = null;
           fullscreenStage = null;
@@ -6836,6 +6835,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           }
         });
     if (stagePresenter != null) stagePresenter.setVisualActive(false);
+    // Fullscreen Stage is landscape-only: enter it rotated, restore the app's
+    // orientation lock when it closes.
+    setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     fullscreen.show();
     if (fullscreen.getWindow() != null) fullscreen.getWindow().setLayout(-1, -1);
     camera.moveTo(fullscreenStage);

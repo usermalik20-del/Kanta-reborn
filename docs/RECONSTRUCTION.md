@@ -1,5 +1,50 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+## 2026-12-18 — Stage modes, size slider, font persistence, classic color, interlude countdown
+
+Owner batch (device screenshots 2026-12-17):
+
+- **Portrait Fullscreen dropped.** `fullscreen()` now sets
+  `SCREEN_ORIENTATION_SENSOR_LANDSCAPE` before `show()` and the dismiss
+  listener re-applies the stored lock (`applyRequestedOrientation()`), so the
+  fullscreen button goes straight to landscape fullscreen. The Display
+  orientation pills lose Portrait (Auto / Landscape only); a legacy stored
+  `portrait` normalizes to `auto` in `SettingsStore.getDisplayOrientation()`.
+- **Lyric size: default 60%, slider up to 200%.** The preset buttons
+  (`LYRIC_SIZE_PRESETS`, `lyricSizePresetIndex`) are removed and replaced by a
+  `SeekBar` (20%–200%, 5% steps) with a live label; every change calls
+  `refreshVisualsPreview()` so the mini stage preview follows the drag.
+  `SessionController.lyricSize` clamps to `20%..200%` and the stored default is
+  `0.6`.
+- **Font selection did not persist in the current view.** The font lives in
+  `FontStore`, outside the `SessionController` publish snapshot, and the
+  draw-path typeface diff only runs on redraw — an idle stage never redrew, so
+  the new face never appeared until an unrelated style change. Fix:
+  `noteLyricsFontChanged()` pushes `fontChanged()` to every live stage surface
+  (`stagePresenter`, `fullscreenStage`, `externalStage`); `LyricStage` resets
+  its applied-face memo and invalidates. This covers all Intermission panels
+  because they share the same label/chip helpers.
+- **Classic lyrics ignored the active color.** `Classic` gained an
+  `unsungFill` (supplied by the renderers from the active lyric color); the
+  classic draw uses it for unsung text, so the chosen color shows in classic
+  mode too. The mini preview mirrors it (`style.activeColor`).
+- **Classic pair too far apart in fullscreen landscape.** The pair block was
+  the full stage width; it is now capped at `font * 20` px and centred, so
+  the staggered rows sit inset from the edges on wide screens.
+- **Interlude went blank of lyrics during the countdown.** During the
+  pre-song vocal countdown the interlude faded, but the dim first lyric line
+  did not appear because `current`/`lyrics` were only assigned in
+  `started()` (after the countdown) and the slots were nulled while the
+  interlude was visible. Fix: `prepare()` exposes `current` and `lyrics` once
+  the file decodes (before the countdown), and both renderers keep the
+  ping-pong slots during the countdown (`countdownActive`) so the dim bottom
+  line renders alongside the interlude. The #244 gate still hides the
+  interlude the moment audio plays.
+
+New contract: `tools/tests/test_android_stage_modes_and_fonts.py` (7 checks).
+Re-pins for the owner's spec change: the two size-preset tests and the classic
+color pin.
+
 ## 2026-12-17 — Classic karaoke alignment
 
 Owner request from a design pass: the stage lyrics should be able to render

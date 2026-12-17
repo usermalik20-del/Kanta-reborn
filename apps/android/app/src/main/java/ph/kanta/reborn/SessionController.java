@@ -769,7 +769,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   public RenderedPlaybackClock currentClock;
   float volume = 1, tempo = 1;
   int pitch;
-  float lyricScale = 1;
+  float lyricScale = .6f;
   /** Cached decoded interlude image; cleared whenever the stored image changes. */
   private android.graphics.drawable.Drawable interludeImageCache;
   private final SettingsStore settings;
@@ -1017,7 +1017,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
     pitch = Math.min(12, Math.max(-12, settings.getPitch()));
     // Lyric size presets: 20/40/60/80/100 percent. Values outside the offered
     // range (older continuous slider saved 0.75-1.5) snap into it on load.
-    lyricScale = Math.max(.2f, Math.min(1f, options.getFloat("lyricScale", 1)));
+    lyricScale = Math.max(.2f, Math.min(2f, options.getFloat("lyricScale", .6f)));
     loopSongId = options.getString("loopSong", "");
     keypadSounds = new KeypadSounds();
     party =
@@ -2324,7 +2324,7 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
 
   void lyricSize(float scale) {
     if (!Float.isFinite(scale)) return;
-    lyricScale = Math.max(.2f, Math.min(1f, scale));
+    lyricScale = Math.max(.2f, Math.min(2f, scale));
     options.edit().putFloat("lyricScale", lyricScale).apply();
     publish();
   }
@@ -2547,6 +2547,13 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
             main.post(
                 () -> {
                   if (token != generation) return;
+                  // The song's identity and timed cues are known the moment the file
+                  // decodes: expose them before the countdown runs so the stage can
+                  // preload the dim first line while the count runs (the interlude
+                  // keeps its fade). started() re-sets both when audio actually lands.
+                  current = entry.song;
+                  lyrics = cues;
+                  publish();
                   PlaybackBackend.Callback callbacks =
                       new PlaybackBackend.Callback() {
                         public void ready(PlaybackBackend candidate) {

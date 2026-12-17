@@ -35,12 +35,22 @@ public final class StageLyricLayout {
     public static final int SUNG_STROKE = 0xFFFFFFFF;
     /** Stroke width as a fraction of the text size (half of it shows outside the glyph). */
     public final float strokeRatio;
+    /** Fill for text that has not been swept yet; follows the user's active lyric color. */
+    public final int unsungFill;
 
-    private Classic(float strokeRatio) { this.strokeRatio = strokeRatio; }
+    private Classic(float strokeRatio, int unsungFill) {
+      this.strokeRatio = strokeRatio;
+      this.unsungFill = unsungFill;
+    }
 
     /** outline level: 0 none, 1 thin (default), 2 thick - same meaning as the Text outline setting. */
     public static Classic forOutline(int level) {
-      return new Classic(level <= 0 ? 0f : level == 1 ? .10f : .15f);
+      return forOutline(level, UNSUNG_FILL);
+    }
+
+    /** Unsung text takes the user's active lyric color instead of plain white. */
+    public static Classic forOutline(int level, int unsungFill) {
+      return new Classic(level <= 0 ? 0f : level == 1 ? .10f : .15f, unsungFill);
     }
   }
 
@@ -203,7 +213,7 @@ public final class StageLyricLayout {
       paintClassic(canvas, layout, Classic.SUNG_FILL, Classic.SUNG_STROKE);
       return;
     }
-    paintClassic(canvas, layout, Classic.UNSUNG_FILL, Classic.UNSUNG_STROKE);
+    paintClassic(canvas, layout, classic.unsungFill, Classic.UNSUNG_STROKE);
     if (characters > 0f) drawHighlight(canvas, layout, characters, Classic.SUNG_FILL);
   }
 

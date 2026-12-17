@@ -1,5 +1,13 @@
 # KANTA — Your music. Your stage.
 
+## 2026-12-18 — Fullscreen landscape only, size slider, classic color, interlude + countdown lyrics
+
+- **Fullscreen is landscape-only.** The fullscreen button enters landscape directly; Portrait is removed from the Display orientation setting (Auto / Landscape only), and closing fullscreen restores the app's orientation lock. The standby Stage now has two modes: embedded and fullscreen landscape.
+- **Lyric size is one free slider**, 20%–200% in 5% steps, default 60%; the value label and the mini stage preview follow every drag. The preset buttons are gone.
+- **Font changes apply to the current view immediately** — selecting a lyric font in any Intermission panel updates the live stage you are looking at (embedded, fullscreen or external), not only the next style change.
+- **Classic alignment follows the active lyric color** for unsung text (white stays the default), and on wide fullscreen-landscape stages the staggered pair is capped and centred instead of pinned to the screen edges.
+- **The interlude stays until the first sung line**, and during the vocal countdown the dim first lyric line now shows alongside it.
+
 ## 2026-12-17 — Lyric stage: new "Classic" karaoke alignment
 
 The lyrics style editor's alignment row gains a fourth option, **Classic**:
@@ -164,8 +172,8 @@ not ask for your Apple password.
   keypad, and the stage shows an Up next hint. Intermission visualizer labels stay compact
   (Scrolling, Blur BG, Bass Ring, Waveform), and its active transition timer remains visible.
 - **Make the stage yours.** Choose backgrounds or use your own photos and videos, pick
-  a lyric font, choose the lyric size with clear 20–100% buttons (the sung line stays
-  large and easy to read), and set a standby message or image between songs (a KANTA
+  a lyric font, choose the lyric size with a 20–200% slider (default 60%; the sung
+  line stays large and easy to read), and set a standby message or image between songs (a KANTA
   poster is the default standby image). An optional vocal
   countdown plays before each song.
 - **Browse for backing tracks.** Tap the KANTA logo to open a browser that lands on the

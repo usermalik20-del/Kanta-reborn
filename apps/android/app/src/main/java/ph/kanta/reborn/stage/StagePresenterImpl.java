@@ -718,6 +718,12 @@ public final class StagePresenterImpl extends FrameLayout
     return qrContainer.getVisibility() == View.VISIBLE;
   }
 
+  /** Font selection lives in FontStore, outside the StageStyle snapshot: force the
+   *  lyric stage to re-diff the typeface so an idle stage picks up the new face. */
+  public void fontChanged() {
+    lyricStage.fontChanged();
+  }
+
   /** Refreshes all stage components. Called periodically from MainActivity. */
   public void refresh() {
     // SessionController is authoritative for visual selection; project it into

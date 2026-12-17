@@ -197,6 +197,13 @@ public final class LyricStage extends View {
     invalidate();
   }
 
+  /** Font selection lives in FontStore, outside the StageStyle snapshot: force the
+   *  draw-path typeface diff to re-run so an idle stage picks up the new face. */
+  public void fontChanged() {
+    appliedTypeface = null;
+    invalidate();
+  }
+
   /** Countdown window for the interlude fade; (-1, 0) resets to fully visible. */
   public void setSafeZonePercent(int percent) { safeZonePercent = Math.max(0, Math.min(10, percent)); }
   public void setBurnShift(int dxPx, int dyPx) { burnShiftX = dxPx; burnShiftY = dyPx; }
@@ -257,7 +264,11 @@ public final class LyricStage extends View {
     // At a line boundary the text on screen therefore never changes - only the
     // lit slot swaps. Before the first cue the first pair is preloaded (dim) so
     // the singer can read ahead.
-    LyricWordAnimation.PingPongSlots slots = interlude ? null
+    // During the countdown fade the dim first line renders alongside the
+    // interlude: the singer reads ahead while the count runs.
+    boolean countdownActive = countdownFadeDurationMs > 0 && countdownFadeStartMs >= 0;
+    LyricWordAnimation.PingPongSlots slots = (interlude && !countdownActive) || cues.length == 0
+        ? null
         : LyricWordAnimation.pingPong(cueStarts, index, position);
     boolean topActive = slots != null && index >= 0 && slots.topIndex == index;
     boolean bottomActive = slots != null && index >= 0 && slots.bottomIndex == index;
@@ -343,16 +354,19 @@ public final class LyricStage extends View {
       topStyle.setTextSize(size);
       bottomStyle.setTextSize(size);
       String topLine = interlude ? primary : slotLine(slots, topIndex);
-      String bottomLine = interlude ? "" : slotLine(slots, bottomIndex);
+      String bottomLine = (interlude && !countdownActive) ? "" : slotLine(slots, bottomIndex);
       android.text.Layout.Alignment align = "left".equals(style.alignment)
           ? android.text.Layout.Alignment.ALIGN_NORMAL : android.text.Layout.Alignment.ALIGN_CENTER;
       if (classic) {
         int classicGap = Math.max((int) (8 * density), Math.round(size * .22f));
+        // Wide stages (fullscreen landscape) cap the pair block and centre it, so
+        // the staggered rows do not sit at the very screen edges.
+        int classicWidth = Math.min(width, Math.round(size * 20f));
         visibleLyrics = StageLyricLayout.fit(topLine, topStyle, bottomLine, bottomStyle,
-            width, height, classicGap, 16 * density,
+            classicWidth, height, classicGap, 16 * density,
             android.text.Layout.Alignment.ALIGN_NORMAL,
             android.text.Layout.Alignment.ALIGN_OPPOSITE);
-        visibleLyrics.setClassic(StageLyricLayout.Classic.forOutline(style.outline));
+        visibleLyrics.setClassic(StageLyricLayout.Classic.forOutline(style.outline, activeColor));
       } else {
         visibleLyrics = StageLyricLayout.fit(interlude ? primary : topLine, topStyle,
             bottomLine, bottomStyle, width, height, (int) (8 * density), 16 * density, align);
@@ -371,7 +385,8 @@ public final class LyricStage extends View {
       visibleLyrics.setSungState(topIndex >= 0 && topIndex < index,
           bottomIndex >= 0 && bottomIndex < index);
     }
-    float x = "left".equals(style.alignment) ? 20 * density : (getWidth() - width) / 2f;
+    float x = "left".equals(style.alignment) ? 20 * density
+        : (getWidth() - (classic ? Math.min(width, Math.round(activePaint.getTextSize() * 20f)) : width)) / 2f;
     if (interlude && "side".equals(style.imagePlacement) && getWidth() > getHeight())
       x += width * .25f;
     // The row anchor uses a fixed reference height, not the current pair's

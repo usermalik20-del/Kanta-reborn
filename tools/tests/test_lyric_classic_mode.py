@@ -51,7 +51,11 @@ class ClassicAlignmentContractTests(unittest.TestCase):
         preview = src('StageView.java')
         self.assertIn('"classic".equals(align) && !interludeVisible', preview)
         # The classic layout reuses the same fit(), so two fixed rows stay reserved.
-        self.assertIn('StageLyricLayout.Classic.forOutline(style.outline)', stage)
+        # Unsung text follows the user's active lyric color.
+        self.assertIn('StageLyricLayout.Classic.forOutline(style.outline, activeColor)', stage)
+        view = src('StageView.java')
+        self.assertIn(
+            'StageLyricLayout.Classic.forOutline(session.lyricOutline(), lineColor)', view)
 
     def test_staggered_rows_use_opposite_alignments(self):
         stage = src('stage/LyricStage.java')
@@ -78,9 +82,20 @@ class ClassicAlignmentContractTests(unittest.TestCase):
         preview = src('ui/MiniStagePreview.java')
         self.assertIn('"classic".equals(style.alignment)', preview)
         self.assertIn('drawClassicPair(canvas, primary, secondary, w, h);', preview)
-        # Preview uses the same navy/white constants as the live stage.
+        # Preview uses the same navy/white constants as the live stage, and its
+        # unsung row follows the user's active lyric color.
         self.assertIn('0xFF0A2864', preview)
         self.assertIn('0xFF000000', preview)
+        self.assertIn('style.activeColor, 0xFF000000', preview)
+
+    def test_classic_pair_is_capped_and_centred_on_wide_stages(self):
+        layout = src('stage/StageLyricLayout.java')
+        self.assertIn('public static Classic forOutline(int level, int unsungFill)', layout)
+        self.assertIn('classic.unsungFill', layout)
+        stage = src('stage/LyricStage.java')
+        self.assertIn('int classicWidth = Math.min(width, Math.round(size * 20f));', stage)
+        view = src('StageView.java')
+        self.assertIn('final int pairWidth = classic ? Math.min(width, Math.round(font * 20f)) : width;', view)
 
 
 if __name__ == '__main__':

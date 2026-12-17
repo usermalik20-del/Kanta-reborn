@@ -95,7 +95,6 @@
     <string name="display_orientation">Orientation</string>
     <string name="display_auto">Auto</string>
     <string name="display_landscape">Landscape</string>
-    <string name="display_portrait">Portrait</string>
     <string name="display_keep_screen_on">Keep screen on while playing</string>
     <string name="display_oled_shift">OLED burn-in shift</string>
     <string name="display_safe_zone">TV safe-zone margin</string>

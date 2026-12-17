@@ -1,5 +1,37 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+## 2026-12-18 — Stage modes, lyric size, font push, classic color, countdown lyrics
+
+- **Two stage modes only:** embedded Stage and fullscreen landscape.
+  `MainActivity.fullscreen()` owns the landscape request
+  (`SCREEN_ORIENTATION_SENSOR_LANDSCAPE` before `show()`), and the dialog
+  dismiss listener restores the session's lock via `applyRequestedOrientation()`.
+  The Display orientation pills are Auto / Landscape; `SettingsStore` maps a
+  legacy stored `portrait` to `auto`.
+- **Lyric size** is a single persisted scale (`SessionController.lyricScale`,
+  20%–200%, default 60%) edited by one `SeekBar` in `MainActivity`
+  (`addLyricsVisualControls`); every change calls `refreshVisualsPreview()` so
+  `MiniStagePreview.setLyricLines(..., session.lyricScale)` mirrors it live.
+  `StageStyle.lyricSizeScale` remains the single projection into `LyricStage`
+  and `StageView`.
+- **Font selection** lives in `FontStore`, not in `SessionController`'s publish
+  snapshot, so it is pushed explicitly: `noteLyricsFontChanged()` →
+  `StagePresenterImpl.fontChanged()` / `StageSurface.fontChanged()` (embedded,
+  fullscreen, external) → `LyricStage.fontChanged()` resets the applied-face
+  memo and invalidates; the draw-path typeface diff applies the face on the
+  next frame.
+- **Classic alignment** stays owned by `StageLyricLayout.Classic`; its
+  `unsungFill` is supplied by the renderers from the active lyric color
+  (`forOutline(level, fill)`), and both renderers cap the classic pair block at
+  `font * 20` px and centre it on wide stages.
+- **Interlude + countdown:** `SessionController.prepare()` makes the song
+  identity and cues available (`current`, `lyrics`) as soon as the file decodes
+  — before the countdown — while `started()` re-asserts them at audio start.
+  The countdown window (`StageView.countdownActive`,
+  `LyricStage` countdown-fade window) keeps the dim preloaded pair visible
+  alongside the fading interlude; outside the countdown the interlude alone
+  owns the stage, and the #244 gate still hides it the moment audio plays.
+
 ## 2026-12-17 — Classic karaoke alignment
 
 The lyric alignment setting (`center | bottom | left`, persisted by

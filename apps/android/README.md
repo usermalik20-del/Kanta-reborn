@@ -1,5 +1,41 @@
 ## 2026-12-16 — TinySoundFont re-pin to `40cb7de` (E7–E15) + new engine highlight banner
 
+## 2026-12-18 — Fullscreen landscape only, size slider, live font push, classic color, countdown lyrics
+
+- **Fullscreen landscape only:** `MainActivity.fullscreen()` requests
+  `SCREEN_ORIENTATION_SENSOR_LANDSCAPE` before showing the dialog and the
+  dismiss listener calls `applyRequestedOrientation()`. The Display orientation
+  pills are Auto / Landscape (`display_portrait` string removed); a legacy
+  stored `portrait` normalizes to `auto` in `SettingsStore.getDisplayOrientation()`.
+- **Lyric size slider:** `LYRIC_SIZE_PRESETS` and `lyricSizePresetIndex` are
+  removed. The editor adds a `SeekBar` tag `kanta.lyrics.size`, max 36, value
+  `20 + 5 * progress` percent (20%–200%), with a `lyrics_size_value` label and
+  `refreshVisualsPreview()` on every drag. `SessionController.lyricSize` clamps
+  to `.2f..2f`; the stored default is `.6f` (60%). Default is applied on load
+  (`options.getFloat("lyricScale", .6f)`).
+- **Font persistence:** `noteLyricsFontChanged()` pushes
+  `stagePresenter.fontChanged()` / `fullscreenStage.fontChanged()` /
+  `externalStage.fontChanged()`; `LyricStage.fontChanged()` resets
+  `appliedTypeface` and invalidates; `StageSurface.fontChanged()` invalidates
+  the `StageView` child; `StagePresenterImpl.fontChanged()` delegates.
+- **Classic follows the active color:** `StageLyricLayout.Classic` carries
+  `unsungFill` (`forOutline(level, unsungFill)`; the one-arg overload keeps the
+  white default), `drawClassicSlot` paints `classic.unsungFill`, both renderers
+  pass `activeColor` / `lineColor`, and `MiniStagePreview.drawClassicPair` uses
+  `style.activeColor`. On wide stages the classic pair block is capped at
+  `font * 20` and centred (`classicWidth` in LyricStage, `pairWidth` in
+  StageView).
+- **Interlude + countdown lyrics:** `SessionController.prepare()` posts
+  `current = entry.song; lyrics = cues;` before the countdown (this is the
+  file's decode completion), so the stage knows the cues while the count runs.
+  `StageView` and `LyricStage` keep the ping-pong slots during the countdown
+  (`countdownActive`) and show the dim bottom line alongside the interlude.
+- New contract: `tools/tests/test_android_stage_modes_and_fonts.py` (7 checks).
+  Re-pins: `test_imports_track_actions_and_songbook.py`
+  (`test_lyric_size_slider_and_adaptive_ghost_fade`),
+  `test_stage_style_upgrade.py` (`test_lyric_size_slider_drives_stage_and_preview`),
+  `test_lyric_classic_mode.py` (forOutline color pin + pair cap).
+
 ## 2026-12-17 — Classic karaoke alignment (fourth alignment option)
 
 The persisted lyric alignment (`center | bottom | left`) accepts a fourth
