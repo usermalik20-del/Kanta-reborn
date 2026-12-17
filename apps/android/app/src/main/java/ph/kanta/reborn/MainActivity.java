@@ -3201,9 +3201,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     String alignment = session.lyricAlignment();
     target.addView(pillGroup("kanta.lyrics.alignment",
         new String[] {getString(R.string.lyrics_align_center), getString(R.string.lyrics_align_bottom),
-            getString(R.string.lyrics_align_left)},
-        "bottom".equals(alignment) ? 1 : "left".equals(alignment) ? 2 : 0, index -> {
-          session.setLyricAlignment(index == 0 ? "center" : index == 1 ? "bottom" : "left");
+            getString(R.string.lyrics_align_left), getString(R.string.lyrics_align_classic)},
+        "classic".equals(alignment) ? 3 : "bottom".equals(alignment) ? 1
+            : "left".equals(alignment) ? 2 : 0, index -> {
+          session.setLyricAlignment(index == 0 ? "center" : index == 1 ? "bottom"
+              : index == 2 ? "left" : "classic");
           refreshVisualsPreview();
         }));
     target.addView(sectionHeader(getString(R.string.lyrics_overlays_heading)));

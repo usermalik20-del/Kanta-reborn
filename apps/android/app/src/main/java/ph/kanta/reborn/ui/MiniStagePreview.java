@@ -180,6 +180,10 @@ public final class MiniStagePreview extends FrameLayout {
           Math.max(1, (int) (h - 48 * density)), density, style.allCaps, style.alignment);
       return;
     }
+    if ("classic".equals(style.alignment)) {
+      drawClassicPair(canvas, primary, secondary, w, h);
+      return;
+    }
     boolean left = "left".equals(style.alignment);
     applyStyleTo(primaryPaint, style.activeColor, !left);
     applyStyleTo(secondaryPaint,
@@ -189,6 +193,37 @@ public final class MiniStagePreview extends FrameLayout {
     if (style.showUpcoming && !secondary.isEmpty()) {
       drawLine(canvas, secondary, secondaryPaint, w, h * 0.60f, 13 * density * scale, left);
     }
+  }
+
+  /** Classic karaoke preview: sung row left in navy, upcoming row right in white, both outlined. */
+  private void drawClassicPair(Canvas c, String first, String second, int w, int h) {
+    float size = 15 * density * scale;
+    drawOutlined(c, first, 12 * density, h * 0.70f, size, Paint.Align.LEFT, 0xFF0A2864, 0xFFFFFFFF);
+    if (style.showUpcoming && !second.isEmpty()) {
+      drawOutlined(c, second, w - 12 * density, h * 0.88f, size, Paint.Align.RIGHT,
+          0xFFFFFFFF, 0xFF000000);
+    }
+  }
+
+  private void drawOutlined(Canvas c, String text, float x, float baseline, float size,
+      Paint.Align align, int fill, int stroke) {
+    if (text.isEmpty()) return;
+    if (style.allCaps) text = text.toUpperCase(java.util.Locale.ROOT);
+    Paint p = primaryPaint;
+    p.setTypeface(style.bold ? Typeface.create(baseFace, Typeface.BOLD) : baseFace);
+    p.clearShadowLayer();
+    p.setTextAlign(align);
+    p.setTextSize(size);
+    float max = c.getWidth() - 24 * density;
+    while (text.length() > 1 && p.measureText(text) > max) text = text.substring(0, text.length() - 1);
+    p.setStyle(Paint.Style.STROKE);
+    p.setStrokeJoin(Paint.Join.ROUND);
+    p.setStrokeWidth(size * (style.outline <= 0 ? 0f : style.outline == 1 ? .10f : .15f));
+    if (p.getStrokeWidth() > 0f) { p.setColor(stroke); c.drawText(text, x, baseline, p); }
+    p.setStyle(Paint.Style.FILL);
+    p.setStrokeWidth(0f);
+    p.setColor(fill);
+    c.drawText(text, x, baseline, p);
   }
 
   private void applyStyleTo(Paint p, int color, boolean centered) {

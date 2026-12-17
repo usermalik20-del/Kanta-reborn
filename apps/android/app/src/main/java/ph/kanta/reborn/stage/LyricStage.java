@@ -270,6 +270,13 @@ public final class LyricStage extends View {
     applyOutline(activePaint, style.outline, density);
     upcomingPaint.setColor(argb(Math.round(style.upcomingAlpha * 255), 0xB9, 0xD8, 0xE8));
     applyOutline(upcomingPaint, style.outline, density);
+    // Classic karaoke: staggered left/right rows with a real outline and a
+    // white-to-navy sweep. The stroke replaces the drop shadow; the standby
+    // interlude keeps its own look.
+    final boolean classic = "classic".equals(style.alignment) && !interlude;
+    if (classic) {
+      for (TextPaint p : new TextPaint[] {activePaint, upcomingPaint, echoPaint}) p.clearShadowLayer();
+    }
     // Only songs carrying explicit duet tags take the duet path; legacy lyrics keep
     // the existing ping-pong slots and pay no extra per-frame work.
     ph.kanta.reborn.core.DuetState duet = duetCues == cues
@@ -336,8 +343,17 @@ public final class LyricStage extends View {
       String bottomLine = interlude ? "" : slotLine(slots, bottomIndex);
       android.text.Layout.Alignment align = "left".equals(style.alignment)
           ? android.text.Layout.Alignment.ALIGN_NORMAL : android.text.Layout.Alignment.ALIGN_CENTER;
-      visibleLyrics = StageLyricLayout.fit(interlude ? primary : topLine, topStyle,
-          bottomLine, bottomStyle, width, height, (int) (8 * density), 16 * density, align);
+      if (classic) {
+        int classicGap = Math.max((int) (8 * density), Math.round(size * .22f));
+        visibleLyrics = StageLyricLayout.fit(topLine, topStyle, bottomLine, bottomStyle,
+            width, height, classicGap, 16 * density,
+            android.text.Layout.Alignment.ALIGN_NORMAL,
+            android.text.Layout.Alignment.ALIGN_OPPOSITE);
+        visibleLyrics.setClassic(StageLyricLayout.Classic.forOutline(style.outline));
+      } else {
+        visibleLyrics = StageLyricLayout.fit(interlude ? primary : topLine, topStyle,
+            bottomLine, bottomStyle, width, height, (int) (8 * density), 16 * density, align);
+      }
     }
     // A line boundary normally changes only the active slot, not its text.
     // StaticLayout copies its paint at creation, so refresh slot colors on every
@@ -347,13 +363,18 @@ public final class LyricStage extends View {
     if (visibleLyrics.next != null) visibleLyrics.next.getPaint().setColor(bottomActive
         ? activeColor : bottomIndex >= 0 && cues[bottomIndex].echo
             ? echoPaint.getColor() : upcomingPaint.getColor());
+    if (classic) {
+      // A slot whose line came before the sung one stays navy until it is replaced.
+      visibleLyrics.setSungState(topIndex >= 0 && topIndex < index,
+          bottomIndex >= 0 && bottomIndex < index);
+    }
     float x = "left".equals(style.alignment) ? 20 * density : (getWidth() - width) / 2f;
     if (interlude && "side".equals(style.imagePlacement) && getWidth() > getHeight())
       x += width * .25f;
     // The row anchor uses a fixed reference height, not the current pair's
     // measured height, so a short line never drags the rows it replaces.
     float refHeight = activePaint.getTextSize() * 2.4f + 16 * density;
-    float y = "bottom".equals(style.alignment)
+    float y = ("bottom".equals(style.alignment) || classic)
         ? padding + Math.max(0, height - visibleLyrics.height() - bottomInset)
         : padding + Math.max(0, height - refHeight) / 2f;
     lastX = x;
