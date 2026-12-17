@@ -93,9 +93,12 @@ class ClassicAlignmentContractTests(unittest.TestCase):
         self.assertIn('public static Classic forOutline(int level, int unsungFill)', layout)
         self.assertIn('classic.unsungFill', layout)
         stage = src('stage/LyricStage.java')
-        self.assertIn('int classicWidth = Math.min(width, Math.round(size * 20f));', stage)
+        self.assertIn(
+            'int classicWidth = Math.min(Math.round(width * .9f), Math.round(size * 20f));',
+            stage)
         view = src('StageView.java')
-        self.assertIn('final int pairWidth = classic ? Math.min(width, Math.round(font * 20f)) : width;', view)
+        self.assertIn('final int pairWidth = classic', view)
+        self.assertIn('Math.min(Math.round(width * .9f), Math.round(font * 20f))', view)
 
 
 if __name__ == '__main__':

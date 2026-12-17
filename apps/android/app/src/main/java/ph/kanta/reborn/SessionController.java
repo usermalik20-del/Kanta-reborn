@@ -464,17 +464,25 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   public synchronized String interludeMarqueeDir() { return settings.getInterludeMarqueeDir(); }
   public synchronized void setInterludeMarqueeDir(String v) { settings.setInterludeMarqueeDir(v); publish(); }
 
-  /** True while the standby message owns the stage (no sung cue active). */
+  /** True while the interlude owns the waiting stage (no sung cue active).
+   *
+   *  <p>Pre-song: while the reserved song is prepared. During playback before the
+   *  first cue the grand title card opens, then the interlude owns the intro
+   *  until the vocal countdown takes over - the interlude never lingers with the
+   *  count. Cueless songs keep the interlude for the whole playback.
+   */
   public synchronized boolean interludeShownNow() {
     String message = interludeText();
     if (message == null || message.isEmpty()) return false;
-    // Once the song is actually playing with timed lyrics, the lyric stage owns
-    // the stage from its first preloaded line: the waiting interlude (artwork,
-    // text and countdown included) must not linger over the live performance.
-    // Cueless songs keep the interlude, since it is their only stage content.
-    if (playing && !lyrics.isEmpty()) return false;
     int idx = current == null ? -1 : MidiLyrics.activeIndex(lyrics, position());
-    return idx < 0;
+    if (idx >= 0) return false;
+    if (!playing) return idx < 0;
+    // Playing, before the first cue:
+    if (lyrics.isEmpty()) return true;
+    long now = SystemClock.elapsedRealtime();
+    if (now < titleCardEndReal) return false;
+    if (interludeCutReal > 0 && now >= interludeCutReal) return false;
+    return true;
   }
 
   /** The installed looping interlude clip, or null for image-only interludes. */
@@ -561,6 +569,16 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
    *  Renderers fade the pre-song interlude across this window so the stage is
    *  clear where the first sung line lands. */
   public synchronized long countdownTotalMs() { return countdownTotalMs; }
+
+  /** Grand title display: the opening seconds of each played song. */
+  public synchronized boolean titleCardActive() {
+    long now = SystemClock.elapsedRealtime();
+    return titleCardStartReal > 0 && now >= titleCardStartReal && now < titleCardEndReal;
+  }
+
+  public synchronized long titleCardStartRealtime() { return titleCardStartReal; }
+
+  public synchronized long titleCardEndRealtime() { return titleCardEndReal; }
 
   /** Milliseconds remaining on the interlude timer countdown, or -1 when none is running. */
   public synchronized long interludeTimerRemainingMs() {
@@ -885,6 +903,11 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
   /** elapsedRealtime millis at which the running vocal countdown ends; -1 when none. */
   private long countdownEndsAt = -1;
   private long countdownTotalMs = 0;
+  /** Grand title display window in elapsedRealtime: [start, end). */
+  private long titleCardStartReal = -1;
+  private long titleCardEndReal = -1;
+  /** The moment the interlude must be gone (countdown start); -1 = no cut. */
+  private long interludeCutReal = -1;
   private boolean countingQueued;
   private boolean pendingHasFocus;
 
@@ -2683,6 +2706,21 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
                           currentLanes = lanes;
                           currentDuration = midi == null ? 0 : midi.durationMilliseconds;
                           currentMelodyStart = melodyStart;
+                          // Pre-song display: the grand title card opens the song,
+                          // then the interlude owns the intro until the countdown
+                          // begins (countdownLength before the first cue).
+                          long t0 = SystemClock.elapsedRealtime();
+                          long countdownLenMs = countdownHost != null
+                              ? settings.getCountdownLength() * 1000L : 0L;
+                          if (!cues.isEmpty() && countdownLenMs > 0 && melodyStart > countdownLenMs) {
+                            titleCardStartReal = t0;
+                            titleCardEndReal = t0 + Math.min(3000L, melodyStart - countdownLenMs);
+                            interludeCutReal = t0 + melodyStart - countdownLenMs;
+                          } else {
+                            titleCardStartReal = t0;
+                            titleCardEndReal = t0 + 3000L;
+                            interludeCutReal = -1;
+                          }
                           currentKeyPresent = keyPresent;
                           currentKeySharpsFlats = keySharpsFlats;
                           currentKeyMinor = keyMinor;
@@ -3469,6 +3507,9 @@ public final class SessionController implements ph.kanta.reborn.core.PitchSource
    */
   private PlaybackBackend releaseCurrent(boolean keepEqualizer) {
     resuming = false;
+    titleCardStartReal = -1;
+    titleCardEndReal = -1;
+    interludeCutReal = -1;
     ++scoreRequest;
     if (score != null) score.cancel();
     score = null;

@@ -45,6 +45,14 @@ public final class LyricStage extends View {
   private long fadeMs = LINE_FADE_MS;
   private long countdownFadeStartMs = -1;
   private long countdownFadeDurationMs = 0;
+  private boolean titleCard;
+  private String titleCardText;
+  private String titleCardSinger;
+  private long titleCardEndReal = -1;
+  private long titleCardStartReal = -1;
+  private final TextPaint titlePaint;
+  private final TextPaint titleSubPaint;
+  private final Paint titleRulePaint;
 
   private MidiLyrics.Cue[] cues = EMPTY_CUES;
   /** Cache identity for the duet projection; null for ordinary ping-pong lyrics. */
@@ -110,6 +118,13 @@ public final class LyricStage extends View {
     placeholderPaint.setTextSize(16 * density);
     placeholderPaint.setColor(0xFF999999);
     placeholderPaint.setTextAlign(Paint.Align.CENTER);
+    titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    titlePaint.setFakeBoldText(true);
+    titlePaint.setTextAlign(Paint.Align.CENTER);
+    titleSubPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    titleSubPaint.setTextAlign(Paint.Align.CENTER);
+    titleSubPaint.setLetterSpacing(0.18f);
+    titleRulePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     sparkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     sparkPaint.setStyle(Paint.Style.FILL);
     scrimPaint = new Paint();
@@ -204,6 +219,69 @@ public final class LyricStage extends View {
     invalidate();
   }
 
+  /** Grand title display at the opening of playback: title + singer with a
+   *  decorative rule. Self-animates while its window is open. */
+  private void drawTitleCard(Canvas canvas) {
+    float w = getWidth(), h = getHeight();
+    long now = SystemClock.elapsedRealtime();
+    float age = titleCardStartReal > 0 ? Math.max(0L, now - titleCardStartReal) : 3000L;
+    float enter = Math.min(1f, age / 400f);
+    enter = 1f - (1f - enter) * (1f - enter);
+    float pulse = age >= 400f ? 1f + .008f * (float) Math.sin(now / 625.0) : 1f;
+    float scale = (0.94f + 0.06f * enter) * pulse;
+    float titleSize = Math.max(20f, Math.min(w, h) / 8f);
+    boolean subPresent = titleCardSinger != null && !titleCardSinger.isEmpty();
+    float subSize = titleSize * .42f;
+    float gap = titleSize * .55f;
+    float centerY = h * .48f;
+    float top = centerY - (titleSize + gap + (subPresent ? subSize : 0f)) / 2f;
+    float titleBase = top + titleSize * .8f;
+    titlePaint.setAlpha(Math.round(255 * enter));
+    titlePaint.setColor(0xFFFFFFFF);
+    titlePaint.setTextSize(titleSize);
+    titlePaint.setShadowLayer(titleSize * .3f, 0, titleSize * .05f, 0xB3000000);
+    titleRulePaint.setColor(0xE6BFE9FF);
+    titleRulePaint.setAlpha(Math.round(200 * enter));
+    titleRulePaint.setStrokeWidth(Math.max(1f, titleSize * .03f));
+    titleRulePaint.setStrokeCap(Paint.Cap.ROUND);
+    canvas.save();
+    canvas.translate(w / 2f, centerY);
+    canvas.scale(scale, scale);
+    canvas.translate(-w / 2f, -centerY);
+    float ruleY = top - titleSize * .32f;
+    float ruleW = Math.min(w * .5f, titleSize * 5f);
+    float gapHalf = titleSize * .16f;
+    canvas.drawLine(w / 2f - ruleW / 2f, ruleY, w / 2f - gapHalf, ruleY, titleRulePaint);
+    canvas.drawLine(w / 2f + gapHalf, ruleY, w / 2f + ruleW / 2f, ruleY, titleRulePaint);
+    float d = titleSize * .09f;
+    canvas.save();
+    canvas.translate(w / 2f, ruleY);
+    canvas.rotate(45f);
+    titleRulePaint.setStyle(Paint.Style.FILL);
+    canvas.drawRect(-d, -d, d, d, titleRulePaint);
+    canvas.restore();
+    canvas.drawText(titleCardText, w / 2f, titleBase, titlePaint);
+    if (subPresent) {
+      titleSubPaint.setColor(0xE6DCE9F2);
+      titleSubPaint.setAlpha(Math.round(230 * enter));
+      titleSubPaint.setTextSize(subSize);
+      titleSubPaint.setShadowLayer(titleSize * .18f, 0, titleSize * .04f, 0x99000000);
+      canvas.drawText(titleCardSinger, w / 2f, titleBase + gap + subSize * .8f, titleSubPaint);
+    }
+    canvas.restore();
+    if (now < titleCardEndReal) postInvalidateOnAnimation();
+  }
+
+  /** Grand title display: active window, title, singer; endRealtimeMs drives the animation. */
+  public void setTitleCard(boolean active, String title, String singer, long endRealtimeMs) {
+    if (active && !titleCard) titleCardStartReal = SystemClock.elapsedRealtime();
+    titleCard = active;
+    titleCardText = active ? title : null;
+    titleCardSinger = active && singer != null ? singer.toUpperCase(java.util.Locale.ROOT) : null;
+    titleCardEndReal = endRealtimeMs;
+    invalidate();
+  }
+
   /** Countdown window for the interlude fade; (-1, 0) resets to fully visible. */
   public void setSafeZonePercent(int percent) { safeZonePercent = Math.max(0, Math.min(10, percent)); }
   public void setBurnShift(int dxPx, int dyPx) { burnShiftX = dxPx; burnShiftY = dyPx; }
@@ -219,6 +297,10 @@ public final class LyricStage extends View {
     super.onDraw(canvas);
     boolean idleInterlude = standby && interludeText != null && !interludeText.isEmpty();
     if (standby && !idleInterlude) return;
+    if (titleCard && titleCardText != null && !titleCardText.isEmpty()) {
+      drawTitleCard(canvas);
+      return;
+    }
     if (cues.length == 0 && !idleInterlude) {
       canvas.drawText("No timed lyrics for this song", getWidth() / 2f, getHeight() / 2f,
           placeholderPaint);
@@ -235,6 +317,8 @@ public final class LyricStage extends View {
       upcomingPaint.setTypeface(face);
       echoPaint.setTypeface(face);
       pitchWavePaint.setTypeface(face);
+      titlePaint.setTypeface(face);
+      titleSubPaint.setTypeface(face);
       visibleLyrics = null;
     }
     float density = getResources().getDisplayMetrics().density;
@@ -359,9 +443,19 @@ public final class LyricStage extends View {
           ? android.text.Layout.Alignment.ALIGN_NORMAL : android.text.Layout.Alignment.ALIGN_CENTER;
       if (classic) {
         int classicGap = Math.max((int) (8 * density), Math.round(size * .22f));
-        // Wide stages (fullscreen landscape) cap the pair block and centre it, so
-        // the staggered rows do not sit at the very screen edges.
-        int classicWidth = Math.min(width, Math.round(size * 20f));
+        // The pair block stays inset from the edges on every stage: wide stages
+        // are capped by font size, narrow portrait stages by 90% of the width,
+        // with the font shrunk so both rows stay on a single line.
+        int classicCap = Math.min(Math.round(width * .9f), Math.round(size * 20f));
+        int longest = Math.max((int) Math.ceil(activePaint.measureText(topLine)),
+            (int) Math.ceil(activePaint.measureText(bottomLine)));
+        if (longest > classicCap) {
+          size = size * classicCap / (float) longest;
+          activePaint.setTextSize(size);
+          topStyle.setTextSize(size);
+          bottomStyle.setTextSize(size);
+        }
+        int classicWidth = Math.min(Math.round(width * .9f), Math.round(size * 20f));
         visibleLyrics = StageLyricLayout.fit(topLine, topStyle, bottomLine, bottomStyle,
             classicWidth, height, classicGap, 16 * density,
             android.text.Layout.Alignment.ALIGN_NORMAL,
@@ -386,7 +480,8 @@ public final class LyricStage extends View {
           bottomIndex >= 0 && bottomIndex < index);
     }
     float x = "left".equals(style.alignment) ? 20 * density
-        : (getWidth() - (classic ? Math.min(width, Math.round(activePaint.getTextSize() * 20f)) : width)) / 2f;
+        : (getWidth() - (classic ? Math.min(Math.round(width * .9f),
+            Math.round(activePaint.getTextSize() * 20f)) : width)) / 2f;
     if (interlude && "side".equals(style.imagePlacement) && getWidth() > getHeight())
       x += width * .25f;
     // The row anchor uses a fixed reference height, not the current pair's

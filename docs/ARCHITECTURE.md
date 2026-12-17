@@ -1,5 +1,24 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+## 2026-12-18 — Pre-song display sequence
+
+`SessionController` is the source of truth for the pre-song display. In the
+`started()` callback (audio lands) it derives two windows from the first cue:
+
+- `titleCardStartReal` / `titleCardEndReal`: the grand title display, up to 3 s,
+  truncated so it ends no later than the countdown start.
+- `interludeCutReal`: the countdown start (`t0 + melodyStart - countdownLength`);
+  the interlude is hard-cut there (no fade overlap).
+
+`interludeShownNow()` projects the sequence: pre-song → interlude; playing before
+the first cue → title card, then interlude, then countdown (each owning its
+window); cueless songs keep the legacy interlude. `StagePresenterImpl` pushes the
+title card to `LyricStage` (embedded) on its 100 ms tick; `StageView` reads the
+session directly (fullscreen/external). The vocal countdown timing itself was
+already cue-anchored (`MelodyStartPlan`); only its default length moved to 5 s.
+Rendering: dedicated `TextPaint`s per renderer, no draw-path allocation (the
+uppercase singer line is cached outside the draw path).
+
 ## 2026-12-18 — Stage modes, lyric size, font push, classic color, countdown lyrics
 
 - **Two stage modes only:** embedded Stage and fullscreen landscape.

@@ -1,5 +1,37 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+## 2026-12-18 — Grand title card, interlude intro, countdown cut (owner batch)
+
+Owner request (device screenshots 2026-12-18): the pre-song sequence was wrong —
+the interlude image appeared inconsistently and then the countdown started with
+nothing on stage. The requested sequence: every song first shows its title and
+singer (grand, centred) for ~3 s, then the interlude image while waiting for the
+lyrics in the MIDI, then the countdown ~5 s before the first sung line — with
+the interlude gone by the time the count runs.
+
+- **Title card.** New window in `SessionController` (`titleCardStartReal` /
+  `titleCardEndReal`), set in `started()` from the first-cue position and the
+  countdown length (3 s, truncated by the countdown start). Rendered by both
+  stage surfaces (embedded `LyricStage`, fullscreen `StageView`): centred title
+  with a glow, a decorative rule + diamond, and an uppercase letter-spaced singer
+  (reserved singer, artist fallback) with a 400 ms ease-in and a slow pulse.
+  Allocation-free draw path (dedicated paints; the uppercase string is cached in
+  the setter / 100 ms refresh).
+- **Interlude intro.** The #244 gate (interlude hidden for the whole playback)
+  was replaced by windows: during playback before the first cue the interlude is
+  suppressed only by the title card, and hard-cut at the countdown start
+  (`interludeCutReal`). It therefore shows exactly between the title card and the
+  countdown. Cueless songs are untouched.
+- **Countdown default 5 s.** The count was already cue-anchored (MelodyStartPlan);
+  the default length moved 4 → 5 to match the spec.
+- **Classic portrait gap.** Screenshot: in the embedded portrait main stage the
+  classic pair spanned the full width and the top row wrapped onto the opposite
+  edge (landscape was fine because the `font * 20` cap applied there). Fix in both
+  renderers: cap the pair block at `min(0.9 * width, font * 20)` and shrink the
+  font so both rows stay single-line.
+
+New contract: `tools/tests/test_pre_song_sequence_and_title_card.py` (8 checks).
+
 ## 2026-12-18 — Stage modes, size slider, font persistence, classic color, interlude countdown
 
 Owner batch (device screenshots 2026-12-17):
