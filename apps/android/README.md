@@ -1,4 +1,5 @@
 ## 2026-12-16 — TinySoundFont re-pin to `40cb7de` (E7–E15) + new engine highlight banner
+> **Note:** InterludeEditorWorkspace now extends LinearLayout instead of CoordinatorLayout.
 
 ## 2026-12-18 — Interlude editor layout fix; title card width clamp; countdown stickers; editor refactor
 
