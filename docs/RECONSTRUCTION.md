@@ -2,6 +2,8 @@
 
 > **Note:** InterludeEditorWorkspace now uses LinearLayout root with layout_weight=1 NestedScrollView.
 
+> **Note:** InterludeEditorWorkspace now uses LinearLayout root with layout_weight=1 NestedScrollView.
+
 ## 2026-12-18 — Interlude editor layout fix; title card width clamp; countdown stickers replaced; interlude editor refactor
 
 Owner batch (device screenshots + owner direction):

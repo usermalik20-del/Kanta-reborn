@@ -2,6 +2,8 @@
 
 > **Note:** InterludeEditorWorkspace import fixed (androidx.core.widget.NestedScrollView).
 
+> **Note:** InterludeEditorWorkspace import fixed (androidx.core.widget.NestedScrollView).
+
 ## 2026-12-18 — Title card width clamp; countdown stickers replaced; interlude editor refactor
 
 ### Contracts updated / added

@@ -2,6 +2,8 @@
 
 > **Note:** InterludeEditorWorkspace migrated from CoordinatorLayout to LinearLayout for reliable NestedScrollView behavior.
 
+> **Note:** InterludeEditorWorkspace migrated from CoordinatorLayout to LinearLayout for reliable NestedScrollView behavior.
+
 ## 2026-12-18 — Interlude editor layout fix; title card width clamp; countdown stickers replaced; interlude editor refactor
 
 ### Interlude editor layout fix

@@ -2,6 +2,8 @@
 
 > **Note:** The Interlude editor now uses LinearLayout (was CoordinatorLayout) for reliable rendering.
 
+> **Note:** The Interlude editor now uses LinearLayout (was CoordinatorLayout) for reliable rendering.
+
 ## 2026-12-18 — Interlude editor layout fix; title card width clamp; countdown stickers; editor refactor
 
 - **Interlude editor** now uses a simple LinearLayout (was CoordinatorLayout) so the
