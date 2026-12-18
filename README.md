@@ -1,5 +1,18 @@
 # KANTA — Your music. Your stage.
 
+## 2026-12-18 — Title card fits long titles; all countdown stickers match; interlude editor refactor
+
+- **Title / Singer card** now clamps its font so long song titles never run past the
+  stage edges in portrait or embedded mode (shrinks to 88% of width).
+- **All six countdown stickers** (5…1, GO) now use the same pink-haired mascot art style
+  at 2048×2048.
+- **Interlude editor** completely refactored:
+  - Compact inline header (back icon + title on one line)
+  - Pinned upper section: live preview (16:9) + 2×4 category grid never scrolls
+  - Per-tab scrollable panel with independent scroll memory for all 8 tabs
+  - Dynamic bottom padding for floating nav bar + IME insets
+  - Media slots: permanent Replace/Remove buttons (no temporary visibility toggles)
+
 ## 2026-12-18 — Pre-song sequence: grand title card, interlude intro, 5-second countdown
 
 Every played song now opens the same way: a **grand title card** (song title + singer,

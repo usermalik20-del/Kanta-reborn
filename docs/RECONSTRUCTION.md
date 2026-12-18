@@ -1,5 +1,52 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+## 2026-12-18 — Title card width clamp; countdown stickers replaced; interlude editor refactor
+
+Owner batch (device screenshots + owner direction):
+
+### 1. Title card width clamp
+**Problem:** long song titles ran past the left/right stage edges in portrait/
+embedded mode — the title card used a fixed `min(w, areaH)/8` font with no
+horizontal fit.
+**Fix:** both `StageView.drawTitleCard` and `LyricStage.drawTitleCard` now
+measure `titlePaint.measureText(title)` against `width * 0.88f` and scale the
+base `titleSize` down (`titleSize * cap / measured`). Derived singer size,
+gap, and rule metrics follow automatically. No new paints or allocations.
+
+### 2. Countdown stickers — all six match
+**Problem:** `countdown_s5.png` was a different art style from s1–s4 and GO.
+**Fix:** replaced all six drawable-nodpi stickers with the same pink-haired
+mascot art at 2048×2048 (was 768×768). `CountdownStage.ART_FOR_SECOND` order
+unchanged; `test_android_countdown_stickers.py` updated to expect 2048 px.
+
+### 3. Interlude editor refactor (compact header, pinned rail, per-tab scroll)
+**Problem:** the editor used a single outer `NestedScrollView`; the header,
+preview, and category grid all scrolled together. Switching tabs reset scroll
+position. The header was a separate row above everything, wasting vertical
+space. Media slot Remove buttons appeared/disappeared via `setVisibility`.
+**Refactor:**
+- **Layout** (`view_interlude_editor_redesigned.xml`): `CoordinatorLayout`
+  root; pinned upper `LinearLayout` (compact header → 16:9 preview → 2×4 grid);
+  `NestedScrollView` below with `clipToPadding=false` and dynamic bottom
+  padding (`max(ime, nav, system) + 72dp + 12dp`).
+- **Workspace** (`InterludeEditorWorkspace` extends `CoordinatorLayout`):
+  - Compact header: back `ImageButton` + "Interlude editor" on one line.
+  - Pinned upper: preview + 8 category chips never scroll.
+  - Per-tab scroll: `Map<String,Integer> panelScrollY` stores each tab's
+    `scrollY`; `setPanel()` saves outgoing, restores incoming.
+  - Media slots: permanent Replace/Remove buttons (no visibility toggles).
+  - Contract tags preserved: `kanta.interlude.preview.pinned`,
+    `kanta.interlude.panel.rail` (on first chip's parent row — NOT a dummy),
+    `kanta.interlude.panel.scroll`, media action tags.
+- **MainActivity**: `interludeEditorWorkspace()` constructs workspace;
+  `onPanelSelected` → `interludeWorkspace.setPanel(panel, true)` instead of
+  full `render()`; `intermissionSelectedTab` updated for preview; back via
+  `Listener.onBack()`.
+
+**Verification:** `test_menu_ui_redesigns.py::TestInterludeEditorRedesignTests`
+(6 checks), `test_android_interlude_pinned_workspace.py` (5 checks),
+`test_android_countdown_stickers.py` (6 checks), all pass.
+
 ## 2026-12-18 — Grand title card, interlude intro, countdown cut (owner batch)
 
 Owner request (device screenshots 2026-12-18): the pre-song sequence was wrong —
