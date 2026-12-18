@@ -1,14 +1,20 @@
 ## 2026-12-16 — TinySoundFont re-pin to `40cb7de` (E7–E15) + new engine highlight banner
 
-## 2026-12-18 — Title card width clamp; countdown stickers replaced; interlude editor refactor
+## 2026-12-18 — Interlude editor layout fix; title card width clamp; countdown stickers; editor refactor
 
+- **Interlude editor layout fix** — `InterludeEditorWorkspace` now extends `LinearLayout`
+  (was `CoordinatorLayout`) + `view_interlude_editor_redesigned.xml`:
+  The `CoordinatorLayout` required `app:layout_behavior` on the `NestedScrollView`
+  which was missing, causing the intermission page content to not render.
+  Switched to a simple `LinearLayout` with pinned upper section + `layout_weight=1`
+  `NestedScrollView`, which is more reliable and avoids the layout_behavior issue.
 - **Title card fit** — `StageView.drawTitleCard` and `LyricStage.drawTitleCard` measure
   the title string and shrink the card font until it fits ≤ 88% of stage width.
   Derived singer/rule metrics scale with it. No allocation; uses existing paints.
 - **Countdown stickers** — All six (`countdown_s5` … `countdown_s1`, `countdown_go`)
   updated to the same pink-haired mascot art at 2048×2048 (was 768×768).
   Test `test_android_countdown_stickers.py` updated to expect new size.
-- **Interlude editor refactor** — `InterludeEditorWorkspace` (extends `CoordinatorLayout`)
+- **Interlude editor refactor** — `InterludeEditorWorkspace` (extends `LinearLayout`)
   + `view_interlude_editor_redesigned.xml`:
   - Compact header: back `ImageButton` + "Interlude editor" title on one line.
   - Pinned upper section: 16:9 `MiniStagePreview` + 2×4 category grid

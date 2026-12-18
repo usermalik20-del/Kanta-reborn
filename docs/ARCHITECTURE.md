@@ -1,6 +1,13 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
-## 2026-12-18 — Title card width clamp; countdown stickers replaced; interlude editor refactor
+## 2026-12-18 — Interlude editor layout fix; title card width clamp; countdown stickers replaced; interlude editor refactor
+
+### Interlude editor layout fix
+`InterludeEditorWorkspace` now `extends LinearLayout` (was `CoordinatorLayout`).
+The `CoordinatorLayout` required `app:layout_behavior` on the `NestedScrollView`
+which was missing, causing the intermission page content to not render. Switched
+to a simple `LinearLayout` with pinned upper section + `layout_weight=1`
+`NestedScrollView`, which is more reliable and avoids the layout_behavior issue.
 
 ### Title card fit
 `StageView.drawTitleCard` and `LyricStage.drawTitleCard` now measure the title
@@ -15,17 +22,17 @@ replaced with matching 2048×2048 mascot art. `CountdownStage.ART_FOR_SECOND`
 array unchanged; `test_android_countdown_stickers.py` updated to expect 2048 px.
 
 ### Interlude editor refactor
-`InterludeEditorWorkspace` (now `extends CoordinatorLayout`) and
+`InterludeEditorWorkspace` (now `extends LinearLayout`) and
 `view_interlude_editor_redesigned.xml`:
 
 - **Compact header**: back `ImageButton` + "Interlude editor" `TextView` on one
   horizontal line (`compactHeader`).
 - **Pinned upper section**: `LinearLayout` containing 16:9 `MiniStagePreview`
   (`interludePreviewContainer`) + 2×4 category grid (`tabInterludeMessage`..`Music`).
-  This section never scrolls — it is the fixed top of the `CoordinatorLayout`.
+  This section never scrolls — it is the fixed top of the `LinearLayout`.
 - **Per-tab scrollable panel**: `NestedScrollView` (`scrollInterludePanel`) below
-  the pinned section, `clipToPadding=false`, dynamic bottom padding from
-  `ViewCompat.setOnApplyWindowInsetsListener` (`max(ime, nav, system) + 72dp + 12dp`).
+  the pinned section with `layout_weight=1`, `clipToPadding=false`, dynamic bottom
+  padding from `ViewCompat.setOnApplyWindowInsetsListener` (`max(ime, nav, system) + 72dp + 12dp`).
   The active tab's controls mount into `interludePanelDynamic` (static
   `LinearLayout` in XML); `Map<String,Integer> panelScrollY` stores each tab's
   `scrollY` independently.

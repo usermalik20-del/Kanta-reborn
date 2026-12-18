@@ -1,8 +1,16 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
-## 2026-12-18 — Title card width clamp; countdown stickers replaced; interlude editor refactor
+## 2026-12-18 — Interlude editor layout fix; title card width clamp; countdown stickers replaced; interlude editor refactor
 
 Owner batch (device screenshots + owner direction):
+
+### 0. Interlude editor layout fix
+**Problem:** the `CoordinatorLayout` root required `app:layout_behavior` on the
+`NestedScrollView` which was missing, causing the intermission page content to
+not render at all.
+**Fix:** switched to a simple `LinearLayout` root with pinned upper section +
+`layout_weight=1` `NestedScrollView`. This avoids the layout_behavior issue
+entirely and is more reliable.
 
 ### 1. Title card width clamp
 **Problem:** long song titles ran past the left/right stage edges in portrait/
@@ -25,11 +33,11 @@ preview, and category grid all scrolled together. Switching tabs reset scroll
 position. The header was a separate row above everything, wasting vertical
 space. Media slot Remove buttons appeared/disappeared via `setVisibility`.
 **Refactor:**
-- **Layout** (`view_interlude_editor_redesigned.xml`): `CoordinatorLayout`
-  root; pinned upper `LinearLayout` (compact header → 16:9 preview → 2×4 grid);
-  `NestedScrollView` below with `clipToPadding=false` and dynamic bottom
-  padding (`max(ime, nav, system) + 72dp + 12dp`).
-- **Workspace** (`InterludeEditorWorkspace` extends `CoordinatorLayout`):
+- **Layout** (`view_interlude_editor_redesigned.xml`): `LinearLayout` root;
+  pinned upper `LinearLayout` (compact header → 16:9 preview → 2×4 grid);
+  `NestedScrollView` below with `layout_weight=1`, `clipToPadding=false`
+  and dynamic bottom padding (`max(ime, nav, system) + 72dp + 12dp`).
+- **Workspace** (`InterludeEditorWorkspace` extends `LinearLayout`):
   - Compact header: back `ImageButton` + "Interlude editor" on one line.
   - Pinned upper: preview + 8 category chips never scroll.
   - Per-tab scroll: `Map<String,Integer> panelScrollY` stores each tab's
