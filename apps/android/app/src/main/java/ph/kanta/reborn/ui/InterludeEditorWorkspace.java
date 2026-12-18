@@ -13,8 +13,8 @@ import android.widget.FrameLayout.LayoutParams;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.NestedScrollView;
 import android.widget.TextView;
+import androidx.core.widget.NestedScrollView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
@@ -141,7 +141,7 @@ public final class InterludeEditorWorkspace extends CoordinatorLayout {
 
     for (int i = 0; i < PANELS.length; i++) {
       String key = PANELS[i][0];
-      View chip = root.findViewById(chipIds[i]);
+      LinearLayout chip = root.findViewById(chipIds[i]);
       tabChips[i] = chip;
       tabIcons[i] = root.findViewById(iconIds[i]);
       tabLabels[i] = root.findViewById(labelIds[i]);
