@@ -298,3 +298,4 @@ See the guide for setup.
     playing melody.
   - **Half the memory for SoundFonts** — large banks load in ~50% RAM, so bigger
     sound libraries work on more devices.
+
