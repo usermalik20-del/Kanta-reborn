@@ -1,5 +1,4 @@
-// Doc sync
-// Doc sync trigger
+package ph.kanta.reborn.ui;
 
 import android.content.Context;
 import android.graphics.Color;
