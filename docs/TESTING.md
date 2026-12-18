@@ -3214,3 +3214,4 @@ those require separate scoped implementation and device/snapshot acceptance.
   and `refreshStageControls` against host UI doubles: red/green status dot, selected-state
   glow background, practice state from the real overlay getters, and no visible On/Off
   caption (state kept in the content description).
+
