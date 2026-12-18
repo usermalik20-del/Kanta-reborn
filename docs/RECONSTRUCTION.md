@@ -3143,3 +3143,4 @@ HTTP(S)-only navigation, no file/content access, no JS bridge, bounded host ad l
 fences keep local playback, reservations, BGM and remote commands from acting while the
 browser is open; unsupported transport controls are disabled with an in-browser notice.
 Close/background/rotation detach then destroy the WebView; closing never resumes a song.
+

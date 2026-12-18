@@ -2587,3 +2587,4 @@ are rejected. The browser accepts `http`/`https` URLs only (`BrowserFilter.isVal
 file/content access and mixed content, installs no JavaScript bridge, and blocks a bounded
 host list in `shouldInterceptRequest` (exact or dot-suffix match) — no ad-free guarantee.
 See [docs/BROWSER_OVERLAY.md](docs/BROWSER_OVERLAY.md).
+

@@ -1,4 +1,5 @@
 package ph.kanta.reborn.ui;
+// Doc sync
 // Doc sync trigger
 
 import android.content.Context;

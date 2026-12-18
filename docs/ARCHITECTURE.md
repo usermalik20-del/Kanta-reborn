@@ -3392,3 +3392,4 @@ The numeric keypad now treats Space as a proportional action rather than a domin
 ## 2026-12-03 — Practice lane geometry
 
 The presentation-only practice host is a bottom-gravity child of `stageLayers`; `StagePresenterImpl` continues filling the same layer. Runtime geometry checks use this shared-parent model and do not infer a second Stage or audio owner.
+
