@@ -111,6 +111,9 @@ public final class InterludeEditorWorkspace extends LinearLayout {
 
     View root = LayoutInflater.from(context).inflate(R.layout.view_interlude_editor_redesigned, this, true);
 
+    // Ensure panel container is clean on initial build
+    if (interludePanelDynamic != null) interludePanelDynamic.removeAllViews();
+
     // Pinned upper section
     pinnedUpperSection = root.findViewById(R.id.pinnedUpperSection);
     compactHeader = root.findViewById(R.id.compactHeader);
@@ -246,9 +249,10 @@ public final class InterludeEditorWorkspace extends LinearLayout {
     // Save outgoing panel's scroll position
     saveCurrentScrollPosition();
 
-    // Swap panel content
+    // Swap panel content: clear container before building new panel
     currentPanelKey = normalized;
     updatePanelVisibility(normalized);
+    if (interludePanelDynamic != null) interludePanelDynamic.removeAllViews();
     if (listener != null) listener.buildPanel(normalized, interludePanelDynamic);
     updateChipStyles(normalized);
 
