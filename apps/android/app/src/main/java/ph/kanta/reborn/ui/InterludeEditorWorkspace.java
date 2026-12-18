@@ -279,6 +279,10 @@ public final class InterludeEditorWorkspace extends LinearLayout {
   }
 
   private void updatePanelVisibility(String panel) {
+    // Clear media slot contents when switching away from MEDIA panel
+    if (!MEDIA.equals(panel) && panelSectionMedia != null) {
+      panelSectionMedia.removeAllViews();
+    }
     panelSectionMedia.setVisibility(MEDIA.equals(panel) ? View.VISIBLE : View.GONE);
     interludePanelDynamic.setTag("kanta.interlude.panel.visible." + panel);
   }
