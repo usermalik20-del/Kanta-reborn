@@ -1,3 +1,5 @@
+## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant passed to addControls
+
 # KANTA — Your music. Your stage.
 
 > **Note:** The Interlude editor now uses LinearLayout (was CoordinatorLayout) for reliable rendering.

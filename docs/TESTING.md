@@ -1,3 +1,5 @@
+## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant
+
 ## TinySoundFont E0–E15 re-pin (2026-12-16)
 
 > **Note:** InterludeEditorWorkspace import fixed (androidx.core.widget.NestedScrollView).
