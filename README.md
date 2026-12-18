@@ -1,4 +1,6 @@
-## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant passed to addControls
+## 2026-12-19 — Fix Interlude editor: panel switch now clears previous panel content
+
+- **Interlude editor** tabs now correctly show only their dedicated controls. A missing `removeAllViews()` call in `setPanel()` caused all panels' content to stack on each switch; the fix clears `interludePanelDynamic` before building the new panel.
 
 # KANTA — Your music. Your stage.
 

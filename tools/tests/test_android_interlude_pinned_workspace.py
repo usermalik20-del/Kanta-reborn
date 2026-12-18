@@ -70,6 +70,23 @@ class InterludePinnedWorkspaceTests(unittest.TestCase):
         self.assertNotIn('MicrophoneInput', source)
         self.assertNotIn('StagePresenter', source)
 
+    def test_panel_switch_clears_previous_panel_content(self):
+        # Regression: every tab must show only its own controls. buildPanel()
+        # appends into the shared interludePanelDynamic container, so setPanel()
+        # must clear it before building the next panel; without the clear the
+        # previously built panels stayed stacked (all tabs showed one panel).
+        source = (JAVA / 'ui/InterludeEditorWorkspace.java').read_text()
+        set_panel = source.split('public void setPanel(', 1)[1].split(
+            'private void saveCurrentScrollPosition()', 1)[0]
+        self.assertIn('interludePanelDynamic.removeAllViews()', set_panel)
+        self.assertLess(set_panel.index('interludePanelDynamic.removeAllViews()'),
+                        set_panel.index('listener.buildPanel(normalized, interludePanelDynamic)'))
+        # The clear must hit only the dynamic panel host: panelSectionMedia holds
+        # the static media slot cards inflated from XML, so it must never be emptied.
+        visibility = source.split('private void updatePanelVisibility(', 1)[1].split(
+            'private void updateChipStyles(', 1)[0]
+        self.assertNotIn('removeAllViews', visibility)
+
 
 if __name__ == '__main__':
     unittest.main()

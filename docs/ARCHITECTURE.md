@@ -1,3 +1,9 @@
+## 2026-12-19 — InterludeEditorWorkspace panel switch clears previous panel
+
+**Problem:** `InterludeEditorWorkspace.setPanel()` called `listener.buildPanel()` into the shared `interludePanelDynamic` container without clearing it first. Each tab switch appended controls to the existing ones, causing all panels' content to stack.
+
+**Fix:** `setPanel()` now calls `interludePanelDynamic.removeAllViews()` before `buildPanel()`, ensuring the active panel is the only one rendered.
+
 ## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant
 
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)

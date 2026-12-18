@@ -1,3 +1,9 @@
+## 2026-12-19 — InterludeEditorWorkspace panel switch bug
+
+**Problem:** `setPanel()` built new panel content into `interludePanelDynamic` without clearing. All tabs stacked.
+
+**Fix:** `setPanel()` calls `interludePanelDynamic.removeAllViews()` before `buildPanel()`.
+
 ## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant
 
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)

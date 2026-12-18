@@ -1,3 +1,7 @@
+## 2026-12-19 — InterludeEditorWorkspace panel switch regression test
+
+- `tools/tests/test_android_interlude_pinned_workspace.py`: added `test_panel_switch_clears_previous_panel_content` which asserts `setPanel()` calls `removeAllViews()` on `interludePanelDynamic` **before** `buildPanel()`, and that `updatePanelVisibility()` does **not** call `removeAllViews()` on `panelSectionMedia` (which holds the static media slot cards).
+
 ## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant
 
 ## TinySoundFont E0–E15 re-pin (2026-12-16)

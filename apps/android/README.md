@@ -1,3 +1,7 @@
+## 2026-12-19 — Fix Interlude editor: panel switch now clears previous panel content
+
+- **InterludeEditorWorkspace.setPanel()** now calls `interludePanelDynamic.removeAllViews()` before `listener.buildPanel()`, ensuring each tab shows only its own controls.
+
 ## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant
 
 ## 2026-12-16 — TinySoundFont re-pin to `40cb7de` (E7–E15) + new engine highlight banner
