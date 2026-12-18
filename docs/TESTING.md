@@ -1,5 +1,7 @@
 ## TinySoundFont E0–E15 re-pin (2026-12-16)
 
+> **Note:** InterludeEditorWorkspace import fixed (androidx.core.widget.NestedScrollView).
+
 ## 2026-12-18 — Title card width clamp; countdown stickers replaced; interlude editor refactor
 
 ### Contracts updated / added

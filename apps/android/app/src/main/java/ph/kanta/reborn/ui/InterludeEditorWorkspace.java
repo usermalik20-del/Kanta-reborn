@@ -1,4 +1,3 @@
-package ph.kanta.reborn.ui;
 // Doc sync
 // Doc sync trigger
 

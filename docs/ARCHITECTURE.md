@@ -1,5 +1,7 @@
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
+> **Note:** InterludeEditorWorkspace migrated from CoordinatorLayout to LinearLayout for reliable NestedScrollView behavior.
+
 ## 2026-12-18 — Interlude editor layout fix; title card width clamp; countdown stickers replaced; interlude editor refactor
 
 ### Interlude editor layout fix
