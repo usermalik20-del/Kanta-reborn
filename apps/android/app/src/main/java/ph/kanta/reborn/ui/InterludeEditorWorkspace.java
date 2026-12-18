@@ -13,14 +13,12 @@ import android.widget.FrameLayout.LayoutParams;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.NestedScrollView;
 import android.widget.TextView;
-import androidx.core.widget.NestedScrollView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 import ph.kanta.reborn.R;
 
 import java.util.HashMap;
@@ -30,7 +28,7 @@ import java.util.Map;
  * Refactored Interlude editor: compact inline header, pinned upper section (live preview + 2x4 grid),
  * and a per-tab scrollable controls panel with independent scroll memory.
  */
-public final class InterludeEditorWorkspace extends CoordinatorLayout {
+public final class InterludeEditorWorkspace extends LinearLayout {
   public interface Listener {
     void onBack();
     void onPanelSelected(String panel);
@@ -107,6 +105,7 @@ public final class InterludeEditorWorkspace extends CoordinatorLayout {
   }
 
   private void init(Listener listener) {
+    setOrientation(VERTICAL);
     setTag("kanta.screen.interlude-workspace");
     setBackgroundColor(KantaTheme.BG_MAIN);
 
