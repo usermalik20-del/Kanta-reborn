@@ -2696,7 +2696,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           @Override public void onBack() { navigateBack(); }
           @Override public void onPanelSelected(String panel) {
             interludeEditorPanel = panel;
-            render();
+            if (interludeWorkspace != null) {
+              interludeWorkspace.setPanel(panel, true);
+            }
+            // The Interlude editor's Lyrics panel edits the lyric sample, while
+            // the other panels edit the interlude presentation itself.
+            intermissionSelectedTab = InterludeEditorWorkspace.LYRICS.equals(panel)
+                ? KantaVisualsScreen.LYRICS : KantaVisualsScreen.INTERLUDE;
+            refreshVisualsPreview();
           }
           @Override public void buildPanel(String panel, LinearLayout target) {
             if (InterludeEditorWorkspace.LYRICS.equals(panel)) addLyricsVisualControls(target);
@@ -2709,10 +2716,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           }
           @Override public void onPreviewReady(MiniStagePreview preview) {
             visualsPreview = preview;
-            // The Interlude editor's Lyrics panel edits the lyric sample, while
-            // the other panels edit the interlude presentation itself.
-            intermissionSelectedTab = InterludeEditorWorkspace.LYRICS.equals(interludeEditorPanel)
-                ? KantaVisualsScreen.LYRICS : KantaVisualsScreen.INTERLUDE;
             refreshVisualsPreview();
           }
           @Override public void onMediaAction(int action) {

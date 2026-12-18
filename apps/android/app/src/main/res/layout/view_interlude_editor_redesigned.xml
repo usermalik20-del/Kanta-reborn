@@ -1,27 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView
+<androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/scrollInterludeEditor"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#080F1A"
-    android:fillViewport="true"
-    android:paddingHorizontal="16dp"
-    android:paddingBottom="28dp">
+    android:fitsSystemWindows="true">
 
+    <!-- Pinned upper section: compact header + live preview + 2x4 category grid -->
     <LinearLayout
+        android:id="@+id/pinnedUpperSection"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        app:layout_constraintTop_toTopOf="parent">
 
-        <!-- 1. LIVE STAGE MONITOR PREVIEW -->
+        <!-- 1. COMPACT INLINE HEADER: back icon + title on one line -->
+        <LinearLayout
+            android:id="@+id/compactHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingTop="12dp"
+            android:paddingBottom="8dp"
+            android:paddingHorizontal="16dp">
+
+            <ImageButton
+                android:id="@+id/btnInterludeBack"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_ios27_mic_well"
+                android:src="@drawable/kanta_menu_back"
+                android:contentDescription="@string/menu_back"
+                android:scaleType="centerInside"
+                android:padding="10dp"
+                android:layout_gravity="center_vertical" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/interlude_editor_title"
+                android:textColor="#F8FAFC"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.02"
+                android:gravity="center_vertical" />
+        </LinearLayout>
+
+        <!-- 2. LIVE PREVIEW MINI STAGE (16:9) -->
         <androidx.cardview.widget.CardView
             android:id="@+id/cardStageMonitor"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="8dp"
             app:cardBackgroundColor="#0D1624"
             app:cardCornerRadius="16dp"
             app:cardElevation="4dp">
@@ -31,7 +69,6 @@
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_stage_preview_frame">
 
-                <!-- 16:9 Stage Preview Host Container (Mount existing preview surface/ImageView here) -->
                 <FrameLayout
                     android:id="@+id/interludePreviewContainer"
                     android:layout_width="0dp"
@@ -50,9 +87,7 @@
                         tools:src="@android:drawable/ic_menu_gallery" />
                 </FrameLayout>
 
-                <!-- Top-Left LIVE PREVIEW Pill -->
                 <LinearLayout
-                    android:baselineAligned="false"
                     android:id="@+id/badgeLivePreview"
                     android:layout_width="wrap_content"
                     android:layout_height="24dp"
@@ -81,7 +116,6 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Bottom-Right 16:9 STAGE Badge -->
                 <TextView
                     android:id="@+id/badgeStageAspect"
                     android:layout_width="wrap_content"
@@ -98,20 +132,19 @@
                     android:textStyle="bold"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent" />
-
             </androidx.constraintlayout.widget.ConstraintLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- 2. 2x4 VISUAL ICON TOOL GRID -->
+        <!-- 3. 2x4 VISUAL ICON TOOL GRID -->
         <!-- Row 1: Message, Media, Type, Motion -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <!-- Tab 1: Message -->
             <LinearLayout
                 android:id="@+id/tabInterludeMessage"
                 android:layout_width="0dp"
@@ -146,14 +179,13 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Tab 2: Media (Default Selected Example) -->
             <LinearLayout
                 android:id="@+id/tabInterludeMedia"
                 android:layout_width="0dp"
                 android:layout_height="64dp"
                 android:layout_marginHorizontal="3dp"
                 android:layout_weight="1"
-                android:background="@drawable/bg_tool_chip_selected"
+                android:background="@drawable/bg_tool_chip_unselected"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
@@ -166,7 +198,7 @@
                     android:layout_height="20dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_tab_media"
-                    app:tint="#38BDF8" />
+                    app:tint="#94A3B8" />
 
                 <TextView
                     android:id="@+id/tvTabMedia"
@@ -176,12 +208,11 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/interlude_tab_media"
-                    android:textColor="#38BDF8"
+                    android:textColor="#CBD5E1"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Tab 3: Type -->
             <LinearLayout
                 android:id="@+id/tabInterludeType"
                 android:layout_width="0dp"
@@ -216,7 +247,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Tab 4: Motion -->
             <LinearLayout
                 android:id="@+id/tabInterludeMotion"
                 android:layout_width="0dp"
@@ -256,11 +286,12 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
             android:layout_marginTop="8dp"
+            android:layout_marginBottom="12dp"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <!-- Tab 5: Overlays -->
             <LinearLayout
                 android:id="@+id/tabInterludeOverlays"
                 android:layout_width="0dp"
@@ -295,7 +326,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Tab 6: Timer -->
             <LinearLayout
                 android:id="@+id/tabInterludeTimer"
                 android:layout_width="0dp"
@@ -330,7 +360,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Tab 7: Lyrics -->
             <LinearLayout
                 android:id="@+id/tabInterludeLyrics"
                 android:layout_width="0dp"
@@ -365,7 +394,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Tab 8: Music -->
             <LinearLayout
                 android:id="@+id/tabInterludeMusic"
                 android:layout_width="0dp"
@@ -400,35 +428,41 @@
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
+    </LinearLayout>
 
-        <!-- Divider -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="16dp"
-            android:background="#17253B" />
+    <!-- Scrollable bottom section: only the active tab's controls scroll -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollInterludePanel"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="0dp"
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        android:paddingBottom="84dp"
+        app:layout_constraintTop_toBottomOf="@id/pinnedUpperSection"
+        app:layout_constraintBottom_toBottomOf="parent">
 
-        <!-- 3. DYNAMIC PANEL CONTAINER (Hosts the Media section + existing controls below).
-             Vertical: the static media slots sit above the selected panel's controls;
-             a FrameLayout would stack the two on top of each other. -->
         <LinearLayout
             android:id="@+id/interludePanelContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
             android:orientation="vertical">
 
-            <!-- MEDIA TAB SECTION: RICH DROPZONE CARDS -->
+            <!-- MEDIA TAB SECTION: rich dropzone cards (only visible on Media tab) -->
             <LinearLayout
                 android:id="@+id/panelSectionMedia"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:visibility="gone">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
                     android:layout_marginBottom="10dp"
+                    android:layout_marginTop="16dp"
                     android:letterSpacing="0.06"
                     android:text="@string/interlude_media_heading"
                     android:textColor="#38BDF8"
@@ -440,6 +474,7 @@
                     android:id="@+id/cardMediaOverlayImage"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
                     android:layout_marginBottom="10dp"
                     android:background="@drawable/bg_media_slot_card"
                     android:clickable="true"
@@ -529,6 +564,7 @@
                     android:id="@+id/cardMediaLoopVideo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
                     android:background="@drawable/bg_media_slot_card"
                     android:clickable="true"
                     android:focusable="true"
@@ -611,12 +647,9 @@
                         app:layout_constraintTop_toTopOf="parent"
                         app:tint="#F87171" />
                 </androidx.constraintlayout.widget.ConstraintLayout>
-
             </LinearLayout>
 
-            <!-- Dynamic host for the selected panel's existing controls. Kept in the
-                 layout (not created at runtime) so the container always has both its
-                 media section and its dynamic child present. -->
+            <!-- Dynamic host for the selected panel's controls -->
             <LinearLayout
                 android:id="@+id/interludePanelDynamic"
                 android:layout_width="match_parent"
@@ -626,6 +659,5 @@
                 android:paddingEnd="16dp"
                 android:paddingBottom="20dp" />
         </LinearLayout>
-
-    </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

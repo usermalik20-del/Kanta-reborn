@@ -42,4 +42,5 @@
     <string name="interlude_media_video_title">Looping Video (MP4 / WebM)</string>
     <string name="interlude_media_video_sub">Plays muted behind message on Stage</string>
     <string name="interlude_action_replace">Replace</string>
+    <string name="interlude_editor_title">Interlude editor</string>
 </resources>

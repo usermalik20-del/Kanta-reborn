@@ -230,6 +230,12 @@ public final class LyricStage extends View {
     float pulse = age >= 400f ? 1f + .008f * (float) Math.sin(now / 625.0) : 1f;
     float scale = (0.94f + 0.06f * enter) * pulse;
     float titleSize = Math.max(20f, Math.min(w, h) / 8f);
+    // A long title must never run past the stage edges: shrink the card font (and the
+    // derived singer/rule metrics with it) until the title fits the usable width.
+    titlePaint.setTextSize(titleSize);
+    float measuredTitle = titleCardText == null ? 0f : titlePaint.measureText(titleCardText);
+    float titleCap = w * .88f;
+    if (measuredTitle > titleCap) titleSize = Math.max(20f, titleSize * titleCap / measuredTitle);
     boolean subPresent = titleCardSinger != null && !titleCardSinger.isEmpty();
     float subSize = titleSize * .42f;
     float gap = titleSize * .55f;
