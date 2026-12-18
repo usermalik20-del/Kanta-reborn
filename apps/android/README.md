@@ -1,5 +1,36 @@
 ## 2026-12-16 — TinySoundFont re-pin to `40cb7de` (E7–E15) + new engine highlight banner
 
+## 2026-12-18 — Title card width clamp; countdown stickers replaced; interlude editor refactor
+
+- **Title card fit** — `StageView.drawTitleCard` and `LyricStage.drawTitleCard` measure
+  the title string and shrink the card font until it fits ≤ 88% of stage width.
+  Derived singer/rule metrics scale with it. No allocation; uses existing paints.
+- **Countdown stickers** — All six (`countdown_s5` … `countdown_s1`, `countdown_go`)
+  updated to the same pink-haired mascot art at 2048×2048 (was 768×768).
+  Test `test_android_countdown_stickers.py` updated to expect new size.
+- **Interlude editor refactor** — `InterludeEditorWorkspace` (extends `CoordinatorLayout`)
+  + `view_interlude_editor_redesigned.xml`:
+  - Compact header: back `ImageButton` + "Interlude editor" title on one line.
+  - Pinned upper section: 16:9 `MiniStagePreview` + 2×4 category grid
+    (`message`..`music`) in a `LinearLayout` — never scrolls.
+  - Per-tab scrollable panel: `NestedScrollView` below the grid, only the
+    active tab's controls scroll. `Map<String,Integer> panelScrollY` preserves
+    each tab's scroll offset independently.
+  - Bottom clearance: `ViewCompat.setOnApplyWindowInsetsListener` computes
+    `max(ime, nav, system) + floatingBar(72dp) + 12dp` for scroll padding.
+  - Media slots: permanent Replace/Remove buttons (no `setVisibility` toggles).
+  - Contract tags preserved: `kanta.interlude.preview.pinned`, `kanta.interlude.panel.rail`
+    (on first chip's parent row), `kanta.interlude.panel.scroll`,
+    `kanta.visuals.interlude.image.add|remove`, `kanta.visuals.interlude.video.add|remove`.
+  - `MainActivity.interludeEditorWorkspace()` calls `interludeWorkspace.setPanel()`
+    instead of full `render()` on tab switch; `intermissionSelectedTab` updated
+    for preview. Back button via `InterludeEditorWorkspace.Listener.onBack()`.
+
+New contract tests updated:
+- `test_android_countdown_stickers.py` (size 2048)
+- `test_menu_ui_redesigns.py::TestInterludeEditorRedesignTests` (6 checks)
+- `test_android_interlude_pinned_workspace.py` (5 checks)
+
 ## 2026-12-18 — Pre-song sequence: grand title card, interlude intro, countdown before the first line
 
 - **Grand title card.** `SessionController` now owns a title-card window

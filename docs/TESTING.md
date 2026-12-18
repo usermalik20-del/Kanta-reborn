@@ -1,5 +1,24 @@
 ## TinySoundFont E0–E15 re-pin (2026-12-16)
 
+## 2026-12-18 — Title card width clamp; countdown stickers replaced; interlude editor refactor
+
+### Contracts updated / added
+- `tools/tests/test_android_countdown_stickers.py` — expects 2048×2048 PNG
+  (was 768×768); all 6 stickers verified as valid RGBA with alpha.
+- `tools/tests/test_menu_ui_redesigns.py::TestInterludeEditorRedesignTests`
+  (6 checks): workspace tags, preview MATCH_PARENT, rail marker on chip row,
+  LinearLayout panel container, no dummy View, media action constants.
+- `tools/tests/test_android_interlude_pinned_workspace.py` (5 checks):
+  preview pinned, panel rail + single scroller, media slot runtime tags,
+  presentation-only class, activity media action wiring.
+
+### Local validation
+- ktlint/detekt: PASS
+- compileDebug: PASS (native CMake skipped in sandbox — x86_64 NDK on aarch64)
+- All relevant Python contract tests: PASS (615/615 minus 2 pre-existing on base)
+- Pre-existing failures unchanged: `test_android_music_sources`,
+  `test_android_score_presets`
+
 ## 2026-12-18 — Pre-song sequence and title card contract
 
 `tools/tests/test_pre_song_sequence_and_title_card.py` (8 checks): the title-card

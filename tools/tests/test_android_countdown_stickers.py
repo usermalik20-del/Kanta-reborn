@@ -9,7 +9,7 @@ JAVA = ROOT / "apps/android/app/src/main/java/ph/kanta/reborn"
 DRAWABLES = ROOT / "apps/android/app/src/main/res/drawable-nodpi"
 
 
-def png_is_valid_transparent(path, size=(768, 768)):
+def png_is_valid_transparent(path, size=(2048, 2048)):
     raw = path.read_bytes()
     if raw[:8] != b"\x89PNG\r\n\x1a\n":
         return False

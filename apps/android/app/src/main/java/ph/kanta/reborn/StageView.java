@@ -491,6 +491,13 @@ final class StageView extends View {
     float scale = (0.94f + 0.06f * enter) * pulse;
     float areaH = Math.max(1f, h - contentTop - contentBottom);
     float titleSize = Math.max(20f, Math.min(w, areaH) / 8f);
+    // A long title must never run past the stage edges: shrink the card font (and the
+    // derived singer/rule metrics with it) until the title fits the usable width.
+    String cardTitle = session.current.title;
+    titlePaint.setTextSize(titleSize);
+    float measuredTitle = cardTitle == null ? 0f : titlePaint.measureText(cardTitle);
+    float titleCap = w * .88f;
+    if (measuredTitle > titleCap) titleSize = Math.max(20f, titleSize * titleCap / measuredTitle);
     boolean subPresent = !titleCardSubCache.isEmpty();
     float subSize = titleSize * .42f;
     float gap = titleSize * .55f;
