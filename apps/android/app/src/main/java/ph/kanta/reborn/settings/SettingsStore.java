@@ -239,7 +239,7 @@ public final class SettingsStore {
   public int getLyricActiveColor() { return prefs.getInt(KEY_LYRIC_ACTIVE_COLOR, 0xFFFFFFFF); }
   public void setLyricActiveColor(int v) { prefs.edit().putInt(KEY_LYRIC_ACTIVE_COLOR, v).apply(); }
 
-  public float getLyricUpcomingOpacity() { return prefs.getFloat(KEY_LYRIC_UPCOMING_OPACITY, 0.8f); }
+  public float getLyricUpcomingOpacity() { return prefs.getFloat(KEY_LYRIC_UPCOMING_OPACITY, 1.0f); }
   public void setLyricUpcomingOpacity(float v) { prefs.edit().putFloat(KEY_LYRIC_UPCOMING_OPACITY, v).apply(); }
 
   public boolean getLyricShowUpcoming() { return prefs.getBoolean(KEY_LYRIC_SHOW_UPCOMING, true); }

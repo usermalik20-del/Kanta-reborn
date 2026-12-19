@@ -1,3 +1,30 @@
+## 2026-12-19 — KTV ping-pong lyrics contract
+
+`tools/tests/test_lyric_ktv_ping_pong.py` (7 checks, negation-proofed — all
+fail on the pre-port tree):
+- `SlotStyle` palette fields + `drawStroked`/`drawClippedHighlight`/
+  `drawLayoutPass` exist with the outline-then-fill pass and full paint-state
+  restore; the legacy 6-arg `draw` and `Classic` survive untouched.
+- The staggered condition (`bottom || pingpong`, not interlude) exists in both
+  live renderers.
+- KTV palette constants (`0xFFFFFFFF`/`0xFF000000`/`0xFF0A2E75`) and the
+  0/.16/.22 outline ratios match across `LyricStage`, `StageView` and
+  `MiniStagePreview`; the editor preview draws the staggered pair.
+- Percentage margins + lower-third pad present; line-timed cues light the
+  whole active line.
+- The draw path never constructs a `SlotStyle` inside `onDraw` (cached fields;
+  lint DrawAllocation debt gate) and the ghost crossfade uses the stroked pass.
+- Classic/center looks are pinned unchanged (navy-sweep wiring, light-blue
+  waiting rows, shadows, fixed-row reference heights).
+- `getLyricUpcomingOpacity()` default is 1.0.
+
+**Local validation:** compileDebug(+AndroidTest) PASS; ktlint/detekt PASS;
+`lintDebug` PASS (no new lint debt); full tools/tests suite 604 passed / 2
+pre-existing failures (`test_android_music_sources`,
+`test_android_score_presets`, stale on main). Native CMake/NDK build is not
+possible in the aarch64 PRoot sandbox (x86-64 NDK prebuilts) — the CI x86-64
+runner builds the full APK.
+
 ## 2026-12-19 — InterludeEditorWorkspace panel switch regression test
 
 - `tools/tests/test_android_interlude_pinned_workspace.py`: added `test_panel_switch_clears_previous_panel_content` which asserts `setPanel()` calls `removeAllViews()` on `interludePanelDynamic` **before** `buildPanel()`, and that `updatePanelVisibility()` does **not** call `removeAllViews()` on `panelSectionMedia` (which holds the static media slot cards).

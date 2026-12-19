@@ -1,3 +1,27 @@
+## 2026-12-19 — KTV ping-pong lyrics (Gemini look, additive port)
+
+**Problem:** the owner wanted the classic KTV dual-state look (white fill,
+black outline → navy sweep) on the default bottom/pingpong alignments instead
+of the flat shadow look, without losing the Classic pill, center/left looks,
+duet, title card, countdown or the standby interlude.
+
+**Fix:** the Gemini patch (base `3358ffc`) was ported additively onto main
+(7146050+, which had since gained the classic pill, title cards, live font
+push and the DrawAllocation gate):
+- `StageLyricLayout` gained `SlotStyle` + `drawStroked` + `drawClippedHighlight`
+  (vector outline pass under fill; round join/cap; clipped band for completed
+  rows; mid-glyph wipe with RTL and wrap support). `Classic` and the legacy
+  `draw` are unchanged.
+- `LyricStage`/`StageView` route `bottom`/`pingpong` (and not interlude)
+  through the stroked pair with cached slot palettes (no per-frame allocation),
+  percentage side margins and a lower-third bottom pad. The fixed-row
+  reference height (2.4× + 16dp/18dp) and all other alignment paths are
+  bit-for-bit unchanged (pinned).
+- `MiniStagePreview` mirrors the staggered pair in the editor preview.
+- `SettingsStore.getLyricUpcomingOpacity()` default 0.8 → 1.0.
+- `KantaFullscreenStage` intentionally skipped (never instantiated; the patch
+  marked it optional).
+
 ## 2026-12-19 — InterludeEditorWorkspace panel switch bug
 
 **Problem:** `setPanel()` built new panel content into `interludePanelDynamic` without clearing. All tabs stacked.
