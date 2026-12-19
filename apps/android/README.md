@@ -1,3 +1,26 @@
+## 2026-12-19 — KTV ping-pong lyrics (staggered vector-outline look)
+
+- `StageLyricLayout`: new `SlotStyle` (strokeRatio, base/sung fill+stroke, alpha)
+  and `drawStroked(canvas, x, y, topChars, bottomChars, topStyle, bottomStyle)`
+  pass with a clipped stroked wipe (`drawClippedHighlight`); the stroke is drawn
+  as a real vector outline pass under the fill (round join/cap), so wrapped cues
+  keep zero clipped strokes. Existing `draw(...)`, `Classic`, and the 8-arg
+  per-row `fit(...)` are unchanged.
+- `LyricStage` / `StageView`: the staggered condition
+  (`"bottom" || "pingpong"` and not interlude) renders the pair through
+  `drawStroked` with cached per-slot `SlotStyle` fields (rebuilt only on input
+  change — the draw path stays allocation-free under the lint DrawAllocation
+  gate). Percentage side margins (main: 18dp/4.5%, portrait fullscreen:
+  18dp/5%, landscape fullscreen: 24dp/6%) and a lower-third bottom pad
+  (6%/5% of height); line-timed cues (no syllable fragments) light the whole
+  active line. `classic`, `center`, `left`, duet, title card, countdown and
+  interlude paths are bit-for-bit unchanged (fixed-row reference height pin
+  intact).
+- `MiniStagePreview`: `drawKtvPair` mirrors the staggered look in the editor
+  live preview; the `classic` pair preview is unchanged.
+- `SettingsStore`: `getLyricUpcomingOpacity()` default 0.8 → 1.0 (solid standby
+  rows); `LyricStage`/`MiniStagePreview` snapshot defaults follow.
+
 ## 2026-12-19 — Fix Interlude editor: panel switch now clears previous panel content
 
 - **InterludeEditorWorkspace.setPanel()** now calls `interludePanelDynamic.removeAllViews()` before `listener.buildPanel()`, ensuring each tab shows only its own controls.

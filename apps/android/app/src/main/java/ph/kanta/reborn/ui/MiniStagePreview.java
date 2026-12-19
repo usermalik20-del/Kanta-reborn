@@ -24,6 +24,12 @@ public final class MiniStagePreview extends FrameLayout {
   public static final int MODE_PHOTO = 2;
   public static final int MODE_VIDEO = 3;
 
+  // Classic KTV dual-state palette: white fill + black outline when waiting,
+  // white fill (or custom active color) + deep navy outline for the sung line.
+  private static final int KTV_BASE_FILL = 0xFFFFFFFF;
+  private static final int KTV_BASE_STROKE = 0xFF000000;
+  private static final int KTV_ACTIVE_STROKE = 0xFF0A2E75;
+
   private final float density;
   private final Paint framePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Paint scrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -69,11 +75,11 @@ public final class MiniStagePreview extends FrameLayout {
   /** Style snapshot pushed by the editor; every field mirrors the real StageView. */
   public static final class LyricStyle {
     public int activeColor = 0xFFFFFFFF;
-    public float upcomingAlpha = 0.8f;
+    public float upcomingAlpha = 1.0f;
     public boolean allCaps = false;
     public boolean bold = true;
     public int outline = 1;
-    public String alignment = "center";
+    public String alignment = "bottom";
     public boolean showUpcoming = true;
     public boolean showTitle = false;
     public String title = "";
@@ -99,7 +105,7 @@ public final class MiniStagePreview extends FrameLayout {
     primaryPaint.setColor(KantaTheme.TEXT_PRIMARY);
     primaryPaint.setTextAlign(Paint.Align.CENTER);
     primaryPaint.setTypeface(Typeface.DEFAULT_BOLD);
-    secondaryPaint.setColor(0xFFB9D8E8);
+    secondaryPaint.setColor(KTV_BASE_FILL);
     secondaryPaint.setTextAlign(Paint.Align.CENTER);
     placeholderPaint.setColor(0x66A7B1C7);
     placeholderPaint.setTextAlign(Paint.Align.CENTER);
@@ -184,6 +190,10 @@ public final class MiniStagePreview extends FrameLayout {
       drawClassicPair(canvas, primary, secondary, w, h);
       return;
     }
+    if (isStaggeredAlignment(style.alignment)) {
+      drawKtvPair(canvas, primary, secondary, w, h);
+      return;
+    }
     boolean left = "left".equals(style.alignment);
     applyStyleTo(primaryPaint, style.activeColor, !left);
     applyStyleTo(secondaryPaint,
@@ -224,6 +234,70 @@ public final class MiniStagePreview extends FrameLayout {
     p.setStrokeWidth(0f);
     p.setColor(fill);
     c.drawText(text, x, baseline, p);
+  }
+
+  /** Classic KTV ping-pong preview: sung row left, waiting row right, both stroked. */
+  private void drawKtvPair(Canvas c, String first, String second, int w, int h) {
+    float strokeRatio = strokeRatioForOutline(style.outline);
+    int activeFill = strokeRatio > 0f
+        ? (style.activeColor == 0xFFFFFFFF ? KTV_BASE_FILL : style.activeColor)
+        : style.activeColor;
+    float waitingAlpha = Math.max(0.2f, Math.min(1f, style.upcomingAlpha));
+    float size = 15 * density * scale;
+    drawStrokedLine(c, first, 12 * density, h * 0.64f, size, Paint.Align.LEFT,
+        activeFill, KTV_ACTIVE_STROKE, strokeRatio, 1f);
+    if (style.showUpcoming && !second.isEmpty()) {
+      drawStrokedLine(c, second, w - 12 * density, h * 0.82f, size, Paint.Align.RIGHT,
+          KTV_BASE_FILL, KTV_BASE_STROKE, strokeRatio, waitingAlpha);
+    }
+  }
+
+  private void drawStrokedLine(Canvas c, String text, float x, float baseline, float size,
+      Paint.Align align, int fill, int stroke, float strokeRatio, float alpha) {
+    if (text.isEmpty() || alpha <= 0f) return;
+    if (style.allCaps) text = text.toUpperCase(java.util.Locale.ROOT);
+    Paint p = primaryPaint;
+    p.setTypeface(style.bold ? Typeface.create(baseFace, Typeface.BOLD) : baseFace);
+    p.clearShadowLayer();
+    p.setTextAlign(align);
+    p.setTextSize(size);
+    float pad = Math.max(12 * density, c.getWidth() * 0.06f);
+    float max = c.getWidth() - 2 * pad;
+    if (p.measureText(text) > max) {
+      while (text.length() > 1 && p.measureText(text + "...") > max) {
+        text = text.substring(0, text.length() - 1);
+      }
+      text += "...";
+    }
+    int saved = -1;
+    if (alpha < 1f) {
+      saved = c.saveLayerAlpha(0, 0, c.getWidth(), c.getHeight(), Math.round(alpha * 255f));
+    }
+    if (strokeRatio > 0f) {
+      p.setStyle(Paint.Style.STROKE);
+      p.setStrokeWidth(size * strokeRatio);
+      p.setStrokeJoin(Paint.Join.ROUND);
+      p.setStrokeCap(Paint.Cap.ROUND);
+      p.setColor(stroke);
+      c.drawText(text, x, baseline, p);
+      p.setStyle(Paint.Style.FILL);
+      p.setStrokeWidth(0f);
+    }
+    p.setColor(fill);
+    c.drawText(text, x, baseline, p);
+    if (saved != -1) c.restoreToCount(saved);
+  }
+
+  private static boolean isStaggeredAlignment(String alignment) {
+    return "bottom".equals(alignment) || "pingpong".equals(alignment);
+  }
+
+  private static float strokeRatioForOutline(int outline) {
+    switch (outline) {
+      case 0: return 0f;
+      case 2: return 0.22f;
+      default: return 0.16f;
+    }
   }
 
   private void applyStyleTo(Paint p, int color, boolean centered) {

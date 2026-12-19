@@ -25,6 +25,12 @@ public final class LyricStage extends View {
   private static final int PITCH_SPARKS = 8;
   private static final MidiLyrics.Cue[] EMPTY_CUES = new MidiLyrics.Cue[0];
 
+  // Classic KTV dual-state palette: white fill + black outline when waiting,
+  // white fill (or the user's active color) + deep navy outline once sung.
+  private static final int KTV_BASE_FILL = 0xFFFFFFFF;
+  private static final int KTV_BASE_STROKE = 0xFF000000;
+  private static final int KTV_ACTIVE_STROKE = 0xFF0A2E75;
+
   private final TextPaint activePaint;
   private final TextPaint upcomingPaint;
   private final TextPaint echoPaint;
@@ -35,7 +41,7 @@ public final class LyricStage extends View {
   private Typeface appliedTypeface;
   private boolean appliedBold = true;
   private final Paint scrimPaint;
-  private StageStyle style = new StageStyle(0xFFFFFFFF, 0.8f, false, true, 1, "center", true,
+  private StageStyle style = new StageStyle(0xFFFFFFFF, 1.0f, false, true, 1, "bottom", true,
       false, "", 0xFFFFFFFF, "static", 0, 1f, "above", 0,
       false, 0, 1, "rtl", 1f);
   private static final long LINE_FADE_MS = 450;
@@ -68,6 +74,12 @@ public final class LyricStage extends View {
   private int lastBottomIndex = -1;
   private long playedFrames;
   private StageLyricLayout visibleLyrics;
+  // Cached KTV slot palettes: the draw path must not allocate (lint DrawAllocation
+  // debt gate), so each slot's SlotStyle is rebuilt only when its inputs change.
+  private StageLyricLayout.SlotStyle ktvTopSlot, ktvBottomSlot, ktvGhostSlot;
+  private boolean ktvTopActive, ktvTopEcho, ktvBottomActive, ktvBottomEcho, ktvGhostDirty = true;
+  private int ktvTopColor, ktvBottomColor, ktvGhostColor;
+  private float ktvTopAlpha, ktvBottomAlpha, ktvGhostAlpha;
   private final DuetRenderer duetRenderer = new DuetRenderer();
   private ph.kanta.reborn.core.DuetTag.Focus duetFocus = ph.kanta.reborn.core.DuetTag.Focus.ALL;
   public void setDuetFocus(ph.kanta.reborn.core.DuetTag.Focus focus) {
@@ -136,6 +148,8 @@ public final class LyricStage extends View {
     if (style == null || this.style.sameAs(style)) return;
     this.style = style;
     visibleLyrics = null;
+    ktvTopSlot = ktvBottomSlot = ktvGhostSlot = null;
+    ktvGhostDirty = true;
     invalidate();
   }
 
@@ -289,7 +303,13 @@ public final class LyricStage extends View {
   }
 
   /** Countdown window for the interlude fade; (-1, 0) resets to fully visible. */
-  public void setSafeZonePercent(int percent) { safeZonePercent = Math.max(0, Math.min(10, percent)); }
+  public void setSafeZonePercent(int percent) {
+    int clamped = Math.max(0, Math.min(10, percent));
+    if (safeZonePercent == clamped) return;
+    safeZonePercent = clamped;
+    visibleLyrics = null; // the fit depends on the inset; force a refit next frame
+    invalidate();
+  }
   public void setBurnShift(int dxPx, int dyPx) { burnShiftX = dxPx; burnShiftY = dyPx; }
 
   public void setCountdownFade(long startMs, long durationMs) {
@@ -341,8 +361,13 @@ public final class LyricStage extends View {
       interludeAlpha = Math.max(0f, Math.min(1f, remaining / (float) countdownFadeDurationMs));
     }
     if (interlude && interludeAlpha <= 0f) return;
+    // Classic KTV ping-pong: staggered lower-third rows with vector outlines; the
+    // sung prefix wipes from the black rim to the deep navy rim on the white fill.
+    final boolean ktv = isStaggered(style.alignment) && !interlude;
     safeInset = (int) (getWidth() * safeZonePercent / 100f);
-    int width = getWidth() - 2 * (int) (20 * density) - 2 * safeInset;
+    // The staggered pair takes percentage side margins; the other looks keep 20dp.
+    int sideMargin = Math.max((int) (18 * density), Math.round(getWidth() * 0.045f));
+    int width = getWidth() - 2 * (ktv ? sideMargin : (int) (20 * density)) - 2 * safeInset;
     int padding = Math.min((int) (12 * density), getHeight() / 12);
     int height = getHeight() - 2 * padding - 2 * safeInset;
     if (width < 1 || height < 1) return;
@@ -368,18 +393,23 @@ public final class LyricStage extends View {
     int activeColor = interlude ? fadeColor(style.interludeColor, interludeAlpha)
         : style.activeColor;
     activePaint.setColor(activeColor);
-    applyOutline(activePaint, style.outline, density);
-    upcomingPaint.setColor(argb(Math.round(style.upcomingAlpha * 255), 0xB9, 0xD8, 0xE8));
-    applyOutline(upcomingPaint, style.outline, density);
+    // KTV rows are white with vector outlines; the stroke replaces the drop
+    // shadow so the lit and waiting slots keep identical glyph widths.
+    upcomingPaint.setColor(ktv
+        ? KTV_BASE_FILL
+        : argb(Math.round(style.upcomingAlpha * 255), 0xB9, 0xD8, 0xE8));
     // Classic karaoke: staggered left/right rows with a real outline and a
     // white-to-navy sweep. The stroke replaces the drop shadow; the standby
     // interlude keeps its own look.
     final boolean classic = "classic".equals(style.alignment) && !interlude;
-    if (classic) {
+    if (classic || ktv) {
       // Unrolled: the draw path must not allocate (lint DrawAllocation debt gate).
       activePaint.clearShadowLayer();
       upcomingPaint.clearShadowLayer();
       echoPaint.clearShadowLayer();
+    } else {
+      applyOutline(activePaint, style.outline, density);
+      applyOutline(upcomingPaint, style.outline, density);
     }
     // Only songs carrying explicit duet tags take the duet path; legacy lyrics keep
     // the existing ping-pong slots and pay no extra per-frame work.
@@ -431,6 +461,7 @@ public final class LyricStage extends View {
       float size = interlude && style.interludeSizeSp > 0
           ? style.interludeSizeSp * getResources().getDisplayMetrics().scaledDensity
           : StageLyricLayout.preferredSize(getResources(), Math.max(0, Math.min(getWidth(), getHeight())), true) * style.lyricSizeScale;
+      int rowGap = Math.round(Math.max(8 * density, Math.min(20 * density, size * 0.26f)));
       activePaint.setTextSize(size);
       // Each line takes its full-size turn in a fixed slot, so a sung line never
       // changes size or position when it becomes active. The inactive slot keeps
@@ -467,6 +498,13 @@ public final class LyricStage extends View {
             android.text.Layout.Alignment.ALIGN_NORMAL,
             android.text.Layout.Alignment.ALIGN_OPPOSITE);
         visibleLyrics.setClassic(StageLyricLayout.Classic.forOutline(style.outline, activeColor));
+      } else if (ktv) {
+        // Staggered KTV pair: sung row left, waiting row right, in the full-width
+        // box with the percentage side margins already applied to `width`.
+        visibleLyrics = StageLyricLayout.fit(topLine, topStyle, bottomLine, bottomStyle,
+            width, height, rowGap, 16 * density,
+            android.text.Layout.Alignment.ALIGN_NORMAL,
+            android.text.Layout.Alignment.ALIGN_OPPOSITE);
       } else {
         visibleLyrics = StageLyricLayout.fit(interlude ? primary : topLine, topStyle,
             bottomLine, bottomStyle, width, height, (int) (8 * density), 16 * density, align);
@@ -485,16 +523,33 @@ public final class LyricStage extends View {
       visibleLyrics.setSungState(topIndex >= 0 && topIndex < index,
           bottomIndex >= 0 && bottomIndex < index);
     }
-    float x = "left".equals(style.alignment) ? 20 * density
-        : (getWidth() - (classic ? Math.min(Math.round(width * .9f),
-            Math.round(activePaint.getTextSize() * 20f)) : width)) / 2f;
+    float x;
+    if (ktv) {
+      // The staggered pair is left-flushed inside the full-width box: the
+      // percentage side margins already shape `width`, the rows themselves
+      // stagger to the edges via their per-row alignment.
+      x = sideMargin + safeInset;
+    } else if ("left".equals(style.alignment)) {
+      x = 20 * density;
+    } else {
+      x = (getWidth() - (classic ? Math.min(Math.round(width * .9f),
+          Math.round(activePaint.getTextSize() * 20f)) : width)) / 2f;
+    }
     if (interlude && "side".equals(style.imagePlacement) && getWidth() > getHeight())
       x += width * .25f;
     // The row anchor uses a fixed reference height, not the current pair's
     // measured height, so a short line never drags the rows it replaces.
     float refHeight = activePaint.getTextSize() * 2.4f + 16 * density;
-    float y = ("bottom".equals(style.alignment) || classic)
-        ? padding + Math.max(0, height - visibleLyrics.height() - bottomInset)
+    // KTV rows sit in the lower third, breathing room below (the presenter
+    // applies bottomMargin == bottomInset, so this pad is the only extra gap).
+    int ktvBottomPad = ktv
+        ? Math.max((int) (10 * density), Math.round(height * 0.06f)) : 0;
+    // KTV keeps a stable anchor even when the pair is shorter than the
+    // reference two-row height (the standby slot may collapse).
+    float pairHeight = ktv ? Math.max(refHeight, visibleLyrics.height())
+        : visibleLyrics.height();
+    float y = ("bottom".equals(style.alignment) || classic || ktv)
+        ? padding + Math.max(0, height - pairHeight - ktvBottomPad - bottomInset)
         : padding + Math.max(0, height - refHeight) / 2f;
     lastX = x;
     lastY = y;
@@ -535,10 +590,44 @@ public final class LyricStage extends View {
         }
       });
     }
+    if (ktv) {
+      boolean topEcho = topIndex >= 0 && cues[topIndex].echo;
+      boolean bottomEcho = bottomIndex >= 0 && cues[bottomIndex].echo;
+      float topAlpha = interlude ? interludeAlpha
+          : (topIndex >= 0 && topEcho ? 0.5f : Math.max(0.2f, Math.min(1f, style.upcomingAlpha)));
+      float bottomAlpha = bottomIndex >= 0 && bottomEcho ? 0.5f
+          : Math.max(0.2f, Math.min(1f, style.upcomingAlpha));
+      // Rebuild a slot palette only when its inputs changed (no per-frame allocation).
+      if (ktvTopSlot == null || ktvTopActive != topActive || ktvTopEcho != topEcho
+          || ktvTopColor != activeColor || ktvTopAlpha != topAlpha) {
+        ktvTopSlot = buildKtvSlotStyle(topActive || interlude, topEcho,
+            strokeRatioForOutline(style.outline), activeColor, topAlpha);
+        ktvTopActive = topActive; ktvTopEcho = topEcho; ktvTopColor = activeColor;
+        ktvTopAlpha = topAlpha;
+      }
+      if (ktvBottomSlot == null || bottomActive != ktvBottomActive || bottomEcho != ktvBottomEcho
+          || activeColor != ktvBottomColor || ktvBottomAlpha != bottomAlpha) {
+        ktvBottomSlot = buildKtvSlotStyle(bottomActive, bottomEcho,
+            strokeRatioForOutline(style.outline), activeColor, bottomAlpha);
+        ktvBottomActive = bottomActive; ktvBottomEcho = bottomEcho; ktvBottomColor = activeColor;
+        ktvBottomAlpha = bottomAlpha;
+      }
+      if (ktvGhostSlot == null || activeColor != ktvGhostColor || ktvGhostDirty
+          || ktvGhostAlpha != style.upcomingAlpha) {
+        ktvGhostSlot = buildKtvSlotStyle(false, false,
+            strokeRatioForOutline(style.outline), activeColor, style.upcomingAlpha);
+        ktvGhostColor = activeColor; ktvGhostAlpha = style.upcomingAlpha;
+      }
+      ktvGhostDirty = false;
+    }
     if (ghostLyrics != null) {
       if (fadeAge >= fadeMs) {
         ghostLyrics = null;
         fadeStartMs = -1;
+      } else if (ktv) {
+        final StageLyricLayout.SlotStyle ghost = ktvGhostSlot;
+        withAlpha(canvas, 1f - fadeIn,
+            () -> ghostLyrics.drawStroked(canvas, ghostX, ghostY, 0f, 0f, ghost, ghost));
       } else {
         withAlpha(canvas, 1f - fadeIn,
             () -> ghostLyrics.draw(canvas, ghostX, ghostY, 0f, 0));
@@ -585,6 +674,23 @@ public final class LyricStage extends View {
         visibleLyrics.draw(canvas, drawX + offset, drawY, 0f, highlightColor(activeColor));
         canvas.restore();
       });
+    } else if (ktv) {
+      float topChars = topActive ? LyricWordAnimation.highlightedCharacters(cue, position) : 0f;
+      float bottomChars = bottomActive
+          ? LyricWordAnimation.highlightedCharacters(cue, position) : 0f;
+      // Line-timed cues (no syllable fragments) light the whole active line in
+      // the navy outline.
+      if (topActive && !hasFragments(cue)) topChars = visibleLyrics.current.getText().length();
+      if (bottomActive && visibleLyrics.next != null && !hasFragments(cue)) {
+        bottomChars = visibleLyrics.next.getText().length();
+      }
+      final float finalTopChars = topChars;
+      final float finalBottomChars = bottomChars;
+      final StageLyricLayout.SlotStyle ktvTop = ktvTopSlot;
+      final StageLyricLayout.SlotStyle ktvBottom = ktvBottomSlot;
+      withAlpha(canvas, fadeIn,
+          () -> visibleLyrics.drawStroked(canvas, drawX, drawY,
+              finalTopChars, finalBottomChars, ktvTop, ktvBottom));
     } else {
       withAlpha(canvas, fadeIn,
           () -> visibleLyrics.draw(canvas, drawX, drawY,
@@ -597,7 +703,7 @@ public final class LyricStage extends View {
       postInvalidateOnAnimation();
     }
     pitchEnergy = currentPitchEnergy();
-    if (index >= 0 && pitchEnergy > .02f) {
+    if (index >= 0 && cue != null && pitchEnergy > .02f) {
       // The wave and sparks follow the sung slot, wherever it sits.
       StaticLayout layout = bottomActive ? visibleLyrics.next : visibleLyrics.current;
       float slotTop = bottomActive && visibleLyrics.next != null
@@ -649,9 +755,22 @@ public final class LyricStage extends View {
   private void drawPitchSparks(
       Canvas canvas, StaticLayout layout, float originX, float originY, float density) {
     long now = SystemClock.elapsedRealtime();
-    float centerX = originX + layout.getWidth() / 2f;
+    // Center the orbit on the inked lines, not the layout box: a right-aligned
+    // (staggered) row keeps its box left edge empty.
+    float lineLeft = layout.getWidth();
+    float lineRight = 0f;
+    for (int i = 0; i < layout.getLineCount(); i++) {
+      lineLeft = Math.min(lineLeft, layout.getLineLeft(i));
+      lineRight = Math.max(lineRight, layout.getLineRight(i));
+    }
+    if (lineRight <= lineLeft) {
+      lineLeft = 0f;
+      lineRight = layout.getWidth();
+    }
+    float spanW = lineRight - lineLeft;
+    float centerX = originX + lineLeft + spanW / 2f;
     float centerY = originY + layout.getHeight() / 2f;
-    float orbitX = layout.getWidth() / 2f + 14f * density;
+    float orbitX = spanW / 2f + 14f * density;
     float orbitY = Math.max(10f * density, layout.getHeight() / 2f + 6f * density);
     int alpha = (int) (170f * pitchEnergy);
     sparkPaint.setARGB(alpha, 0, 240, 255);
@@ -704,6 +823,47 @@ public final class LyricStage extends View {
   private static int fadeColor(int color, float alpha) {
     int a = (int) (Math.max(0f, Math.min(1f, alpha)) * 255) & 0xFF;
     return (color & 0x00FFFFFF) | (a << 24);
+  }
+
+  /** Bottom / ping-pong alignments render the staggered KTV pair. */
+  private static boolean isStaggered(String alignment) {
+    return "bottom".equals(alignment) || "pingpong".equals(alignment);
+  }
+
+  private static boolean hasFragments(MidiLyrics.Cue cue) {
+    return cue != null && cue.fragments != null && !cue.fragments.isEmpty();
+  }
+
+  private static float strokeRatioForOutline(int outline) {
+    switch (outline) {
+      case 0: return 0f;
+      case 2: return 0.22f;
+      default: return 0.16f;
+    }
+  }
+
+  /** Per-slot KTV palette: the sung slot wipes to the deep navy rim on white. */
+  private static StageLyricLayout.SlotStyle buildKtvSlotStyle(boolean active, boolean echo,
+      float strokeRatio, int activeColor, float upcomingAlpha) {
+    if (active) {
+      int sungFill = strokeRatio > 0f
+          ? (activeColor == 0xFFFFFFFF ? KTV_BASE_FILL : activeColor)
+          : highlightColor(activeColor);
+      return new StageLyricLayout.SlotStyle(
+          strokeRatio, KTV_BASE_FILL, KTV_BASE_STROKE, sungFill, KTV_ACTIVE_STROKE, 1f);
+    }
+    if (echo) {
+      return new StageLyricLayout.SlotStyle(
+          strokeRatio, KTV_BASE_FILL, KTV_BASE_STROKE, KTV_BASE_FILL, KTV_BASE_STROKE, 0.5f);
+    }
+    if (strokeRatio > 0f) {
+      return new StageLyricLayout.SlotStyle(
+          strokeRatio, KTV_BASE_FILL, KTV_BASE_STROKE, KTV_BASE_FILL, KTV_BASE_STROKE,
+          Math.max(0.2f, Math.min(1f, upcomingAlpha)));
+    }
+    return new StageLyricLayout.SlotStyle(
+        0f, 0xFFB9D8E8, KTV_BASE_STROKE, 0xFFB9D8E8, KTV_BASE_STROKE,
+        Math.max(0.2f, Math.min(1f, upcomingAlpha)));
   }
 
   private static void applyOutline(Paint paint, int level, float density) {

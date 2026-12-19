@@ -1,3 +1,18 @@
+## 2026-12-19 — KTV ping-pong lyrics (staggered vector-outline look)
+
+**Rendering contract:** `StageLyricLayout` owns two fixed slots. Two draw passes
+coexist: the legacy `draw(...)` (shadow highlight sweep, plus the `Classic`
+navy-sweep variant) and the new `drawStroked(...)` which renders a per-slot
+`SlotStyle` — a vector outline pass under the fill plus a clipped sung-prefix
+wipe. `LyricStage` and `StageView` select the pass by alignment:
+`bottom`/`pingpong` (and not interlude) use the stroked staggered pair
+(ALIGN_NORMAL top / ALIGN_OPPOSITE bottom, percentage side margins, lower-third
+bottom pad); `classic` keeps `Classic`; `center`/`left` keep the shadow look.
+Slot palettes are cached fields rebuilt on input change so `onDraw` stays
+allocation-free (lint DrawAllocation debt gate). `DuetRenderer`,
+`StagePresenterImpl`, `StageSurface` and the fixed-row crossfade anchor are
+untouched.
+
 ## 2026-12-19 — InterludeEditorWorkspace panel switch clears previous panel
 
 **Problem:** `InterludeEditorWorkspace.setPanel()` called `listener.buildPanel()` into the shared `interludePanelDynamic` container without clearing it first. Each tab switch appended controls to the existing ones, causing all panels' content to stack.

@@ -54,6 +54,32 @@ public final class StageLyricLayout {
     }
   }
 
+  /**
+   * Per-slot KTV stroke and wipe palette: a crisp rounded vector outline behind
+   * the fill, and a clean sung-prefix wipe from the base fill/stroke (e.g. white
+   * with a black outline) to the sung fill/stroke (e.g. white with a deep navy
+   * outline). A zero strokeRatio disables the vector outline and falls back to a
+   * plain dim fill.
+   */
+  public static final class SlotStyle {
+    public final float strokeRatio;
+    public final int baseFill;
+    public final int baseStroke;
+    public final int sungFill;
+    public final int sungStroke;
+    public final float alpha;
+
+    public SlotStyle(float strokeRatio, int baseFill, int baseStroke,
+        int sungFill, int sungStroke, float alpha) {
+      this.strokeRatio = Math.max(0f, strokeRatio);
+      this.baseFill = baseFill;
+      this.baseStroke = baseStroke;
+      this.sungFill = sungFill;
+      this.sungStroke = sungStroke;
+      this.alpha = Math.max(0f, Math.min(1f, alpha));
+    }
+  }
+
   private Classic classic;
   private boolean topDone, bottomDone;
 
@@ -208,6 +234,72 @@ public final class StageLyricLayout {
     canvas.restore();
   }
 
+  /**
+   * KTV ping-pong draw pass: renders a crisp rounded vector outline behind each
+   * slot's fill and wipes the sung prefix cleanly from the base fill/stroke to
+   * the sung fill/stroke. Per-slot styles let the lit and standby rows carry
+   * different palettes (active vs waiting vs echo).
+   */
+  public void drawStroked(Canvas canvas, float x, float y, float topCharacters,
+      float bottomCharacters, SlotStyle topStyle, SlotStyle bottomStyle) {
+    canvas.save();
+    canvas.translate(x, y);
+    drawSlot(canvas, current, topCharacters, topStyle);
+    if (next != null) {
+      canvas.translate(0, current.getHeight() + gap);
+      drawSlot(canvas, next, bottomCharacters, bottomStyle);
+    }
+    canvas.restore();
+  }
+
+  private void drawSlot(Canvas canvas, StaticLayout layout, float characters, SlotStyle slot) {
+    if (slot == null || slot.alpha <= 0f) return;
+    int savedLayer = -1;
+    if (slot.alpha < 1f) {
+      float pad = layout.getPaint().getTextSize() * Math.max(0.25f, slot.strokeRatio) + 4f;
+      savedLayer = canvas.saveLayerAlpha(-pad, -pad,
+          layout.getWidth() + pad, layout.getHeight() + pad,
+          Math.round(slot.alpha * 255f));
+    }
+    drawLayoutPass(canvas, layout, slot.strokeRatio, slot.baseFill, slot.baseStroke);
+    if (characters > 0f) {
+      drawClippedHighlight(canvas, layout, characters, slot.strokeRatio,
+          slot.sungFill, slot.sungStroke);
+    }
+    if (savedLayer != -1) canvas.restoreToCount(savedLayer);
+  }
+
+  /** Outline pass first, fill on top: the inner half of the stroke is hidden, the outer half shows. */
+  private static void drawLayoutPass(Canvas canvas, StaticLayout layout, float strokeRatio,
+      int fillColor, int strokeColor) {
+    TextPaint paint = layout.getPaint();
+    int origColor = paint.getColor();
+    Paint.Style origStyle = paint.getStyle();
+    float origStrokeWidth = paint.getStrokeWidth();
+    Paint.Join origJoin = paint.getStrokeJoin();
+    Paint.Cap origCap = paint.getStrokeCap();
+
+    if (strokeRatio > 0f) {
+      paint.clearShadowLayer();
+      paint.setStyle(Paint.Style.STROKE);
+      paint.setStrokeWidth(paint.getTextSize() * strokeRatio);
+      paint.setStrokeJoin(Paint.Join.ROUND);
+      paint.setStrokeCap(Paint.Cap.ROUND);
+      paint.setColor(strokeColor);
+      layout.draw(canvas);
+    }
+
+    paint.setStyle(Paint.Style.FILL);
+    paint.setColor(fillColor);
+    layout.draw(canvas);
+
+    paint.setColor(origColor);
+    paint.setStyle(origStyle);
+    paint.setStrokeWidth(origStrokeWidth);
+    paint.setStrokeJoin(origJoin);
+    paint.setStrokeCap(origCap);
+  }
+
   private void drawClassicSlot(Canvas canvas, StaticLayout layout, float characters, boolean done) {
     if (done) {
       paintClassic(canvas, layout, Classic.SUNG_FILL, Classic.SUNG_STROKE);
@@ -298,5 +390,87 @@ public final class StageLyricLayout {
       canvas.restore();
     }
     paint.setColor(originalColor);
+  }
+
+  /**
+   * Stroked sung-prefix wipe for the KTV path: completed rows are re-painted
+   * with the sung fill/stroke as a band, then the active row is wiped
+   * mid-glyph. Unlike drawHighlight the whole re-paint carries the outline, so
+   * the sweep edge stays a clean navy rim on the white fill.
+   */
+  private void drawClippedHighlight(Canvas canvas, StaticLayout layout, float characters,
+      float strokeRatio, int fillColor, int strokeColor) {
+    int lineCount = layout.getLineCount();
+    if (lineCount == 0 || characters <= 0f) return;
+    float strokePad = strokeRatio > 0f
+        ? layout.getPaint().getTextSize() * strokeRatio * 0.65f + 2f : 0f;
+    int line = 0;
+    while (line < lineCount && characters >= layout.getLineVisibleEnd(line)) line++;
+
+    // Completed rows above the active wipe row.
+    if (line > 0) {
+      float top = layout.getLineTop(0) - strokePad;
+      float bottom = line < lineCount
+          ? layout.getLineTop(line)
+          : layout.getLineBottom(line - 1) + strokePad;
+      canvas.save();
+      canvas.clipRect(-strokePad, top, layout.getWidth() + strokePad, bottom);
+      drawLayoutPass(canvas, layout, strokeRatio, fillColor, strokeColor);
+      canvas.restore();
+    }
+
+    // Partial wipe on the active row, supporting left-, center-, and right-aligned text.
+    if (line < lineCount && characters > layout.getLineStart(line)) {
+      CharSequence text = layout.getText();
+      int lineStart = layout.getLineStart(line);
+      int lineEnd = layout.getLineEnd(line);
+      int lineVisibleEnd = layout.getLineVisibleEnd(line);
+      int whole = Math.min(lineVisibleEnd, (int) characters);
+      if (whole > lineStart && whole < text.length()
+          && Character.isLowSurrogate(text.charAt(whole))
+          && Character.isHighSurrogate(text.charAt(whole - 1))) {
+        whole--;
+      }
+      float top = line == 0 ? layout.getLineTop(0) - strokePad : layout.getLineTop(line);
+      float bottom = line == lineCount - 1
+          ? layout.getLineBottom(line) + strokePad
+          : layout.getLineBottom(line);
+
+      boolean rtl = layout.isRtlCharAt(Math.min(whole, Math.max(0, text.length() - 1)));
+      if (characters >= lineVisibleEnd) {
+        canvas.save();
+        canvas.clipRect(-strokePad, top, layout.getWidth() + strokePad, bottom);
+        drawLayoutPass(canvas, layout, strokeRatio, fillColor, strokeColor);
+        canvas.restore();
+      } else {
+        float wipeX;
+        if (characters > whole && whole < lineEnd && whole < text.length()) {
+          int end = Math.min(text.length(),
+              whole + Character.charCount(Character.codePointAt(text, whole)));
+          layout.getSelectionPath(whole, end, glyph);
+          if (end == lineEnd && line + 1 < lineCount) {
+            lineBounds.rewind();
+            lineBounds.addRect(layout.getLineLeft(line), layout.getLineTop(line),
+                layout.getLineRight(line), layout.getLineBottom(line), Path.Direction.CW);
+            glyph.op(lineBounds, Path.Op.INTERSECT);
+          }
+          glyph.computeBounds(glyphBounds, true);
+          float fraction = (characters - whole) / Math.max(1, end - whole);
+          wipeX = rtl
+              ? glyphBounds.right - glyphBounds.width() * fraction
+              : glyphBounds.left + glyphBounds.width() * fraction;
+        } else {
+          wipeX = layout.getPrimaryHorizontal(whole);
+        }
+        canvas.save();
+        if (rtl) {
+          canvas.clipRect(wipeX, top, layout.getWidth() + strokePad, bottom);
+        } else {
+          canvas.clipRect(-strokePad, top, wipeX, bottom);
+        }
+        drawLayoutPass(canvas, layout, strokeRatio, fillColor, strokeColor);
+        canvas.restore();
+      }
+    }
   }
 }

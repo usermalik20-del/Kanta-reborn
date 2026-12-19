@@ -1,3 +1,15 @@
+## 2026-12-19 — KTV ping-pong lyrics (staggered vector-outline look)
+
+- **Lyric alignment "Bottom" (the default) and "Pingpong"** now render the classic
+  KTV look: the sung row sits left and the waiting row right in the lower third,
+  both in white with a crisp vector outline; the sung prefix wipes from a black
+  rim to a deep navy rim (`#0A2E75`).
+- The **"Classic" pill is unchanged** (Claude's navy-sweep variant) and the
+  Center/Left shadow looks are untouched; the standby interlude keeps its own
+  glow/shadow styling.
+- Editor live preview (Interlude editor) mirrors the staggered pair.
+- Waiting-line opacity now defaults to 100% for solid white standby rows.
+
 ## 2026-12-19 — Fix Interlude editor: panel switch now clears previous panel content
 
 - **Interlude editor** tabs now correctly show only their dedicated controls. A missing `removeAllViews()` call in `setPanel()` caused all panels' content to stack on each switch; the fix clears `interludePanelDynamic` before building the new panel.
