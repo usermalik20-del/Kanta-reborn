@@ -1526,6 +1526,22 @@ only the selected platform entry and page; it must not rewrite the peer's proven
 The publisher must keep iOS on its exact Actions run/artifact URL and mark it
 `signInRequired: true` until a verified immutable IPA Release asset is actually uploaded.
 
+## Release-packages distribution split (2026-12-20)
+
+Durable Android release assets (and therefore the in-app update feed's `apkUrl`s
+and the website's Android download links) live in the public distribution-only
+repository `usermalik20-del/Kanta-release-packages`, not in this source
+repository: `UpdatePolicy`'s allowlist, `tools/prepare-update-feed.py` and the
+publisher's Android URL construction all point there, while Actions-run
+provenance (runs, artifacts, walkthrough links) stays in this repository. The
+publisher authenticates to the release repository with the owner-provided
+`KANTA_RELEASE_PACKAGES_TOKEN` secret and prunes it to one previous and one
+latest build after every publication. Consequence: the source repository's
+visibility can change without affecting app updates or website downloads; the
+status bar's per-ABI accepted asset set is the manifest's verified
+`abis[].file` list (legacy `KANTA-Android-preview-<sha8>.apk` names also remain
+accepted), which also repairs the bar's failure on current per-ABI asset names.
+
 First-run repair (same day): a new caller's `github.run_number` starts at 1, below the Android build's bounded release range, so the first health run failed with `kantaVersionCode outside bounded release range`; the build step now floors any allocation below the documented baseline (10), guarded by a workflow-ownership regression test. Local baseline builds are unaffected.
 
 ## Mobile-first responsive enhancements (2026-11-16)

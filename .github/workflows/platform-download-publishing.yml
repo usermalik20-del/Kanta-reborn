@@ -86,9 +86,19 @@ jobs:
       - name: Ensure immutable durable release assets
         if: env.PLATFORM == 'android'
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Release assets live in the distribution-only release repository.
+          # GITHUB_TOKEN (job env) still proves source-run provenance for the
+          # notes tool; gh itself authenticates to the release repo with the
+          # owner-provided KANTA_RELEASE_PACKAGES_TOKEN secret.
+          RELEASE_REPO: usermalik20-del/Kanta-release-packages
+          KANTA_RELEASE_PACKAGES_TOKEN: ${{ secrets.KANTA_RELEASE_PACKAGES_TOKEN }}
+          GH_TOKEN: ${{ secrets.KANTA_RELEASE_PACKAGES_TOKEN }}
         run: |
           set -euo pipefail
+          if [ -z "${KANTA_RELEASE_PACKAGES_TOKEN}" ]; then
+            echo "::error::Missing KANTA_RELEASE_PACKAGES_TOKEN secret; durable release assets cannot be published"
+            exit 1
+          fi
           version="$(python3 -c 'import json; print(json.load(open("verified-downloads/android/apk-metadata.json"))["artifacts"][0]["versionName"].split("-")[0])')"
           tag="v${version}-preview-${SOURCE_SHA:0:8}"
           notes_file="${RUNNER_TEMP}/kanta-android-release-notes.md"
@@ -96,31 +106,41 @@ jobs:
             --metadata verified-downloads/android/apk-metadata.json \
             --output "$notes_file"
           chmod 600 "$notes_file"
-          if gh release view "$tag" --repo "${GITHUB_REPOSITORY}" --json tagName >/dev/null 2>&1; then
+          if gh release view "$tag" --repo "${RELEASE_REPO}" --json tagName >/dev/null 2>&1; then
             echo "Release ${tag} already exists; verifying assets only (no recreation)"
           else
-            gh release create "$tag" --title "KANTA Android ${SOURCE_SHA:0:8}" --notes-file "$notes_file" --repo "${GITHUB_REPOSITORY}" --target "${SOURCE_SHA}"
+            # No --target: the release repository holds no source history, so
+            # the tag's source provenance is its name (v<version>-preview-<sha8>).
+            gh release create "$tag" --title "KANTA Android ${SOURCE_SHA:0:8}" --notes-file "$notes_file" --repo "${RELEASE_REPO}"
           fi
           for abi in arm64-v8a armeabi-v7a; do
             apk="verified-downloads/android/app-${abi}-release.apk"
             digest="$(sha256sum "$apk" | cut -d' ' -f1)"
             for attempt in 1 2 3; do
-              gh release view "$tag" --repo "${GITHUB_REPOSITORY}" --json assets >/tmp/release.json
+              gh release view "$tag" --repo "${RELEASE_REPO}" --json assets >/tmp/release.json
               asset="$(jq -r --arg n "$(basename "$apk")" '.assets[] | select(.name==$n) | .digest // empty' /tmp/release.json)"
               test -n "$asset" && test "${asset#sha256:}" = "$digest" && break
               test -z "$asset" || { echo "existing ${abi} release asset differs; immutable publication refused" >&2; exit 1; }
-              gh release upload "$tag" "$apk" --repo "${GITHUB_REPOSITORY}" && break
+              gh release upload "$tag" "$apk" --repo "${RELEASE_REPO}" && break
               sleep $((attempt * 2))
             done
           done
           for abi in arm64-v8a armeabi-v7a; do
             apk="verified-downloads/android/app-${abi}-release.apk"
             digest="$(sha256sum "$apk" | cut -d' ' -f1)"
-            gh release view "$tag" --repo "${GITHUB_REPOSITORY}" --json assets | jq -e --arg n "$(basename "$apk")" --arg d "sha256:$digest" '.assets[] | select(.name==$n and .digest==$d)' >/dev/null
+            gh release view "$tag" --repo "${RELEASE_REPO}" --json assets | jq -e --arg n "$(basename "$apk")" --arg d "sha256:$digest" '.assets[] | select(.name==$n and .digest==$d)' >/dev/null
           done
+          # Retention: at most one previous build and one latest build.
+          gh release list --repo "${RELEASE_REPO}" --limit 100 --json tagName \
+            | jq -r '.[2:][] | .tagName' \
+            | while IFS= read -r stale_tag; do
+                echo "Pruning ${stale_tag}: retention keeps one previous and one latest build"
+                gh release delete "${stale_tag}" --repo "${RELEASE_REPO}" --yes
+              done
       - name: Publish only this platform's manifest and page
         env:
           GH_TOKEN: ${{ github.token }}
+          KANTA_RELEASE_REPO: usermalik20-del/Kanta-release-packages
         run: |
           set -euo pipefail
           artifacts="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts")"

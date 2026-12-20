@@ -1418,7 +1418,9 @@ The website status bar reads `downloads.json` per platform. There is no authorit
 global sign-in flag: each platform entry records whether its current link is a public
 GitHub Release asset (`signInRequired: false`) or a retained Actions artifact
 (`signInRequired: true`). Release URLs must match the entry's source-SHA tag suffix
-and source-derived APK/IPA filename. Actions artifact URLs must match that entry's
+and a source-derived APK/IPA filename: for Android the accepted asset set is the
+manifest's verified `abis[].file` list (split builds publish `app-<abi>-release.apk`)
+with the legacy `KANTA-Android-preview-<sha8>.apk` name also accepted. Actions artifact URLs must match that entry's
 packaging run and artifact IDs. The page anchor must exactly match the manifest URL.
 The status bar checks publication metadata and displayed checksums; it does not fetch
 or independently re-hash the downloadable bytes. The active publisher emits a public Release link for Android, whose workflow uploads
@@ -1426,6 +1428,21 @@ the APK to that Release. iOS remains a retained Actions artifact with
 `signInRequired: true` because the workflow does not upload the IPA as a Release asset.
 Its URL must match the exact packaging run and artifact ID. Publishing one platform
 preserves the peer entry until that platform is separately republished.
+
+## Release-packages distribution split (2026-12-20)
+
+Android durable assets now live in the public distribution-only repository
+`usermalik20-del/Kanta-release-packages` (the source repository's visibility no
+longer gates updates or downloads). Contract coverage updated accordingly:
+`UpdateContractRegressionTests.policyChecks()` and
+`tools/tests/test_android_update_contract.py` accept only the release-packages
+canonical path and now reject the legacy source-repository path (negation-proofed);
+`test_website_security_contract` expects the release-packages path for Android
+release assets while iOS artifact paths stay on the source repository;
+`test_platform_download_publishing` pins `KANTA_RELEASE_REPO` and expects the
+per-ABI page links there. The publisher additionally refuses to run without the
+`KANTA_RELEASE_PACKAGES_TOKEN` secret and prunes the release repository to one
+previous and one latest build after each publication.
 
 First-run repair (same day): a new caller's `github.run_number` starts at 1, below the Android build's bounded release range, so the first health run failed with `kantaVersionCode outside bounded release range`; the build step now floors any allocation below the documented baseline (10), guarded by a workflow-ownership regression test. Local baseline builds are unaffected.
 

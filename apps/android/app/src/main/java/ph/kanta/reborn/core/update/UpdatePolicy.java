@@ -21,8 +21,8 @@ public final class UpdatePolicy {
   /** Upper bound for the whole feed document. */
   public static final int MAX_FEED_BYTES = 256 * 1024;
 
-  /** Repo whose release assets the feed may name. */
-  public static final String REPOSITORY = "usermalik20-del/Kanta-reborn";
+  /** Release-packages repo (public, distribution-only) whose release assets the feed may name. */
+  public static final String REPOSITORY = "usermalik20-del/Kanta-release-packages";
 
   private static final String RELEASE_PREFIX = "/" + REPOSITORY + "/releases/download/";
 

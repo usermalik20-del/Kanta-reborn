@@ -31,7 +31,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = "usermalik20-del/Kanta-reborn"
+# Durable release assets live in the public distribution-only release-packages
+# repository; the source repository's visibility never gates device updates.
+REPOSITORY = "usermalik20-del/Kanta-release-packages"
 RELEASES = "https://github.com/" + REPOSITORY + "/releases/download/"
 CHANNEL = "stable-reconstruction"
 FORMAT = "kanta-update-feed"

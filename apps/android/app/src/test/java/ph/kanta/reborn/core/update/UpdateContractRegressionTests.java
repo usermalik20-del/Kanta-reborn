@@ -17,7 +17,7 @@ public final class UpdateContractRegressionTests {
   private static final String SHA64 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
   private static final String SOURCE = "0123456789abcdef0123456789abcdef01234567";
   private static final String APK_URL =
-      "https://github.com/usermalik20-del/Kanta-reborn/releases/download/"
+      "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/"
           + "v0.11.0-preview-9ab1cd23/KANTA-Android-preview-9ab1cd23.apk";
 
   private static int checks;
@@ -221,7 +221,12 @@ public final class UpdateContractRegressionTests {
     check(UpdatePolicy.isAcceptedApkUrl(APK_URL), "canonical release URL refused");
     check(
         !UpdatePolicy.isAcceptedApkUrl(
-            "https://github.com/usermalik20-del/Kanta-reborn/releases/latest/download/KANTA.apk"),
+            "https://github.com/usermalik20-del/Kanta-reborn/releases/download/"
+                + "v0.11.0-preview-9ab1cd23/KANTA-Android-preview-9ab1cd23.apk"),
+        "legacy source-repository release URL accepted");
+    check(
+        !UpdatePolicy.isAcceptedApkUrl(
+            "https://github.com/usermalik20-del/Kanta-release-packages/releases/latest/download/KANTA.apk"),
         "latest-release shortcut must not bypass the pinned release path");
     check(
         UpdatePolicy.isAcceptedApkUrl(
@@ -235,20 +240,22 @@ public final class UpdateContractRegressionTests {
     check(!UpdatePolicy.isAcceptedApkUrl(""), "empty URL accepted");
     check(
         !UpdatePolicy.isAcceptedApkUrl(
-            "https://github.com/usermalik20-del/Kanta-reborn/actions/runs/1/artifacts/2"),
+            "https://github.com/usermalik20-del/Kanta-release-packages/actions/runs/1/artifacts/2"),
         "Actions artifact URL accepted");
     check(
         !UpdatePolicy.isAcceptedApkUrl(
-            "https://github.com/usermalik20-del/Kanta-reborn/releases/download/t/f.apk?x=1"),
+            "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/t/f.apk?x=1"),
         "query on canonical URL accepted");
     check(
         !UpdatePolicy.isAcceptedApkUrl(
-            "https://github.com/usermalik20-del/Kanta-reborn/releases/download/../etc/passwd"),
+            "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/../etc/passwd"),
         "path traversal accepted");
-    check(!UpdatePolicy.isAcceptedApkUrl("http://github.com/usermalik20-del/Kanta-reborn/releases/download/t/f"),
+    check(!UpdatePolicy.isAcceptedApkUrl(
+            "http://github.com/usermalik20-del/Kanta-release-packages/releases/download/t/f"),
         "http canonical accepted");
     check(
-        !UpdatePolicy.isAcceptedApkUrl("https://user@github.com/usermalik20-del/Kanta-reborn/releases/download/t/f"),
+        !UpdatePolicy.isAcceptedApkUrl(
+            "https://user@github.com/usermalik20-del/Kanta-release-packages/releases/download/t/f"),
         "userinfo accepted");
     check(!UpdatePolicy.isAcceptedApkUrl("https://github.com/releases/download/t/f"), "misrouted path accepted");
     check(

@@ -75,6 +75,7 @@ class PlatformPublisherTests(unittest.TestCase):
             "PACKAGE_ARTIFACT_ID": "901", "PACKAGE_ARTIFACT_SHA256": "a" * 64,
             "PACKAGE_CREATED_AT": stamp(created), "PACKAGE_EXPIRES_AT": stamp(expires),
             "GITHUB_REPOSITORY": "usermalik20-del/Kanta-reborn",
+            "KANTA_RELEASE_REPO": "usermalik20-del/Kanta-release-packages",
         })
         self.env.start()
         self.root_patch = patch.object(publisher, "ROOT", self.root)
@@ -127,7 +128,7 @@ class PlatformPublisherTests(unittest.TestCase):
         android_page = (self.root / "apps/web/android.html").read_text()
         self.assertIn("Keep page content", android_page)
         self.assertIn("SHA256.txt covers every artifact", android_page)
-        self.assertIn('href="https://github.com/usermalik20-del/Kanta-reborn/releases/download/v0.10.0-preview-' + self.new_source[:8] + '/app-armeabi-v7a-release.apk">', android_page)
+        self.assertIn('href="https://github.com/usermalik20-del/Kanta-release-packages/releases/download/v0.10.0-preview-' + self.new_source[:8] + '/app-armeabi-v7a-release.apk">', android_page)
 
     def test_android_publish_handles_redesigned_section_reveal_class(self):
         # The website redesign renders the download section as class="section reveal".

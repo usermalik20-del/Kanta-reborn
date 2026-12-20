@@ -21,17 +21,24 @@ Run `npm ci && npm test` here for synthetic request and database tests. The
 Vercel static build allowlists public assets and excludes the diagnostics source,
 SQL migration, tests and operations notes from public output.
 
-## Platform-specific download status (2026-11-16)
+## Platform-specific download status (2026-11-16; release-packages split 2026-12-20)
 
 The sticky download status bar reads the selected platform entry in
 `apps/web/downloads.json`. Access is per platform, not a shared manifest flag:
 the Android GitHub Release asset is marked `signInRequired: false`, while the iOS
 retained Actions-artifact link is marked `true`. The browser validates a Release URL against
-its tag suffix and source-derived APK/IPA filename, or validates an Actions URL against
-the exact packaging run and artifact IDs. It also requires the page's primary link to
+its tag suffix and source-derived APK/IPA filename — for Android the accepted asset
+set is the manifest's verified `abis[].file` list (split builds publish
+`app-<abi>-release.apk`), with the legacy `KANTA-Android-preview-<sha8>.apk` name
+also accepted — or validates an Actions URL against the exact packaging run and
+artifact IDs. It also requires the page's primary link to
 match the manifest. The status bar reports metadata and checksums; it does not download
-or independently hash the package bytes. The active publisher creates a public Release link for Android. iOS remains on its
-retained Actions artifact because the workflow does not upload an IPA Release asset.
+or independently hash the package bytes. The active publisher creates a public Release link for Android in the
+distribution-only `usermalik20-del/Kanta-release-packages` repository (the source
+repository's visibility no longer gates downloads); the Android release URLs in the
+bar, `downloads.json`, `android.html` and the in-app update feed all point there.
+iOS remains on its
+retained Actions artifact in the source repository because the workflow does not upload an IPA Release asset.
 Publishing one platform leaves the peer entry untouched until that platform is
 republished.
 
