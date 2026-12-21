@@ -216,12 +216,12 @@
         + "\n" + cfg.digestLabel + " SHA-256: " + record.applicationDigest;
       link.title = "Artifact ZIP SHA-256: " + record.artifactDigest
         + "\n" + cfg.digestLabel + " SHA-256: " + record.applicationDigest;
-      fill.style.width = "100%";
+      fill.style.transform = "scaleX(1)";
       link.hidden = false;
       setState("ready", readyMessage);
     })
     .catch(function () {
-      fill.style.width = "0%";
+      fill.style.transform = "scaleX(0)";
       link.hidden = true;
       setState("error", "Published " + cfg.label + " record unavailable · see details below");
     });

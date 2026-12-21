@@ -37,8 +37,8 @@
     screenEl.innerHTML = SCREENS[s.screen];
     numEl.textContent = String(i + 1); titleEl.textContent = s.title;
     wrap.classList.remove("pulse"); void wrap.offsetWidth; wrap.classList.add("pulse");
-    if (s.screen === "import") { var bar = screenEl.querySelector(".grs-bar i"), p = 0; var t = setInterval(function () { p = (p + 1.4) % 100; if (bar) bar.style.width = p + "%"; }, 40); setTimeout(function () { clearInterval(t); }, 4000); }
-    if (s.screen === "mic") { var waves = screenEl.querySelectorAll(".grs-wave i"); (function dance() { waves.forEach(function (w, k) { w.style.height = (6 + Math.abs(Math.sin(Date.now() / 220 + k * 0.6)) * 30) + "px"; }); if (activeIdx === i) requestAnimationFrame(dance); })(); }
+    if (s.screen === "import") { var bar = screenEl.querySelector(".grs-bar i"), p = 0; var t = setInterval(function () { p = (p + 1.4) % 100; if (bar) bar.style.transform = "scaleX(" + (p / 100) + ")"; }, 40); setTimeout(function () { clearInterval(t); }, 4000); }
+    if (s.screen === "mic") { var waves = screenEl.querySelectorAll(".grs-wave i"); (function dance() { waves.forEach(function (w, k) { w.style.transform = "scaleY(" + ((6 + Math.abs(Math.sin(Date.now() / 220 + k * 0.6)) * 30) / 50) + ")"; }); if (activeIdx === i) requestAnimationFrame(dance); })(); }
   }
 
   function init() {

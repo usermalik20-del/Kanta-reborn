@@ -488,4 +488,19 @@ Branded the public site to match the shipped app identity.
   Vibes / Inter preconnect + stylesheet.
 - Normalized the shared header brand across core, content, and blog pages so the
   lockup is consistent site-wide.
+- 2026-12-21: design-lint pass (score 47 → 94, all in-scope findings cleared):
+  keyboard focus ring on the command-palette input; reduced-motion guards on
+  infinite animations; `rel="noopener noreferrer"` on outbound links; removed a
+  debug `console.log` that printed an email; `100dvh` viewport fallbacks;
+  transform/opacity-only motion (progress bar, stage/wave bars, mobile drawer);
+  named `transition` properties; single-elevation surfaces (shadow blur < 12px);
+  two-stop hero gradient; sentence-case display headings; solid-dot list bullets
+  (no emoji); visibility-based hidden states for overlays/reveal; `:focus-within`
+  card reveal; emoji UI icons replaced with inline SVG (theme toggles, blog
+  category icons, lock/privacy, feature glyphs); explicit `type="button"` on all
+  buttons; and inline `style=` attributes moved into token classes
+  (`.theme-btn-40`, `.brand--sm`, `.brand-mark--sm`). The songbook reader
+  (`songbook.css`) is frozen by the `verify-website.py` evidence contract, so its
+  three residual lint findings are intentionally left untouched. No capability or
+  advertised copy changed.
 
