@@ -1553,6 +1553,12 @@ visibility can change without affecting app updates or website downloads; the
 status bar's per-ABI accepted asset set is the manifest's verified
 `abis[].file` list (legacy `KANTA-Android-preview-<sha8>.apk` names also remain
 accepted), which also repairs the bar's failure on current per-ABI asset names.
+A manual-only `bootstrap-release-seed` job (workflow_dispatch with `source_run_id`
+and `release_tag`) re-seeds the release repository from the `KANTA-Android-preview-download`
+artifact of a successful main packaging run, verifying every APK digest against
+that run's own `apk-metadata.json` before the same immutability refusal and
+retention pruning as the publish job; it exists for repository migrations and
+recovery and is never called by the automatic publish path.
 
 First-run repair (same day): a new caller's `github.run_number` starts at 1, below the Android build's bounded release range, so the first health run failed with `kantaVersionCode outside bounded release range`; the build step now floors any allocation below the documented baseline (10), guarded by a workflow-ownership regression test. Local baseline builds are unaffected.
 

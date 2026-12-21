@@ -95,6 +95,6 @@ incrementally. The visual and architecture contract is
 Android validation runs the existing lint/core gates plus Kotlin `ktlintCheck` and
 `detekt` checks. Android release packages are published to the separate public
 distribution repository [usermalik20-del/Kanta-release-packages](https://github.com/usermalik20-del/Kanta-release-packages)
-which the in-app update feed and the download pages point at, so this
-repository's visibility never gates device updates.
+which the in-app update feed and the download pages point at (a manual CI bootstrap
+re-seeds it when needed), so this repository's visibility never gates device updates.
 Stage Visuals note (2026-12-21): non-background tabs crashed in builds from 7c9411e — `addControls` now receives the tab constant directly ([docs/TESTING.md](docs/TESTING.md)).

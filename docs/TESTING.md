@@ -1456,7 +1456,14 @@ release assets while iOS artifact paths stay on the source repository;
 `test_platform_download_publishing` pins `KANTA_RELEASE_REPO` and expects the
 per-ABI page links there. The publisher additionally refuses to run without the
 `KANTA_RELEASE_PACKAGES_TOKEN` secret and prunes the release repository to one
-previous and one latest build after each publication.
+previous and one latest build after each publication. The manual
+`bootstrap-release-seed` job is pinned by `BootstrapSeedContractTests`
+(dispatch-only gate, successful-main-packaging-run requirement, digest
+verification before upload, immutability refusal and retention pruning), and the
+identity-skip in `previous_signer` (same SHA-256 as the local bytes ⇒ same
+signer, no fetch) is pinned by `PreviousSignerIdentitySkipTests` including the
+negative cases: different local bytes still fetch, and legacy v1 feeds never
+skip.
 
 First-run repair (same day): a new caller's `github.run_number` starts at 1, below the Android build's bounded release range, so the first health run failed with `kantaVersionCode outside bounded release range`; the build step now floors any allocation below the documented baseline (10), guarded by a workflow-ownership regression test. Local baseline builds are unaffected.
 
