@@ -19,7 +19,19 @@ untouched.
 
 **Fix:** `setPanel()` now calls `interludePanelDynamic.removeAllViews()` before `buildPanel()`, ensuring the active panel is the only one rendered.
 
-## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant
+## 2026-12-21 — Stage Visuals: addControls takes the tab constant (retracts 7c9411e)
+
+`KantaVisualsScreen` is always constructed with a caller-supplied tab subset
+(the Stage Visuals panel shows BACKGROUND + VIDEOS; the intermission editors
+show LYRICS + INTERLUDE). The selected value is a tab constant (0/2/3/4), so
+`listener.addControls(selectedTab, content)` must receive the constant itself.
+7c9411e changed this to `tabIndices[selectedTab]` (array position read): both
+callers pass 2-element subset arrays, so every tab constant except BACKGROUND
+(0) — BGV/VIDEOS (2) on the Stage Visuals panel, LYRICS (3) and INTERLUDE (4)
+on the intermission editors — read past the end and crashed the app
+(`ArrayIndexOutOfBoundsException` in `KantaVisualsScreen.build`, device
+2026-12-21). Reverted to the constant pass-through;
+`tools/tests/test_visuals_tab_controls_contract.py` negation-proofs it.
 
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 

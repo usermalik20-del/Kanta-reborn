@@ -29,7 +29,21 @@ runner builds the full APK.
 
 - `tools/tests/test_android_interlude_pinned_workspace.py`: added `test_panel_switch_clears_previous_panel_content` which asserts `setPanel()` calls `removeAllViews()` on `interludePanelDynamic` **before** `buildPanel()`, and that `updatePanelVisibility()` does **not** call `removeAllViews()` on `panelSectionMedia` (which holds the static media slot cards).
 
-## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant
+## 2026-12-21 — Stage Visuals: addControls takes the tab constant (retracts 7c9411e)
+
+New host contract `tools/tests/test_visuals_tab_controls_contract.py`
+(negation-proofed against the 7c9411e form): `KantaVisualsScreen` must call
+`listener.addControls(selectedTab, content)` and must never index its tab
+subset array with a tab constant (`tabIndices[selectedTab]` — both callers
+pass 2-element subset arrays, so every non-background tab constant read past
+the end and crashed the app). The test also pins the tab constant
+values (BACKGROUND=0, VIDEOS=2, LYRICS=3, INTERLUDE=4), the caller subset
+arrays in `MainActivity`, and the constant-based routing inside
+`addStageVisualControls`, so a future re-numbering or index reintroduction
+fails the contract. The view itself is not in the `coreRegression` source
+set, so this stays a source contract; device acceptance = open Stage Visuals
+→ BGV tab renders the video grid with video controls (no crash, no LYRICS
+controls).
 
 ## TinySoundFont E0–E15 re-pin (2026-12-16)
 

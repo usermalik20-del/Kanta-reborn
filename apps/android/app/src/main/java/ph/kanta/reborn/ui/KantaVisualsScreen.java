@@ -164,7 +164,7 @@ public final class KantaVisualsScreen extends LinearLayout {
       content.addView(KantaTheme.titleText(context, "Still backgrounds", 16));
       addStillGrid(content, BACKGROUNDS, false);
     }
-    listener.addControls(tabIndices[selectedTab], content);
+    listener.addControls(selectedTab, content);
     listener.onPreviewReady(preview);
     if (selectedTab == BACKGROUND) {
       content.addView(KantaTheme.titleText(context, "Scenic stills", 16));
