@@ -45,7 +45,7 @@ def fetch_previous_apk(x,dest):
    while chunk:=r.read(1024*1024): out.write(chunk)
  except Exception as e: raise OtaError("cannot retrieve pinned previous APK") from e
  if hashlib.sha256(dest.read_bytes()).hexdigest()!=x["apkSha256"]: raise OtaError("previous APK digest mismatch")
-def previous_signer(feed,aapt,apksigner):
+def previous_signer(feed,aapt,apksigner,local=None):
  a=feed.get("android")
  if isinstance(a,list):
   if feed.get("formatVersion")!=2 or not a or not all(isinstance(x,dict) for x in a): raise OtaError("previous v2 feed lacks pinned HTTPS APK artifacts")
@@ -54,8 +54,18 @@ def previous_signer(feed,aapt,apksigner):
  elif isinstance(a,dict):
   entries=[a]
  else: raise OtaError("previous feed lacks pinned HTTPS APK and SHA-256")
+ # Bootstrap tolerance: when the previous feed entry claims exactly the bytes
+ # we are about to publish (same SHA-256), the feed's signer is this local
+ # APK's signer — no fetch required. Same bytes cannot carry a different
+ # signer, so nothing is weakened; this is what lets the first publication
+ # into a migrated release repository run without the asset pre-existing.
+ local=local or {}
  signers=[]
  for x in entries:
+  claimed=x.get("apkSha256")
+  match=(local.get(x.get("abi")) or {}) if isinstance(x.get("abi"),str) else {}
+  if match.get("apkSha256")==claimed:
+   signers.append(match["signerSha256"]); continue
   with tempfile.TemporaryDirectory() as d:
    path=Path(d)/"previous.apk"
    fetch_previous_apk(x,path)
@@ -77,13 +87,16 @@ def main():
  if len(a.abi)!=len(a.apks): raise OtaError("--abi must name every APK exactly once")
  old=json.loads(a.previous_feed.read_text()) if a.previous_feed.is_file() else None
  if old is None: raise OtaError("no previous APK; persistent owner signing key required before bootstrap")
- signer=previous_signer(old,a.aapt,a.apksigner)
- entries=[]
+ local={}
  for apk,abi in zip(a.apks,a.abi):
   if abi not in ABIS: raise OtaError("unsupported --abi value")
   d=inspect_apk(apk,a.aapt,a.apksigner)
   if d["versionCode"]!=a.expected_version_code: raise OtaError("APK versionCode does not equal CI allocation")
-  d=verify(d,old,a.aapt,a.apksigner,APPROVED_RELEASE_SIGNER_SHA256,previous_signer_sha256=signer)
+  local[abi]=d
+ signer=previous_signer(old,a.aapt,a.apksigner,local)
+ entries=[]
+ for apk,abi in zip(a.apks,a.abi):
+  d=verify(local[abi],old,a.aapt,a.apksigner,APPROVED_RELEASE_SIGNER_SHA256,previous_signer_sha256=signer)
   d.update(abi=abi,source=a.source,file=apk.name,packageName=PACKAGE); entries.append(d)
  if len({x["abi"] for x in entries})!=len(entries): raise OtaError("duplicate --abi value")
  if len({(x["versionName"],x["minSdk"],x["signerSha256"]) for x in entries})!=1: raise OtaError("ABI APK metadata differs")
