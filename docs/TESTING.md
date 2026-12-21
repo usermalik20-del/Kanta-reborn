@@ -3291,3 +3291,19 @@ those require separate scoped implementation and device/snapshot acceptance.
   caption (state kept in the content description).
 
 
+
+- 2026-12-21 — website design-lint pass (score 47 → 92; every in-scope
+  finding cleared except those blocked by two contracts): focus ring,
+  reduced-motion guards, noopener links, `100dvh`, transform-only motion,
+  single-elevation surfaces, sentence-case headings, inline SVG icons,
+  `type="button"`, inline styles → token classes. `apps/web/songbook.css`
+  remains byte-frozen per the `verify-website.py` evidence contract (3
+  findings), and `apps/web/privacy.html` + the blog article
+  `karaoke-songbook-export-sharing-privacy.html` are held at baseline because
+  `check-documentation-sync.py` gates any "privacy"-path change on
+  cross-platform privacy doc updates that would be dishonest for cosmetic
+  edits (15 findings). Gates rerun green: `verify-website.py`,
+  `npm test` (6/6), 5× `node --check`,
+  `node --test test_site_page_handler.test.js` (10/10),
+  `tools/tests/test_website_security_contract.py`,
+  `tools/check-documentation-sync.py`.
