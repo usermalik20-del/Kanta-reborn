@@ -126,6 +126,12 @@
       throw new Error("Unexpected artifact URL");
     }
 
+    // Android durable assets live in the public distribution-only release
+    // repository; iOS retained artifacts stay in the source repository.
+    var releaseRepo = cfg.platform === "android"
+      ? "/usermalik20-del/Kanta-release-packages"
+      : "/usermalik20-del/Kanta-reborn";
+
     var expectedArtifactPath = "/usermalik20-del/Kanta-reborn/actions/runs/"
       + entry.packagingRun + "/artifacts/" + entry.packagingArtifact;
     var isActionsArtifact = artifactURL.pathname === expectedArtifactPath;
@@ -133,17 +139,26 @@
 
     if (typeof entry.releaseUrl === "string") {
       var releaseURL = new URL(entry.releaseUrl, location.origin);
-      var releasePrefix = "/usermalik20-del/Kanta-reborn/releases/tag/";
+      var releasePrefix = releaseRepo + "/releases/tag/";
       var releaseTag = releaseURL.pathname.indexOf(releasePrefix) === 0
         ? releaseURL.pathname.slice(releasePrefix.length)
         : "";
       var expectedSuffix = "-preview-" + entry.source.slice(0, 8);
-      var assetName = cfg.platform === "android"
+      var legacyAssetName = cfg.platform === "android"
         ? "KANTA-Android-preview-" + entry.source.slice(0, 8) + ".apk"
         : "KANTA-iOS-personal-unsigned-" + entry.source.slice(0, 8) + ".ipa";
-      var expectedReleasePath = "/usermalik20-del/Kanta-reborn/releases/download/"
-        + releaseTag + "/" + assetName;
-      isReleaseAsset = artifactURL.pathname === expectedReleasePath;
+      var assetFile = artifactURL.pathname.slice(artifactURL.pathname.lastIndexOf("/") + 1);
+      var knownAsset = assetFile === legacyAssetName;
+      if (!knownAsset && cfg.platform === "android" && Array.isArray(entry.abis)) {
+        // Split builds upload one asset per device ABI (app-<abi>-release.apk);
+        // the manifest's verified ABI list is the accepted name set.
+        knownAsset = entry.abis.some(function (abi) {
+          return abi && abi.file === assetFile;
+        });
+      }
+      var expectedReleasePath = releaseRepo + "/releases/download/"
+        + releaseTag + "/" + assetFile;
+      isReleaseAsset = knownAsset && artifactURL.pathname === expectedReleasePath;
       if (releaseURL.origin !== "https://github.com"
           || !releaseTag
           || releaseTag.indexOf("/") !== -1

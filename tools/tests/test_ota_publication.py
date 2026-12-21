@@ -49,6 +49,33 @@ class OtaPublicationTests(unittest.TestCase):
   with patch.object(ota,"previous_signer",return_value=ota.APPROVED_RELEASE_SIGNER_SHA256):
    result=ota.verify({"signerSha256":ota.APPROVED_RELEASE_SIGNER_SHA256},old,"aapt","apksigner",ota.APPROVED_RELEASE_SIGNER_SHA256)
   self.assertFalse(result["signerTransition"])
+class PreviousSignerIdentitySkipTests(unittest.TestCase):
+ def _feed(self,digest):
+  return {"formatVersion":2,"android":[{"abi":"arm64-v8a","apkUrl":"https://github.com/x/y/releases/download/t/a.apk","apkSha256":digest},
+                                        {"abi":"armeabi-v7a","apkUrl":"https://github.com/x/y/releases/download/t/b.apk","apkSha256":digest}]}
+ def test_identity_local_bytes_skip_the_fetch(self):
+  digest="c"*64; signer="d"*64
+  feed=self._feed(digest)
+  local={"arm64-v8a":{"apkSha256":digest,"signerSha256":signer},
+         "armeabi-v7a":{"apkSha256":digest,"signerSha256":signer}}
+  def boom(*a,**k): raise AssertionError("fetch must be skipped for identical local bytes")
+  with patch.object(ota,"fetch_previous_apk",side_effect=boom):
+   self.assertEqual(ota.previous_signer(feed,"aapt","apksigner",local),signer)
+ def test_different_local_bytes_still_fetch(self):
+  feed=self._feed("c"*64)
+  local={"arm64-v8a":{"apkSha256":"e"*64,"signerSha256":"d"*64},
+         "armeabi-v7a":{"apkSha256":"e"*64,"signerSha256":"d"*64}}
+  with patch.object(ota,"fetch_previous_apk",return_value=None) as fetch, \
+       patch.object(ota,"inspect_apk",return_value={"signerSha256":"f"*64}):
+   self.assertEqual(ota.previous_signer(feed,"aapt","apksigner",local),"f"*64)
+  self.assertEqual(fetch.call_count,2)
+ def test_legacy_v1_feed_never_skips(self):
+  feed={"android":{"apkUrl":"https://github.com/x/y/releases/download/t/a.apk","apkSha256":"c"*64}}
+  local={"arm64-v8a":{"apkSha256":"c"*64,"signerSha256":"d"*64}}
+  with patch.object(ota,"fetch_previous_apk",return_value=None) as fetch, \
+       patch.object(ota,"inspect_apk",return_value={"signerSha256":"f"*64}):
+   self.assertEqual(ota.previous_signer(feed,"aapt","apksigner",local),"f"*64)
+  self.assertEqual(fetch.call_count,1)
 class PublisherToolchainContractTests(unittest.TestCase):
  """The publisher verifies the APK with aapt and apksigner, which are not on a bare runner's PATH."""
 
@@ -102,5 +129,40 @@ class PublisherToolchainContractTests(unittest.TestCase):
   self.assertIn("KANTA_ANDROID_SIGNING_STORE_FILE",build)
   self.assertIn("KANTA_ANDROID_SIGNING_PASSWORD",build)
   self.assertIn("keyAlias 'kanta-release'",build)
+
+class BootstrapSeedContractTests(unittest.TestCase):
+ """The release-repo bootstrap is manual-only, evidence-verified and retention-bound."""
+
+ WORKFLOW = ROOT.parent / ".github/workflows/platform-download-publishing.yml"
+
+ def setUp(self):
+  self.workflow = self.WORKFLOW.read_text()
+
+ def test_bootstrap_runs_only_on_manual_dispatch(self):
+  self.assertIn("workflow_dispatch:", self.workflow)
+  start = self.workflow.index("bootstrap-release-seed:")
+  segment = self.workflow[start:start + 400]
+  self.assertIn("if: github.event_name == 'workflow_dispatch'", segment)
+
+ def test_bootstrap_requires_a_successful_main_validation_run(self):
+  start = self.workflow.index("bootstrap-release-seed:")
+  segment = self.workflow[start:]
+  self.assertIn('.conclusion=="success"', segment)
+  self.assertIn('.head_branch=="main"', segment)
+  self.assertIn('.name=="KANTA Android validation"', segment)
+  self.assertIn("KANTA-Android-preview-download", segment)
+
+ def test_bootstrap_verifies_digests_before_upload(self):
+  start = self.workflow.index("bootstrap-release-seed:")
+  digest = self.workflow.index("digest mismatch", start)
+  upload = self.workflow.index("gh release upload", start)
+  self.assertLess(digest, upload, "digests must be verified against the run's metadata before any upload")
+
+ def test_bootstrap_is_immutability_and_retention_bound(self):
+  start = self.workflow.index("bootstrap-release-seed:")
+  segment = self.workflow[start:]
+  self.assertIn("bootstrap refused", segment)
+  self.assertIn("release delete", segment)
+  self.assertIn("KANTA_RELEASE_PACKAGES_TOKEN", segment)
 
 if __name__=="__main__": unittest.main()

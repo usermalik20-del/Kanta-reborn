@@ -248,9 +248,11 @@ class WebsiteSecurityContractTests(unittest.TestCase):
                         if platform == "android"
                         else f"KANTA-iOS-personal-unsigned-{entry['source'][:8]}.ipa"
                     )
+                # Durable Android assets live in the distribution-only release
+                # repository; only that location is an accepted asset host.
                 self.assertEqual(
                     parsed.path,
-                    f"/usermalik20-del/Kanta-reborn/releases/download/{tag}/{expected_name}",
+                    f"/usermalik20-del/Kanta-release-packages/releases/download/{tag}/{expected_name}",
                 )
                 self.assertTrue(tag.endswith("-preview-" + entry["source"][:8]))
                 if platform == "android" and isinstance(entry.get("abis"), list):

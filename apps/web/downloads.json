@@ -12,7 +12,7 @@
     "artifact": 17316276778,
     "packagingRun": 50503534594,
     "packagingArtifact": 17315319164,
-    "downloadUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v1.0.0.1160-preview-56ad7c64/app-arm64-v8a-release.apk",
+    "downloadUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/v1.0.0.1160-preview-56ad7c64/app-arm64-v8a-release.apk",
     "retentionDays": 30,
     "signInRequired": false,
     "artifactName": "KANTA-Android-preview-download",
@@ -36,7 +36,7 @@
         "bytes": 232833676
       }
     ],
-    "releaseUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/tag/v1.0.0.1160-preview-56ad7c64"
+    "releaseUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/tag/v1.0.0.1160-preview-56ad7c64"
   },
   "ios": {
     "source": "49d92657d67e88c38a9327acaa7c5d9e6aea1472",
@@ -63,7 +63,7 @@
       "artifact": 17316276778,
       "packagingRun": 50503534594,
       "packagingArtifact": 17315319164,
-      "downloadUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v1.0.0.1160-preview-56ad7c64/app-arm64-v8a-release.apk",
+      "downloadUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/v1.0.0.1160-preview-56ad7c64/app-arm64-v8a-release.apk",
       "retentionDays": 30,
       "signInRequired": false,
       "artifactName": "KANTA-Android-preview-download",
@@ -87,7 +87,7 @@
           "bytes": 232833676
         }
       ],
-      "releaseUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/tag/v1.0.0.1160-preview-56ad7c64"
+      "releaseUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/tag/v1.0.0.1160-preview-56ad7c64"
     },
     "ios": {
       "source": "49d92657d67e88c38a9327acaa7c5d9e6aea1472",

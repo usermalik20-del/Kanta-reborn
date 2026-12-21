@@ -75,9 +75,14 @@ class PlatformPublisherTests(unittest.TestCase):
             "PACKAGE_ARTIFACT_ID": "901", "PACKAGE_ARTIFACT_SHA256": "a" * 64,
             "PACKAGE_CREATED_AT": stamp(created), "PACKAGE_EXPIRES_AT": stamp(expires),
             "GITHUB_REPOSITORY": "usermalik20-del/Kanta-reborn",
+            "KANTA_RELEASE_REPO": "usermalik20-del/Kanta-release-packages",
         })
         self.env.start()
         self.root_patch = patch.object(publisher, "ROOT", self.root)
+        # RELEASE_REPO is read at module import; pin it the same way ROOT is.
+        self.release_repo_patch = patch.object(
+            publisher, "RELEASE_REPO", "usermalik20-del/Kanta-release-packages")
+        self.release_repo_patch.start()
         self.root_patch.start()
         (self.root / "verified-downloads/android/build-info.json").write_text(json.dumps({
             "platform": "android", "source": self.new_source, "run": 100, "artifact": 101,
@@ -106,6 +111,7 @@ class PlatformPublisherTests(unittest.TestCase):
 
     def tearDown(self):
         self.root_patch.stop()
+        self.release_repo_patch.stop()
         self.env.stop()
         self.temp.cleanup()
 
@@ -127,7 +133,7 @@ class PlatformPublisherTests(unittest.TestCase):
         android_page = (self.root / "apps/web/android.html").read_text()
         self.assertIn("Keep page content", android_page)
         self.assertIn("SHA256.txt covers every artifact", android_page)
-        self.assertIn('href="https://github.com/usermalik20-del/Kanta-reborn/releases/download/v0.10.0-preview-' + self.new_source[:8] + '/app-armeabi-v7a-release.apk">', android_page)
+        self.assertIn('href="https://github.com/usermalik20-del/Kanta-release-packages/releases/download/v0.10.0-preview-' + self.new_source[:8] + '/app-armeabi-v7a-release.apk">', android_page)
 
     def test_android_publish_handles_redesigned_section_reveal_class(self):
         # The website redesign renders the download section as class="section reveal".
@@ -286,48 +292,55 @@ class AndroidReleaseNotesTests(unittest.TestCase):
         meta={"artifacts":[{**base,"abi":"arm64-v8a","apkSha256":"c"*64},
                            {**base,"abi":"armeabi-v7a","apkSha256":"d"*64,"file":"app-armeabi-v7a-release.apk"}]}
         previous={"tag_name":"v0.10.0-preview-deadbee"}
-        text=release_notes.render_notes(self.REPO,self.SHA,{"id":123,"run_number":456},"789",meta,previous,"d"*40,[pr],[])
+        release_repo="usermalik20-del/Kanta-release-packages"
+        text=release_notes.render_notes(self.REPO,release_repo,self.SHA,{"id":123,"run_number":456},"789",meta,previous,"d"*40,[pr],[])
         for value in (self.SHA,"v0.10.0-preview-deadbee","#155 — Android stage changes","Detailed vocal-monitor controls","Run #456","Run #789","81,800,964","c"*64,"d"*64,self.SIGNER,"same signing identity","not physical-device acceptance"):
             self.assertIn(value,text)
+        # Durable asset links point at the release repository, provenance at source.
+        self.assertIn(release_repo+"/releases/download/v0.10.0-preview-"+self.SHA[:8]+"/app-arm64-v8a-release.apk",text)
+        self.assertIn(self.REPO+"/commit/"+self.SHA,text)
         self.assertLess(text.index("What changed"),text.index("Validation and limits"))
         self.assertNotIn("Earlier candidate passed",text)
 
     def test_signer_transition_warns_of_required_reinstall(self):
         base={"versionName":"0.10.0-reconstruction","versionCode":702,"minSdk":26,"apkSha256":"c"*64,"apkBytes":800,"signerSha256":self.SIGNER,"signerTransition":True,"file":"a.apk"}
         meta={"artifacts":[{**base,"abi":"arm64-v8a"},{**base,"abi":"armeabi-v7a","file":"b.apk"}]}
-        text=release_notes.render_notes(self.REPO,self.SHA,{"id":1,"run_number":2},"3",meta,None,None,[],[])
+        text=release_notes.render_notes(self.REPO,self.REPO,self.SHA,{"id":1,"run_number":2},"3",meta,None,None,[],[])
         self.assertIn("new signing identity",text)
         self.assertIn("cannot update in place",text)
 
     def test_compare_hides_generated_download_publication_commit(self):
         commit=lambda sha,msg:{"sha":sha,"commit":{"message":msg}}
         with patch.object(release_notes,"api_json",side_effect=[
-            {"object":{"type":"commit","sha":"d"*40}},
             {"status":"ahead","commits":[commit("a"*40,"chore(downloads): publish verified android build"),commit("b"*40,"fix: user-facing correction")]},
             [],[]]):
             _,_,prs,direct=release_notes.change_summary(self.REPO,self.SHA,{"tag_name":"v0.10.0-preview-ddddddd"},"token")
         self.assertEqual(prs,[])
         self.assertEqual(direct,["fix: user-facing correction"])
 
-    def test_release_tag_resolves_actual_commit_and_checks_suffix(self):
-        with patch.object(release_notes,"api_json",return_value={"object":{"type":"commit","sha":"d"*40}}):
-            self.assertEqual(release_notes.resolve_release_commit(self.REPO,"v0.10.0-preview-"+"d"*8,"token"),"d"*40)
-        with patch.object(release_notes,"api_json",return_value={"object":{"type":"commit","sha":"e"*40}}):
-            with self.assertRaisesRegex(release_notes.NotesError,"suffix does not match"):
-                release_notes.resolve_release_commit(self.REPO,"v0.10.0-preview-"+"d"*8,"token")
+    def test_compare_uses_tag_source_suffix_as_provenance(self):
+        # The release repository holds no source history, so the comparison
+        # range is derived from the previous tag's source-SHA suffix.
+        seen=[]
+        def fake_api(repo,path,token):
+            seen.append(path)
+            return {"status":"ahead","commits":[]}
+        with patch.object(release_notes,"api_json",side_effect=fake_api):
+            prior,_,prs,commits=release_notes.change_summary(self.REPO,self.SHA,{"tag_name":"v0.10.0-preview-ddddddd"},"token")
+        self.assertEqual(prior,"ddddddd")
+        self.assertEqual(seen[0],"compare/ddddddd..."+self.SHA+"?per_page=100")
 
     def test_compare_refuses_truncated_commit_range(self):
         with patch.object(release_notes,"api_json",side_effect=[
-            {"object":{"type":"commit","sha":"d"*40}},
             {"status":"ahead","total_commits":101,"commits":[]}]):
             with self.assertRaisesRegex(release_notes.NotesError,"bounded release-note query"):
                 release_notes.change_summary(self.REPO,self.SHA,{"tag_name":"v0.10.0-preview-ddddddd"},"token")
 
     def test_compare_collects_and_deduplicates_merged_prs(self):
         pr={"number":9,"title":"Detailed feature","merged_at":"2026-11-01T00:00:00Z","body":"details"}
-        with patch.object(release_notes,"api_json",side_effect=[{"object":{"type":"commit","sha":"d"*40}},{"status":"ahead","commits":[{"sha":"a"*40,"commit":{"message":"merge one"}},{"sha":"b"*40,"commit":{"message":"merge two"}}]},[pr],[pr]]):
+        with patch.object(release_notes,"api_json",side_effect=[{"status":"ahead","commits":[{"sha":"a"*40,"commit":{"message":"merge one"}},{"sha":"b"*40,"commit":{"message":"merge two"}}]},[pr],[pr]]):
             prior,_,prs,commits=release_notes.change_summary(self.REPO,self.SHA,{"tag_name":"v0.10.0-preview-ddddddd"},"token")
-        self.assertEqual(prior,"d"*40)
+        self.assertEqual(prior,"ddddddd")
         self.assertEqual([item["number"] for item in prs],[9])
         self.assertEqual(commits,[])
 

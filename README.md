@@ -93,4 +93,7 @@ incrementally. The visual and architecture contract is
 [AGENTS.md](AGENTS.md). Architecture and testing details live in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/TESTING.md](docs/TESTING.md).
 Android validation runs the existing lint/core gates plus Kotlin `ktlintCheck` and
-`detekt` checks.
+`detekt` checks. Android release packages are published to the separate public
+distribution repository [usermalik20-del/Kanta-release-packages](https://github.com/usermalik20-del/Kanta-release-packages)
+(one previous and one latest build at a time), which the in-app update feed and the
+download pages point at, so this repository's visibility never gates device updates.

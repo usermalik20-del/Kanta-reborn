@@ -11,6 +11,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = os.environ.get("GITHUB_REPOSITORY", "usermalik20-del/Kanta-reborn")
+# Durable Android release assets live in the public distribution-only
+# release-packages repository. Actions-run provenance (runs, artifacts) stays
+# in the source repository REPO; only asset and release URLs move.
+RELEASE_REPO = os.environ.get("KANTA_RELEASE_REPO", REPO)
 
 def positive(name):
     value = os.environ.get(name, "")
@@ -128,8 +132,8 @@ def publish():
         if not selected:
             raise ValueError("Android publication requires a verified arm64-v8a APK")
         asset_name = selected["file"]
-        url = f"https://github.com/{REPO}/releases/download/{tag}/{asset_name}"
-        release_url = f"https://github.com/{REPO}/releases/tag/{tag}"
+        url = f"https://github.com/{RELEASE_REPO}/releases/download/{tag}/{asset_name}"
+        release_url = f"https://github.com/{RELEASE_REPO}/releases/tag/{tag}"
         sign_in_required = False
     else:
         url = f"https://github.com/{REPO}/actions/runs/{run_id}/artifacts/{package_id}"
@@ -192,7 +196,7 @@ def publish():
     )
     if platform == "android":
         split_rows = "".join(
-            f'<li><a href="https://github.com/{REPO}/releases/download/{tag}/{entry["file"]}">'
+            f'<li><a href="https://github.com/{RELEASE_REPO}/releases/download/{tag}/{entry["file"]}">'
             f'{entry["abi"]} APK</a></li>'
             for entry in entries)
         android_note = (

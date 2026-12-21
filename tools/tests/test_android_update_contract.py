@@ -167,16 +167,21 @@ class FeedContractTests(unittest.TestCase):
         url = feed.release_apk_url(SOURCE, "0.10.0-reconstruction", "KANTA.apk")
         self.assertEqual(
             url,
-            "https://github.com/usermalik20-del/Kanta-reborn/releases/download/"
+            "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/"
             "v0.10.0-preview-" + SOURCE[:8] + "/KANTA.apk",
         )
 
     def test_url_policy_mirrors_update_policy(self):
         canonical = (
-            "https://github.com/usermalik20-del/Kanta-reborn/releases/download/"
+            "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/"
             "v0.10.0-preview-01234567/KANTA-Android-preview-01234567.apk"
         )
         self.assertTrue(feed.is_accepted_apk_url(canonical))
+        # The legacy source repository is no longer an accepted asset location.
+        self.assertFalse(
+            feed.is_accepted_apk_url(
+                "https://github.com/usermalik20-del/Kanta-reborn/releases/download/"
+                "v0.10.0-preview-01234567/KANTA-Android-preview-01234567.apk"))
         self.assertTrue(
             feed.is_accepted_apk_url(
                 "https://release-assets.githubusercontent.com/x/y?sig=1"))
@@ -185,7 +190,7 @@ class FeedContractTests(unittest.TestCase):
                 "https://objects.githubusercontent.com/asset?sig=1"))
         self.assertFalse(
             feed.is_accepted_apk_url(
-                "https://github.com/usermalik20-del/Kanta-reborn/actions/runs/1/artifacts/2"))
+                "https://github.com/usermalik20-del/Kanta-release-packages/actions/runs/1/artifacts/2"))
         self.assertFalse(feed.is_accepted_apk_url("http://" + canonical[len("https://"):]))
         self.assertFalse(
             feed.is_accepted_apk_url(
@@ -315,7 +320,7 @@ class FeedContractTests(unittest.TestCase):
             "sourceCommit": SOURCE,
             "android": {"versionCode": old_code, "versionName": "0.10.0-preview",
                         "minSdk": 26,
-                        "apkUrl": "https://github.com/usermalik20-del/Kanta-reborn/releases/download/v0.10.0-preview-" + SOURCE[:8] + "/KANTA-Android-preview-" + SOURCE[:8] + ".apk",
+                        "apkUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/v0.10.0-preview-" + SOURCE[:8] + "/KANTA-Android-preview-" + SOURCE[:8] + ".apk",
                         "apkBytes": 52767115, "apkSha256": SHA64,
                         "signingCertSha256": "b" * 64, "notes": "", "mandatory": False},
         }

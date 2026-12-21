@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create detailed, evidence-backed notes for a verified Android preview."""
 from __future__ import annotations
-import argparse, hashlib, json, os, re, sys, urllib.error, urllib.parse, urllib.request
+import argparse, hashlib, json, os, re, sys, urllib.error, urllib.request
 from pathlib import Path
 TAG_RE = re.compile(r"^v[0-9]+(?:\.[0-9]+){1,3}-preview-([0-9a-f]{7,40})$")
 MAX_BODY, MAX_NOTES = 2400, 30000
@@ -24,41 +24,18 @@ def has_android_release_apk(release):
             return True
     return False
 
-def previous_android_release(releases,current_sha,repo=None,token=None):
+def previous_android_release(releases,current_sha):
+    # Release tags encode the exact source SHA in their suffix. The release
+    # repository holds no source history (its tags do not point at source
+    # commits), so the tag suffix — not a tag-object dereference — is the
+    # previous release's provenance; change_summary compares by it.
     valid=[]
     for rel in releases:
         tag=rel.get("tag_name",""); match=TAG_RE.fullmatch(tag) if isinstance(tag,str) else None
         if not match or current_sha.startswith(match.group(1)) or rel.get("draft"): continue
         if not has_android_release_apk(rel): continue
-        if repo is None or token is None:
-            valid.append(rel)
-            continue
-        try:
-            prior=resolve_release_commit(repo,tag,token)
-            comparison=api_json(repo,f"compare/{prior}...{current_sha}?per_page=1",token)
-            if comparison.get("status") in ("ahead","identical"):
-                valid.append(rel)
-        except NotesError:
-            continue
+        valid.append(rel)
     return max(valid,key=lambda r:r.get("created_at",""),default=None)
-
-def resolve_release_commit(repo, tag, token):
-    """Resolve the actual Git tag object; do not trust a release name alone."""
-    match=TAG_RE.fullmatch(tag)
-    if not match: raise NotesError("previous Android release tag has malformed source suffix")
-    ref=api_json(repo,"git/ref/tags/"+urllib.parse.quote(tag,safe=""),token)
-    obj=ref.get("object",{})
-    for _ in range(5):
-        kind,sha=obj.get("type"),obj.get("sha")
-        if not isinstance(sha,str) or not re.fullmatch(r"[0-9a-f]{40}",sha):
-            raise NotesError("previous Android release tag object is malformed")
-        if kind=="commit":
-            if not sha.startswith(match.group(1)):
-                raise NotesError("previous release tag source suffix does not match its commit")
-            return sha
-        if kind!="tag": raise NotesError("previous release tag does not resolve to a commit")
-        obj=api_json(repo,"git/tags/"+sha,token).get("object",{})
-    raise NotesError("previous Android release tag is nested too deeply")
 
 def summarize_pr_body(body,limit=MAX_BODY):
     if not isinstance(body,str): return ""
@@ -89,7 +66,9 @@ def safe_inline(value):
 
 def change_summary(repo,head,previous,token):
     if previous is None:return None,None,[],[]
-    prior=resolve_release_commit(repo,previous["tag_name"],token)
+    # The previous tag's source-SHA suffix is its provenance: the release
+    # repository holds no source history, so compare by the suffix in source.
+    prior=TAG_RE.fullmatch(previous["tag_name"]).group(1)
     comp=api_json(repo,f"compare/{prior}...{head}?per_page=100",token)
     if comp.get("status") not in ("ahead","identical") or not isinstance(comp.get("commits"),list):raise NotesError("source is not a valid forward comparison from previous preview")
     if int(comp.get("total_commits",len(comp["commits"])))>len(comp["commits"]):raise NotesError("source range has more commits than the bounded release-note query returned")
@@ -108,7 +87,7 @@ def change_summary(repo,head,previous,token):
                 direct.append(safe_inline(subject) or "[commit subject omitted]")
     return prior,previous,sorted(prs.values(),key=lambda p:(p.get("merged_at",""),p["number"])),direct
 
-def render_notes(repo,source,source_run,publisher_run,meta,previous,previous_sha,prs,commits):
+def render_notes(repo,release_repo,source,source_run,publisher_run,meta,previous,previous_sha,prs,commits):
     entries=meta.get("artifacts")
     if not isinstance(entries,list) or len(entries)!=2 or {x.get("abi") for x in entries if isinstance(x,dict)}!={"arm64-v8a","armeabi-v7a"} or any(not re.fullmatch(r"[A-Za-z0-9._+-]+\.apk",x.get("file","")) for x in entries):
         raise NotesError("release notes require three verified ABI artifacts")
@@ -121,7 +100,7 @@ def render_notes(repo,source,source_run,publisher_run,meta,previous,previous_sha
     tag="v"+version.split("-")[0]+"-preview-"+source[:8]
     prev=(f"`{previous['tag_name']}` (`{previous_sha[:8]}`)" if previous and previous_sha else "No earlier Android preview release with a valid source tag was found.")
     apk_rows="".join(f"| `{x['abi']}` | `{x['file']}` — {x['apkBytes']:,} bytes | `{x['apkSha256']}` |" for x in entries)
-    download_links=" ".join(f"[`{x['abi']}`](https://github.com/{repo}/releases/download/{tag}/{x['file']})" for x in entries)
+    download_links=" ".join(f"[`{x['abi']}`](https://github.com/{release_repo}/releases/download/{tag}/{x['file']})" for x in entries)
     out=[f"# KANTA Android release {version}","","Verified owner-signed Android release from the exact merged `main` source. This is not a Google Play release.","","## Build details","","| Field | Value |","| --- | --- |",f"| Release tag | `{tag}` |",f"| Source | [`{source}`](https://github.com/{repo}/commit/{source}) |",f"| Previous Android preview | {prev} |",f"| Android validation | [Run #{source_run['run_number']}](https://github.com/{repo}/actions/runs/{source_run['id']}) — success |",f"| Publisher | [Run #{publisher_run}](https://github.com/{repo}/actions/runs/{publisher_run}) |",f"| Version code / min SDK | `{code}` / `{min_sdk}` |","","| ABI | APK | SHA-256 |","| --- | --- | --- |",apk_rows,f"| Signing certificate SHA-256 (all ABIs) | `{signer}` |",""]
     out.extend(["## What changed since the previous Android preview",""])
     if prs:
@@ -144,7 +123,11 @@ def render_notes(repo,source,source_run,publisher_run,meta,previous,previous_sha
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--metadata",type=Path,required=True);p.add_argument("--output",type=Path,required=True);a=p.parse_args()
-    repo=os.environ.get("GITHUB_REPOSITORY","");token=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN");source=os.environ.get("SOURCE_SHA","")
+    repo=os.environ.get("GITHUB_REPOSITORY","");token=os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN");source=os.environ.get("SOURCE_SHA","")
+    # Durable release assets live in the distribution-only release repository;
+    # source provenance (runs, commits, PRs) stays in the source repository.
+    release_repo=os.environ.get("KANTA_RELEASE_REPO",repo)
+    release_token=os.environ.get("KANTA_RELEASE_PACKAGES_TOKEN") or token
     source_run_id=os.environ.get("SOURCE_RUN_ID","");source_run_number=os.environ.get("SOURCE_RUN_NUMBER","");pub=os.environ.get("GITHUB_RUN_ID","")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",repo):raise NotesError("GITHUB_REPOSITORY is missing or malformed")
     if not token or not re.fullmatch(r"[0-9a-f]{40}",source) or not source_run_id.isdigit() or not source_run_number.isdigit() or not pub.isdigit():raise NotesError("release-note API credentials or exact source workflow-run identity are unavailable")
@@ -157,10 +140,10 @@ def main():
     if (not sr or sr.get("name")!="KANTA Android validation" or sr.get("head_sha")!=source
         or sr.get("head_branch")!="main" or sr.get("conclusion")!="success"
         or str(sr.get("run_number"))!=source_run_number):raise NotesError("source workflow run is not the successful exact-main-SHA Android validation")
-    releases=api_json(repo,"releases?per_page=100",token)
+    releases=api_json(release_repo,"releases?per_page=100",release_token)
     if not isinstance(releases,list):raise NotesError("GitHub release list response is malformed")
-    prior=previous_android_release(releases,source,repo,token); prior_sha,prior,prs,commits=change_summary(repo,source,prior,token)
-    notes=render_notes(repo,source,sr,pub,meta,prior,prior_sha,prs,commits)
+    prior=previous_android_release(releases,source); prior_sha,prior,prs,commits=change_summary(repo,source,prior,token)
+    notes=render_notes(repo,release_repo,source,sr,pub,meta,prior,prior_sha,prs,commits)
     a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(notes,encoding="utf-8")
     print("Generated detailed release notes for "+source[:8])
 
