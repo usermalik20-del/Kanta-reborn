@@ -22,6 +22,10 @@ The active download pipeline is fail-closed, exact-SHA pinned and platform-owned
 - iOS output is unsigned, requires separate trusted personal signing, has no iCloud Save, and is not directly installable through Safari, TestFlight or the App Store.
 - iPhone/iPad simulator walkthroughs are required for iOS publication on the same iOS source SHA; they do not establish physical-device acceptance.
 - The pipeline uses the GitHub Actions token for source-repository publication and dispatch, and the owner-provided `KANTA_RELEASE_PACKAGES_TOKEN` secret for the release-packages repository. It does not use Apple credentials or signing secrets.
+
+## One-off release-repository seeding (workflow_dispatch bootstrap)
+
+`platform-download-publishing.yml` also runs a `bootstrap-release-seed` job, manual dispatch only (`source_run_id`, `release_tag`). It fetches the `KANTA-Android-preview-download` artifact of a **successful main packaging run** (the workflow that itself uploads that artifact — validation runs do not), verifies every extracted APK digest against that run's own `apk-metadata.json`, and then creates/uploads/prunes in the release repository with the same immutability refusal and one-previous-plus-latest retention as the publish job. It exists so the durable release assets can be migrated (or a release re-seeded after a repository move) without manual uploads; the normal publish path never calls it.
 - A green build is not a public release: the manifest, platform page and production deployment must all be verified before claiming publication.
 
 See [workflow ownership and validation](TESTING.md), [architecture](ARCHITECTURE.md), and [unfinished release work](UNFINISHED_WORK.md) for the current gates and owner-controlled release blockers.

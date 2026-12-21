@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: "Successful KANTA Android validation run ID to seed release assets from"
+        description: "Successful Android packaging run ID to seed release assets from (Platform-specific verified download publishing)"
         required: true
       release_tag:
         description: "Release tag in the release repository (v<version>-preview-<sha8>)"
@@ -186,8 +186,11 @@ jobs:
             -d '{"ref":"main"}'
 
   # One-off and recovery path: seed the release repository with the verified
-  # APKs of an already-completed Android validation run (e.g. the first
-  # migration of the durable release assets to the release repository).
+  # APKs of an already-completed Android packaging run (e.g. the first
+  # migration of the durable release assets to the release repository). The
+  # source is a "Platform-specific verified download publishing" run on main —
+  # its KANTA-Android-preview-download artifact is the digest-verified
+  # package (APKs + apk-metadata.json) that the publish job itself uploaded.
   # It runs only on manual dispatch, reuses that run's own digest evidence,
   # and enforces the same immutability and retention rules as the publish job.
   bootstrap-release-seed:
@@ -206,7 +209,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Fetch the verified package from the source run
+      - name: Fetch the verified package from the source packaging run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -215,10 +218,11 @@ jobs:
           case "$tag" in v[0-9]*-preview-*) ;; *) echo "::error::release_tag must match v<version>-preview-<sha8>"; exit 1;; esac
           run_id="${{ github.event.inputs.source_run_id }}"
           case "$run_id" in ''|*[!0-9]*) echo "::error::source_run_id must be a numeric run ID"; exit 1;; esac
-          # The source run must be a successful push-time Android validation on main.
+          # The source run must be a successful Android packaging run on main —
+          # only that workflow uploads the KANTA-Android-preview-download artifact.
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" | jq -e \
-            '.conclusion=="success" and .head_branch=="main" and .event=="push" and .name=="KANTA Android validation"' >/dev/null \
-            || { echo "::error::Source run ${run_id} is not a successful main Android validation"; exit 1; }
+            '.conclusion=="success" and .head_branch=="main" and .name=="Platform-specific verified download publishing"' >/dev/null \
+            || { echo "::error::Source run ${run_id} is not a successful main Android packaging run"; exit 1; }
           artifact="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts" \
             | jq -r '.artifacts[] | select(.name=="KANTA-Android-preview-download") | .id' | head -1)"
           test -n "${artifact}" || { echo "::error::No KANTA-Android-preview-download artifact on run ${run_id}"; exit 1; }
@@ -261,7 +265,7 @@ jobs:
           else
             gh release create "$tag" \
               --title "KANTA Android $(printf '%s' "$tag" | sed 's/^.*-preview-//')" \
-              --notes "Seeded into the release repository by the bootstrap workflow from a verified Android validation run on the source repository. No --target: this repository holds no source history; the tag name carries the provenance." \
+              --notes "Seeded into the release repository by the bootstrap workflow from the source repository's verified packaging run. No --target: this repository holds no source history; the tag name carries the provenance." \
               --repo "${RELEASE_REPO}"
           fi
           for abi in arm64-v8a armeabi-v7a; do

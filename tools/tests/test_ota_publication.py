@@ -144,12 +144,12 @@ class BootstrapSeedContractTests(unittest.TestCase):
   segment = self.workflow[start:start + 400]
   self.assertIn("if: github.event_name == 'workflow_dispatch'", segment)
 
- def test_bootstrap_requires_a_successful_main_validation_run(self):
+ def test_bootstrap_requires_a_successful_main_packaging_run(self):
   start = self.workflow.index("bootstrap-release-seed:")
   segment = self.workflow[start:]
   self.assertIn('.conclusion=="success"', segment)
   self.assertIn('.head_branch=="main"', segment)
-  self.assertIn('.name=="KANTA Android validation"', segment)
+  self.assertIn('.name=="Platform-specific verified download publishing"', segment)
   self.assertIn("KANTA-Android-preview-download", segment)
 
  def test_bootstrap_verifies_digests_before_upload(self):
