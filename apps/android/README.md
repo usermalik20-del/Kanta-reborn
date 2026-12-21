@@ -25,7 +25,17 @@
 
 - **InterludeEditorWorkspace.setPanel()** now calls `interludePanelDynamic.removeAllViews()` before `listener.buildPanel()`, ensuring each tab shows only its own controls.
 
-## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant
+## 2026-12-21 — Stage Visuals: addControls takes the tab constant (retracts 7c9411e)
+
+`KantaVisualsScreen` is always constructed with a 2-element tab subset
+(Stage Visuals: BACKGROUND + VIDEOS; intermission editors: LYRICS +
+INTERLUDE), and the selected value is a tab constant (0/2/3/4). `build()`
+therefore passes the constant straight to `listener.addControls(selectedTab,
+content)`; 7c9411e's `tabIndices[selectedTab]` read every non-background
+tab out of the array and crashed the app (`ArrayIndexOutOfBoundsException`,
+device 2026-12-21). `tools/tests/test_visuals_tab_controls_contract.py`
+negation-proofs the constant pass-through and pins the tab values, caller
+subset arrays and `addStageVisualControls` routing.
 
 ## 2026-12-16 — TinySoundFont re-pin to `40cb7de` (E7–E15) + new engine highlight banner
 > **Note:** InterludeEditorWorkspace now extends LinearLayout instead of CoordinatorLayout.

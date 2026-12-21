@@ -28,7 +28,13 @@ push and the DrawAllocation gate):
 
 **Fix:** `setPanel()` calls `interludePanelDynamic.removeAllViews()` before `buildPanel()`.
 
-## 2026-12-18 — Fix intermission menu: KantaVisualsScreen tab constant
+## 2026-12-21 — Stage Visuals: addControls takes the tab constant (retracts 7c9411e)
+
+`KantaVisualsScreen.build` calls `listener.addControls(selectedTab, content)`
+with the tab constant directly; the 7c9411e form (`tabIndices[selectedTab]`,
+indexing the 2-element caller subset with a tab constant) crashed every
+non-background tab with `ArrayIndexOutOfBoundsException`. Negation-proofed by
+`tools/tests/test_visuals_tab_controls_contract.py`.
 
 ## TinySoundFont E0–E15 re-pin — `40cb7de` (2026-12-16)
 
