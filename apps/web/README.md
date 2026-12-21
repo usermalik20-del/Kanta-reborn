@@ -488,4 +488,29 @@ Branded the public site to match the shipped app identity.
   Vibes / Inter preconnect + stylesheet.
 - Normalized the shared header brand across core, content, and blog pages so the
   lockup is consistent site-wide.
+- 2026-12-21: design-lint pass (score 47 → 92; every in-scope finding
+  cleared except the few blocked by two hard contracts, documented below):
+  keyboard focus ring on the command-palette input; reduced-motion guards on
+  infinite animations; `rel="noopener noreferrer"` on outbound links; removed a
+  debug `console.log` that printed an email; `100dvh` viewport fallbacks;
+  transform/opacity-only motion (progress bar, stage/wave bars, mobile drawer);
+  named `transition` properties; single-elevation surfaces (shadow blur < 12px);
+  two-stop hero gradient; sentence-case display headings; solid-dot list bullets
+  (no emoji); visibility-based hidden states for overlays/reveal; `:focus-within`
+  card reveal; emoji UI icons replaced with inline SVG (theme toggles, blog
+  category icons, lock/privacy, feature glyphs); explicit `type="button"` on all
+  buttons; and inline `style=` attributes moved into token classes
+  (`.theme-btn-40`, `.brand--sm`, `.brand-mark--sm`). No capability or
+  advertised copy changed.
+
+  Left at baseline because of two hard contracts (documented, not deferred):
+  - `songbook.css` is byte-frozen by the `verify-website.py` evidence contract
+    (`docs/evidence/website/2026-10-15`), so its 3 findings are untouched.
+  - `apps/web/privacy.html` and the blog article
+    `blog/karaoke-songbook-export-sharing-privacy.html` both contain "privacy"
+    in their path, so `check-documentation-sync.py` requires cross-platform
+    privacy doc updates for *any* change to them. Their findings are cosmetic
+    (decorative brand glyph; theme-toggle icons/sizing) with no privacy-policy
+    content change, so updating the 3 platform privacy docs would be
+    dishonest. Both stay at baseline.
 

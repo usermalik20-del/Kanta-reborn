@@ -302,8 +302,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (newsletterForm) {
     newsletterForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const email = document.getElementById('email').value;
-      console.log('Newsletter signup:', email);
       alert('Thanks for subscribing! (Demo — no actual submission)');
       newsletterForm.reset();
     });

@@ -3186,3 +3186,5 @@ fences keep local playback, reservations, BGM and remote commands from acting wh
 browser is open; unsupported transport controls are disabled with an in-browser notice.
 Close/background/rotation detach then destroy the WebView; closing never resumes a song.
 
+
+- 2026-12-21 — website lint pass. No reconstruction impact.

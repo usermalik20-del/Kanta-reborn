@@ -3454,3 +3454,26 @@ The numeric keypad now treats Space as a proportional action rather than a domin
 
 The presentation-only practice host is a bottom-gravity child of `stageLayers`; `StagePresenterImpl` continues filling the same layer. Runtime geometry checks use this shared-parent model and do not infer a second Stage or audio owner.
 
+
+## 2026-12-21 — Website design-lint pass
+
+The website cleared its in-scope design-lint findings (ux-skill linter, score
+47 → 92): keyboard focus visibility, reduced-motion guards, `noopener`
+outbound links, `100dvh` fallbacks, transform/opacity-only motion, named
+transitions, single-elevation surfaces, sentence-case display headings,
+inline SVG icons (no emoji), explicit button types, and inline styles moved
+into token classes. Motion is now compositor-only (transform/alpha) and hidden
+states use `visibility` alongside `opacity`.
+
+Two contracts cap the remaining findings (left at baseline, by design):
+- The songbook reader is frozen — `verify-website.py` asserts
+  `apps/web/songbook.css` is byte-identical to
+  `docs/evidence/website/2026-10-15/songbook.css` and that the `decrypt`
+  function in `songbook.js` is unchanged (3 findings untouched).
+- `check-documentation-sync.py` requires cross-platform privacy doc updates
+  for *any* change to a path containing "privacy". `apps/web/privacy.html`
+  and the blog article `blog/karaoke-songbook-export-sharing-privacy.html`
+  are such paths; their findings are cosmetic (decorative brand glyph;
+  theme-toggle icons/sizing) with no privacy-policy content change, so
+  updating the 3 platform privacy docs for them would be dishonest. Both
+  stay at baseline (15 findings).
