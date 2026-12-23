@@ -1,3 +1,27 @@
+## 2026-12-24 — Branded songbook PDF
+
+`ph.kanta.reborn.core.SongbookPdf` remains a framework-free PDF 1.4 writer with the
+same contract for callers (`public static byte[] build(String albumName, List<Song>
+tracks) throws IOException`; `MainActivity` and the `pdf/` stores are unchanged), but
+the page is now KANTA brand surface: navy `#080E1A` full-bleed canvas, a header panel
+carrying the wordmark, cyan `#5FD1D9` album title, muted meta line and a cyan rule,
+one `#232A45` hairline separator under every entry, and a footer with the KANTA mark
+and `Page N of M`. Row budget is 25 on page 1 (hero band) and 32 on the following
+pages, so page-count math is a first-page capacity followed by 32-row pages.
+
+The only binary in the document is the wordmark image object: object 5 is
+`/Subtype /Image /Filter /DCTDecode` and is painted with `cm` + `/Im0 Do`, so the app
+never decodes an image at runtime and the writer needs no Android imports. Its bytes
+live in `core/SongbookLogo.java` as base64 chunks (the writer has no Context, and
+assets are not on the platform-free classpath), sourced from the design master
+`apps/android/design/kanta_songbook_logo.jpg` — a 512x236 crop of
+`drawable-land-nodpi/kanta_splash_image.webp` blended onto the header panel colour.
+Text stays on unembedded base-14 Helvetica (`/Encoding /WinAnsiEncoding`, Latin-1
+only) and column widths come from the Helvetica advance table, so titles and singers
+truncate to their box instead of overflowing. New page resources (`/XObject`) and the
+page content stream operators are covered by
+`app/src/test/java/ph/kanta/reborn/core/songbook/SongbookPdfRegressionTests.java`.
+
 ## 2026-12-23 — Minimalist menu and editor pass
 
 Owner-directed scope consolidation (Liquid Glass tokens untouched):

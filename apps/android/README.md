@@ -1,3 +1,34 @@
+## 2026-12-24 — Premium KANTA-branded songbook PDF
+
+`core/SongbookPdf.java` now emits a branded document instead of a plain listing. Each
+page is a full-bleed navy canvas (`#080E1A`) with the KANTA wordmark in a header panel,
+the album title in cyan (`#5FD1D9`, 20pt on page 1), a muted meta line
+(`KANTA Songbook - N songs`, then the issue date), a cyan rule under the header, one
+`#232A45` 0.5pt hairline under every entry plus subtle `#0E1526` alternating row
+shading, and a footer with its own hairline, the KANTA mark and `Page N of M`. Rows are
+25 on page 1 (taller hero band, 200pt wordmark, date in the band) and 32 on the running
+pages (compact 100pt mark beside the title) — 61 songs render as 3 pages. Column
+identities are unchanged: code bold cyan, title `#F2F4FF` primary text, singer
+`#AAB2D5` muted, still measured/truncated against the Helvetica advance table so nothing
+spills out of its column.
+
+The logo is the shipped brand art, not a new mark: `drawable-land-nodpi/kanta_splash_image.webp`
+cropped to the neon wordmark, scaled to 512x236, screen-blended over the header panel
+colour and edge-feathered so no rectangle shows on the navy, then committed as the
+design master `apps/android/design/kanta_songbook_logo.jpg` — outside the packaged res
+tree, because an unread raw copy would ship 88 KB twice and add a new
+`UnusedResources` finding to the zero-debt lint gate. `core/SongbookLogo.java` carries
+those bytes as
+base64 chunks because `SongbookPdf.build` has no Context: the PDF writer stays
+platform-free and writes the image as a `/DCTDecode` XObject painted with `cm` + `Do`,
+so nothing is decoded at runtime. Base-14 Helvetica stays unembedded, now with
+`/Encoding /WinAnsiEncoding` so the Latin-1 text `esc()` already assumed renders.
+The writer is still byte-exact: every xref entry is the byte position of its `N 0 obj`
+and every `/Length` matches the real gap to `endstream`.
+
+Public signature and callers are unchanged (`MainActivity`, `pdf/PdfSongbookStore.java`,
+`pdf/PdfSongbooks.java`); the web songbook is untouched.
+
 ## 2026-12-23 — Minimalist menu and editor pass (owner-directed UX redesign)
 
 Owner direction: minimalist design, not boring, on the existing iOS 27 Liquid Glass

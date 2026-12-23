@@ -1,3 +1,25 @@
+## 2026-12-24 — Branded songbook PDF
+
+`SongbookPdfRegressionTests` (`app/src/test/java/ph/kanta/reborn/core/songbook/`,
+wired into the `CoreRegressionTests` harness like the other framework-free suites —
+this repo has no JUnit on the JVM classpath) builds songbooks from synthetic `Song`s
+and pins the branded writer: `%PDF-1.4` header and `%%EOF` tail, a `/Subtype /Image
+/Filter /DCTDecode` object 5 whose `/Length` matches the embedded JPEG byte count and a
+`cm` + `/Im0 Do` paint pair, filled rectangle operators (`re f`) for the canvas, header panel and
+alternating row shading, one stroked `l S` hairline per entry plus the header and
+footer rules, the KANTA token colours in `rg`/`RG`, the KANTA footer and `Page N of M`
+on every page, the 25/32 row page math (25 → 1 page, 26 → 2, 57 → 2, 58 → 3, 61 → 3),
+`(`/`)` escaping, the empty-input `IOException`, and — byte-accuracy — a full xref
+parse that asserts `startxref` lands on `xref`, that every table offset begins its own
+`N 0 obj`, and that each content stream's `/Length` ends exactly at `endstream`.
+
+Gates run for this change: `./gradlew :app:coreRegression` (74252 checks, includes the
+new suite), `./gradlew :app:compileDebugJavaWithJavac`, the `tools/tests` contract
+suite, and `tools/check-documentation-sync.py`. Visual acceptance used a 61-song
+sample PDF rendered with `pdftoppm -png -r 80`: wordmark legible and seamless on the
+navy header, a hairline under every row, cyan/white/muted columns correct, no clipping,
+footer page numbers on all three pages.
+
 ## 2026-12-23 — Minimalist menu and editor pass (owner-directed UX redesign)
 
 Contract tests updated in place to the new (minimalist) surface. Full
