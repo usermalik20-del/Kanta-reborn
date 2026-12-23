@@ -1,3 +1,24 @@
+## 2026-12-24 — Fullscreen HUD auto-dim + side panel
+
+- New `ph.kanta.reborn.ui.FullscreenHud` (Kotlin): single owner of the
+  fullscreen dialog's chrome state — right-edge chevron, side panel (song-code
+  `Keypad` + the full `StageControlsPanel`), the transparent background tap
+  layer, and the 3500 ms auto-dim timer. The session remains the only
+  playback-state source: the ~10 Hz activity tick calls `onTick()`, real user
+  events call `pulse()`. Hidden HUD views are INVISIBLE, never GONE, so the
+  `StageSurface` overlay insets derived from header/dock layout do not reflow
+  and the song-badge / up-next pills never move during the fade.
+- `MainActivity.fullscreen()`: `fullscreenControls` is now
+  `makeStageControls(true)` (full variant, `kanta.fullscreen.*` tags) mounted
+  in a 300 dp right-anchored scroll panel, with the keypad feeding the same
+  song-code entry path as Home (`homeEntry` → `refreshStageEntry()` →
+  `submitHomeEntry()`). Back closes the open panel before exiting the dialog.
+  Window flags and the landscape orientation lock are unchanged (the keypad is
+  an in-view grid, no IME), so fullscreen landscape is never exited and no
+  immersive state needs restoring.
+- Chevron/panel placement honors `systemBars() + displayCutout()` insets so
+  edge-back gestures and cutouts cannot block the touch target. Dialog dismiss
+  calls `FullscreenHud.destroy()`; decor focus loss cancels the pending hide.
 ## 2026-12-24 — CI ancestor-check fetch authenticated (source repo private)
 
 `android-validation.yml` (the gate for verified downloads) checks out with
@@ -9,7 +30,7 @@ Username" (exit 128) on every run. The fetch step now exports
 `GIT_CONFIG_COUNT/KEY_0/VALUE_0` in its own shell so git sends an
 `Authorization: Basic` header (the `x-access-token:<job token>` form — GitHub's
 git endpoint rejects `Bearer`/`token` headers for token auth) for the fetch
-only; the header value is computed at runtime and never written to a file. The
+only, with the token injected from the `github.token` expression via a step env (the `GITHUB_TOKEN` env var was observed empty in pull_request jobs); the header value is computed at runtime and never written to a file. The
 job's `contents: read` permission covers reading the `main` ref, the command
 line and the checkout credential policy are unchanged, and the trusted-main
 ancestry logic (`merge-base --is-ancestor` against the freshly fetched

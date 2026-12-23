@@ -1,3 +1,22 @@
+## 2026-12-24 — Fullscreen HUD auto-dim + side panel
+
+- **New `test_android_fullscreen_hud_autodimm.py`** (source contract,
+  negation-proofed): pins the `FullscreenHud` state machine (3500 ms delay
+  constant, INVISIBLE-never-GONE hiding, cutout/gesture inset handling,
+  onTick/pulse/interceptBack/onBackgroundTap/onFocusChanged/destroy), the
+  side-panel wiring (`makeStageControls(true)`, keypad → `homeEntry`,
+  `kanta.fullscreen.side-panel` / `.chevron` / `.tap-layer` tags,
+  `new FullscreenHud(session, this,`), the timer wiring (tick hook, Back
+  interception, `trackHudControl` transport pulse, `destroy()` teardown,
+  focus-loss cancel) and the two new strings. The negation pins the removed
+  "Stage Controls lives on the [Home stage]" comment so the old no-controls
+  fullscreen state cannot return silently.
+- Existing fullscreen pins are untouched: `kanta.fullscreen.presence`
+  (`test_android_fullscreen_standby`), `kanta.fullscreen.timer*`
+  (`test_interlude_timer_g4`), `kanta.fullscreen.song-badge` / `.time`
+  (`test_lyric_two_rows_and_cleanup`) — the auto-dim hides the timer pill and
+  dock with alpha + INVISIBLE, never by removing the tagged views, and the
+  song badge / up-next ticker are not in the hideable set at all.
 ## 2026-12-24 — CI ancestor-check fetch authenticated (source repo private)
 
 `test_workflow_path_ownership` pins the exact fetch line
@@ -5,7 +24,7 @@
 `android-validation.yml`; the private-repo fix deliberately keeps that line
 byte-identical and adds authentication only through `GIT_CONFIG_*` shell
 exports in the fetch step (a runtime-computed `Authorization: Basic`
-extraheader — the git endpoint rejects `token`/`Bearer` headers), so no pin
+extraheader fed by a `github.token` expression step env — the git endpoint rejects `token`/`Bearer` headers, and the `GITHUB_TOKEN` env var was observed empty in pull_request jobs), so no pin
 changed. The suite otherwise is unaffected (workflow file, no app code).
 Regression evidence: runs 51423134238 / 51424632917 (2026-12-24) failed in
 ~25 s at "Fetch full history for ancestor check" with `fatal: could not read

@@ -43,7 +43,10 @@ import ph.kanta.reborn.ui.KantaVisualsScreen;
 import ph.kanta.reborn.ui.ImportProgressPanel;
 import ph.kanta.reborn.ui.InterludeEditorWorkspace;
 import ph.kanta.reborn.ui.MiniStagePreview;
+import ph.kanta.reborn.ui.FullscreenHud;
+import ph.kanta.reborn.ui.components.KantaImageButton;
 import ph.kanta.reborn.ui.components.KantaProgressBar;
+import ph.kanta.reborn.stage.Keypad;
 
 public final class MainActivity extends androidx.activity.ComponentActivity {
   private static final int IMPORT_PDF = 99;
@@ -162,6 +165,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private ph.kanta.reborn.ui.HomeScreen lastHomeScreen;
   private View stageBrand, menuBrand;
   private StageControlsPanel embeddedControls, fullscreenControls;
+  private FullscreenHud fullscreenHud;
   private LinearLayout stagePracticeHost;
   private FrameLayout stageLayers;
   private String renderedPracticeAccessory;
@@ -229,6 +233,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           refreshStageTimerPill();
           refreshFullscreenTimerPill();
           refreshFullscreenControls();
+          if (fullscreenHud != null) fullscreenHud.onTick();
           if (externalStage != null) externalStage.refresh();
           handler.postDelayed(this, 100);
         }
@@ -6541,11 +6546,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       }
     });
     header.setGravity(Gravity.CENTER_VERTICAL);
-    // Fullscreen keeps the stage clear in every orientation: Stage Controls lives on the
-    // Home stage. Back closes the dialog directly.
-    fullscreenControls = null;
+    // Stage Controls move into the right-edge side panel, opened by the chevron.
+    // Back closes the open panel first, then the dialog.
+    fullscreenControls = makeStageControls(true);
     stageDialog.getOnBackPressedDispatcher().addCallback(new OnBackPressedCallback(true) {
       @Override public void handleOnBackPressed() {
+        if (fullscreenHud != null && fullscreenHud.interceptBack()) return;
         closeFullscreen();
       }
     });
@@ -6566,11 +6572,21 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout transport = row();
     // The Up Next ticker below already shows the queue, so the dock carries no
     // redundant "Queue (N)" line.
-    fullscreenRestartButton = transportButton(R.string.stage_restart, session::restartCurrent);
+    // Every visible transport tap also restarts the HUD auto-dim timer.
+    fullscreenRestartButton = transportButton(R.string.stage_restart, () -> {
+      session.restartCurrent();
+      if (fullscreenHud != null) fullscreenHud.pulse();
+    });
     fullscreenRestartButton.setTag("kanta.fullscreen.restart");
-    fullscreenPlayButton = transportButton(R.string.stage_play, session::toggle);
+    fullscreenPlayButton = transportButton(R.string.stage_play, () -> {
+      session.toggle();
+      if (fullscreenHud != null) fullscreenHud.pulse();
+    });
     fullscreenPlayButton.setTag("kanta.fullscreen.play-pause");
-    fullscreenNextButton = transportButton(R.string.stage_next, session::next);
+    fullscreenNextButton = transportButton(R.string.stage_next, () -> {
+      session.next();
+      if (fullscreenHud != null) fullscreenHud.pulse();
+    });
     fullscreenNextButton.setTag("kanta.fullscreen.next");
     fullscreenNextButton.setContentDescription(getString(R.string.stage_next_song));
     addWeighted(transport, fullscreenRestartButton);
@@ -6601,6 +6617,82 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
             stageFrame.getHeight() - details.getTop() - overlayFrame.getTop());
     header.addOnLayoutChangeListener(updateStageInsets);
     details.addOnLayoutChangeListener(updateStageInsets);
+
+    // Transparent background layer: reveals the dimmed HUD, or closes the open side panel.
+    View tapLayer = new View(this);
+    tapLayer.setTag("kanta.fullscreen.tap-layer");
+    tapLayer.setBackgroundColor(Color.TRANSPARENT);
+    tapLayer.setClickable(true);
+    tapLayer.setOnClickListener(v -> {
+      if (fullscreenHud != null) fullscreenHud.onBackgroundTap();
+    });
+    overlayFrame.addView(tapLayer, 0, new FrameLayout.LayoutParams(-1, -1));
+
+    // Right-edge side panel: song-code keypad + the full stage controls.
+    ScrollView sidePanel = new ScrollView(this);
+    sidePanel.setTag("kanta.fullscreen.side-panel");
+    sidePanel.setElevation(dp(12));
+    sidePanel.setVisibility(View.INVISIBLE);
+    sidePanel.setAlpha(0f);
+    sidePanel.setTranslationX(dp(24));
+    LinearLayout panelBody = column();
+    panelBody.setPadding(dp(12), dp(10), dp(12), dp(12));
+    LinearLayout panelHeader = row();
+    TextView panelTitle = text(getString(R.string.stage_controls_panel_title), 17, KantaTheme.TEXT_PRIMARY);
+    panelTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+    panelHeader.addView(panelTitle, new LinearLayout.LayoutParams(0, -2, 1));
+    Button panelClose = stageIconButton(R.string.stage_controls_close, R.drawable.ic_close_small,
+        "kanta.fullscreen.side-panel.close",
+        () -> {
+          if (fullscreenHud != null) fullscreenHud.setPanelOpen(false);
+        });
+    panelClose.setPaddingRelative(dp(4), dp(2), dp(4), dp(2));
+    panelHeader.addView(panelClose);
+    panelBody.addView(panelHeader);
+    TextView codeLabel = text(getString(R.string.stage_song_code), 11, KantaTheme.TEXT_SECONDARY);
+    panelBody.addView(codeLabel);
+    Keypad codeKeypad = new Keypad(this, null, new Keypad.KeypadListener() {
+      @Override public void onKey(String digit) {
+        session.playKeypadSound(digit);
+        homeSubmitGeneration++;
+        homeEntry = homeEntry + digit;
+        refreshStageEntry();
+        if (fullscreenHud != null) fullscreenHud.pulse();
+      }
+      @Override public void onBackspace() {
+        session.playKeypadSound("delete");
+        if (homeEntry.length() > 0) {
+          homeSubmitGeneration++;
+          homeEntry = homeEntry.substring(0, homeEntry.length() - 1);
+          refreshStageEntry();
+        }
+        if (fullscreenHud != null) fullscreenHud.pulse();
+      }
+      @Override public void onSubmit() {
+        session.playKeypadSound("reserve");
+        submitHomeEntry(homeEntry);
+        if (fullscreenHud != null) fullscreenHud.pulse();
+      }
+      @Override public void onDismiss() {
+        if (fullscreenHud != null) fullscreenHud.setPanelOpen(false);
+      }
+    });
+    panelBody.addView(codeKeypad, new LinearLayout.LayoutParams(-1, -2));
+    panelBody.addView(fullscreenControls, new LinearLayout.LayoutParams(-1, -2));
+    sidePanel.addView(panelBody);
+    overlayFrame.addView(sidePanel, new FrameLayout.LayoutParams(dp(300), -1, Gravity.END));
+
+    KantaImageButton chevron = new KantaImageButton(
+        this, R.drawable.ic_chevron_right, getString(R.string.stage_controls_expand), true);
+    chevron.setTag("kanta.fullscreen.chevron");
+    FrameLayout.LayoutParams chevronParams = new FrameLayout.LayoutParams(
+        dp(56), dp(56), Gravity.END | Gravity.CENTER_VERTICAL);
+    chevronParams.setMargins(0, 0, dp(20), 0);
+    overlayFrame.addView(chevron, chevronParams);
+
+    fullscreenHud = new FullscreenHud(session, this,
+        Arrays.asList(header, fullscreenTimerPill, fullscreenAdjustments, timeline, transport, chevron),
+        chevron, sidePanel);
     stageFrame.addView(overlayFrame, new FrameLayout.LayoutParams(-1, -1));
     fullscreenStage.refresh();
     stageLayout.addView(stageFrame, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -6610,6 +6702,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           if (fullscreen != d) return;
           applyRequestedOrientation();
           fullscreenControls = null;
+          if (fullscreenHud != null) {
+            fullscreenHud.destroy();
+            fullscreenHud = null;
+          }
           fullscreen = null;
           fullscreenStage = null;
           if (homeScreen != null) homeScreen.setFullscreenLandscape(false);
@@ -6627,7 +6723,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // orientation lock when it closes.
     setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     fullscreen.show();
-    if (fullscreen.getWindow() != null) fullscreen.getWindow().setLayout(-1, -1);
+    if (fullscreen.getWindow() != null) {
+      fullscreen.getWindow().setLayout(-1, -1);
+      fullscreen.getWindow().getDecorView().setOnFocusChangeListener((v, hasFocus) -> {
+        if (fullscreenHud != null) fullscreenHud.onFocusChanged(hasFocus);
+      });
+    }
     camera.moveTo(fullscreenStage);
     refreshFullscreenControls();
   }
