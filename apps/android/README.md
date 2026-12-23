@@ -1,3 +1,17 @@
+## 2026-12-24 — Fullscreen chevron: wired tap + bare glyph (owner-reported)
+
+v1188 shipped the right-edge chevron view with its inset, rotation and auto-dim
+behavior, but no click listener was attached to it — `FullscreenHud.togglePanel()`
+existed, yet nothing called it, so tapping the chevron did nothing on device.
+The chevron now sets `setOnClickListener` → `fullscreenHud.togglePanel()` (panel
+open/close, chevron 180° flip, insets and auto-dim unchanged). Per owner decision
+the handle is also no longer a framed button: `KantaImageButton` (surfaced circle
+with stroke) is replaced by a bare `ImageView` over `ic_chevron_right`
+(CENTER_INSIDE, 24dp glyph in the same 56dp tap target, contentDescription kept,
+`kanta.fullscreen.chevron` tag unchanged). Contract pins added: the listener
+wiring and the bare-glyph construction are asserted, and the framed-button
+construction is negated.
+
 ## 2026-12-24 — Premium KANTA-branded songbook PDF
 
 `core/SongbookPdf.java` now emits a branded document instead of a plain listing. Each

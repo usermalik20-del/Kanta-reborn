@@ -1,5 +1,14 @@
 Process: before substantive changes, follow [the engineering architecture contract](docs/ENGINEERING_ARCHITECTURE_CONTRACT.md) — including its mandatory session-handoff rule.
 
+## 2026-12-24 — Fullscreen chevron tap wired; bare glyph
+
+The fullscreen right-edge chevron reached v1188 with no click listener (taps
+did nothing; `FullscreenHud.togglePanel()` was unreachable by touch). Its
+construction site now sets `setOnClickListener` → `fullscreenHud.togglePanel()`,
+and the handle is a bare `ImageView` (owner: no button chrome), same 56dp
+target, tag, and inset behavior. Contract pins added (wiring asserted,
+framed-button construction negated).
+
 ## 2026-12-24 — Publish job release-repo env (`KANTA_RELEASE_REPO`) restored
 
 `platform-download-publishing.yml`'s publish job never set the `KANTA_RELEASE_REPO` variable that `tools/publish-platform-download.py` and `tools/generate-android-release-notes.py` read for the release repository; both fell back to the source repository. While the source repo was public that fallback was harmless (its old pre-split release list was anonymously readable), but it also made the notes' "Previous Android preview" point at stale source-repo tags (v1170's notes cited v1160). After the source repo went private the fallback 404'd under the release-only `KANTA_RELEASE_PACKAGES_TOKEN` and the 21:58 UTC 2026-12-23 publish for 8ab97ae failed at release-notes generation. The job env now sets `KANTA_RELEASE_REPO: usermalik20-del/Kanta-release-packages` (matching what the unit tests always simulated); the release list, previous-release lineage and compare range now use the release repository as designed.
