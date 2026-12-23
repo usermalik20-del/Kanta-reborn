@@ -97,5 +97,4 @@ Android validation runs the existing lint/core gates plus Kotlin `ktlintCheck` a
 distribution repository [usermalik20-del/Kanta-release-packages](https://github.com/usermalik20-del/Kanta-release-packages)
 which the in-app update feed and the download pages point at (a manual CI bootstrap
 re-seeds it when needed), so this repository's visibility never gates device updates.
-Stage Visuals note (2026-12-21): non-background tabs crashed in builds from 7c9411e — `addControls` now receives the tab constant directly ([docs/TESTING.md](docs/TESTING.md)).
-Website quality note (2026-12-21): the site now uses crisp inline icons, clear keyboard focus, sentence-case display headings, and honors reduced-motion settings.
+Note (2026-12-23): the app menu is down to six rows — Party Pads now lives under Intermission → Music, and Up Next hides genre chips your library can't match while marking already-sung songs with a "Sang" tag. The website uses crisp inline icons, clear keyboard focus, and honors reduced-motion settings.

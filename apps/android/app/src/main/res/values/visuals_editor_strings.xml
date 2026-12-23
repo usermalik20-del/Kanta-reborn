@@ -8,10 +8,9 @@
     <string name="visuals_interlude_size_default">Default</string>
     <string name="visuals_interlude_size_value">%1$d sp</string>
     <string name="visuals_interlude_image_set">Image set</string>
+    <string name="visuals_interlude_video_set">Video set</string>
     <string name="visuals_interlude_image_added">Interlude image added.</string>
 
-    <string name="visuals_interlude_remove_title">Remove interlude image?</string>
-    <string name="visuals_interlude_remove_message">The image is removed from the app. Your message and size are kept.</string>
     <string name="visuals_interlude_reset">Reset interlude</string>
     <string name="visuals_preview_photo">Background photo</string>
     <string name="visuals_preview_video">Background video</string>

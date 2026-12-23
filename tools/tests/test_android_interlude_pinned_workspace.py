@@ -34,7 +34,7 @@ class InterludePinnedWorkspaceTests(unittest.TestCase):
             'private void partyPadsPage()', 1)[0]
         self.assertIn('interludeEditorWorkspace();', loop)
         workspace = activity.split('private void interludeEditorWorkspace()', 1)[1].split(
-            'private void intermissionEditors()', 1)[0]
+            'private void addInterludeMusicControls(', 1)[0]
         self.assertIn('new InterludeEditorWorkspace', workspace)
         self.assertNotIn('new MiniStagePreview', workspace)
 
@@ -42,15 +42,22 @@ class InterludePinnedWorkspaceTests(unittest.TestCase):
         activity = (JAVA / 'MainActivity.java').read_text()
         controls = activity.split('private void addInterludeVisualControls(LinearLayout root,', 1)[1].split(
             'private String interludeSizeLabel', 1)[0]
-        for panel in ('MESSAGE', 'MEDIA', 'TYPE', 'MOTION', 'OVERLAYS', 'TIMER', 'MUSIC'):
+        # Five panels: the former Media/Type tabs live on MESSAGE and the
+        # former Timer tab on MUSIC.
+        for panel in ('MESSAGE', 'MOTION', 'OVERLAYS', 'MUSIC'):
             self.assertIn('InterludeEditorWorkspace.' + panel, controls)
+        for panel in ('MEDIA', 'TYPE', 'TIMER'):
+            self.assertNotIn('InterludeEditorWorkspace.' + panel, controls)
         for marker in ('session.setInterludeText(edited.toString())',
                        'addQuickMessageChips(target, message)',
-                       'kanta.visuals.interlude.image.add',
-                       'kanta.visuals.interlude.video.add',
                        'chooseLyricFont()',
                        'session.setInterludeTimerSeconds('):
             self.assertIn(marker, controls)
+        # Image/video add+remove tags moved to the workspace's pinned slots.
+        workspace = (JAVA / 'ui/InterludeEditorWorkspace.java').read_text()
+        for marker in ('kanta.visuals.interlude.image.add', 'kanta.visuals.interlude.video.add',
+                       'kanta.visuals.interlude.image.remove', 'kanta.visuals.interlude.video.remove'):
+            self.assertIn(marker, workspace)
 
     def test_redesigned_media_slots_keep_runtime_contract_tags(self):
         # The ported media slots replaced the code-built add/remove buttons; the

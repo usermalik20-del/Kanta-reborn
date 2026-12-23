@@ -240,7 +240,7 @@ public final class CompactLandscapeChecks {
     GroupScreen.Item[] items = new GroupScreen.Item[7];
     for (int i = 0; i < items.length; i++) {
       items[i] = new GroupScreen.Item("item" + i, "Playback options", "A short description",
-          R.drawable.kanta_lyrics_color);
+          R.drawable.kanta_submenu_lyrics);
     }
     return new GroupScreen(context, "Performance", "Help me while I’m singing.", items, null);
   }

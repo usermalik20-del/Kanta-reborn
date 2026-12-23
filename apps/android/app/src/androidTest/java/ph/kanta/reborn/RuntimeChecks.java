@@ -434,13 +434,14 @@ public final class RuntimeChecks extends Instrumentation {
       runOnMainSync(() -> {
         View decor = activity.getWindow().getDecorView();
         decor.findViewWithTag("kanta.nav.More").performClick();
-        // K-Book and Up Next are direct dock destinations, not duplicate Menu rows.
+        // K-Book, Up Next and Party Pads (now a row on the Intermission Music
+        // panel) are not duplicate Menu rows.
         for (String removed : new String[]{"sing-menu", "performance-menu", "experience-menu",
             "find-song", "key-tempo", "background", "party", "stage", "visual", "voice", "scoring",
-            "import-pdf", "queue", "backup", "app-update", "legal", "help", "display"}) {
+            "import-pdf", "queue", "backup", "app-update", "legal", "help", "display", "party-pads"}) {
           check(decor.findViewWithTag("kanta.group." + removed) == null, "Redundant Menu row: " + removed);
         }
-        String[] ordered = {"my-songs", "stage-visual", "intermission", "party-pads", "voice-scoring",
+        String[] ordered = {"my-songs", "stage-visual", "intermission", "voice-scoring",
             "settings", "browser-remote"};
         for (String action : ordered) checkIconTile(decor.findViewWithTag("kanta.group." + action), action);
         checkIconBack(decor.findViewWithTag("kanta.group.back"), "Menu");
@@ -450,7 +451,7 @@ public final class RuntimeChecks extends Instrumentation {
       runOnMainSync(() -> {
         View decor = activity.getWindow().getDecorView();
         int lastTop = Integer.MIN_VALUE;
-        for (String action : new String[]{"my-songs", "stage-visual", "intermission", "party-pads", "voice-scoring",
+        for (String action : new String[]{"my-songs", "stage-visual", "intermission", "voice-scoring",
             "settings", "browser-remote"}) {
           int[] location = new int[2];
           decor.findViewWithTag("kanta.group." + action).getLocationInWindow(location);
@@ -829,18 +830,18 @@ public final class RuntimeChecks extends Instrumentation {
         check(decor.findViewWithTag("kanta.interlude.preview.pinned") != null
                 && decor.findViewWithTag("kanta.interlude.panel.rail") != null,
             "Interlude preview or explicit panel rail missing");
-        decor.findViewWithTag("kanta.interlude.panel.media").performClick();
+        decor.findViewWithTag("kanta.interlude.panel.message").performClick();
         decor = activity.getWindow().getDecorView();
         check(decor.findViewWithTag("kanta.visuals.interlude.image.add") != null
                 && decor.findViewWithTag("kanta.visuals.interlude.video.add") != null,
-            "Interlude Media panel did not mount both image and video import controls");
-        decor.findViewWithTag("kanta.interlude.panel.message").performClick();
-        decor = activity.getWindow().getDecorView();
+            "Interlude Message panel did not mount both image and video import controls");
         View chips = decor.findViewWithTag("kanta.interlude.preset.add");
         check(chips != null && chips.getParent() instanceof ViewGroup
                 && ((ViewGroup) chips.getParent()).getChildAt(0) != chips,
             "Quick-message Add is not beside the third preset");
-        openMenuGroup("party-pads");
+        decor.findViewWithTag("kanta.interlude.panel.music").performClick();
+        decor = activity.getWindow().getDecorView();
+        decor.findViewWithTag("kanta.intermission.pads").performClick();
         checkPartyPadsPanel();
       });
       runOnMainSync(() -> openMenuGroup("my-songs"));

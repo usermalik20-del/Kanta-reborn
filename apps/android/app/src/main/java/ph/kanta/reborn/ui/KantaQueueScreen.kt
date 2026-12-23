@@ -70,6 +70,11 @@ class KantaQueueScreen(
     }
 
     companion object {
+        /** Filters that hide themselves when the library cannot satisfy them. */
+        val GENRE_CHIP_IDS = listOf("opm", "pop", "duets", "90s", "rock")
+
+        /** Marks songs already sung this session (re-requests stay legal). */
+        const val SANG_PILL = "Sang"
         private const val SEARCH_DEBOUNCE_MS = 200L
         private const val RESERVE_FEEDBACK_MS = 800L
         private const val DRAG_PICKUP_MS = 350L
@@ -108,6 +113,23 @@ class KantaQueueScreen(
             return null
         }
 
+        /** The single keyword source for the chip filters (queue search + chips). */
+        @JvmStatic
+        fun genreFilterMatches(
+            song: Song,
+            filter: String,
+        ): Boolean {
+            val hay = haystack(song)
+            return when (filter) {
+                "opm" -> hay.contains("opm") || hay.contains("filipino")
+                "pop" -> hay.contains("pop")
+                "duets" -> hay.contains("duet") || hay.contains("duo")
+                "90s" -> hay.contains("90s") || hay.contains("nineties") || hay.contains("1990")
+                "rock" -> hay.contains("rock")
+                else -> false
+            }
+        }
+
         /** Normalized searchable text for the Up Next chips. */
         @JvmStatic
         fun haystack(song: Song): String {
@@ -135,6 +157,12 @@ class KantaQueueScreen(
     private lateinit var queueRows: LinearLayout
     private var activeFilter = "all"
     private var lastEmitted: String? = null
+
+    /** Library identity the chip availability was computed for (identity-cached scan). */
+    private var genreLibrary: List<Song>? = null
+
+    /** Ids of songs already sung this session — result rows show a Sang pill. */
+    private var playedIds: Set<String> = emptySet()
     private var pendingSearch: Runnable? = null
     private var pendingDrag: Runnable? = null
     private var dragArmed = false
@@ -369,12 +397,70 @@ class KantaQueueScreen(
         chip.setGravity(Gravity.CENTER)
         chip.setPadding(dp(14f), 0, dp(14f), 0)
         chip.setTag("kanta.queue.chip." + id)
+        // Every chip except All is hidden until the library proves it matches
+        // at least one song: a filter nobody's library can satisfy is noise.
+        chip.visibility = if (id == "all") View.VISIBLE else View.GONE
         chip.setOnClickListener { setFilter(id) }
         chips.add(chip)
         filterIds.add(id)
         val chipParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(32f))
         chipParams.setMargins(0, 0, dp(6f), 0)
         chipRow.addView(chip, chipParams)
+    }
+
+    /**
+     * Data-driven chips: genre chips (and Favorites) appear only when the
+     * current library can satisfy them. The scan is identity-cached on the
+     * library list so session publishes do not re-normalize the catalog.
+     */
+    fun setGenreAvailability(
+        library: List<Song>,
+        favorites: Collection<String>,
+    ) {
+        if (library !== genreLibrary) {
+            restyleGenreChips(availableGenreIds(library))
+            genreLibrary = library
+        }
+        val favIndex = filterIds.indexOf("favorites")
+        if (favIndex >= 0) {
+            chips[favIndex].visibility =
+                if (favorites.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+        val activeIndex = filterIds.indexOf(activeFilter)
+        if (activeFilter != "all" &&
+            (activeIndex < 0 || chips[activeIndex].visibility != View.VISIBLE)
+        ) {
+            // The active filter lost its chips; fall back to All rather than
+            // leaving a hidden filter applied.
+            activeFilter = "all"
+            restyleChips()
+            listener?.onSearchEdited(searchInput.text.toString(), activeFilter)
+            emitSearchSoon()
+        }
+    }
+
+    /** Which genre chips the current library can actually satisfy. */
+    private fun availableGenreIds(library: List<Song>): Set<String> {
+        val present = HashSet<String>()
+        for (song in library) {
+            for (id in GENRE_CHIP_IDS) {
+                if (id !in present && genreFilterMatches(song, id)) present.add(id)
+            }
+            if (present.size == GENRE_CHIP_IDS.size) break
+        }
+        return present
+    }
+
+    private fun restyleGenreChips(present: Set<String>) {
+        for (i in chips.indices) {
+            val id = filterIds[i]
+            chips[i].visibility = if (id == "all" || id in present) View.VISIBLE else View.GONE
+        }
+    }
+
+    /** Songs already sung this session; result rows earn a Sang pill. */
+    fun setPlayedIds(ids: Set<String>) {
+        playedIds = ids
     }
 
     private fun setFilter(id: String) {
@@ -521,6 +607,7 @@ class KantaQueueScreen(
         addPill(pills, formatPill(song), 0, dp(5f))
         val genre = genrePill(song)
         if (genre != null) addPill(pills, genre, dp(5f), dp(5f))
+        if (playedIds.contains(song.id)) addPill(pills, SANG_PILL, dp(5f), dp(5f))
         val pillParams =
             LinearLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT,

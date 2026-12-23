@@ -239,14 +239,18 @@ class InterludeStyleContractTests(unittest.TestCase):
             'kanta.interlude.image.placement',
             'interlude_placement_above',
             'interlude_placement_background',
-            'kanta.visuals.interlude.image.remove',
-            'kanta.visuals.interlude.image.add',
             'kanta.interlude.up_next',
             'kanta.interlude.visualizer',
             'kanta.interlude.watermark',
             'kanta.visuals.interlude.reset',
         ):
             self.assertIn(marker, controls)
+        # Image/video add + remove moved to the workspace's pinned media slots
+        # (the former Media tab folded into Message).
+        workspace = src('ui', 'InterludeEditorWorkspace.java')
+        for marker in ('kanta.visuals.interlude.image.remove', 'kanta.visuals.interlude.image.add',
+                       'kanta.visuals.interlude.video.add', 'kanta.visuals.interlude.video.remove'):
+            self.assertIn(marker, workspace)
         session = src('SessionController.java')
         for accessor in ('interludeTextColor()', 'interludeAnimation()', 'interludeImageScale()',
                          'interludeImagePlacement()', 'interludeShowUpNext()',

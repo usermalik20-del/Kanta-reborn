@@ -1,3 +1,17 @@
+## 2026-12-23 — Minimalist menu and editor pass
+
+Owner-directed scope consolidation (Liquid Glass tokens untouched). Menu is
+six rows; Party Pads is reached via Intermission → Music panel
+(`kanta.intermission.pads`). The Interlude editor is five panels — Message
+(message text, quick chips, image/video scale+placement, message style, theme
+presets; the pinned media slots ride on this panel), Music (intermission
+track, effects, BGM/chime, auto-start timer, Party Pads row), Motion,
+Overlays, Lyrics — see apps/android/README.md for the full mapping. Up Next
+chips are data-driven (hidden until the library matches) and sung songs show
+a Sang pill. Dead code removed: the Sing/Performance/Experience group pages,
+the legacy `loop()` body, `intermissionEditors()`, `KantaPitchTempoScreen`,
+and HomeScreen's unused card builders.
+
 ## 2026-12-19 — KTV ping-pong lyrics (Gemini look, additive port)
 
 **Problem:** the owner wanted the classic KTV dual-state look (white fill,

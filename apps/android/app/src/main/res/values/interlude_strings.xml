@@ -6,7 +6,6 @@
     <string name="interlude_message">Message</string>
     <string name="interlude_message_hint">Type the standby message</string>
     <string name="interlude_size">Text size</string>
-    <string name="interlude_image">Image (PNG or GIF)</string>
     <string name="interlude_image_summary">Shown on the Stage during the interlude; its placement is set below.</string>
     <string name="interlude_remove_image">Remove image</string>
     <string name="interlude_image_failed">That image could not be used. Use a PNG, JPEG, WebP, or GIF up to 16 MB.</string>
@@ -22,18 +21,14 @@
     <string name="interlude_dir_rtl">Right to left</string>
     <string name="interlude_dir_ltr">Left to right</string>
     <string name="interlude_placement_side">Side by side</string>
-    <string name="interlude_video">Add looping video (MP4/WebM)</string>
     <string name="interlude_video_summary">Plays muted behind the message during the interlude</string>
     <string name="interlude_remove_video">Remove looping video</string>
     <string name="interlude_video_added">Video added to the interlude</string>
     <string name="interlude_video_failed">That video could not be used. Use an MP4 or WebM up to 64 MB.</string>
     <string name="interlude_preview_live">LIVE PREVIEW</string>
     <string name="interlude_preview_stage">16:9 STAGE</string>
-    <string name="interlude_tab_media">Media</string>
-    <string name="interlude_tab_type">Type</string>
     <string name="interlude_tab_motion">Motion</string>
     <string name="interlude_tab_overlays">Overlays</string>
-    <string name="interlude_tab_timer">Timer</string>
     <string name="interlude_tab_lyrics">Lyrics</string>
     <string name="interlude_tab_music">Music</string>
     <string name="interlude_media_heading">IMAGE &amp; VIDEO</string>

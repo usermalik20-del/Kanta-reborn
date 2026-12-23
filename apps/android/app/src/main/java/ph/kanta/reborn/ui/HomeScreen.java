@@ -25,12 +25,6 @@ public class HomeScreen extends LinearLayout {
     default boolean keypadNumbers() { return true; }
     /** The user toggled the stage keypad mode; persist it. */
     default void onKeyModeChanged(boolean numbers) {}
-    void onHome();
-    void onSing();
-    void onPerformance();
-    void onExperience();
-    void onSettings();
-    void onSearch();
     /** Editing invalidates a pending submission without navigating away from Home. */
     void onSearchQueryChanged(String query);
     void onSearchSubmitted(String query);
@@ -41,17 +35,8 @@ public class HomeScreen extends LinearLayout {
     default void onStopSong() {}
     default void onKeyStep(int amount) {}
     default void onTempoStep(int amount) {}
-    default void onPitchTempo() {}
     default void onKeySound(String key) {}
     void onQueue();
-    void onVisuals();
-    void onMicVoice();
-    void onMySet();
-    void onFavorites();
-    void onRecent();
-    void onMore();
-    void onScenic();
-    void onRealm();
   }
 
   private static final int LANDSCAPE_KEYBOARD_MAX_WIDTH_DP = 500;
@@ -791,84 +776,5 @@ public class HomeScreen extends LinearLayout {
     row.setTextColor(KantaTheme.TEXT_SECONDARY);
     row.setPadding(0, dp(3), 0, dp(3));
     return row;
-  }
-
-  private Button groupCard(String title, String detail, String icon, int action) {
-    Button card = new Button(context);
-    card.setAllCaps(false);
-    card.setText(card.getContext().getString(ph.kanta.reborn.R.string.home_collection_card, icon, title, detail));
-    card.setTextSize(10);
-    card.setGravity(Gravity.CENTER);
-    card.setTextColor(KantaTheme.TEXT_PRIMARY);
-    card.setTypeface(null, Typeface.BOLD);
-    card.setPadding(dp(2), dp(2), dp(2), dp(2));
-    card.setBackground(KantaTheme.backgroundDrawable(
-        KantaTheme.SURFACE_ELEVATED, 13, KantaTheme.BORDER, 1, density));
-    card.setContentDescription(title + ". " + detail);
-    card.setOnClickListener(v -> {
-      if (listener == null) return;
-      if (action == 0) listener.onSing();
-      else if (action == 1) listener.onPerformance();
-      else listener.onExperience();
-    });
-    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(68), 1);
-    params.setMargins(dp(4), 0, dp(4), 0);
-    card.setLayoutParams(params);
-    return card;
-  }
-
-  private TextView sectionLabel(String value) {
-    TextView label = KantaTheme.titleText(context, value, 14);
-    label.setTextColor(KantaTheme.TEXT_PRIMARY);
-    label.setPadding(dp(18), dp(15), dp(18), dp(7));
-    return label;
-  }
-
-  private Button featureCard(String label, int iconResource, int action) {
-    Button card = new Button(context);
-    card.setTag("kanta.home.feature." + actionTag(action));
-    card.setAllCaps(false);
-    card.setText(label);
-    card.setTextSize(12);
-    card.setTypeface(null, Typeface.BOLD);
-    card.setGravity(Gravity.CENTER);
-    card.setTextColor(KantaTheme.TEXT_PRIMARY);
-    Drawable icon = context.getDrawable(iconResource).mutate();
-    card.setCompoundDrawablesWithIntrinsicBounds(null, icon, null, null);
-    card.setCompoundDrawablePadding(dp(8));
-    card.setBackground(KantaTheme.backgroundDrawable(
-        KantaTheme.SURFACE_ELEVATED, 16, KantaTheme.BORDER, 1, density));
-    card.setPadding(dp(4), dp(10), dp(4), dp(10));
-    card.setMinHeight(dp(48));
-    card.setOnClickListener(v -> dispatchFeature(action));
-    return card;
-  }
-
-  private String actionTag(int action) {
-    switch (action) {
-      case 0: return "onSearch";
-      case 1: return "onQueue";
-      case 3: return "onVisuals";
-      case 4: return "onMicVoice";
-      case 5: return "onPitchTempo";
-      case 6: return "onMySet";
-      case 7: return "onFavorites";
-      default: return "onRecent";
-    }
-  }
-
-  private void dispatchFeature(int action) {
-    if (listener == null) return;
-    switch (action) {
-      case 0: listener.onSearch(); break;
-      case 1: listener.onQueue(); break;
-      case 3: listener.onVisuals(); break;
-      case 4: listener.onMicVoice(); break;
-      case 5: listener.onPitchTempo(); break;
-      case 6: listener.onMySet(); break;
-      case 7: listener.onFavorites(); break;
-      case 8: listener.onRecent(); break;
-      default: break;
-    }
   }
 }

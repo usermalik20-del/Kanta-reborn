@@ -139,7 +139,7 @@ class HomeLayoutTests(unittest.TestCase):
     def test_reserve_is_async_exact_and_stale_fenced(self):
         activity = (JAVA / 'MainActivity.java').read_text()
         start = activity.index('  private void submitHomeEntry(')
-        submit = activity[start:activity.index('  private ph.kanta.reborn.ui.GroupScreen', start)]
+        submit = activity[start:activity.index('  private void handleGroupAction(', start)]
         self.assertIn('searchWorker.execute(', submit)
         self.assertIn('Song.uniqueCodeMatch(library, requested)', submit)
         self.assertIn('source != homeScreen', submit)

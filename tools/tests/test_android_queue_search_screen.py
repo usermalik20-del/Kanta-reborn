@@ -51,11 +51,18 @@ class QueueSearchScreenTests(unittest.TestCase):
         self.assertNotIn('R.drawable.bg_reserved_next_up', source)
         self.assertNotIn('R.drawable.bg_reserved_standard', source)
         self.assertNotIn('R.drawable.bg_search_capsule', source)
-        # Seven category chips exactly as the design ships them.
+        # Category chips are built once and hidden until the library proves it
+        # can satisfy them (a filter nobody's library can match is noise).
         for chip in ('queue_filter_all', 'queue_filter_opm', 'queue_filter_pop',
                      'queue_filter_duets', 'queue_filter_90s', 'queue_filter_rock',
                      'queue_filter_favorites'):
             self.assertIn(chip, source)
+        self.assertIn('chip.visibility = if (id == "all") View.VISIBLE else View.GONE', source)
+        self.assertIn('fun setGenreAvailability(', source)
+        self.assertIn('library: List<Song>,', source)
+        self.assertIn('favorites: Collection<String>,', source)
+        self.assertIn('fun setPlayedIds(ids: Set<String>)', source)
+        self.assertIn('fun setPlayedIds(ids: Set<String>)', source)
         # Debounced search with the package-specified delay (the postDelayed call
         # itself is language-branched above: `search` in Kotlin, `pendingSearch` in Java).
         self.assertIn('SEARCH_DEBOUNCE_MS = 200L', source)

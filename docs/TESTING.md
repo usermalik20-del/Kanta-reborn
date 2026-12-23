@@ -1,3 +1,31 @@
+## 2026-12-23 — Minimalist menu and editor pass (owner-directed UX redesign)
+
+Contract tests updated in place to the new (minimalist) surface. Full
+`tools/tests` suite is green locally (compileDebugJavaWithJavac +
+compileDebugKotlin PASS; the Kotlin/Java/Kotlin gates below are unchanged).
+
+- **Menu is six rows.** `test_android_menu_finish` pins `stage-visual`,
+  `intermission`, `voice-scoring` as the direct destinations, and now pins
+  `"party-pads"` as NOT a menu row (it moved to the Intermission Music
+  panel, `kanta.intermission.pads` → `openPage(MENU_PARTY_PADS)`).
+  `RuntimeChecks` menu-order and redundant-row lists drop `party-pads`.
+- **Interlude editor is five panels** (Message, Music, Motion, Overlays,
+  Lyrics). `test_android_interlude_pinned_workspace` + `test_menu_ui_redesigns`
+  pin the rail tabs (Media/Type/Timer removed, negation-proofed) and retarget
+  the image/video add+remove tags to `InterludeEditorWorkspace` (pinned media
+  slots); `test_stage_style_upgrade` retargets the add/remove markers the same
+  way. `buildPanel` routes Message → theme preset bar.
+- **Up Next chips are data-driven.** `test_android_queue_search_screen` pins
+  the new contract: chips render hidden until `setGenreAvailability` proves a
+  match, and `setPlayedIds` powers the Sang result pill; `genreFilterMatches`
+  is the single keyword source shared with the search filter.
+- **Dead-code removals** are pinned by absence: `KantaPitchTempoScreen` is
+  dropped from `test_android_lint_security`'s programmatic-view module list,
+  and the HomeScreen group/feature-card builders + their listener methods are
+  gone (HomeScreen listener shrinks to the live methods).
+- `test_android_media_library_v31` retargets the intermission music-catalog
+  owner from `loop()` to `addInterludeMusicControls`.
+
 ## 2026-12-19 — KTV ping-pong lyrics contract
 
 `tools/tests/test_lyric_ktv_ping_pong.py` (7 checks, negation-proofed — all

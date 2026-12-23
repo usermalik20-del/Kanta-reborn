@@ -178,9 +178,8 @@
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
-
             <LinearLayout
-                android:id="@+id/tabInterludeMedia"
+                android:id="@+id/tabInterludeMusic"
                 android:layout_width="0dp"
                 android:layout_height="64dp"
                 android:layout_marginHorizontal="3dp"
@@ -193,59 +192,27 @@
                 android:padding="6dp">
 
                 <ImageView
-                    android:id="@+id/ivTabMedia"
+                    android:id="@+id/ivTabMusic"
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_tab_media"
+                    android:src="@drawable/ic_tab_music"
                     app:tint="#94A3B8" />
 
                 <TextView
-                    android:id="@+id/tvTabMedia"
+                    android:id="@+id/tvTabMusic"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="@string/interlude_tab_media"
+                    android:text="@string/interlude_tab_music"
                     android:textColor="#CBD5E1"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/tabInterludeType"
-                android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_marginHorizontal="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_tool_chip_unselected"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
 
-                <ImageView
-                    android:id="@+id/ivTabType"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_tab_type"
-                    app:tint="#94A3B8" />
-
-                <TextView
-                    android:id="@+id/tvTabType"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/interlude_tab_type"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/tabInterludeMotion"
@@ -326,39 +293,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/tabInterludeTimer"
-                android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_marginHorizontal="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_tool_chip_unselected"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
-
-                <ImageView
-                    android:id="@+id/ivTabTimer"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_tab_timer"
-                    app:tint="#94A3B8" />
-
-                <TextView
-                    android:id="@+id/tvTabTimer"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/interlude_tab_timer"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/tabInterludeLyrics"
@@ -389,40 +323,6 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/interlude_tab_lyrics"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/tabInterludeMusic"
-                android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_marginHorizontal="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_tool_chip_unselected"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="6dp">
-
-                <ImageView
-                    android:id="@+id/ivTabMusic"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_tab_music"
-                    app:tint="#94A3B8" />
-
-                <TextView
-                    android:id="@+id/tvTabMusic"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/interlude_tab_music"
                     android:textColor="#CBD5E1"
                     android:textSize="11sp"
                     android:textStyle="bold" />

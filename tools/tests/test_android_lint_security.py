@@ -149,7 +149,7 @@ class AndroidLintSecurityTests(unittest.TestCase):
         modules = (
             'ui/GroupScreen', 'ui/HomeScreen', 'ui/components/InlineKeyboard',
             'ui/KantaFullscreenStage', 'ui/components/KantaImageButton',
-            'ui/KantaMicVoiceScreen', 'ui/KantaNowPlayingScreen', 'ui/KantaPitchTempoScreen',
+            'ui/KantaMicVoiceScreen', 'ui/KantaNowPlayingScreen',
             'ui/KantaQueueScreen', 'ui/components/KantaScreenHeader',
             'ui/components/KantaTransportControls', 'ui/KantaVisualsScreen',
             'stage/StagePresenterImpl', 'StageSurface', 'StageView',

@@ -20,8 +20,6 @@
     <string name="label_sing">Sing</string>
     <string name="label_key">Key</string>
     <string name="label_tempo">Tempo</string>
-    <string name="label_semitone_scale_lower_0_original_higher">Semitone scale · ♭♭ lower  ·  0 original  ·  ♯♯ higher</string>
-    <string name="label_50_200" formatted="false">50%                                      200%</string>
     <!-- Up Next split screen (unified search + reserved queue) -->
     <string name="queue_search_hint">Search title, artist, or song code (#)…</string>
     <string name="queue_clear_search">Clear search</string>
@@ -75,7 +73,6 @@
     <string name="label_queued">Queued</string>
     <string name="label_kanta_connect">Kanta-Connect</string>
     <string name="reserved_song_count">Reserved songs · %1$d</string>
-    <string name="home_collection_card">%1$s\n%2$s\n%3$s</string>
     <string name="gain_percent">%1$d%%</string>
     <string name="error_detail">Error: %1$s</string>
     <string name="score_timing_offset">Score timing offset: %1$d ms</string>

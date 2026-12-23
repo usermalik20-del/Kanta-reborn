@@ -106,11 +106,18 @@ class DeviceVisualFixContractTests(unittest.TestCase):
         self.assertIn('entry.isEmpty()', parse)
 
     def test_interlude_media_buttons_are_visible_beside_message(self):
+        # Add/remove live on the workspace's pinned media slots, which sit
+        # beside the Message panel; the activity keeps size/placement/font.
+        workspace = src('ui', 'InterludeEditorWorkspace.java')
+        for tag in ('kanta.visuals.interlude.image.add', 'kanta.visuals.interlude.video.add',
+                    'kanta.visuals.interlude.image.remove', 'kanta.visuals.interlude.video.remove'):
+            self.assertIn(tag, workspace)
         activity = src('MainActivity.java')
         editor = activity.split('private void addInterludeVisualControls(', 1)[1]
-        media = editor.index('kanta.visuals.interlude.image.add')
-        self.assertLess(media, editor.index('kanta.visuals.interlude.font'))
-        self.assertIn('kanta.visuals.interlude.video.add', editor)
+        for marker in ('kanta.visuals.interlude.image.scale', 'kanta.interlude.image.placement',
+                       'kanta.visuals.interlude.font'):
+            self.assertIn(marker, editor)
+        self.assertNotIn('kanta.visuals.interlude.image.add', editor)
         picker = activity.split('if (request == INTERLUDE_IMAGE && data.getData() != null)', 1)[1]
         self.assertIn('if (ok) render();', picker)
 
