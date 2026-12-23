@@ -73,20 +73,15 @@ jobs:
         # job token itself. GitHub's git endpoint accepts token auth only in Basic
         # form (Bearer/token headers are rejected with 401), so the header is built
         # at runtime in this step's shell and never written to a file or the log.
+        env:
+          DIAG_FETCH_TOKEN: ${{ github.token }}
         run: |
           echo "DIAG git version: $(git --version)"
-          echo "DIAG token present: $([ -n "${GITHUB_TOKEN}" ] && echo yes || echo NO)"
-          DIAG_B64="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)"
-          echo "DIAG header b64 length: ${#DIAG_B64}"
-          echo "DIAG control-url-embedded:"
-          git -c credential.helper= ls-remote "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" refs/heads/main 2>&1 | head -1 || true
-          echo "DIAG control-gitconfig-env:"
-          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com.extraheader GIT_CONFIG_VALUE_0="Authorization: Basic ${DIAG_B64}" git -c credential.helper= ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main 2>&1 | head -1 || true
-          echo "DIAG control-curl-api-bearer:"
-          curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer ${GITHUB_TOKEN}" "https://api.github.com/repos/${GITHUB_REPOSITORY}" || true
+          echo "DIAG env GITHUB_TOKEN: $([ -n "${GITHUB_TOKEN}" ] && echo present || echo EMPTY)"
+          echo "DIAG expr-injected token: $([ -n "${DIAG_FETCH_TOKEN}" ] && echo present || echo EMPTY)"
           export GIT_CONFIG_COUNT=1
           export GIT_CONFIG_KEY_0=http.https://github.com.extraheader
-          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)"
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "${DIAG_FETCH_TOKEN}" | base64 -w0)"
           git fetch origin +refs/heads/main:refs/remotes/origin/main --tags
 
       - name: Determine trusted main release source
