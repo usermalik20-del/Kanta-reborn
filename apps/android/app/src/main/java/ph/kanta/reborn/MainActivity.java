@@ -800,6 +800,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if ("Queue".equals(tab) && lowerUtilityAccessory == null
         && queueScreenRef != null && queueScreenRef.getParent() == body) {
       queueScreenRef.setQueue(session.queue.snapshot());
+      queueScreenRef.setGenreAvailability(session.songs, queuePlaylistIds());
+      queueScreenRef.setPlayedIds(playedIdSet());
       if (stagePresenter != null) stagePresenter.refresh();
       return;
     }
@@ -2095,15 +2097,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       case "Home":
         homeDashboard();
         break;
-      case "Sing":
-        singGroup();
-        break;
-      case "Performance":
-        performanceGroup();
-        break;
-      case "Experience":
-        experienceGroup();
-        break;
       case "Imports":
         importsPage();
         break;
@@ -2163,17 +2156,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private boolean isGroupDestination(String destination) {
-    return "Sing".equals(destination)
-        || "Performance".equals(destination)
-        || "Experience".equals(destination)
-        || "More".equals(destination);
+    return "More".equals(destination);
   }
 
   private boolean isReferenceDestination(String destination) {
     return "Imports".equals(destination)
-        || "Sing".equals(destination)
-        || "Performance".equals(destination)
-        || "Experience".equals(destination)
         || "More".equals(destination)
         || "Queue".equals(destination)
         || MENU_VOICE_SCORING.equals(destination)
@@ -2468,6 +2455,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       case "Realm":
       case "Stage":
       case "Visuals": return MENU_STAGE_VISUAL;
+      case "Sing":
+      case "Performance":
+      case "Experience": return "More";
       case "Voice":
       case "Scoring":
       case "Mic & Voice": return MENU_VOICE_SCORING;
@@ -2708,9 +2698,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           @Override public void buildPanel(String panel, LinearLayout target) {
             if (InterludeEditorWorkspace.LYRICS.equals(panel)) addLyricsVisualControls(target);
             else if (InterludeEditorWorkspace.MUSIC.equals(panel)) addInterludeMusicControls(target);
-            else if (InterludeEditorWorkspace.MEDIA.equals(panel)) addInterludeMediaDetailControls(target);
             else {
-              if (InterludeEditorWorkspace.TYPE.equals(panel)) addThemePresetBar(target);
+              // Theme presets anchor the Message panel (the former Type tab).
+              if (InterludeEditorWorkspace.MESSAGE.equals(panel)) addThemePresetBar(target);
               addInterludeVisualControls(target, panel);
             }
           }
@@ -2745,61 +2735,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     interludeWorkspace.updateMediaSlots(
         session.interludeImage() != null ? "Custom image" : null,
         session.interludeVideoFile() != null ? "Custom video" : null);
-  }
-
-  /** The Media panel's fine-tuning: image scale and placement. Add/remove lives in
-   *  the workspace's pinned media slots. */
-  private void addInterludeMediaDetailControls(LinearLayout target) {
-    if (session.interludeImage() == null) {
-      target.addView(text(getString(R.string.interlude_image_summary), 14, KantaTheme.TEXT_SECONDARY));
-      return;
-    }
-    target.addView(text(getString(R.string.interlude_image_size), 15, KantaTheme.TEXT_PRIMARY));
-    SeekBar imageSize = new SeekBar(this);
-    imageSize.setTag("kanta.visuals.interlude.image.scale");
-    imageSize.setMax(100);
-    imageSize.setProgress(Math.max(0, Math.min(100,
-        Math.round((session.interludeImageScale() - 0.5f) * 100))));
-    imageSize.setOnSeekBarChangeListener(seekListener(value -> {
-      session.setInterludeImageScale(0.5f + value / 100f);
-      refreshVisualsPreview();
-    }));
-    target.addView(imageSize);
-    target.addView(text(getString(R.string.interlude_placement), 15, KantaTheme.TEXT_PRIMARY));
-    String placement = session.interludeImagePlacement();
-    target.addView(pillGroup("kanta.interlude.image.placement",
-        new String[] {getString(R.string.interlude_placement_above),
-            getString(R.string.interlude_placement_background),
-            getString(R.string.interlude_placement_side)},
-        "background".equals(placement) ? 1 : "side".equals(placement) ? 2 : 0, index -> {
-          session.setInterludeImagePlacement(
-              index == 1 ? "background" : index == 2 ? "side" : "above");
-          refreshVisualsPreview();
-        }));
-  }
-
-  /** Legacy combined editors remain available to source-compatible callers. */
-  private void intermissionEditors() {
-    KantaVisualsScreen screen = new KantaVisualsScreen(this, new KantaVisualsScreen.Listener() {
-      @Override public void onBack() { navigateBack(); }
-      @Override public void onTabSelected(int index) {
-        if (intermissionSelectedTab == index) return;
-        intermissionSelectedTab = index;
-        if (pageScroll != null) pageScroll.scrollTo(0, 0);
-        render();
-      }
-      @Override public void onBackgroundSelected(String id, int drawableResource) { }
-      @Override public void onVideoSelected(String id) { }
-      @Override public void addControls(int index, LinearLayout target) { addStageVisualControls(index, target); }
-      @Override public void onPreviewReady(MiniStagePreview preview) {
-        visualsPreview = preview;
-        refreshVisualsPreview();
-      }
-    }, intermissionSelectedTab, null, null, false, usesMenuSurface(),
-        new int[] {KantaVisualsScreen.LYRICS, KantaVisualsScreen.INTERLUDE}, false);
-    screen.setTag("kanta.screen.intermission-editors");
-    addThemePresetBar();
-    body.addView(screen, new LinearLayout.LayoutParams(-1, -2));
   }
 
   private void addInterludeMusicControls(LinearLayout target) {
@@ -2860,6 +2795,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         return item;
       });
     }
+    // Party Pads moved in from the Menu hub: pads are between-song sounds, so
+    // the Music panel is their home. The Stage Controls tray keeps the quick
+    // triggers; this row opens the full pad management page.
+    target.addView(MenuSurface.row(this, getString(R.string.intermission_pads_heading),
+        getString(R.string.menu_party_pads_summary), R.drawable.kanta_menu_party_pads,
+        "kanta.intermission.pads", () -> openPage(MENU_PARTY_PADS)));
   }
 
   /** Horizontal preset bar above the intermission editors: save current + chips. */
@@ -3713,9 +3654,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     target.addView(text(getString(R.string.interlude_presets), 15, KantaTheme.TEXT_PRIMARY));
     addQuickMessageChips(target, message);
 
-    // Media remains adjacent in the compact rail, without co-mounting the long
-    // typography and overlay forms.
-    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.MEDIA);
+    // The former Media/Type tabs are folded into Message. Adding and removing
+    // media stays with the pinned media slots above the panel; this block keeps
+    // only what those slots cannot express: size, placement and message style.
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.MESSAGE);
     target.addView(sectionHeader("Image & video"));
     if (session.interludeImage() != null) {
       TextView imageSet = text(getString(R.string.visuals_interlude_image_set), 15, KantaTheme.TEXT_PRIMARY);
@@ -3744,44 +3686,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 index == 1 ? "background" : index == 2 ? "side" : "above");
             refreshVisualsPreview();
           }));
-      Button remove = actionButton(getString(R.string.interlude_remove_image),
-          R.drawable.kanta_submenu_remove, () -> constrainDialog(new AlertDialog.Builder(this)
-              .setTitle(R.string.visuals_interlude_remove_title)
-              .setMessage(R.string.visuals_interlude_remove_message)
-              .setPositiveButton(getString(R.string.interlude_remove_image), (d, w) -> {
-                session.clearInterludeImage();
-                render();
-              })
-              .setNegativeButton("Cancel", null).show()));
-      remove.setTag("kanta.visuals.interlude.image.remove");
-      target.addView(remove);
     } else {
-      Button add = actionButton(getString(R.string.interlude_image), R.drawable.kanta_submenu_upload,
-          () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-              .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), INTERLUDE_IMAGE));
-      add.setTag("kanta.visuals.interlude.image.add");
-      target.addView(add);
       target.addView(text(getString(R.string.interlude_image_summary), 14, KantaTheme.TEXT_SECONDARY));
     }
 
     if (session.interludeVideoFile() != null) {
-      Button removeVideo = actionButton(getString(R.string.interlude_remove_video),
-          R.drawable.kanta_submenu_remove, () -> session.setInterludeVideo(null));
-      removeVideo.setTag("kanta.visuals.interlude.video.remove");
-      target.addView(removeVideo);
+      target.addView(text(getString(R.string.visuals_interlude_video_set), 15, KantaTheme.TEXT_PRIMARY));
     } else {
-      Button addVideo = actionButton(getString(R.string.interlude_video),
-          R.drawable.kanta_submenu_upload, () -> startActivityForResult(
-              new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                  .addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), INTERLUDE_VIDEO));
-      addVideo.setTag("kanta.visuals.interlude.video.add");
-      target.addView(addVideo);
       target.addView(text(getString(R.string.interlude_video_summary), 14,
           KantaTheme.TEXT_SECONDARY));
     }
 
-
-    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.TYPE);
     target.addView(sectionHeader("Message style"));
     target.addView(text(getString(R.string.interlude_font), 15, KantaTheme.TEXT_PRIMARY));
     Button font = actionButton(getString(R.string.interlude_font_button),
@@ -3825,7 +3740,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           refreshVisualsPreview();
         }));
 
-    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.TYPE);
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.MESSAGE);
     target.addView(text(getString(R.string.interlude_size), 15, KantaTheme.TEXT_PRIMARY));
     TextView sizeLabel = text(interludeSizeLabel(session.interludeTextSizeSp()), 15, KantaTheme.TEXT_PRIMARY);
     sizeLabel.setTag("kanta.visuals.interlude.size");
@@ -3928,7 +3843,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     target.addView(text(getString(R.string.interlude_bgm_help), 14, KantaTheme.TEXT_SECONDARY));
 
     // Interlude timer (G4): auto-start the next reserved song after a visible countdown.
-    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.TIMER);
+    target = interludePanelTarget(root, selectedPanel, InterludeEditorWorkspace.MUSIC);
     target.addView(sectionHeader(getString(R.string.interlude_timer_heading)));
     int timerSeconds = session.interludeTimerSeconds();
     target.addView(pillGroup("kanta.interlude.timer",
@@ -4564,8 +4479,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private void queueScreen() {
     java.util.List<ReservationQueue.Entry> entries = session.queue.snapshot();
-    java.util.Set<String> playlistIds = new java.util.HashSet<>();
-    for (LibraryRepository.SavedSet set : session.savedSets) playlistIds.addAll(set.songs);
+    java.util.Set<String> playlistIds = queuePlaylistIds();
     ph.kanta.reborn.ui.KantaQueueScreen screen =
         new ph.kanta.reborn.ui.KantaQueueScreen(
             this,
@@ -4628,6 +4542,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     queueScreenRef = screen;
     screen.setQueue(entries);
     screen.restoreSearch(queueEntry, queueFilter);
+    screen.setGenreAvailability(session.songs, playlistIds);
+    screen.setPlayedIds(playedIdSet());
     body.addView(screen, new LinearLayout.LayoutParams(-1, -1));
   }
 
@@ -4665,15 +4581,28 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private boolean queueFilterMatches(Song song, String filter, java.util.Set<String> playlistIds) {
     if (filter == null || "all".equals(filter)) return true;
     if ("favorites".equals(filter)) return playlistIds.contains(song.id);
-    String hay = ph.kanta.reborn.ui.KantaQueueScreen.haystack(song);
-    switch (filter) {
-      case "opm": return hay.contains("opm") || hay.contains("filipino");
-      case "pop": return hay.contains("pop");
-      case "duets": return hay.contains("duet") || hay.contains("duo");
-      case "90s": return hay.contains("90s") || hay.contains("nineties") || hay.contains("1990");
-      case "rock": return hay.contains("rock");
-      default: return true;
+    return ph.kanta.reborn.ui.KantaQueueScreen.genreFilterMatches(song, filter);
+  }
+
+  /** Song ids across all saved sets — the Favorites chip's source. */
+  private java.util.Set<String> queuePlaylistIds() {
+    java.util.Set<String> playlistIds = new java.util.HashSet<>();
+    for (LibraryRepository.SavedSet set : session.savedSets) playlistIds.addAll(set.songs);
+    return playlistIds;
+  }
+
+  private java.util.Set<String> playedIdsCache = java.util.Collections.emptySet();
+  private int playedIdsCacheCount = 0;
+
+  /** Played-song ids, rebuilt only when a new song is added to the history. */
+  private java.util.Set<String> playedIdSet() {
+    if (session.played.size() != playedIdsCacheCount) {
+      java.util.Set<String> ids = new java.util.HashSet<>();
+      for (Song song : session.played) ids.add(song.id);
+      playedIdsCache = ids;
+      playedIdsCacheCount = session.played.size();
     }
+    return playedIdsCache;
   }
 
 
@@ -4691,14 +4620,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 new SettingsStore(MainActivity.this).setKeypadNumbers(numbers);
               }
 
-              @Override public void onHome() {
-                selectMainMenu("Home");
-              }
-              @Override public void onSing() { openPage("Sing"); }
-              @Override public void onPerformance() { openPage("Performance"); }
-              @Override public void onExperience() { openPage("Experience"); }
-              @Override public void onSettings() { openPage("More"); }
-              @Override public void onSearch() { openStageSearch(); }
               @Override public void onSearchQueryChanged(String typed) {
                 // The editor is the single source; cancel stale RES work and refresh
                 // the lookup projection without adding a delayed second write.
@@ -4715,8 +4636,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
               @Override public void onFullscreen() { fullscreen(); }
               @Override public void onKeySound(String key) { session.playKeypadSound(key); }
               @Override public void onQueue() { openPage("Queue"); }
-              @Override public void onVisuals() { openPage(MENU_STAGE_VISUAL); }
-              @Override public void onMicVoice() { openPage(MENU_VOICE_SCORING); }
               @Override public void onNextSong() { if (!isBrowserActive()) session.next(); }
               @Override public void onPauseResumeSong() {
                 if (!isBrowserActive() && session.ready && session.foreground && !session.loading) playWithCountdown();
@@ -4733,12 +4652,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
                 float tempo = session.effectiveTempo() + amount * 0.05f;
                 session.controls(session.volume, Math.max(.5f, Math.min(2f, tempo)), session.effectivePitch());
               }
-              @Override public void onMySet() { openPage("Imports"); }
-              @Override public void onFavorites() { openPage("Imports"); }
-              @Override public void onRecent() { openPage("Imports"); }
-              @Override public void onMore() { openPage("More"); }
-              @Override public void onScenic() { openPage("Scenic"); }
-              @Override public void onRealm() { openPage("Realm"); }
             });
     homeScreen.showSongLookup(stagePane);
     homeScreen.restoreSearchText(homeEntry);
@@ -4874,72 +4787,20 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
 
 
-  private ph.kanta.reborn.ui.GroupScreen groupScreen(
-      String title, String purpose, ph.kanta.reborn.ui.GroupScreen.Item[] items) {
-    return new ph.kanta.reborn.ui.GroupScreen(
-        this,
-        title,
-        purpose,
-        items,
-        new ph.kanta.reborn.ui.GroupScreen.Listener() {
-          @Override public void onBack() { navigateBack(); }
-          @Override public void onAction(String action) { handleGroupAction(action); }
-        });
-  }
-
   private void handleGroupAction(String action) {
     switch (action) {
-      case "sing-menu": openPage("Sing"); break;
-      case "performance-menu": openPage("Performance"); break;
-      case "experience-menu": openPage("Experience"); break;
-      case "find-song":
-        openStageSearch();
-        break;
       case "my-songs":
-      case "favorites":
-      case "recent":
         openPage("Presets");
-        break;
-      case "import-pdf":
-        openPage(PDF_SONGBOOKS);
-        break;
-      case "queue":
-        openPage("Queue");
-        break;
-      case "lyrics":
-        findOnlineLyrics();
         break;
       case "voice-scoring":
         openPage(MENU_VOICE_SCORING);
         break;
-      case "key-tempo":
-        openPage("Pitch & Tempo");
-        break;
       case "stage-visual":
-      case "background":
-      case "effects":
         visualsSelectedTab = KantaVisualsScreen.BACKGROUND;
         openPage(MENU_STAGE_VISUAL);
         break;
-      case "camera":
-        toggleCamera();
-        break;
-      case "realm":
-        openPage("Realm");
-        break;
-      case "bgv":
-      case "scenic":
-        openPage("Scenic");
-        break;
       case "intermission":
-      case "party":
         openPage(MENU_INTERMISSION);
-        break;
-      case "party-pads":
-        openPage(MENU_PARTY_PADS);
-        break;
-      case "display":
-        fullscreen();
         break;
       case "browser-remote":
         openBrowserRemote();
@@ -4964,29 +4825,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   }
 
-  private void singGroup() {
-    body.addView(groupScreen("Sing", "What do you want to sing?", new ph.kanta.reborn.ui.GroupScreen.Item[] {
-      new ph.kanta.reborn.ui.GroupScreen.Item("my-songs", "SoundFonts", getString(R.string.menu_presets_summary), ph.kanta.reborn.R.drawable.kanta_my_songs_color),
-      new ph.kanta.reborn.ui.GroupScreen.Item("favorites", "Favorites", "Saved songs", ph.kanta.reborn.R.drawable.kanta_favorites_color),
-      new ph.kanta.reborn.ui.GroupScreen.Item("recent", "Recent", "Recently played", ph.kanta.reborn.R.drawable.kanta_recent_color)
-    }));
-  }
-
-  private void performanceGroup() {
-    body.addView(groupScreen("Performance", "Help me while I’m singing.", new ph.kanta.reborn.ui.GroupScreen.Item[] {
-      new ph.kanta.reborn.ui.GroupScreen.Item("lyrics", "Find lyrics", "Look up timed lyrics for this song", ph.kanta.reborn.R.drawable.kanta_lyrics_color),
-      new ph.kanta.reborn.ui.GroupScreen.Item("voice-scoring", getString(R.string.menu_voice_scoring), getString(R.string.menu_voice_summary), R.drawable.kanta_sing_color),
-      new ph.kanta.reborn.ui.GroupScreen.Item("key-tempo", "Key & Tempo", "Fit the song to your voice", ph.kanta.reborn.R.drawable.kanta_key_tempo_color)
-    }));
-  }
-
-  private void experienceGroup() {
-    body.addView(groupScreen("Experience", "How should your karaoke session look and feel?", new ph.kanta.reborn.ui.GroupScreen.Item[] {
-      new ph.kanta.reborn.ui.GroupScreen.Item("stage-visual", getString(R.string.menu_stage_visual), getString(R.string.menu_visuals_summary), R.drawable.kanta_experience_color),
-      new ph.kanta.reborn.ui.GroupScreen.Item("party", "Intermission", "Between-song music and sounds", R.drawable.kanta_party_color)
-    }));
-  }
-
   private void moreGroup() {
     body.addView(MenuSurface.header(this, getString(R.string.nav_menu), getString(R.string.menu_back),
         "kanta.group.back", this::navigateBack));
@@ -4995,10 +4833,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         R.drawable.kanta_menu_presets, MenuSurface.M3_CYAN);
     addMenuRow(core, "stage-visual", getString(R.string.menu_stage_visual), getString(R.string.menu_visuals_summary),
         R.drawable.kanta_menu_visual, MenuSurface.M3_EMERALD);
+    // Party Pads moved into Intermission (Music panel) — the menu no longer
+    // carries two rows for one between-songs domain.
     addMenuRow(core, "intermission", getString(R.string.menu_intermission), getString(R.string.menu_intermission_summary),
         R.drawable.kanta_menu_music_list, MenuSurface.M3_VIOLET);
-    addMenuRow(core, "party-pads", getString(R.string.intermission_pads_heading), getString(R.string.menu_party_pads_summary),
-        R.drawable.kanta_menu_party_pads, MenuSurface.M3_AMBER);
     addMenuRow(core, "voice-scoring", getString(R.string.menu_voice_scoring), getString(R.string.menu_voice_summary),
         R.drawable.kanta_menu_music_mic, MenuSurface.M3_BLUE);
     addMenuRow(core, "settings", getString(R.string.menu_settings), getString(R.string.menu_settings_summary),
@@ -6124,59 +5962,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // MENU_INTERMISSION owns a sibling fixed host instead of the global pageScroll.
     // The preview and rail stay put; only the selected panel scrolls.
     interludeEditorWorkspace();
-    if (editorHost != null) return;
-    LinearLayout music = MenuSurface.section(body, getString(R.string.intermission_music_heading));
-    intermissionState = text("", 15, ACCENT);
-    intermissionState.setTag("kanta.intermissions.status");
-    music.addView(intermissionState);
-    refreshIntermissionState();
-    Button guide = menuAction(getString(R.string.intermission_guide_button),
-        R.drawable.kanta_submenu_lyrics, this::showIntermissionGuide);
-    guide.setTag("kanta.intermissions.guide");
-    music.addView(guide);
-    music.addView(menuButton(getString(session.loopEnabled ? R.string.intermission_turn_off
-        : R.string.intermission_turn_on), session::toggleIntermission));
-    if (!session.loopSongId.isEmpty()) {
-      music.addView(menuButton(getString(R.string.intermission_use_bundled), session::useBundledInterlude));
-    }
-    volumeControl(music, getString(R.string.intermission_music_volume), session.party.loopVolume,
-        value -> session.partyVolumes(session.party.sfxVolume, value));
-
-    LinearLayout musicTracks = MenuSurface.section(body, getString(R.string.intermission_tracks_heading));
-    Button add = menuAction(getString(R.string.intermission_add_music),
-        R.drawable.kanta_submenu_add_list, () -> chooseMusic(true));
-    add.setTag("kanta.intermissions.add");
-    add.setEnabled(session.ready && session.canRemoveLibraryContent());
-    musicTracks.addView(add);
-    musicTracks.addView(text(getString(R.string.intermission_tracks_intro), 14, KantaTheme.TEXT_SECONDARY));
-    if (session.importing) {
-      musicTracks.addView(menuAction("Cancel import", R.drawable.kanta_submenu_cancel, session::cancelImports));
-    }
-    List<Song> songs = session.songs;
-    List<Song> tracks = new ArrayList<>();
-    for (Song song : songs) if (!song.starter && SessionController.isAudio(song)) tracks.add(song);
-    if (tracks.isEmpty()) {
-      musicTracks.addView(text(getString(R.string.intermission_tracks_empty), 14, KantaTheme.TEXT_SECONDARY));
-    } else {
-      addCompactMediaList(musicTracks, "kanta.intermissions.tracks", tracks.size(), position -> {
-        Song track = tracks.get(position);
-        boolean active = track.id.equals(session.loopSongId);
-        String format = track.fileName.endsWith(".wav") ? "WAV" : "MP3";
-        View item = compactMediaRow(track.title, format, null, active,
-            !active && session.canRemoveLibraryContent(), () -> session.chooseIntermission(track),
-            session.canRemoveLibraryContent(), () -> {
-              if (track.id.equals(session.loopSongId) || Arrays.asList(session.customPads).contains(track.id)) {
-                showRemovalResult(getString(R.string.intermission_remove_blocked));
-                return;
-              }
-              confirmImportedRemoval(getString(R.string.media_library_remove_confirm, track.title),
-                  getString(R.string.library_controls_song_remove_details),
-                  () -> session.deleteSong(track.id, this::showRemovalResult));
-            });
-        item.setTag("kanta.intermissions.track." + track.id);
-        return item;
-      });
-    }
   }
 
   private void partyPadsPage() {

@@ -1,3 +1,32 @@
+## 2026-12-23 — Minimalist menu and editor pass (owner-directed UX redesign)
+
+Owner direction: minimalist design, not boring, on the existing iOS 27 Liquid Glass
+system. The design tokens and radii (docs/DESIGN_SYSTEM.md) are unchanged — this
+pass consolidates scope and routing only.
+
+- **Menu (More) is now six rows**: My Songs, Stage & Visual, Intermission,
+  Voice & Scoring, Settings, Browser Remote. The Party Pads row moved into
+  Intermission → Music panel (`kanta.intermission.pads` row →
+  `openPage(MENU_PARTY_PADS)`): pads are between-song sounds, and the quick
+  triggers stay in the Stage Controls tray.
+- **Intermission is now five editor panels** (Message, Music, Motion,
+  Overlays, Lyrics). Media and Type folded into Message (image/video scale +
+  placement, font, color, size, glow, shadow, theme preset bar; add/remove
+  stays on the pinned media slots), and Timer folded into Music (auto-start
+  countdown, BGM, chime, tracks, reverb/chorus presets, pads row). The legacy
+  `intermissionEditors()` and the dead `loop()` inline body, plus the
+  unreachable Sing/Performance/Experience group pages, were removed.
+- **Up Next chips are data-driven**: genre chips (OPM/Pop/Duets/90s/Rock) and
+  Favorites stay hidden until the library proves a match
+  (`KantaQueueScreen.setGenreAvailability`, identity-cached scan;
+  `genreFilterMatches` is the single keyword source shared with the search
+  filter). Result cards for already-sung songs show a Sang pill
+  (`setPlayedIds` from `session.played`).
+- Removed dead code: `KantaPitchTempoScreen` (key/tempo lives on the stage
+  controls tray and the pitch-game accessory), eight orphaned icon drawables,
+  and HomeScreen's unused group/feature-card builders with their listener
+  methods.
+
 ## 2026-12-19 — KTV ping-pong lyrics (staggered vector-outline look)
 
 - `StageLyricLayout`: new `SlotStyle` (strokeRatio, base/sung fill+stroke, alpha)

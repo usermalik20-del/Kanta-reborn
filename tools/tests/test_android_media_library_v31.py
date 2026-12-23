@@ -17,7 +17,9 @@ def method(source, name, next_method):
 
 class AndroidMediaLibraryV31(unittest.TestCase):
     def test_existing_music_catalog_and_safe_removal_remain_the_owners(self):
-        loop = method(ACTIVITY, 'private void loop()', 'private void showIntermissionGuide()')
+        # The intermission music catalog moved from loop() into the Music
+        # panel builder when the legacy inline intermission sections went away.
+        loop = method(ACTIVITY, 'private void addInterludeMusicControls(', 'private void addThemePresetBar(')
         self.assertIn('SessionController.isAudio(song)', loop)
         self.assertIn('track.id.equals(session.loopSongId)', loop)
         self.assertIn('session.chooseIntermission(track)', loop)

@@ -37,12 +37,15 @@ public final class InterludeEditorWorkspace extends LinearLayout {
     void onMediaAction(int action);
   }
 
+  /**
+   * Five panels only. The earlier Media/Type/Timer tabs were folded in:
+   * image/video size and placement plus the message typography live on
+   * Message (next to the media slots they configure), and the between-song
+   * timer belongs to Music, which owns the intermission audio.
+   */
   public static final String MESSAGE = "message";
-  public static final String MEDIA = "media";
-  public static final String TYPE = "type";
   public static final String MOTION = "motion";
   public static final String OVERLAYS = "overlays";
-  public static final String TIMER = "timer";
   public static final String LYRICS = "lyrics";
   public static final String MUSIC = "music";
 
@@ -52,9 +55,8 @@ public final class InterludeEditorWorkspace extends LinearLayout {
   public static final int ACTION_REMOVE_VIDEO = 3;
 
   private static final String[][] PANELS = {
-      {MESSAGE, "Message"}, {MEDIA, "Media"}, {TYPE, "Type"},
-      {MOTION, "Motion"}, {OVERLAYS, "Overlays"}, {TIMER, "Timer"},
-      {LYRICS, "Lyrics"}, {MUSIC, "Music"}
+      {MESSAGE, "Message"}, {MUSIC, "Music"}, {MOTION, "Motion"},
+      {OVERLAYS, "Overlays"}, {LYRICS, "Lyrics"}
   };
 
   private final Context context;
@@ -66,9 +68,9 @@ public final class InterludeEditorWorkspace extends LinearLayout {
   private LinearLayout compactHeader;
   private ImageButton btnBack;
   private FrameLayout interludePreviewContainer;
-  private LinearLayout[] tabChips = new LinearLayout[8];
-  private ImageView[] tabIcons = new ImageView[8];
-  private TextView[] tabLabels = new TextView[8];
+  private LinearLayout[] tabChips = new LinearLayout[PANELS.length];
+  private ImageView[] tabIcons = new ImageView[PANELS.length];
+  private TextView[] tabLabels = new TextView[PANELS.length];
 
   // Scrollable bottom section
   private NestedScrollView scrollInterludePanel;
@@ -126,16 +128,16 @@ public final class InterludeEditorWorkspace extends LinearLayout {
 
     // Tab chips
     int[] chipIds = {
-        R.id.tabInterludeMessage, R.id.tabInterludeMedia, R.id.tabInterludeType, R.id.tabInterludeMotion,
-        R.id.tabInterludeOverlays, R.id.tabInterludeTimer, R.id.tabInterludeLyrics, R.id.tabInterludeMusic
+        R.id.tabInterludeMessage, R.id.tabInterludeMusic, R.id.tabInterludeMotion,
+        R.id.tabInterludeOverlays, R.id.tabInterludeLyrics
     };
     int[] iconIds = {
-        R.id.ivTabMessage, R.id.ivTabMedia, R.id.ivTabType, R.id.ivTabMotion,
-        R.id.ivTabOverlays, R.id.ivTabTimer, R.id.ivTabLyrics, R.id.ivTabMusic
+        R.id.ivTabMessage, R.id.ivTabMusic, R.id.ivTabMotion,
+        R.id.ivTabOverlays, R.id.ivTabLyrics
     };
     int[] labelIds = {
-        R.id.tvTabMessage, R.id.tvTabMedia, R.id.tvTabType, R.id.tvTabMotion,
-        R.id.tvTabOverlays, R.id.tvTabTimer, R.id.tvTabLyrics, R.id.tvTabMusic
+        R.id.tvTabMessage, R.id.tvTabMusic, R.id.tvTabMotion,
+        R.id.tvTabOverlays, R.id.tvTabLyrics
     };
 
     for (int i = 0; i < PANELS.length; i++) {
@@ -276,7 +278,9 @@ public final class InterludeEditorWorkspace extends LinearLayout {
   }
 
   private void updatePanelVisibility(String panel) {
-    panelSectionMedia.setVisibility(MEDIA.equals(panel) ? View.VISIBLE : View.GONE);
+    // The media slots ride on the Message panel, which is where the
+    // former Media tab's fine-tuning (size, placement) now lives.
+    panelSectionMedia.setVisibility(MESSAGE.equals(panel) ? View.VISIBLE : View.GONE);
     interludePanelDynamic.setTag("kanta.interlude.panel.visible." + panel);
   }
 

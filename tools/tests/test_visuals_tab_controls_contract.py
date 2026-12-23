@@ -42,12 +42,15 @@ class VisualsTabControlsContractTests(unittest.TestCase):
         self.assertIn('public static final int LYRICS = 3;', screen)
         self.assertIn('public static final int INTERLUDE = 4;', screen)
         activity = src('MainActivity.java')
+        # Stage & Visual embeds the BACKGROUND + VIDEOS subset (the BGV tab the
+        # 7c9411e crash hit). The intermission LYRICS + INTERLUDE subset lived
+        # in the legacy combined editors, which were retired in favor of the
+        # pinned Interlude workspace; the pass-through pin above stays the
+        # regression guard for every remaining caller.
         self.assertIn(
             'new int[] {KantaVisualsScreen.BACKGROUND, KantaVisualsScreen.VIDEOS}, true',
             activity)
-        self.assertIn(
-            'new int[] {KantaVisualsScreen.LYRICS, KantaVisualsScreen.INTERLUDE}, false',
-            activity)
+        self.assertNotIn('tabIndices[', activity)
 
     def test_add_controls_switches_on_the_same_constants(self):
         activity = src('MainActivity.java')

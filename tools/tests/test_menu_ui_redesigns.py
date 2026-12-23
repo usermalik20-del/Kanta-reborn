@@ -121,9 +121,12 @@ class TestInterludeEditorRedesignTests:
             "tvMediaVideoTitle", "btnActionMediaVideo", "btnClearMediaVideo",
         ):
             assert any(token in i for i in found), token
-        # Every rail tab has an icon and a label.
-        for tab in ("Message", "Media", "Type", "Motion", "Overlays", "Timer", "Lyrics", "Music"):
+        # Every rail tab has an icon and a label. Five tabs: Media/Type folded
+        # into Message, Timer into Music.
+        for tab in ("Message", "Music", "Motion", "Overlays", "Lyrics"):
             assert f"tabInterlude{tab}" in found, tab
+        for tab in ("Media", "Type", "Timer"):
+            assert f"tabInterlude{tab}" not in found, tab
 
     def test_workspace_mounts_preview_and_static_dynamic_host(self):
         source = (MAIN / "java/ph/kanta/reborn/ui/InterludeEditorWorkspace.java").read_text()
@@ -172,9 +175,9 @@ class TestInterludeEditorRedesignTests:
     def test_activity_handles_media_actions_and_detail_controls(self):
         activity = (MAIN / "java/ph/kanta/reborn/MainActivity.java").read_text()
         workspace = activity.split("private void interludeEditorWorkspace()", 1)[1].split(
-            "private void intermissionEditors()", 1)[0]
+            "private void addInterludeMusicControls(", 1)[0]
         assert "onMediaAction" in workspace
-        assert "InterludeEditorWorkspace.MEDIA.equals(panel)) addInterludeMediaDetailControls" in workspace
+        assert "InterludeEditorWorkspace.MESSAGE.equals(panel)) addThemePresetBar" in workspace
         assert "INTERLUDE_IMAGE" in workspace and "INTERLUDE_VIDEO" in workspace
         assert "refreshInterludeWorkspaceMedia" in activity
 

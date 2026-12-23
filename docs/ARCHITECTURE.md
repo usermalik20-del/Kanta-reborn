@@ -1,3 +1,33 @@
+## 2026-12-23 — Minimalist menu and editor pass
+
+Owner-directed scope consolidation (Liquid Glass tokens untouched):
+
+- `MainActivity.moreGroup()` is six rows (My Songs, Stage & Visual,
+  Intermission, Voice & Scoring, Settings, Browser Remote). Party Pads is
+  reached from the Intermission Music panel (`kanta.intermission.pads` row →
+  `openPage(MENU_PARTY_PADS)`); the menu-row case and its `handleGroupAction`
+  entries, the Sing/Performance/Experience group pages, the `groupScreen()`
+  helper and the legacy `loop()` inline body were removed (unreachable —
+  `editorHost` always exists, so Intermission always renders the pinned
+  workspace). Legacy saved tabs `Sing`/`Performance`/`Experience` resolve to
+  `More` in `canonicalPage`; `Scenic`/`Realm` still resolve to Stage & Visual
+  (VIDEOS).
+- `InterludeEditorWorkspace`: eight panels → five (Message, Music, Motion,
+  Overlays, Lyrics); the pinned media slots ride on the Message panel
+  (`updatePanelVisibility`); the `MEDIA`/`TYPE`/`TIMER` constants are gone.
+  `buildPanel` routes Message to the theme preset bar (former Type tab) and
+  Music to `addInterludeMusicControls` (now also hosting the between-song
+  timer and the Party Pads row).
+- `KantaQueueScreen`: non-All chips render hidden until
+  `setGenreAvailability(library, favorites)` proves a match (identity-cached
+  scan of `genreFilterMatches`, the single keyword source also used by
+  `MainActivity.queueFilterMatches`); `setPlayedIds` powers the "Sang" result
+  pill.
+- `HomeScreen`: the listener shrinks to the live methods; the group-card,
+  feature-card, section-label builders and their dispatch are removed.
+- `KantaPitchTempoScreen` removed (no callers — key/tempo is the stage
+  controls tray plus the pitch-game practice accessory).
+
 ## 2026-12-19 — KTV ping-pong lyrics (staggered vector-outline look)
 
 **Rendering contract:** `StageLyricLayout` owns two fixed slots. Two draw passes

@@ -41,9 +41,12 @@ class MenuFinishTest(unittest.TestCase):
         menu = activity.split('private void moreGroup()', 1)[1].split('private void addMenuRow(', 1)[0]
         settings = activity.split('private void control()', 1)[1].split('private void queue()', 1)[0]
         presets = activity.split('private void mySet()', 1)[1].split('private void songbookExports(', 1)[0]
-        for item in ('stage-visual', 'intermission', 'party-pads', 'voice-scoring'):
+        for item in ('stage-visual', 'intermission', 'voice-scoring'):
             self.assertEqual(1, menu.count(f'"{item}"'))
             self.assertNotIn(f'"{item}"', settings)
+        # Party Pads is no longer a menu row; it is reached from the
+        # Intermission Music panel.
+        self.assertNotIn('"party-pads"', menu)
         self.assertNotIn('"display"', menu)
         for moved in ('queue', 'import-pdf'):
             self.assertNotIn(f'"{moved}"', menu)
@@ -76,7 +79,7 @@ class MenuFinishTest(unittest.TestCase):
         controls = activity.split('private StageControlsPanel makeStageControls(', 1)[1].split('private Button addStageControl(', 1)[0]
         self.assertIn('partyPadTrigger(slot, result.tagPrefix + ".pad.")', controls)
         self.assertNotIn('session::stopParty', controls)
-        self.assertIn('case "party-pads":\n        openPage(MENU_PARTY_PADS);', activity)
+        self.assertIn('"kanta.intermission.pads", () -> openPage(MENU_PARTY_PADS))', activity)
         pads = activity.split('private void partyPadsPage()', 1)[1].split('private void refreshPartyPadControls()', 1)[0]
         for call in ('session.triggerPad(slot)', 'session.assignPad(slot, song)', 'session.resetPad(slot)',
                      'session.partyVolumes('):
