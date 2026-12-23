@@ -42,7 +42,9 @@ class FullscreenHud(
     private var destroyed = false
     private val hideRunnable = Runnable {
         hidePending = false
-        if (destroyed || !session.isPlaying() || panelOpen || hudHidden) return@Runnable
+        // The HUD may only dim while a song is actively playing and the panel is closed.
+        val mayDim = session.isPlaying() && !panelOpen
+        if (destroyed || !mayDim || hudHidden) return@Runnable
         dimHud()
     }
 

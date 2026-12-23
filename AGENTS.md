@@ -11,7 +11,7 @@ visibility flip every android-validation run failed in ~25 s with
 build step. Fix: the fetch step now carries the read-only job token as an
 `Authorization: Basic` extraheader built at runtime in the step's shell
 (`GIT_CONFIG_COUNT/KEY_0/VALUE_0` exports, `contents: read` permission is
-sufficient for reading the `main` ref). GitHub's git endpoint accepts token auth
+sufficient for reading the `main` ref). The token is injected from the `github.token` expression via a step env (the `GITHUB_TOKEN` env var was observed empty in pull_request jobs) and GitHub's git endpoint accepts token auth
 only in Basic form — a `token`/`Bearer` header is rejected with 401 (verified
 against the live endpoint) — which is why the header is `x-access-token:<token>`.
 The fetch command line is byte-identical (it is pinned by
