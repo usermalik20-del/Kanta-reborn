@@ -8,11 +8,15 @@ The source repository became private on 2026-12-24. `android-validation.yml` run
 unauthenticated fetch that only ever worked while the repo was public. After the
 visibility flip every android-validation run failed in ~25 s with
 `fatal: could not read Username for 'https://github.com'` (exit 128) before any
-build step. Fix: the fetch step now carries the read-only job token via
-`GIT_CONFIG_*` extraheader env (`contents: read` permission is sufficient for
-reading the `main` ref). The fetch command line is byte-identical (it is pinned
-by `test_workflow_path_ownership`), `persist-credentials: false` is unchanged,
-and no secret ever reaches the log (the token travels in an HTTP header, and the
+build step. Fix: the fetch step now carries the read-only job token as an
+`Authorization: Basic` extraheader built at runtime in the step's shell
+(`GIT_CONFIG_COUNT/KEY_0/VALUE_0` exports, `contents: read` permission is
+sufficient for reading the `main` ref). GitHub's git endpoint accepts token auth
+only in Basic form — a `token`/`Bearer` header is rejected with 401 (verified
+against the live endpoint) — which is why the header is `x-access-token:<token>`.
+The fetch command line is byte-identical (it is pinned by
+`test_workflow_path_ownership`), `persist-credentials: false` is unchanged,
+and no secret ever reaches the log (the base64 is computed at runtime and the
 step has no secret-scoped env).
 
 ## 2026-12-16 — TinySoundFont E0–E15 re-pin (`40cb7de`) + highlight banner
