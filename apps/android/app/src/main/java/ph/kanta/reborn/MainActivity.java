@@ -6682,8 +6682,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     sidePanel.addView(panelBody);
     overlayFrame.addView(sidePanel, new FrameLayout.LayoutParams(dp(300), -1, Gravity.END));
 
-    KantaImageButton chevron = new KantaImageButton(
-        this, R.drawable.ic_chevron_right, getString(R.string.stage_controls_expand), true);
+    // Bare glyph, no button chrome: the panel handle reads as a chevron only.
+    ImageView chevron = new ImageView(this);
+    chevron.setImageResource(R.drawable.ic_chevron_right);
+    chevron.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+    chevron.setContentDescription(getString(R.string.stage_controls_expand));
     chevron.setTag("kanta.fullscreen.chevron");
     FrameLayout.LayoutParams chevronParams = new FrameLayout.LayoutParams(
         dp(56), dp(56), Gravity.END | Gravity.CENTER_VERTICAL);
@@ -6693,6 +6696,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     fullscreenHud = new FullscreenHud(session, this,
         Arrays.asList(header, fullscreenTimerPill, fullscreenAdjustments, timeline, transport, chevron),
         chevron, sidePanel);
+    chevron.setOnClickListener(v -> {
+      if (fullscreenHud != null) fullscreenHud.togglePanel();
+    });
     stageFrame.addView(overlayFrame, new FrameLayout.LayoutParams(-1, -1));
     fullscreenStage.refresh();
     stageLayout.addView(stageFrame, new LinearLayout.LayoutParams(-1, 0, 1));

@@ -34,6 +34,13 @@ def test_fullscreen_side_panel_and_chevron():
     assert "new FullscreenHud(session, this," in activity
     # Keypad digits feed the same song-code entry path as the home screen.
     assert "homeEntry = homeEntry + digit;" in activity
+    # The chevron actually toggles the panel (regression: it once shipped with
+    # the view built but no click listener, so taps did nothing).
+    assert "chevron.setOnClickListener" in activity
+    assert "fullscreenHud.togglePanel()" in activity
+    # The handle is a bare glyph (owner decision 2026-12-24), not a framed button.
+    assert "ImageView chevron = new ImageView(this);" in activity
+    assert "KantaImageButton chevron" not in activity
 
 def test_fullscreen_hud_timer_wiring():
     activity = (ROOT / "apps/android/app/src/main/java/ph/kanta/reborn/MainActivity.java").read_text()

@@ -1,3 +1,14 @@
+## 2026-12-24 — Fullscreen chevron tap wiring (regression fix)
+
+The fullscreen right-edge chevron was built (view, tag, insets, rotation, auto-dim
+participation) but its click listener was never attached, so `FullscreenHud`'s
+`togglePanel()` was unreachable by touch. The construction site in `MainActivity`
+now sets `chevron.setOnClickListener` → `fullscreenHud.togglePanel()` immediately
+after the `FullscreenHud` instance exists; no other HUD state or lifecycle changed.
+The chevron view itself is now a bare `ImageView` (owner decision: no button
+chrome), constructed where the framed `KantaImageButton` was, with the same
+56dp layout, tag, and contentDescription lifecycle.
+
 ## 2026-12-24 — Branded songbook PDF
 
 `ph.kanta.reborn.core.SongbookPdf` remains a framework-free PDF 1.4 writer with the

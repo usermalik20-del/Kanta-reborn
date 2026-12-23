@@ -1,3 +1,12 @@
+## 2026-12-24 — Fullscreen chevron tap wiring
+
+Reconstructing the fullscreen landscape HUD: the right-edge chevron is a bare
+`ImageView` (24dp `ic_chevron_right`, CENTER_INSIDE, 56dp target, tag
+`kanta.fullscreen.chevron`) whose `setOnClickListener` (set at the
+`MainActivity` construction site, right after the `FullscreenHud` instance is
+created) calls `fullscreenHud.togglePanel()`. Without that listener the chevron
+is visible but inert — a regression that reached v1188.
+
 ## 2026-12-24 — Branded songbook PDF
 
 The generated songbook (`core/SongbookPdf.java`) is now a KANTA-branded document rather

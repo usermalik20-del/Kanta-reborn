@@ -1,3 +1,14 @@
+## 2026-12-24 — Fullscreen chevron tap wiring (regression fix)
+
+`test_fullscreen_side_panel_and_chevron` (in
+`tools/tests/test_android_fullscreen_hud_autodimm.py`) now pins the regression:
+it asserts the construction site sets `chevron.setOnClickListener` calling
+`fullscreenHud.togglePanel()`, asserts the chevron is the bare `ImageView`
+construction, and negates the old framed `KantaImageButton chevron` construction.
+Owner report evidence: v1188 (5dabc264) — chevron visible in fullscreen
+landscape, taps did nothing; root cause was the missing listener, not hit
+testing (view was topmost in the overlay frame).
+
 ## 2026-12-24 — Branded songbook PDF
 
 `SongbookPdfRegressionTests` (`app/src/test/java/ph/kanta/reborn/core/songbook/`,
