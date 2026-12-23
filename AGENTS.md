@@ -1,5 +1,20 @@
 Process: before substantive changes, follow [the engineering architecture contract](docs/ENGINEERING_ARCHITECTURE_CONTRACT.md) — including its mandatory session-handoff rule.
 
+## 2026-12-24 — CI ancestor-check fetch authenticated (source repo now private)
+
+The source repository became private on 2026-12-24. `android-validation.yml` runs
+`actions/checkout` with `persist-credentials: false`, then performs a follow-up
+`git fetch origin +refs/heads/main:refs/remotes/origin/main --tags` — an
+unauthenticated fetch that only ever worked while the repo was public. After the
+visibility flip every android-validation run failed in ~25 s with
+`fatal: could not read Username for 'https://github.com'` (exit 128) before any
+build step. Fix: the fetch step now carries the read-only job token via
+`GIT_CONFIG_*` extraheader env (`contents: read` permission is sufficient for
+reading the `main` ref). The fetch command line is byte-identical (it is pinned
+by `test_workflow_path_ownership`), `persist-credentials: false` is unchanged,
+and no secret ever reaches the log (the token travels in an HTTP header, and the
+step has no secret-scoped env).
+
 ## 2026-12-16 — TinySoundFont E0–E15 re-pin (`40cb7de`) + highlight banner
 
 Vendors fork main `40cb7de6f45c994732536254f7343a05071d818b` (release `kanta-vendor-40cb7de`) from `ec03b9b`; `tsf.h` + `HARDENING.md` byte-identical, `PROVENANCE.json` revision/hashes updated, `stb_vorbis.c` unchanged. Delta: E16+E1, E7 portamento, E9 retrigger/weighted stealing, E10 effect buses (Freeverb) + `tsf_set_reverb_predelay`, E11 spec modulators, E12 GS NRPNs (opt-in), E13 `tsf_set_limiter` (off by default), E14 zero-copy APIs (mapped-lazy path unchanged), E15 ARM perf (bit-identical). No new engine API is wired — limiter/pre-delay never called; audible delta is E7/E9/E11 (+ E10 wet path with effects on). `tools/tests/test_android_tsf_e8_level_curves.py` pin test renamed to `test_vendor_pin_is_the_merged_engine_revision` with the new sha. The SoundFonts-page highlight card now uses the new `kanta_soundfont_engine_highlight.jpg` banner (2688×1512, layout unchanged). Gates: native `soundfont-test.c` exit 0, host suite 497 OK, ktlint/detekt/assembleDebug/lint, doc-sync. Device A/B listen outstanding.

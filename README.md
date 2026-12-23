@@ -96,5 +96,6 @@ Android validation runs the existing lint/core gates plus Kotlin `ktlintCheck` a
 `detekt` checks. Android release packages are published to the separate public
 distribution repository [usermalik20-del/Kanta-release-packages](https://github.com/usermalik20-del/Kanta-release-packages)
 which the in-app update feed and the download pages point at (a manual CI bootstrap
-re-seeds it when needed), so this repository's visibility never gates device updates.
+re-seeds it when needed), so this repository's visibility never gates device updates. As of 2026-12-24
+the source repository is private by design; downloads and in-app updates are unaffected.
 Note (2026-12-24): in fullscreen karaoke the controls now auto-hide while a song is playing (tap the stage to bring them back), and a chevron on the right edge opens Stage Controls plus a song-code keypad. The app menu is down to six rows, with Party Pads under Intermission → Music.
