@@ -96,5 +96,6 @@ Android validation runs the existing lint/core gates plus Kotlin `ktlintCheck` a
 `detekt` checks. Android release packages are published to the separate public
 distribution repository [usermalik20-del/Kanta-release-packages](https://github.com/usermalik20-del/Kanta-release-packages)
 which the in-app update feed and the download pages point at (a manual CI bootstrap
-re-seeds it when needed), so this repository's visibility never gates device updates.
+re-seeds it when needed), so this repository's visibility never gates device updates. As of 2026-12-24
+the source repository is private by design; downloads and in-app updates are unaffected.
 Note (2026-12-23): the app menu is down to six rows — Party Pads now lives under Intermission → Music, and Up Next hides genre chips your library can't match while marking already-sung songs with a "Sang" tag. The website uses crisp inline icons, clear keyboard focus, and honors reduced-motion settings. Note (2026-12-24): a songbook you generate for download (Android) is now a branded KANTA document — navy page, the KANTA logo, a line between every song and page numbers.
