@@ -40,13 +40,14 @@ class FullscreenHud(
     private var hidePending = false
     private var hudHidden = false
     private var destroyed = false
-    private val hideRunnable = Runnable {
-        hidePending = false
-        // The HUD may only dim while a song is actively playing and the panel is closed.
-        val mayDim = session.isPlaying() && !panelOpen
-        if (destroyed || !mayDim || hudHidden) return@Runnable
-        dimHud()
-    }
+    private val hideRunnable =
+        Runnable {
+            hidePending = false
+            // The HUD may only dim while a song is actively playing and the panel is closed.
+            val mayDim = session.isPlaying() && !panelOpen
+            if (destroyed || !mayDim || hudHidden) return@Runnable
+            dimHud()
+        }
 
     var panelOpen: Boolean = false
         private set
@@ -112,14 +113,16 @@ class FullscreenHud(
             panel.visibility = View.VISIBLE
             panel.alpha = 0f
             panel.translationX = dp(PEEK_DP.toFloat()).toFloat()
-            panel.animate()
+            panel
+                .animate()
                 .alpha(1f)
                 .translationX(0f)
                 .setDuration(SLIDE_MS)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
         } else {
-            panel.animate()
+            panel
+                .animate()
                 .alpha(0f)
                 .translationX(dp(PEEK_DP.toFloat()).toFloat())
                 .setDuration(SLIDE_MS)
@@ -128,8 +131,7 @@ class FullscreenHud(
                     if (!panelOpen && panel.visibility != View.INVISIBLE) {
                         panel.visibility = View.INVISIBLE
                     }
-                }
-                .start()
+                }.start()
             pulse()
         }
     }
@@ -162,7 +164,11 @@ class FullscreenHud(
         panel.animate().cancel()
     }
 
-    private fun applyEdgeMargin(view: View, end: Int, top: Int) {
+    private fun applyEdgeMargin(
+        view: View,
+        end: Int,
+        top: Int,
+    ) {
         val lp = view.layoutParams
         if (lp is ViewGroup.MarginLayoutParams) {
             lp.setMargins(0, top, end, 0)
@@ -189,7 +195,8 @@ class FullscreenHud(
         for (view in hideables) {
             view.visibility = View.VISIBLE
             view.alpha = 0f
-            view.animate()
+            view
+                .animate()
                 .alpha(1f)
                 .setDuration(FADE_MS)
                 .setInterpolator(DecelerateInterpolator())
@@ -201,7 +208,8 @@ class FullscreenHud(
         if (destroyed || hudHidden) return
         hudHidden = true
         for (view in hideables) {
-            view.animate()
+            view
+                .animate()
                 .alpha(0f)
                 .setDuration(FADE_MS)
                 .setInterpolator(AccelerateInterpolator())
@@ -209,8 +217,7 @@ class FullscreenHud(
                     if (hudHidden && view.visibility != View.INVISIBLE) {
                         view.visibility = View.INVISIBLE
                     }
-                }
-                .start()
+                }.start()
         }
     }
 
