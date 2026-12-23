@@ -29,6 +29,50 @@ and every `/Length` matches the real gap to `endstream`.
 Public signature and callers are unchanged (`MainActivity`, `pdf/PdfSongbookStore.java`,
 `pdf/PdfSongbooks.java`); the web songbook is untouched.
 
+## 2026-12-24 — Fullscreen HUD auto-dim + right-edge stage controls panel
+
+Owner direction: in fullscreen landscape karaoke, the HUD fades out after 3.5 s
+of no interaction while a song is actively playing — only the top song badge
+and the bottom up-next ticker stay — and Stage Controls move from the Home
+stage into a right-edge side panel opened by a chevron.
+
+- **Auto-dim:** `FullscreenHud` (Kotlin, `ui/FullscreenHud.kt`) owns the
+  chrome state. The ~10 Hz activity tick (`MainActivity.tick`) calls
+  `onTick()`: while `session.isPlaying()` and the panel is closed it keeps a
+  single 3500 ms `Handler` schedule alive. Any real interaction (`pulse()` —
+  background tap, transport button, keypad key) reveals the HUD and restarts
+  the timer; pause/stop/song-end (playing=false), opening the panel, or window
+  focus loss (app backgrounded) cancels the pending hide. Hidden views (close
+  row, intermission timer pill, adjustment readout, time, transport, chevron)
+  go INVISIBLE, never GONE, so layout space — and the
+  `StageSurface.setOverlayInsets` math derived from the header/dock positions —
+  never reflows, and the two pills keep their exact positions through the
+  220 ms alpha fade. The restart/play/next transport actions chain the HUD
+  pulse at their creation site (and every keypad key does too), so any visible
+  control tap restarts the timer.
+- **Side panel:** `fullscreenControls = makeStageControls(true)` (the full
+  variant whose `tagPrefix` was already `kanta.fullscreen`) is now built for
+  the dialog and mounted in a 300 dp right-anchored `ScrollView`
+  (`kanta.fullscreen.side-panel`) with a "Stage Controls" header, a close
+  action, and the existing `Keypad` wired to the same song-code entry path as
+  Home (`homeEntry` → `refreshStageEntry()` → `submitHomeEntry()`, with the
+  keypad sounds). The chevron (`kanta.fullscreen.chevron`, `KantaImageButton`
+  over `ic_chevron_right`) toggles the panel with a 240 ms slide+fade and
+  rotates 180° in the open state. `ViewCompat` systemBars + displayCutout
+  insets push the chevron and panel inward so edge-back gestures and display
+  cutouts never eat the touch target.
+- **Closing paths:** chevron toggle, panel close button, the transparent
+  background layer (`kanta.fullscreen.tap-layer`, which also reveals a dimmed
+  HUD when the panel is closed), and Back (the dialog's
+  `OnBackPressedCallback` now closes the open panel before exiting
+  fullscreen). The dialog window, orientation lock and camera routing are
+  untouched (the keypad is an in-view grid, no IME), so nothing leaves
+  fullscreen landscape.
+- **Teardown:** `onDismissListener` calls `FullscreenHud.destroy()` (removes
+  all pending callbacks, cancels animations); decor focus loss calls
+  `onFocusChanged(false)`, which drops the pending hide.
+- New strings: `stage_controls_panel_title`, `stage_song_code`
+  (values/stage_controls_strings.xml).
 ## 2026-12-23 — Minimalist menu and editor pass (owner-directed UX redesign)
 
 Owner direction: minimalist design, not boring, on the existing iOS 27 Liquid Glass

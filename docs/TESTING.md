@@ -19,7 +19,26 @@ suite, and `tools/check-documentation-sync.py`. Visual acceptance used a 61-song
 sample PDF rendered with `pdftoppm -png -r 80`: wordmark legible and seamless on the
 navy header, a hairline under every row, cyan/white/muted columns correct, no clipping,
 footer page numbers on all three pages.
-## 2026-12-24 — CI ancestor-check fetch authenticated (source repo private)
+
+## 2026-12-24 — Fullscreen HUD auto-dim + side panel
+
+- **New `test_android_fullscreen_hud_autodimm.py`** (source contract,
+  negation-proofed): pins the `FullscreenHud` state machine (3500 ms delay
+  constant, INVISIBLE-never-GONE hiding, cutout/gesture inset handling,
+  onTick/pulse/interceptBack/onBackgroundTap/onFocusChanged/destroy), the
+  side-panel wiring (`makeStageControls(true)`, keypad → `homeEntry`,
+  `kanta.fullscreen.side-panel` / `.chevron` / `.tap-layer` tags,
+  `new FullscreenHud(session, this,`), the timer wiring (tick hook, Back
+  interception, `trackHudControl` transport pulse, `destroy()` teardown,
+  focus-loss cancel) and the two new strings. The negation pins the removed
+  "Stage Controls lives on the [Home stage]" comment so the old no-controls
+  fullscreen state cannot return silently.
+- Existing fullscreen pins are untouched: `kanta.fullscreen.presence`
+  (`test_android_fullscreen_standby`), `kanta.fullscreen.timer*`
+  (`test_interlude_timer_g4`), `kanta.fullscreen.song-badge` / `.time`
+  (`test_lyric_two_rows_and_cleanup`) — the auto-dim hides the timer pill and
+  dock with alpha + INVISIBLE, never by removing the tagged views, and the
+  song badge / up-next ticker are not in the hideable set at all.## 2026-12-24 — CI ancestor-check fetch authenticated (source repo private)
 
 `test_workflow_path_ownership` pins the exact fetch line
 `git fetch origin +refs/heads/main:refs/remotes/origin/main --tags` in

@@ -23,6 +23,19 @@ matches the real gap to `endstream` (`SongbookPdfRegressionTests` parses both).
 `MainActivity`, `pdf/PdfSongbookStore.java`, `pdf/PdfSongbooks.java` and the web
 songbook are unchanged.
 
+## 2026-12-24 — Fullscreen HUD auto-dim + side panel
+
+Fullscreen landscape karaoke carries its controls in a right-edge side panel
+(song-code keypad + full Stage Controls, `kanta.fullscreen.side-panel`) opened
+by a chevron handle, and the rest of the HUD (close row, timer pill,
+adjustment readout, time, transport) auto-fades 3.5 s after the last
+interaction while a song is actively playing — leaving only the top song badge
+and the bottom up-next ticker. Tapping the stage reveals the HUD; the panel
+closes via the chevron, its close button, tapping outside, or Back (panel
+first, then fullscreen). State lives in `FullscreenHud` (activity tick + user
+events, session as the playback-state source); hidden views go INVISIBLE so
+the stage overlay insets and pill positions never reflow. See
+apps/android/README.md for the full mapping.
 ## 2026-12-23 — Minimalist menu and editor pass
 
 Owner-directed scope consolidation (Liquid Glass tokens untouched). Menu is
