@@ -18,6 +18,9 @@ def test_fullscreen_hud_controller():
     assert "fun destroy()" in hud
     # The chevron and the panel stay clear of cutout and edge-gesture insets.
     assert "WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()" in hud
+    # The auto-dim is a single tick-driven schedule, and the chevron flips state.
+    assert "handler.postDelayed(hideRunnable, HIDE_DELAY_MS)" in hud
+    assert "chevron.rotation = if (open) 180f else 0f" in hud
 
 def test_fullscreen_side_panel_and_chevron():
     activity = (ROOT / "apps/android/app/src/main/java/ph/kanta/reborn/MainActivity.java").read_text()
