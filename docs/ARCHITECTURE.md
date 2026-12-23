@@ -32,7 +32,7 @@ Username" (exit 128) on every run. The fetch step now exports
 `GIT_CONFIG_COUNT/KEY_0/VALUE_0` in its own shell so git sends an
 `Authorization: Basic` header (the `x-access-token:<job token>` form — GitHub's
 git endpoint rejects `Bearer`/`token` headers for token auth) for the fetch
-only; the header value is computed at runtime and never written to a file. The
+only, with the token injected from the `github.token` expression via a step env (the `GITHUB_TOKEN` env var was observed empty in pull_request jobs); the header value is computed at runtime and never written to a file. The
 job's `contents: read` permission covers reading the `main` ref, the command
 line and the checkout credential policy are unchanged, and the trusted-main
 ancestry logic (`merge-base --is-ancestor` against the freshly fetched

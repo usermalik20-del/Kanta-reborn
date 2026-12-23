@@ -70,13 +70,18 @@ jobs:
       - name: Fetch full history for ancestor check
         # The source repo is private and checkout strips credentials
         # (persist-credentials: false), so this follow-up fetch carries the read-only
-        # job token itself. GitHub's git endpoint accepts token auth only in Basic
-        # form (Bearer/token headers are rejected with 401), so the header is built
-        # at runtime in this step's shell and never written to a file or the log.
+        # job token itself. Two runner facts shaped this step (both observed on live
+        # runs): the GITHUB_TOKEN *env var* is empty in pull_request jobs, so the
+        # token is injected from the github.token *expression* via a step env; and
+        # GitHub's git endpoint accepts token auth only in Basic form (Bearer/token
+        # headers are rejected with 401), so the header is built at runtime in this
+        # step's shell and never written to a file or the log.
+        env:
+          FETCH_TOKEN: ${{ github.token }}
         run: |
           export GIT_CONFIG_COUNT=1
           export GIT_CONFIG_KEY_0=http.https://github.com.extraheader
-          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)"
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "${FETCH_TOKEN}" | base64 -w0)"
           git fetch origin +refs/heads/main:refs/remotes/origin/main --tags
 
       - name: Determine trusted main release source

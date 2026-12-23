@@ -26,7 +26,7 @@ footer page numbers on all three pages.
 `android-validation.yml`; the private-repo fix deliberately keeps that line
 byte-identical and adds authentication only through `GIT_CONFIG_*` shell
 exports in the fetch step (a runtime-computed `Authorization: Basic`
-extraheader — the git endpoint rejects `token`/`Bearer` headers), so no pin
+extraheader fed by a `github.token` expression step env — the git endpoint rejects `token`/`Bearer` headers, and the `GITHUB_TOKEN` env var was observed empty in pull_request jobs), so no pin
 changed. The suite otherwise is unaffected (workflow file, no app code).
 Regression evidence: runs 51423134238 / 51424632917 (2026-12-24) failed in
 ~25 s at "Fetch full history for ancestor check" with `fatal: could not read
