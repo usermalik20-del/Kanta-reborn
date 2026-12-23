@@ -2,4 +2,6 @@
 <resources>
     <string name="stage_controls_expand">Show Stage Controls</string>
     <string name="stage_controls_collapse">Hide Stage Controls</string>
+    <string name="stage_controls_panel_title">Stage Controls</string>
+    <string name="stage_song_code">Song code</string>
 </resources>

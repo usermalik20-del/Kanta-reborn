@@ -1,3 +1,25 @@
+## 2026-12-24 — Fullscreen HUD auto-dim + side panel
+
+- New `ph.kanta.reborn.ui.FullscreenHud` (Kotlin): single owner of the
+  fullscreen dialog's chrome state — right-edge chevron, side panel (song-code
+  `Keypad` + the full `StageControlsPanel`), the transparent background tap
+  layer, and the 3500 ms auto-dim timer. The session remains the only
+  playback-state source: the ~10 Hz activity tick calls `onTick()`, real user
+  events call `pulse()`. Hidden HUD views are INVISIBLE, never GONE, so the
+  `StageSurface` overlay insets derived from header/dock layout do not reflow
+  and the song-badge / up-next pills never move during the fade.
+- `MainActivity.fullscreen()`: `fullscreenControls` is now
+  `makeStageControls(true)` (full variant, `kanta.fullscreen.*` tags) mounted
+  in a 300 dp right-anchored scroll panel, with the keypad feeding the same
+  song-code entry path as Home (`homeEntry` → `refreshStageEntry()` →
+  `submitHomeEntry()`). Back closes the open panel before exiting the dialog.
+  Window flags and the landscape orientation lock are unchanged (the keypad is
+  an in-view grid, no IME), so fullscreen landscape is never exited and no
+  immersive state needs restoring.
+- Chevron/panel placement honors `systemBars() + displayCutout()` insets so
+  edge-back gestures and cutouts cannot block the touch target. Dialog dismiss
+  calls `FullscreenHud.destroy()`; decor focus loss cancels the pending hide.
+
 ## 2026-12-23 — Minimalist menu and editor pass
 
 Owner-directed scope consolidation (Liquid Glass tokens untouched):
