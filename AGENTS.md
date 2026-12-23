@@ -1,5 +1,17 @@
 Process: before substantive changes, follow [the engineering architecture contract](docs/ENGINEERING_ARCHITECTURE_CONTRACT.md) — including its mandatory session-handoff rule.
 
+## 2026-12-24 — Stage inline audio panel (equalizer toggle)
+
+The Stage search-row equalizer button now toggles an inline audio panel
+(`KantaAudioPanel.kt`) in the Stage's bottom slot, replacing the keypad and
+transport buttons (and the queue card) while open — owner-directed, no
+dialog/sheet/window. It wraps the existing session surface (party pads 0-7,
+mic/monitor/scoring, music + monitor volume, pitch practice / voice coach /
+pitch settings) and refreshes on the activity tick. The equalizer no longer
+binds the embedded Stage Controls tray; that trigger is removed (the tray
+machinery remains for the fullscreen chevron panel). Contract file:
+`test_stage_inline_audio_panel.py`.
+
 ## 2026-12-24 — Fullscreen chevron tap wired; bare glyph
 
 The fullscreen right-edge chevron reached v1188 with no click listener (taps

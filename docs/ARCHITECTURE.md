@@ -1,3 +1,21 @@
+## 2026-12-24 — Stage inline audio control panel
+
+`HomeScreen` (the Stage tab view) gained `setAudioControlsOpen(boolean)`,
+`isAudioControlsOpen()`, `audioPanel()`, and `setControlsToggleActive(boolean)`.
+The search-row control button (tag `kanta.stage.controls`) is captured as
+`controlsToggle`; `MainActivity.onControls` now toggles the panel instead of
+binding the embedded Stage Controls tray. `KantaAudioPanel` (Kotlin) is a
+programmatic `LinearLayout` card added to `HomeScreen` with weight 1 after the
+keypad; opening it hides the transport scroll, keypad, and queue card so the
+card occupies the pane directly below the search row. State flows one way:
+`MainActivity.refreshAudioPanelState()` (called from
+`refreshStageToggleIndicators()` on the activity tick while open) pushes
+mic/monitor/scoring/practice/coach booleans and slider positions into
+`panel.refresh(...)`, which updates dots and sliders (slider writes are
+suppressed while the user drags). Panel actions route through the existing
+`HomeScreen.Listener` callbacks to the session/presenter, so no new state
+owners were introduced.
+
 ## 2026-12-24 — Fullscreen chevron tap wiring (regression fix)
 
 The fullscreen right-edge chevron was built (view, tag, insets, rotation, auto-dim

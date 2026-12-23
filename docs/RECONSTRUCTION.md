@@ -1,3 +1,18 @@
+## 2026-12-24 — Stage inline audio control panel
+
+Reconstructing the Stage tab: the control button in the search row (tag
+`kanta.stage.controls`, drawn from `kanta_stage_action_controls`) toggles
+`homeScreen.setAudioControlsOpen(...)` via `MainActivity.onControls`. The
+panel is `KantaAudioPanel` (Kotlin, `ui/components/`), added to `HomeScreen`
+with weight 1 after the inline keyboard; while open, `actionScroll` (transport),
+the keyboard, and the queue card are GONE and the panel card is VISIBLE. Its
+rows: 2x4 party-pad grid (slots 0-7, titles from `PartySounds.TITLES`),
+mic/monitor/scoring toggles with trailing 7dp red dots, two labeled sliders
+(`controls_intermission_volume` / `controls_monitor_gain`), and the
+pitch practice / voice coach / pitch settings action row. Refresh is
+`MainActivity.refreshAudioPanelState()` from the tick; actions route through
+`HomeScreen.Listener` (`onAudioPad` ... `onAudioPitchSettings`).
+
 ## 2026-12-24 — Fullscreen chevron tap wiring
 
 Reconstructing the fullscreen landscape HUD: the right-edge chevron is a bare
