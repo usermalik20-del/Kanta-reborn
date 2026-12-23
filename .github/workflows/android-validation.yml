@@ -68,13 +68,15 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.ref || github.event.pull_request.head.sha || github.sha }}
       - name: Fetch full history for ancestor check
-        # The source repo is private: checkout strips credentials (persist-credentials: false),
-        # so this follow-up fetch carries the read-only job token explicitly.
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: http.https://github.com.extraheader
-          GIT_CONFIG_VALUE_0: "Authorization: token ${{ github.token }}"
+        # The source repo is private and checkout strips credentials
+        # (persist-credentials: false), so this follow-up fetch carries the read-only
+        # job token itself. GitHub's git endpoint accepts token auth only in Basic
+        # form (Bearer/token headers are rejected with 401), so the header is built
+        # at runtime in this step's shell and never written to a file or the log.
         run: |
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com.extraheader
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)"
           git fetch origin +refs/heads/main:refs/remotes/origin/main --tags
 
       - name: Determine trusted main release source
