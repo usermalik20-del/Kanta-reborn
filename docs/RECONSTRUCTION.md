@@ -1,3 +1,28 @@
+## 2026-12-24 — Branded songbook PDF
+
+The generated songbook (`core/SongbookPdf.java`) is now a KANTA-branded document rather
+than a plain listing: navy `#080E1A` full-bleed page, header panel with the wordmark,
+cyan `#5FD1D9` album title, muted meta line, cyan header rule, one `#232A45` 0.5pt
+hairline under every entry, subtle `#0E1526` alternating row shading, and a footer with
+a hairline, the KANTA mark and `Page N of M`. Page 1 is a hero (200pt wordmark, 20pt
+title, date in the band, 25 rows); following pages run a compact 100pt mark beside the
+title and 32 rows. Code stays bold cyan, title `#F2F4FF`, singer `#AAB2D5`, measured
+against the Helvetica advance table so long values truncate instead of overflowing.
+
+To rebuild the logo exactly: crop `drawable-land-nodpi/kanta_splash_image.webp` at
+(110, 380)-(1370, 962), resize to 512x236 with LANCZOS, screen-blend it over `#0E1526`
+(`1-(1-bg)*(1-src)`), feather the outer 16% (vertical) / 10% (horizontal) edges to plain
+`#0E1526`, save as JPEG quality 98 / subsampling 0 into
+`apps/android/design/kanta_songbook_logo.jpg`, then base64-chunk those bytes into
+`core/SongbookLogo.java` (the writer has no Context, so the image cannot come from
+resources at runtime). The PDF embeds it as a `/DCTDecode` XObject in object 5 and
+paints it with `cm` + `/Im0 Do`; nothing is decoded on device. Text stays on unembedded
+base-14 Helvetica with `/Encoding /WinAnsiEncoding` (Latin-1 only) and the writer stays
+byte-exact: every xref offset is the byte position of its `N 0 obj`, and each `/Length`
+matches the real gap to `endstream` (`SongbookPdfRegressionTests` parses both).
+`MainActivity`, `pdf/PdfSongbookStore.java`, `pdf/PdfSongbooks.java` and the web
+songbook are unchanged.
+
 ## 2026-12-24 — Fullscreen HUD auto-dim + side panel
 
 Fullscreen landscape karaoke carries its controls in a right-edge side panel
@@ -11,7 +36,6 @@ first, then fullscreen). State lives in `FullscreenHud` (activity tick + user
 events, session as the playback-state source); hidden views go INVISIBLE so
 the stage overlay insets and pill positions never reflow. See
 apps/android/README.md for the full mapping.
-
 ## 2026-12-23 — Minimalist menu and editor pass
 
 Owner-directed scope consolidation (Liquid Glass tokens untouched). Menu is
