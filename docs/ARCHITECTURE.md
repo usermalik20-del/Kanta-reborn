@@ -28,12 +28,14 @@ page content stream operators are covered by
 `git fetch origin +refs/heads/main:refs/remotes/origin/main --tags` before the
 trusted-main release-source check. While the repo was public that fetch was
 anonymous; after the 2026-12-24 visibility flip it fails with "could not read
-Username" (exit 128) on every run. The fetch step now sets
-`GIT_CONFIG_COUNT/KEY_0/VALUE_0` env so git sends an
-`Authorization: token <job token>` header for the fetch only — the job's
-`contents: read` permission covers reading the `main` ref, the command line and
-the checkout credential policy are unchanged, and the trusted-main ancestry
-logic (`merge-base --is-ancestor` against the freshly fetched
+Username" (exit 128) on every run. The fetch step now exports
+`GIT_CONFIG_COUNT/KEY_0/VALUE_0` in its own shell so git sends an
+`Authorization: Basic` header (the `x-access-token:<job token>` form — GitHub's
+git endpoint rejects `Bearer`/`token` headers for token auth) for the fetch
+only; the header value is computed at runtime and never written to a file. The
+job's `contents: read` permission covers reading the `main` ref, the command
+line and the checkout credential policy are unchanged, and the trusted-main
+ancestry logic (`merge-base --is-ancestor` against the freshly fetched
 `refs/remotes/origin/main`) is untouched.
 
 ## 2026-12-23 — Minimalist menu and editor pass
