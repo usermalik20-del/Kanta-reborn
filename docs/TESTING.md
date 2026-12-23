@@ -53,6 +53,10 @@ Username for 'https://github.com'` immediately after the source repo was made
 private; a follow-up attempt with a `token`-form header failed the same way
 (server 401 on the git endpoint), which is what selected the Basic form.
 
+## 2026-12-24 — Publish job release-repo env restored
+
+`test_platform_download_publishing` has always run the publisher with `KANTA_RELEASE_REPO` set (simulating the intended CI env); the workflow itself had never set it, so the unit tests covered a configuration production did not use — the classic simulation/production drift. The workflow now sets the same variable at job env, so the tested configuration is the shipped one. No test pin changed. Regression evidence: publish run 51447815350 (8ab97ae, 2026-12-23 21:58 UTC) failed with "release notes refused: GitHub release-note evidence request failed" — the notes tool listing the private source repository's releases under the release-only PAT — and v1170's published notes cite the stale source-repo previous `v1.0.0.1160-preview-56ad7c64` instead of the release-repo v1168.
+
 ## 2026-12-23 — Minimalist menu and editor pass (owner-directed UX redesign)
 
 Contract tests updated in place to the new (minimalist) surface. Full

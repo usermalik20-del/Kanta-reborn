@@ -59,6 +59,10 @@ line and the checkout credential policy are unchanged, and the trusted-main
 ancestry logic (`merge-base --is-ancestor` against the freshly fetched
 `refs/remotes/origin/main`) is untouched.
 
+## 2026-12-24 — Publish job release-repo env restored
+
+The publish job of `platform-download-publishing.yml` sets `KANTA_RELEASE_REPO` (job env), the variable both publishing tools read to locate the distribution repository. The release-repo PAT then authenticates the release list (previous-release lineage), while the job's source-repo token (`contents: write`, `actions: write`, `pull-requests: read`) authenticates the source provenance calls (`actions/runs`, `compare`, `commits/…/pulls`). Before this fix the unset variable fell back to the source repository: harmless but inaccurate while it was public, a 404 under the release-only PAT after it became private.
+
 ## 2026-12-23 — Minimalist menu and editor pass
 
 Owner-directed scope consolidation (Liquid Glass tokens untouched):

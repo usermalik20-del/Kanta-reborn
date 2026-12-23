@@ -40,6 +40,11 @@ jobs:
       PLATFORM: ${{ github.event.workflow_run.name == 'KANTA Android validation' && 'android' || 'ios' }}
       GITHUB_TOKEN: ${{ github.token }}
       GITHUB_REPOSITORY: ${{ github.repository }}
+      # Durable release assets and their "previous release" lineage live in the
+      # distribution-only release repository. The publisher/notes tools read this
+      # variable (their fallback is the source repository, which is private and
+      # holds no new releases); the step-level RELEASE_REPO only scopes gh CLI.
+      KANTA_RELEASE_REPO: usermalik20-del/Kanta-release-packages
     steps:
       - uses: actions/checkout@v4 # v4
         with:
