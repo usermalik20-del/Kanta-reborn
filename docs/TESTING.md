@@ -1,3 +1,15 @@
+## 2026-12-24 — CI ancestor-check fetch authenticated (source repo private)
+
+`test_workflow_path_ownership` pins the exact fetch line
+`git fetch origin +refs/heads/main:refs/remotes/origin/main --tags` in
+`android-validation.yml`; the private-repo fix deliberately keeps that line
+byte-identical and adds authentication only through step-level `GIT_CONFIG_*`
+env, so no pin changed. The suite otherwise is unaffected (workflow file, no
+app code). Regression evidence: run 51423134238 / 51424632917 (2026-12-24)
+failed in ~25 s at "Fetch full history for ancestor check" with
+`fatal: could not read Username for 'https://github.com'` immediately after the
+source repo was made private.
+
 ## 2026-12-23 — Minimalist menu and editor pass (owner-directed UX redesign)
 
 Contract tests updated in place to the new (minimalist) surface. Full
