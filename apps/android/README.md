@@ -18,7 +18,11 @@ scrolls in a short one). The toggle
 button shows an active filled Stage-blue state (white glyph, soft glow) while
 open. The equalizer no longer opens the embedded Stage Controls tray
 (that trigger is gone; the tray machinery stays for the fullscreen chevron
-panel — the dormant embedded instance is a follow-up cleanup).
+panel — the dormant embedded instance is a follow-up cleanup). Lint debt
+from the panel was cleared in a follow-up (programmatic-view
+`ViewConstructor` suppress per the HomeScreen convention; the slider
+assignment flag replaced a KTX-suggested `childCount` check) so
+`verifyDebugLintDebt` stays green on the zero-debt budget.
 
 ## 2026-12-24 — Fullscreen chevron: wired tap + bare glyph (owner-reported)
 

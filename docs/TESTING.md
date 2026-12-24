@@ -10,7 +10,10 @@ transport/keypad/queue hide lines, and the active-icon colors/white tint.
 `MainActivity` pins: the toggle expression, the negated old tray trigger
 (`bindStageControls(embeddedControls` absent), `session.party.trigger(slot)`,
 the tick-refresh line, the session state reads, and the accessory routing for
-pitch practice / voice coach / pitch settings.
+pitch practice / voice coach / pitch settings. The panel also pins
+`isFillViewport = true` and the absence of any orientation branch
+(negation), and the `ViewConstructor` suppress plus the slider-assignment
+flag keep the lint-debt gate green.
 
 ## 2026-12-24 — Fullscreen chevron tap wiring (regression fix)
 

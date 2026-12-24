@@ -17,7 +17,9 @@ suppressed while the user drags). Panel actions route through the existing
 owners were introduced. Orientation: the panel root is a fill-viewport
 `ScrollView` around the card and contains no orientation branch, so it
 renders identically in portrait and landscape (fills a tall pane, scrolls in
-a short one).
+a short one). The class carries the programmatic-view
+`ViewConstructor` suppress (not inflated from XML) and assigns the two
+sliders via a flag, keeping `verifyDebugLintDebt` green.
 
 ## 2026-12-24 — Fullscreen chevron tap wiring (regression fix)
 
