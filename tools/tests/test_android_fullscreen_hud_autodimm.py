@@ -27,13 +27,24 @@ def test_fullscreen_side_panel_and_chevron():
     # Negation: the old "fullscreen has no controls at all" state is gone.
     assert "Stage Controls lives on the" not in activity
     assert "fullscreenControls = makeStageControls(true);" in activity
-    assert "new Keypad(this, null, new Keypad.KeypadListener()" in activity
+    # The panel uses the colorful InlineKeyboard (the same keypad the Home
+    # landscape pane shows), not the plain stage Keypad.
+    assert "new ph.kanta.reborn.ui.components.InlineKeyboard(this," in activity
+    assert "new Keypad(this, null, new Keypad.KeypadListener()" not in activity
     assert '"kanta.fullscreen.side-panel"' in activity
     assert '"kanta.fullscreen.chevron"' in activity
     assert '"kanta.fullscreen.tap-layer"' in activity
     assert "new FullscreenHud(session, this," in activity
     # Keypad digits feed the same song-code entry path as the home screen.
-    assert "homeEntry = homeEntry + digit;" in activity
+    assert "homeEntry = homeEntry + value;" in activity
+    # The keypad fills the estate the bottom nav yields: weight 1 in the pane.
+    assert "panelBody.addView(inlineKeyboard, new LinearLayout.LayoutParams(-1, 0, 1f))" in activity
+    # The bottom navigation is hidden while the chevron pane owns the estate.
+    assert "navigationTabs.setVisibility(View.GONE)" in activity
+    # The pane is a flat full-height column (solid BG_MAIN), not the old
+    # rounded translucent card; the party-pad section caption is gone.
+    assert "sidePanel.setBackgroundColor(KantaTheme.BG_MAIN)" in activity
+    assert "stage_song_code" not in activity
     # The chevron actually toggles the panel (regression: it once shipped with
     # the view built but no click listener, so taps did nothing).
     assert "chevron.setOnClickListener" in activity
@@ -58,8 +69,12 @@ def test_fullscreen_hud_timer_wiring():
 
 def test_side_panel_strings():
     strings = (ROOT / "apps/android/app/src/main/res/values/stage_controls_strings.xml").read_text()
-    assert 'name="stage_controls_panel_title"' in strings
-    assert 'name="stage_song_code"' in strings
+    # The chevron / audio-panel toggle labels remain; the removed panel
+    # captions (party-pad section title, song-code label) are gone.
+    assert 'name="stage_controls_expand"' in strings
+    assert 'name="stage_controls_collapse"' in strings
+    assert 'name="stage_controls_panel_title"' not in strings
+    assert 'name="stage_song_code"' not in strings
 
 if __name__ == "__main__":
     import pytest

@@ -6555,6 +6555,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     if (fullscreen != null && fullscreen.isShowing()) return;
     if (homeScreen != null) homeScreen.setFullscreenLandscape(isLandscape());
+    // The fullscreen chevron pane owns the estate the bottom nav would take: hide it.
+    if (navigationTabs != null) navigationTabs.setVisibility(View.GONE);
     setStageControlsExpanded(embeddedControls, false);
     session.cancelCountdown();
     androidx.activity.ComponentDialog stageDialog = new androidx.activity.ComponentDialog(
@@ -6683,33 +6685,31 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     overlayFrame.addView(tapLayer, 0, new FrameLayout.LayoutParams(-1, -1));
 
     float density = getResources().getDisplayMetrics().density;
-    // Right-edge side panel: search, transport, colorful keypad + stage controls.
-    ScrollView sidePanel = new ScrollView(this);
+    // Right-edge utility pane: mirrors the Home landscape pane (search, transport, keypad)
+    // that auto-rotation already lays out, so the chevron reveals the same controls.
+    // A flat, full-height column that fills the estate the bottom nav yields.
+    FrameLayout sidePanel = new FrameLayout(this);
     sidePanel.setTag("kanta.fullscreen.side-panel");
-    sidePanel.setElevation(dp(12));
     sidePanel.setVisibility(View.INVISIBLE);
     sidePanel.setAlpha(0f);
     sidePanel.setTranslationX(dp(24));
-    sidePanel.setBackground(KantaTheme.backgroundDrawable(0xDB101B2D, 12, KantaTheme.BORDER, 1, density));
+    sidePanel.setBackgroundColor(KantaTheme.BG_MAIN);
 
     LinearLayout panelBody = column();
-    panelBody.setPadding(dp(12), dp(12), dp(12), dp(12));
+    panelBody.setPadding(dp(12), dp(10), dp(12), dp(12));
 
-    // Search Row (replica of Home landscape)
+    // Search row: icon-only toggles + search pill (identical to the Home landscape pane).
     LinearLayout searchRow = row();
-    searchRow.setPaddingRelative(dp(8), dp(4), dp(8), dp(4));
     searchRow.setGravity(Gravity.CENTER_VERTICAL);
-    Button searchToggle = stageIconButton(R.string.stage_controls_expand, R.drawable.kanta_stage_action_controls,
-        "kanta.fullscreen.search.toggle", () -> {
-          if (homeScreen != null) {
-            setAudioControlsOpen(!homeScreen.isAudioControlsOpen());
-          }
-        });
-    searchRow.addView(searchToggle, new LinearLayout.LayoutParams(dp(48), dp(40)));
+    searchRow.addView(fullscreenRowIconButton(R.string.stage_controls_expand,
+        R.drawable.kanta_stage_action_controls, "kanta.fullscreen.search.toggle", v -> {
+          if (homeScreen != null) setAudioControlsOpen(!homeScreen.isAudioControlsOpen());
+        }), new LinearLayout.LayoutParams(-2, dp(40)));
 
     EditText searchInput = new EditText(this);
     searchInput.setSingleLine(true);
-    searchInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    searchInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+        | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
     searchInput.setShowSoftInputOnFocus(false);
     searchInput.setTextColor(android.graphics.Color.WHITE);
     searchInput.setHint(R.string.stage_search_hint);
@@ -6735,7 +6735,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     LinearLayout searchPill = new LinearLayout(this);
     searchPill.setGravity(Gravity.CENTER_VERTICAL);
     searchPill.setBackground(searchInput.getBackground());
-    searchInput.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+    searchInput.setBackgroundColor(Color.TRANSPARENT);
     searchPill.addView(searchInput, new LinearLayout.LayoutParams(0, dp(40), 1f));
     TextView modeToggle = new TextView(this);
     modeToggle.setText(R.string.keyboard_keypad_digits_label);
@@ -6743,14 +6743,16 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     modeToggle.setTypeface(null, android.graphics.Typeface.BOLD);
     modeToggle.setTextColor(KantaTheme.TEXT_PRIMARY);
     modeToggle.setGravity(Gravity.CENTER);
-    modeToggle.setPadding(dp(8), 0, dp(8), 0);
-    searchPill.addView(modeToggle, new LinearLayout.LayoutParams(dp(40), dp(40)));
+    modeToggle.setSingleLine(true);
+    modeToggle.setIncludeFontPadding(false);
+    searchPill.addView(modeToggle, new LinearLayout.LayoutParams(dp(44), -1));
     searchRow.addView(searchPill, new LinearLayout.LayoutParams(0, dp(40), 1f));
-    searchRow.addView(stageIconButton(R.string.stage_fullscreen, R.drawable.kanta_stage_action_fullscreen,
-        "kanta.fullscreen.search.fullscreen", () -> {}), new LinearLayout.LayoutParams(dp(48), dp(40)));
-    panelBody.addView(searchRow);
+    searchRow.addView(fullscreenRowIconButton(R.string.stage_fullscreen,
+        R.drawable.kanta_stage_action_fullscreen, "kanta.fullscreen.search.fullscreen", v -> {}),
+        new LinearLayout.LayoutParams(-2, dp(40)));
+    panelBody.addView(searchRow, new LinearLayout.LayoutParams(-1, -2));
 
-    // Transport Row
+    // Transport row
     LinearLayout transportRow = row();
     transportRow.setGravity(Gravity.CENTER);
     Button playBtn = transportButton(R.string.stage_play, () -> {
@@ -6773,52 +6775,49 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     transportRow.addView(nextBtn, new LinearLayout.LayoutParams(0, -2, 1f));
     transportRow.addView(reserveBtn, new LinearLayout.LayoutParams(0, -2, 1f));
     transportRow.addView(stopBtn, new LinearLayout.LayoutParams(0, -2, 1f));
-    panelBody.addView(transportRow);
+    panelBody.addView(transportRow, new LinearLayout.LayoutParams(-1, -2));
 
-    // Colorful Keyboard
-    ph.kanta.reborn.ui.components.InlineKeyboard inlineKeyboard = new ph.kanta.reborn.ui.components.InlineKeyboard(this,
-        new ph.kanta.reborn.ui.components.InlineKeyboard.Listener() {
-          @Override public void onText(String value) {
-            session.playKeypadSound(value);
-            homeEntry = homeEntry + value;
-            refreshStageEntry();
-            searchInput.setText(homeEntry);
-            searchInput.setSelection(homeEntry.length());
-            if (fullscreenHud != null) fullscreenHud.pulse();
-          }
-          @Override public void onBackspace() {
-            session.playKeypadSound("delete");
-            if (homeEntry.length() > 0) {
-              homeEntry = homeEntry.substring(0, homeEntry.length() - 1);
-              refreshStageEntry();
-            }
-            searchInput.setText(homeEntry);
-            if (fullscreenHud != null) fullscreenHud.pulse();
-          }
-          @Override public void onSubmit() {
-            session.playKeypadSound("reserve");
-            submitHomeEntry(homeEntry);
-            if (fullscreenHud != null) fullscreenHud.pulse();
-          }
-          @Override public void onKeyStep(int amount) {
-            session.controls(session.volume, session.effectiveTempo(), session.effectivePitch() + amount);
-          }
-          @Override public void onTempoStep(int amount) {
-            float tempo = session.effectiveTempo() + amount * 0.05f;
-            session.controls(session.volume, Math.max(.5f, Math.min(2f, tempo)), session.effectivePitch());
-          }
-        });
+    // Colorful keypad: weight 1 so it fills the estate the bottom nav yields.
+    ph.kanta.reborn.ui.components.InlineKeyboard inlineKeyboard =
+        new ph.kanta.reborn.ui.components.InlineKeyboard(this,
+            new ph.kanta.reborn.ui.components.InlineKeyboard.Listener() {
+              @Override public void onText(String value) {
+                session.playKeypadSound(value);
+                homeEntry = homeEntry + value;
+                refreshStageEntry();
+                searchInput.setText(homeEntry);
+                searchInput.setSelection(homeEntry.length());
+                if (fullscreenHud != null) fullscreenHud.pulse();
+              }
+              @Override public void onBackspace() {
+                session.playKeypadSound("delete");
+                if (homeEntry.length() > 0) {
+                  homeEntry = homeEntry.substring(0, homeEntry.length() - 1);
+                  refreshStageEntry();
+                }
+                searchInput.setText(homeEntry);
+                if (fullscreenHud != null) fullscreenHud.pulse();
+              }
+              @Override public void onSubmit() {
+                session.playKeypadSound("reserve");
+                submitHomeEntry(homeEntry);
+                if (fullscreenHud != null) fullscreenHud.pulse();
+              }
+              @Override public void onKeyStep(int amount) {
+                session.controls(session.volume, session.effectiveTempo(),
+                    session.effectivePitch() + amount);
+              }
+              @Override public void onTempoStep(int amount) {
+                float tempo = session.effectiveTempo() + amount * 0.05f;
+                session.controls(session.volume, Math.max(.5f, Math.min(2f, tempo)),
+                    session.effectivePitch());
+              }
+            });
     inlineKeyboard.setKeyMode(true); // numbers
-    panelBody.addView(inlineKeyboard, new LinearLayout.LayoutParams(-1, -2));
+    panelBody.addView(inlineKeyboard, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-    // Stage Controls section
-    TextView controlsTitle = text(getString(R.string.stage_controls_panel_title), 15, KantaTheme.TEXT_SECONDARY);
-    controlsTitle.setPadding(0, dp(16), 0, dp(8));
-    panelBody.addView(controlsTitle);
-    panelBody.addView(fullscreenControls, new LinearLayout.LayoutParams(-1, -2));
-
-    sidePanel.addView(panelBody);
-    overlayFrame.addView(sidePanel, new FrameLayout.LayoutParams(dp(300), -1, Gravity.END));
+    sidePanel.addView(panelBody, new FrameLayout.LayoutParams(-1, -1));
+    overlayFrame.addView(sidePanel, new FrameLayout.LayoutParams(dp(360), -1, Gravity.END));
 
     // Bare glyph, no button chrome: the panel handle reads as a chevron only.
     ImageView chevron = new ImageView(this);
@@ -6845,6 +6844,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         d -> {
           if (fullscreen != d) return;
           applyRequestedOrientation();
+          if (navigationTabs != null) navigationTabs.setVisibility(View.VISIBLE);
           fullscreenControls = null;
           if (fullscreenHud != null) {
             fullscreenHud.destroy();
@@ -6877,9 +6877,35 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     refreshFullscreenControls();
   }
 
+  private Button fullscreenRowIconButton(int description, int icon, String tag,
+      View.OnClickListener action) {
+    // Icon-only: the word cost width the search pill needs for the mode toggle.
+    Button button = new Button(this);
+    button.setText("");
+    button.setAllCaps(false);
+    button.setTextSize(14);
+    button.setTextColor(KantaTheme.TEXT_PRIMARY);
+    button.setPadding(0, 0, 0, 0);
+    button.setMinWidth(dp(40));
+    button.setMinimumWidth(dp(40));
+    button.setMinHeight(0);
+    button.setMinimumHeight(0);
+    android.graphics.drawable.Drawable iconDrawable = getDrawable(icon).mutate();
+    int size = dp(22);
+    iconDrawable.setBounds(0, 0, size, size);
+    button.setCompoundDrawablesRelative(iconDrawable, null, null, null);
+    button.setCompoundDrawablePadding(0);
+    button.setPaddingRelative(dp(9), 0, dp(9), 0);
+    button.setContentDescription(getString(description));
+    button.setTag(tag);
+    button.setOnClickListener(v -> { if (v.isEnabled()) action.onClick(v); });
+    return button;
+  }
+
   private Button transportButton(int label, Runnable action) {
     Button control = KantaTheme.secondaryButton(this, getString(label),
         action == null ? null : v -> action.run());
+
     control.setAllCaps(false);
     control.setTextSize(15);
     control.setMinHeight(dp(48));
