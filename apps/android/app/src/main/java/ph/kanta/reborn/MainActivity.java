@@ -6682,57 +6682,141 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     });
     overlayFrame.addView(tapLayer, 0, new FrameLayout.LayoutParams(-1, -1));
 
-    // Right-edge side panel: song-code keypad + the full stage controls.
+    float density = getResources().getDisplayMetrics().density;
+    // Right-edge side panel: search, transport, colorful keypad + stage controls.
     ScrollView sidePanel = new ScrollView(this);
     sidePanel.setTag("kanta.fullscreen.side-panel");
     sidePanel.setElevation(dp(12));
     sidePanel.setVisibility(View.INVISIBLE);
     sidePanel.setAlpha(0f);
     sidePanel.setTranslationX(dp(24));
+    sidePanel.setBackground(KantaTheme.backgroundDrawable(0xDB101B2D, 12, KantaTheme.BORDER, 1, density));
+
     LinearLayout panelBody = column();
-    panelBody.setPadding(dp(12), dp(10), dp(12), dp(12));
-    LinearLayout panelHeader = row();
-    TextView panelTitle = text(getString(R.string.stage_controls_panel_title), 17, KantaTheme.TEXT_PRIMARY);
-    panelTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-    panelHeader.addView(panelTitle, new LinearLayout.LayoutParams(0, -2, 1));
-    Button panelClose = stageIconButton(R.string.stage_controls_close, R.drawable.ic_close_small,
-        "kanta.fullscreen.side-panel.close",
-        () -> {
-          if (fullscreenHud != null) fullscreenHud.setPanelOpen(false);
+    panelBody.setPadding(dp(12), dp(12), dp(12), dp(12));
+
+    // Search Row (replica of Home landscape)
+    LinearLayout searchRow = row();
+    searchRow.setPaddingRelative(dp(8), dp(4), dp(8), dp(4));
+    searchRow.setGravity(Gravity.CENTER_VERTICAL);
+    Button searchToggle = stageIconButton(R.string.stage_controls_expand, R.drawable.kanta_stage_action_controls,
+        "kanta.fullscreen.search.toggle", () -> {
+          if (homeScreen != null) {
+            setAudioControlsOpen(!homeScreen.isAudioControlsOpen());
+          }
         });
-    panelClose.setPaddingRelative(dp(4), dp(2), dp(4), dp(2));
-    panelHeader.addView(panelClose);
-    panelBody.addView(panelHeader);
-    TextView codeLabel = text(getString(R.string.stage_song_code), 11, KantaTheme.TEXT_SECONDARY);
-    panelBody.addView(codeLabel);
-    Keypad codeKeypad = new Keypad(this, null, new Keypad.KeypadListener() {
-      @Override public void onKey(String digit) {
-        session.playKeypadSound(digit);
-        homeSubmitGeneration++;
-        homeEntry = homeEntry + digit;
+    searchRow.addView(searchToggle, new LinearLayout.LayoutParams(dp(48), dp(40)));
+
+    EditText searchInput = new EditText(this);
+    searchInput.setSingleLine(true);
+    searchInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    searchInput.setShowSoftInputOnFocus(false);
+    searchInput.setTextColor(android.graphics.Color.WHITE);
+    searchInput.setHint(R.string.stage_search_hint);
+    searchInput.setTextSize(14);
+    searchInput.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+    searchInput.setPaddingRelative(dp(12), 0, dp(12), 0);
+    searchInput.setBackground(KantaTheme.backgroundDrawable(0x8C0F172A, 22, 0x2EFFFFFF, 1, density));
+    searchInput.setText(homeEntry);
+    searchInput.addTextChangedListener(new android.text.TextWatcher() {
+      @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+      @Override public void onTextChanged(CharSequence s, int start, int before, int after) {
+        homeEntry = s.toString();
         refreshStageEntry();
         if (fullscreenHud != null) fullscreenHud.pulse();
       }
-      @Override public void onBackspace() {
-        session.playKeypadSound("delete");
-        if (homeEntry.length() > 0) {
-          homeSubmitGeneration++;
-          homeEntry = homeEntry.substring(0, homeEntry.length() - 1);
-          refreshStageEntry();
-        }
-        if (fullscreenHud != null) fullscreenHud.pulse();
-      }
-      @Override public void onSubmit() {
-        session.playKeypadSound("reserve");
-        submitHomeEntry(homeEntry);
-        if (fullscreenHud != null) fullscreenHud.pulse();
-      }
-      @Override public void onDismiss() {
-        if (fullscreenHud != null) fullscreenHud.setPanelOpen(false);
-      }
+      @Override public void afterTextChanged(android.text.Editable s) {}
     });
-    panelBody.addView(codeKeypad, new LinearLayout.LayoutParams(-1, -2));
+    searchInput.setOnClickListener(v -> {
+      searchInput.requestFocus();
+      if (fullscreenHud != null) fullscreenHud.pulse();
+    });
+
+    LinearLayout searchPill = new LinearLayout(this);
+    searchPill.setGravity(Gravity.CENTER_VERTICAL);
+    searchPill.setBackground(searchInput.getBackground());
+    searchInput.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+    searchPill.addView(searchInput, new LinearLayout.LayoutParams(0, dp(40), 1f));
+    TextView modeToggle = new TextView(this);
+    modeToggle.setText(R.string.keyboard_keypad_digits_label);
+    modeToggle.setTextSize(13);
+    modeToggle.setTypeface(null, android.graphics.Typeface.BOLD);
+    modeToggle.setTextColor(KantaTheme.TEXT_PRIMARY);
+    modeToggle.setGravity(Gravity.CENTER);
+    modeToggle.setPadding(dp(8), 0, dp(8), 0);
+    searchPill.addView(modeToggle, new LinearLayout.LayoutParams(dp(40), dp(40)));
+    searchRow.addView(searchPill, new LinearLayout.LayoutParams(0, dp(40), 1f));
+    searchRow.addView(stageIconButton(R.string.stage_fullscreen, R.drawable.kanta_stage_action_fullscreen,
+        "kanta.fullscreen.search.fullscreen", () -> {}), new LinearLayout.LayoutParams(dp(48), dp(40)));
+    panelBody.addView(searchRow);
+
+    // Transport Row
+    LinearLayout transportRow = row();
+    transportRow.setGravity(Gravity.CENTER);
+    Button playBtn = transportButton(R.string.stage_play, () -> {
+      session.toggle();
+      if (fullscreenHud != null) fullscreenHud.pulse();
+    });
+    Button nextBtn = transportButton(R.string.stage_next, () -> {
+      session.next();
+      if (fullscreenHud != null) fullscreenHud.pulse();
+    });
+    Button reserveBtn = transportButton(R.string.stage_reserve, () -> {
+      submitHomeEntry(homeEntry);
+      if (fullscreenHud != null) fullscreenHud.pulse();
+    });
+    Button stopBtn = transportButton(R.string.stage_stop, () -> {
+      session.stop();
+      if (fullscreenHud != null) fullscreenHud.pulse();
+    });
+    transportRow.addView(playBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+    transportRow.addView(nextBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+    transportRow.addView(reserveBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+    transportRow.addView(stopBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+    panelBody.addView(transportRow);
+
+    // Colorful Keyboard
+    ph.kanta.reborn.ui.components.InlineKeyboard inlineKeyboard = new ph.kanta.reborn.ui.components.InlineKeyboard(this,
+        new ph.kanta.reborn.ui.components.InlineKeyboard.Listener() {
+          @Override public void onText(String value) {
+            session.playKeypadSound(value);
+            homeEntry = homeEntry + value;
+            refreshStageEntry();
+            searchInput.setText(homeEntry);
+            searchInput.setSelection(homeEntry.length());
+            if (fullscreenHud != null) fullscreenHud.pulse();
+          }
+          @Override public void onBackspace() {
+            session.playKeypadSound("delete");
+            if (homeEntry.length() > 0) {
+              homeEntry = homeEntry.substring(0, homeEntry.length() - 1);
+              refreshStageEntry();
+            }
+            searchInput.setText(homeEntry);
+            if (fullscreenHud != null) fullscreenHud.pulse();
+          }
+          @Override public void onSubmit() {
+            session.playKeypadSound("reserve");
+            submitHomeEntry(homeEntry);
+            if (fullscreenHud != null) fullscreenHud.pulse();
+          }
+          @Override public void onKeyStep(int amount) {
+            session.controls(session.volume, session.effectiveTempo(), session.effectivePitch() + amount);
+          }
+          @Override public void onTempoStep(int amount) {
+            float tempo = session.effectiveTempo() + amount * 0.05f;
+            session.controls(session.volume, Math.max(.5f, Math.min(2f, tempo)), session.effectivePitch());
+          }
+        });
+    inlineKeyboard.setKeyMode(true); // numbers
+    panelBody.addView(inlineKeyboard, new LinearLayout.LayoutParams(-1, -2));
+
+    // Stage Controls section
+    TextView controlsTitle = text(getString(R.string.stage_controls_panel_title), 15, KantaTheme.TEXT_SECONDARY);
+    controlsTitle.setPadding(0, dp(16), 0, dp(8));
+    panelBody.addView(controlsTitle);
     panelBody.addView(fullscreenControls, new LinearLayout.LayoutParams(-1, -2));
+
     sidePanel.addView(panelBody);
     overlayFrame.addView(sidePanel, new FrameLayout.LayoutParams(dp(300), -1, Gravity.END));
 
