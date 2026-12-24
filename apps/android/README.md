@@ -1,3 +1,25 @@
+## 2026-12-24 — Stage inline audio control panel (owner-directed)
+
+The search-row control/equalizer button on the Stage tab now toggles an inline
+audio panel (new `ui/components/KantaAudioPanel.kt`) rendered in the Stage's
+bottom slot — in place of the keypad and transport buttons, above the bottom
+nav. No dialog, sheet, or separate window. While open: the transport row,
+keypad, and queue card are hidden; the panel card (navy translucent, 16dp
+corners) shows the 8 party sound pads as a 2x4 grid (labels from
+`PartySounds.TITLES`), mic/monitor/scoring toggles with red status dots,
+Music Volume + Hear my voice level sliders, and Pitch practice / Voice coach /
+Pitch settings actions. All controls wire to the existing session surface
+(`party.trigger`, `toggleMicrophone`, `toggleMonitoring`, `setScoring`,
+`setVolume`, `monitor.gain`, pitch game / learning assistant accessories,
+pitch settings) and refresh on the activity tick while open. The panel root
+is a fill-viewport `ScrollView` around the card with no orientation branch,
+so it renders identically in portrait and landscape (fills a tall pane,
+scrolls in a short one). The toggle
+button shows an active filled Stage-blue state (white glyph, soft glow) while
+open. The equalizer no longer opens the embedded Stage Controls tray
+(that trigger is gone; the tray machinery stays for the fullscreen chevron
+panel — the dormant embedded instance is a follow-up cleanup).
+
 ## 2026-12-24 — Fullscreen chevron: wired tap + bare glyph (owner-reported)
 
 v1188 shipped the right-edge chevron view with its inset, rotation and auto-dim

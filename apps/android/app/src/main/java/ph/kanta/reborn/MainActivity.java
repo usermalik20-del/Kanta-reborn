@@ -1322,6 +1322,30 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     refreshStageControls(embeddedControls);
     refreshStageControls(fullscreenControls);
+    if (homeScreen != null && homeScreen.isAudioControlsOpen()) refreshAudioPanelState();
+  }
+
+  /** Toggles the Stage's inline audio control panel (search-row control button). */
+  private void setAudioControlsOpen(boolean open) {
+    if (homeScreen == null) return;
+    homeScreen.setAudioControlsOpen(open);
+    homeScreen.setControlsToggleActive(open);
+    refreshAudioPanelState();
+  }
+
+  /** Syncs the open audio panel's dots and sliders with the live session. */
+  private void refreshAudioPanelState() {
+    ph.kanta.reborn.ui.components.KantaAudioPanel panel =
+        homeScreen == null ? null : homeScreen.audioPanel();
+    if (panel == null) return;
+    panel.refresh(
+        session.microphone.capturing(),
+        session.monitor.audible(),
+        session.scoringEnabled,
+        stagePresenter != null && stagePresenter.isPitchPracticeActive(),
+        stagePresenter != null && stagePresenter.isVoiceCoachActive(),
+        Math.round(session.volume * 100f),
+        Math.round(session.monitor.gain() * 100f));
   }
 
   /** Icon-only camera action: the status dot stays, the caption text does not. */
@@ -4634,9 +4658,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
               }
               @Override public void onSearchSubmitted(String typed) { submitHomeEntry(typed); }
               @Override public void onControls(View anchor) {
-                if (embeddedControls == null) return;
-                bindStageControls(embeddedControls, (Button) anchor);
-                setStageControlsExpanded(embeddedControls, !controlsOpen(embeddedControls));
+                setAudioControlsOpen(!(homeScreen != null && homeScreen.isAudioControlsOpen()));
               }
               @Override public void onFullscreen() { fullscreen(); }
               @Override public void onKeySound(String key) { session.playKeypadSound(key); }
@@ -4656,6 +4678,38 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
               @Override public void onTempoStep(int amount) {
                 float tempo = session.effectiveTempo() + amount * 0.05f;
                 session.controls(session.volume, Math.max(.5f, Math.min(2f, tempo)), session.effectivePitch());
+              }
+              @Override public void onAudioPad(int slot) {
+                session.party.trigger(slot);
+              }
+              @Override public void onAudioMic() { toggleMicrophone(); }
+              @Override public void onAudioMonitor() { toggleMonitoring(); }
+              @Override public void onAudioScoring() {
+                boolean turningOn = !session.scoringEnabled;
+                session.setScoring(turningOn);
+                if (turningOn && !session.microphone.enabled()) {
+                  startMicrophoneWithPermission();
+                  Toast.makeText(MainActivity.this,
+                      "Microphone turned on so scoring can hear your singing.",
+                      Toast.LENGTH_LONG).show();
+                  // Reflect the capture state on the open panel once the input has started.
+                  handler.postDelayed(MainActivity.this::refreshAudioPanelState, 400);
+                }
+              }
+              @Override public void onAudioMusicVolume(int progress) {
+                session.setVolume(progress / 100f);
+              }
+              @Override public void onAudioMonitorVolume(int progress) {
+                session.monitor.gain(progress / 100f);
+              }
+              @Override public void onAudioPitchPractice() {
+                presentAccessory(KantaWorkspace.ACCESSORY_PITCH_GAME);
+              }
+              @Override public void onAudioVoiceCoach() {
+                presentAccessory(KantaWorkspace.ACCESSORY_LEARNING_ASSISTANT);
+              }
+              @Override public void onAudioPitchSettings() {
+                showPitchSettings();
               }
             });
     homeScreen.showSongLookup(stagePane);

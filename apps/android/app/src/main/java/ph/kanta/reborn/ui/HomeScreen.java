@@ -36,6 +36,16 @@ public class HomeScreen extends LinearLayout {
     default void onKeyStep(int amount) {}
     default void onTempoStep(int amount) {}
     default void onKeySound(String key) {}
+    /** Inline audio panel: a party sound pad fired (slot 0-7). */
+    default void onAudioPad(int slot) {}
+    default void onAudioMic() {}
+    default void onAudioMonitor() {}
+    default void onAudioScoring() {}
+    default void onAudioMusicVolume(int progress) {}
+    default void onAudioMonitorVolume(int progress) {}
+    default void onAudioPitchPractice() {}
+    default void onAudioVoiceCoach() {}
+    default void onAudioPitchSettings() {}
     void onQueue();
   }
 
@@ -50,6 +60,13 @@ public class HomeScreen extends LinearLayout {
   private LinearLayout searchRow, queuePanel, reservedSongs;
   private android.widget.ScrollView matchesScroll;
   private Button pauseResume;
+  /** Search-row control toggle: opens the inline audio panel. */
+  private Button controlsToggle;
+  private android.graphics.drawable.Drawable controlsToggleIdleBackground;
+  private boolean controlsActive;
+  private android.widget.HorizontalScrollView actionScroll;
+  private ph.kanta.reborn.ui.components.KantaAudioPanel audioPanel;
+  private boolean audioOpen;
   private boolean liveMatchesVisible, lookupDocked, restoringSearchText, fullscreenLandscape;
   private long songLookupDeadline, songLookupGeneration;
   private String previousSearchText = "";
@@ -94,7 +111,7 @@ public class HomeScreen extends LinearLayout {
     searchRow.setOrientation(HORIZONTAL);
     searchRow.setGravity(Gravity.CENTER_VERTICAL);
     searchRow.setPaddingRelative(dp(16), dp(4), dp(16), dp(4));
-    addStageRowAction(searchRow, R.string.stage_controls_expand,
+    controlsToggle = addStageRowAction(searchRow, R.string.stage_controls_expand,
         R.drawable.kanta_stage_action_controls, "kanta.stage.controls",
         v -> { if (listener != null) listener.onControls(v); });
 
@@ -202,7 +219,7 @@ public class HomeScreen extends LinearLayout {
       if (listener != null) listener.onStopSong();
     });
     // Intrinsic widths prevent labels from being squeezed in split-screen or at large font sizes.
-    android.widget.HorizontalScrollView actionScroll = new android.widget.HorizontalScrollView(context);
+    actionScroll = new android.widget.HorizontalScrollView(context);
     actionScroll.setFillViewport(true);
     actionScroll.addView(actions, new android.widget.FrameLayout.LayoutParams(-2, -2));
 
@@ -291,6 +308,25 @@ public class HomeScreen extends LinearLayout {
     });
     keyboard.setTag("kanta.home.keyboard");
     addView(keyboard, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    // Inline audio panel: same slot as the keypad, never a dialog or sheet.
+    audioPanel = new ph.kanta.reborn.ui.components.KantaAudioPanel(context,
+        new ph.kanta.reborn.ui.components.KantaAudioPanel.Listener() {
+          @Override public void onPad(int slot) { if (listener != null) listener.onAudioPad(slot); }
+          @Override public void onMic() { if (listener != null) listener.onAudioMic(); }
+          @Override public void onMonitor() { if (listener != null) listener.onAudioMonitor(); }
+          @Override public void onScoring() { if (listener != null) listener.onAudioScoring(); }
+          @Override public void onMusicVolume(int progress) {
+            if (listener != null) listener.onAudioMusicVolume(progress);
+          }
+          @Override public void onMonitorVolume(int progress) {
+            if (listener != null) listener.onAudioMonitorVolume(progress);
+          }
+          @Override public void onPitchPractice() { if (listener != null) listener.onAudioPitchPractice(); }
+          @Override public void onVoiceCoach() { if (listener != null) listener.onAudioVoiceCoach(); }
+          @Override public void onPitchSettings() { if (listener != null) listener.onAudioPitchSettings(); }
+        });
+    audioPanel.setVisibility(GONE);
+    addView(audioPanel, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f));
     setKeyModeNumbers(listener != null ? listener.keypadNumbers() : true);
 
     searchInput.addTextChangedListener(new android.text.TextWatcher() {
@@ -344,7 +380,66 @@ public class HomeScreen extends LinearLayout {
   private void applyKeyboardVisibility() {
     boolean landscape = getResources().getConfiguration().orientation
         == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-    keyboard.setVisibility(controlsOpen || (fullscreenLandscape && landscape) ? GONE : VISIBLE);
+    keyboard.setVisibility(controlsOpen || audioOpen || (fullscreenLandscape && landscape)
+        ? GONE : VISIBLE);
+  }
+
+  /**
+   * Toggles the inline audio control panel into the Stage's bottom slot, in place of
+   * the keypad and transport buttons. No dialog, sheet or separate window is involved.
+   */
+  public void setAudioControlsOpen(boolean open) {
+    if (audioOpen == open) return;
+    audioOpen = open;
+    actionScroll.setVisibility(open ? GONE : VISIBLE);
+    audioPanel.setVisibility(open ? VISIBLE : GONE);
+    applyKeyboardVisibility();
+    requestLayout();
+  }
+
+  public boolean isAudioControlsOpen() {
+    return audioOpen;
+  }
+
+  public ph.kanta.reborn.ui.components.KantaAudioPanel audioPanel() {
+    return audioPanel;
+  }
+
+  /**
+   * Active state for the search-row control toggle: filled Stage-blue with a soft
+   * glow and a white glyph; neutral (transparent ripple, cyan glyph) otherwise.
+   */
+  public void setControlsToggleActive(boolean active) {
+    if (controlsToggle == null || controlsActive == active) return;
+    controlsActive = active;
+    android.graphics.drawable.Drawable icon = controlsToggle.getCompoundDrawablesRelative()[0];
+    if (active) {
+      if (controlsToggleIdleBackground == null) {
+        android.graphics.drawable.Drawable idle = controlsToggle.getBackground();
+        if (idle != null && idle.getConstantState() != null) {
+          controlsToggleIdleBackground = idle.getConstantState().newDrawable().mutate();
+        }
+      }
+      // The repo's gradient helper (same as the transport buttons) so the active
+      // state reads as the Stage's filled blue with the spec's #1A9CFF anchor.
+      android.graphics.drawable.GradientDrawable fill = ph.kanta.reborn.ui.KantaTheme
+          .gradientDrawable(0xFF3EC1FF, 0xFF1A9CFF, 12, density);
+      fill.setStroke(1, 0x80A8E1FF);
+      controlsToggle.setBackground(fill);
+      // Subtle glow: honored on API 28+; a no-op before, the stroke carries the look.
+      controlsToggle.setShadowLayer(dp(9f), 0, dp(2f), 0x801A9CFF);
+      icon.setTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE));
+      controlsToggle.setContentDescription(
+          context.getString(R.string.stage_controls_collapse));
+    } else {
+      if (controlsToggleIdleBackground != null) {
+        controlsToggle.setBackground(controlsToggleIdleBackground);
+      }
+      controlsToggle.setShadowLayer(0, 0, 0, 0);
+      icon.setTintList(null);
+      controlsToggle.setContentDescription(
+          context.getString(R.string.stage_controls_expand));
+    }
   }
 
   @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -352,7 +447,8 @@ public class HomeScreen extends LinearLayout {
     boolean landscape = getResources().getConfiguration().orientation
         == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
     // Landscape already presents the Stage's Up next ticker; omit the duplicate queue card.
-    if (!lookupDocked) queuePanel.setVisibility(landscape ? GONE : VISIBLE);
+    // The open audio panel owns the pane too, so the queue yields as well.
+    if (!lookupDocked) queuePanel.setVisibility(audioOpen || landscape ? GONE : VISIBLE);
     // keyboard is now FIXED at bottom (weight 0), queuePanel has weight 1
     LayoutParams keyboardParams = (LayoutParams) keyboard.getLayoutParams();
     keyboardParams.weight = 0;

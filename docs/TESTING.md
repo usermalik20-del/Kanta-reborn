@@ -1,3 +1,17 @@
+## 2026-12-24 — Stage inline audio control panel
+
+`test_stage_inline_audio_panel.py` (new) pins the inline-not-modal contract:
+`KantaAudioPanel.kt` exists under `ui/components/`, carries tag
+`kanta.stage.audio-panel`, sources the SFX labels from `PartySounds.TITLES`,
+and contains no `AlertDialog`/`BottomSheetDialog`/`Dialog(` usage (negation).
+`HomeScreen` pins: the control button capture
+(`controlsToggle = addStageRowAction(`), `setAudioControlsOpen`, the
+transport/keypad/queue hide lines, and the active-icon colors/white tint.
+`MainActivity` pins: the toggle expression, the negated old tray trigger
+(`bindStageControls(embeddedControls` absent), `session.party.trigger(slot)`,
+the tick-refresh line, the session state reads, and the accessory routing for
+pitch practice / voice coach / pitch settings.
+
 ## 2026-12-24 — Fullscreen chevron tap wiring (regression fix)
 
 `test_fullscreen_side_panel_and_chevron` (in
