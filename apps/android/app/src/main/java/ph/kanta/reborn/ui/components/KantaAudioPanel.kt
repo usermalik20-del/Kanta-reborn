@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import ph.kanta.reborn.R
@@ -24,7 +25,7 @@ import ph.kanta.reborn.ui.KantaTheme
 class KantaAudioPanel(
     context: Context,
     private val listener: Listener,
-) : LinearLayout(context) {
+) : ScrollView(context) {
     interface Listener {
         fun onPad(slot: Int)
 
@@ -59,22 +60,29 @@ class KantaAudioPanel(
     private var monitorSeeking = false
 
     init {
-        orientation = VERTICAL
         setTag("kanta.stage.audio-panel")
         setBackgroundColor(Color.TRANSPARENT)
+        // fillViewport keeps the card filling the slot in a tall (portrait) pane and
+        // lets it scroll instead of clipping in a short landscape pane, so the
+        // panel reads identically in both orientations.
+        isFillViewport = true
+
+        val inner = LinearLayout(context)
+        inner.orientation = LinearLayout.VERTICAL
         val card = GradientDrawable()
         // Dark navy translucent card per the Stage blue design language.
         card.setColor(Color.argb(217, 10, 20, 35))
         card.cornerRadius = dp(16f).toFloat()
         card.setStroke(1, 0x2EFFFFFF)
-        background = card
-        setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+        inner.background = card
+        inner.setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
 
-        addView(soundRow(0, 4))
-        addView(soundRow(4, 8))
-        addView(toggleRow())
-        addView(sliderRow())
-        addView(actionRow())
+        inner.addView(soundRow(0, 4))
+        inner.addView(soundRow(4, 8))
+        inner.addView(toggleRow())
+        inner.addView(sliderRow())
+        inner.addView(actionRow())
+        addView(inner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     private fun dp(value: Float): Int = (value * density + 0.5f).toInt()
@@ -92,7 +100,7 @@ class KantaAudioPanel(
         to: Int,
     ): LinearLayout {
         val row = LinearLayout(context)
-        row.orientation = HORIZONTAL
+        row.orientation = LinearLayout.HORIZONTAL
         for (slot in from until to) {
             val button = TextView(context)
             button.text = PartySounds.TITLES[slot]
@@ -105,7 +113,7 @@ class KantaAudioPanel(
             button.background = cellBackground()
             button.setPadding(dp(4f), 0, dp(4f), 0)
             button.setOnClickListener { if (it.isEnabled) listener.onPad(slot) }
-            val params = LayoutParams(0, dp(44f), 1f)
+            val params = LinearLayout.LayoutParams(0, dp(44f), 1f)
             params.setMargins(dp(2f), dp(2f), dp(2f), dp(2f))
             row.addView(button, params)
         }
@@ -114,7 +122,7 @@ class KantaAudioPanel(
 
     private fun toggleRow(): LinearLayout {
         val row = LinearLayout(context)
-        row.orientation = HORIZONTAL
+        row.orientation = LinearLayout.HORIZONTAL
         micCell =
             toggleCell(
                 row,
@@ -147,7 +155,7 @@ class KantaAudioPanel(
         action: () -> Unit,
     ): LinearLayout {
         val cell = LinearLayout(context)
-        cell.orientation = HORIZONTAL
+        cell.orientation = LinearLayout.HORIZONTAL
         cell.gravity = Gravity.CENTER_VERTICAL
         cell.background = cellBackground()
         cell.isClickable = true
@@ -158,26 +166,26 @@ class KantaAudioPanel(
         val bounds = dp(18f)
         icon.setImageResource(iconRes)
         icon.contentDescription = null
-        cell.addView(icon, LayoutParams(bounds, bounds))
+        cell.addView(icon, LinearLayout.LayoutParams(bounds, bounds))
         val label = TextView(context)
         label.text = context.getString(labelRes)
         label.setTextColor(KantaTheme.TEXT_PRIMARY)
         label.textSize = 12f
         label.maxLines = 1
         label.setEllipsize(android.text.TextUtils.TruncateAt.END)
-        val labelParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        val labelParams = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         labelParams.marginStart = dp(7f)
         cell.addView(label, labelParams)
         val dot = View(context)
         dot.layoutParams =
-            LayoutParams(dp(7f), dp(7f)).apply {
+            LinearLayout.LayoutParams(dp(7f), dp(7f)).apply {
                 marginStart = dp(6f)
             }
         dot.setBackgroundColor(KantaTheme.DANGER)
         dot.visibility = View.INVISIBLE
         cell.addView(dot)
         cell.setOnClickListener { if (cell.isEnabled) action() }
-        val params = LayoutParams(0, dp(50f), 1f)
+        val params = LinearLayout.LayoutParams(0, dp(50f), 1f)
         params.setMargins(dp(2f), dp(2f), dp(2f), dp(2f))
         row.addView(cell, params)
         return cell
@@ -185,7 +193,7 @@ class KantaAudioPanel(
 
     private fun sliderRow(): LinearLayout {
         val row = LinearLayout(context)
-        row.orientation = HORIZONTAL
+        row.orientation = LinearLayout.HORIZONTAL
         musicLabel =
             sliderCell(
                 row,
@@ -212,7 +220,7 @@ class KantaAudioPanel(
         onProgress: (Int) -> Unit,
     ): TextView {
         val cell = LinearLayout(context)
-        cell.orientation = VERTICAL
+        cell.orientation = LinearLayout.VERTICAL
         cell.gravity = Gravity.CENTER_HORIZONTAL
         cell.setTag(tag)
         val label = TextView(context)
@@ -220,7 +228,7 @@ class KantaAudioPanel(
         label.setTextColor(KantaTheme.TEXT_SECONDARY)
         label.textSize = 11f
         label.gravity = Gravity.CENTER
-        cell.addView(label, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        cell.addView(label, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         val slider = KantaTheme.adjustmentSlider(context)
         slider.max = 100
         slider.contentDescription = context.getString(labelRes)
@@ -251,13 +259,13 @@ class KantaAudioPanel(
                 }
             },
         )
-        cell.addView(slider, LayoutParams(LayoutParams.MATCH_PARENT, dp(40f)))
+        cell.addView(slider, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(40f)))
         if (row.childCount == 0) {
             musicSlider = slider
         } else {
             monitorSlider = slider
         }
-        val params = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        val params = LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
         params.setMargins(dp(2f), dp(6f), dp(2f), dp(6f))
         row.addView(cell, params)
         return label
@@ -265,7 +273,7 @@ class KantaAudioPanel(
 
     private fun actionRow(): LinearLayout {
         val row = LinearLayout(context)
-        row.orientation = HORIZONTAL
+        row.orientation = LinearLayout.HORIZONTAL
         practiceCell =
             actionCell(
                 row,
@@ -310,8 +318,11 @@ class KantaAudioPanel(
 
     /**
      * Syncs dots and slider positions with the live session. Called on the activity
-     * tick while the panel is open, and right after any panel action.
+     * tick while the panel is open, and right after any panel action. The seven
+     * inputs mirror the session surface one-for-one; a wrapper type would add a
+     * name for a value read once per tick.
      */
+    @Suppress("LongParameterList")
     fun refresh(
         micOn: Boolean,
         monitorOn: Boolean,

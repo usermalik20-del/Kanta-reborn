@@ -11,7 +11,10 @@ Music Volume + Hear my voice level sliders, and Pitch practice / Voice coach /
 Pitch settings actions. All controls wire to the existing session surface
 (`party.trigger`, `toggleMicrophone`, `toggleMonitoring`, `setScoring`,
 `setVolume`, `monitor.gain`, pitch game / learning assistant accessories,
-pitch settings) and refresh on the activity tick while open. The toggle
+pitch settings) and refresh on the activity tick while open. The panel root
+is a fill-viewport `ScrollView` around the card with no orientation branch,
+so it renders identically in portrait and landscape (fills a tall pane,
+scrolls in a short one). The toggle
 button shows an active filled Stage-blue state (white glyph, soft glow) while
 open. The equalizer no longer opens the embedded Stage Controls tray
 (that trigger is gone; the tray machinery stays for the fullscreen chevron

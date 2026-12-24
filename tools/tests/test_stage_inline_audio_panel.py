@@ -14,6 +14,10 @@ def test_audio_panel_is_inline_not_modal():
     assert "AlertDialog" not in panel
     assert "BottomSheetDialog" not in panel
     assert "Dialog(" not in panel
+    # Landscape: the card fills a tall pane and scrolls in a short one, and the
+    # panel never branches on orientation, so both orientations read the same.
+    assert "isFillViewport = true" in panel
+    assert "ORIENTATION" not in panel
 
 def test_stage_toggle_replaces_keypad_and_transport():
     home = (ROOT / "apps/android/app/src/main/java/ph/kanta/reborn/ui/HomeScreen.java").read_text()
