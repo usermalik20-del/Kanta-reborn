@@ -1,3 +1,16 @@
+## 2026-12-24 — Fullscreen chevron pane mirrors the Home landscape utility pane
+
+`tools/tests/test_android_fullscreen_hud_autodimm.py`: `test_fullscreen_side_panel_and_chevron`
+now pins the pane's new construction — `new ph.kanta.reborn.ui.components.InlineKeyboard(this,`,
+negates the old `new Keypad(this, null, new Keypad.KeypadListener()`, pins the
+digit entry (`homeEntry = homeEntry + value;`), the weight-1 fill
+(`panelBody.addView(inlineKeyboard, new LinearLayout.LayoutParams(-1, 0, 1f))`),
+the hidden bottom nav (`navigationTabs.setVisibility(View.GONE)`), the flat
+`BG_MAIN` background, and the absence of `stage_song_code`. `test_side_panel_strings`
+pins `stage_controls_expand` / `stage_controls_collapse` present and
+`stage_controls_panel_title` / `stage_song_code` absent. Local suite: 356 passed,
+2 pre-existing red (`test_android_music_sources`, `test_android_score_presets`).
+
 ## 2026-12-24 — Stage inline audio control panel
 
 `test_stage_inline_audio_panel.py` (new) pins the inline-not-modal contract:

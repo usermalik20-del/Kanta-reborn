@@ -1,3 +1,18 @@
+## 2026-12-24 — Fullscreen chevron pane mirrors the Home landscape utility pane
+
+`MainActivity.fullscreen()` builds the right-edge pane (`kanta.fullscreen.side-panel`)
+as a flat `FrameLayout` (solid `KantaTheme.BG_MAIN`, `dp(360)` wide, `Gravity.END`,
+full height) instead of a rounded `ScrollView` card. Its `panelBody` is a vertical
+column: the search row (new `fullscreenRowIconButton` helper — icon-only 22dp
+glyph in a 40dp hit target, mirroring `HomeScreen.addStageRowAction`; `EditText`
+synced to `homeEntry`; pill + `123` mode label; fullscreen toggle), the transport
+row (Play/Next/Reserve/Stop via `transportButton`), and the `InlineKeyboard`
+(colorful number pad + KEY/TEM steps) as the last child with weight 1 so it fills
+the remaining height. The party-pad Stage Controls section and the plain stage
+`Keypad` were removed from the pane (the `fullscreenControls` instance is still
+constructed and refreshed but not displayed). `navigationTabs` is set `GONE` when
+fullscreen opens and `VISIBLE` in the dialog's dismiss listener.
+
 ## 2026-12-24 — Stage inline audio control panel
 
 `HomeScreen` (the Stage tab view) gained `setAudioControlsOpen(boolean)`,

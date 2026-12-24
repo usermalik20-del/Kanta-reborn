@@ -1,3 +1,18 @@
+## 2026-12-24 — Fullscreen chevron pane mirrors the Home landscape utility pane
+
+Reconstructing the fullscreen right-edge pane (`kanta.fullscreen.side-panel`): a
+flat `FrameLayout` with `KantaTheme.BG_MAIN`, 360dp wide, right-aligned, full
+height (no rounded card, no scroll). Inside is a vertical column: search row
+(icon-only controls toggle `kanta.fullscreen.search.toggle`, an `EditText` bound to
+`homeEntry`, a pill with the 123/ABC mode label, and the icon-only fullscreen
+toggle `kanta.fullscreen.search.fullscreen`), a transport row (Play/Next/Reserve/
+Stop), and `ph.kanta.reborn.ui.components.InlineKeyboard` in numbers mode with
+`LinearLayout.LayoutParams(-1, 0, 1f)` so it fills the rest of the height. Key
+digits append to `homeEntry` (`searchInput` mirrors it); `✓` calls
+`submitHomeEntry`; KEY/TEM call `session.controls(...)`. The bottom navigation
+(`navigationTabs`) is `GONE` while fullscreen is open and restored to `VISIBLE` in
+the dialog's dismiss listener.
+
 ## 2026-12-24 — Stage inline audio control panel
 
 Reconstructing the Stage tab: the control button in the search row (tag

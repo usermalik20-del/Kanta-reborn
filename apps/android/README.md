@@ -1,3 +1,21 @@
+## 2026-12-24 — Fullscreen chevron pane: full utility pane (owner-directed)
+
+The chevron side pane no longer hosts the party-pad Stage Controls section or the
+plain stage Keypad (the v1196-era design). It now mirrors the Home landscape
+utility pane — the same pane auto-rotation already lays out — so the chevron
+reveals the familiar controls: an icon-only search row (controls toggle, search
+pill, fullscreen toggle, 123/ABC mode label), the transport row (Play / Next /
+Reserve / Stop), and the colorful `InlineKeyboard` number pad with KEY/TEM
+steps. The pane is a flat, full-height column over the Stage (solid
+`KantaTheme.BG_MAIN`, 360dp, right-aligned) with no rounded card and no scroll:
+the `InlineKeyboard` carries weight 1 so the pane fills its viewport. The bottom
+navigation is hidden (GONE) while the fullscreen Stage is open and restored
+(VISIBLE) on dismiss, so the pane owns that estate instead of a black gap.
+`stage_controls_panel_title` was removed as unused. `fullscreenControls =
+makeStageControls(true)` is still constructed and kept alive by
+`refreshStageControls` / `closeInlineStageControls` (dormant instance — a
+follow-up cleanup).
+
 ## 2026-12-24 — Stage inline audio control panel (owner-directed)
 
 The search-row control/equalizer button on the Stage tab now toggles an inline
