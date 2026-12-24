@@ -11,7 +11,11 @@ mic/monitor/scoring toggles with trailing 7dp red dots, two labeled sliders
 (`controls_intermission_volume` / `controls_monitor_gain`), and the
 pitch practice / voice coach / pitch settings action row. Refresh is
 `MainActivity.refreshAudioPanelState()` from the tick; actions route through
-`HomeScreen.Listener` (`onAudioPad` ... `onAudioPitchSettings`).
+`HomeScreen.Listener` (`onAudioPad` ... `onAudioPitchSettings`). The class
+root is a fill-viewport `ScrollView` (no orientation branch — identical
+rendering in portrait and landscape), carries the programmatic-view
+`ViewConstructor` suppress, and sets `musicSlider`/`monitorSlider` from a
+`firstSliderAssigned` flag.
 
 ## 2026-12-24 — Fullscreen chevron tap wiring
 
