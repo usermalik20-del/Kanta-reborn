@@ -256,12 +256,14 @@ class HomeLayoutTests(unittest.TestCase):
 
     def test_landscape_hides_duplicate_queue_and_fullscreen_keyboard(self):
         screen = (JAVA / 'ui/HomeScreen.java').read_text()
-        self.assertIn('if (!lookupDocked) queuePanel.setVisibility(landscape ? GONE : VISIBLE)', screen)
+        # The queue card yields in landscape (Up Next ticker) and to the open audio panel.
+        self.assertIn('if (!lookupDocked) queuePanel.setVisibility(audioOpen || landscape ? GONE : VISIBLE)', screen)
         self.assertIn('public void setFullscreenLandscape(boolean enabled)', screen)
-        # The keypad is hidden in landscape fullscreen and while the controls tray is open.
+        # The keypad is hidden in landscape fullscreen, while the controls tray is open,
+        # and while the inline audio panel owns the slot.
         self.assertIn('void applyKeyboardVisibility()', screen)
         self.assertIn(
-            'keyboard.setVisibility(controlsOpen || (fullscreenLandscape && landscape) ? GONE : VISIBLE)',
+            'keyboard.setVisibility(controlsOpen || audioOpen || (fullscreenLandscape && landscape)',
             screen)
         self.assertIn('homeScreen.setControlsOpen(' , (JAVA / 'MainActivity.java').read_text())
         activity = (JAVA / 'MainActivity.java').read_text()
