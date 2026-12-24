@@ -3606,3 +3606,12 @@ Two contracts cap the remaining findings (left at baseline, by design):
   theme-toggle icons/sizing) with no privacy-policy content change, so
   updating the 3 platform privacy docs for them would be dishonest. Both
   stay at baseline (15 findings).
+
+## 2026-12-24 — Fullscreen chevron panel layout restoration
+
+The fullscreen chevron panel construction in MainActivity.fullscreen() was updated from a minimal Keypad + StageControlsPanel layout to a full replica of the Home landscape utility pane. It now compositions:
+1. A search row containing an EditText (synced with homeEntry), a KantaTheme background, and a search-mode toggle.
+2. A transport row with the four primary action buttons.
+3. An InlineKeyboard (Kotlin) providing the colorful number pad and KEY/TEM adjustment controls.
+4. The StageControlsPanel (Party Pads + Sliders) at the bottom.
+The panel background is now a solid navy KantaTheme.backgroundDrawable(0xDB101B2D, ...) to ensure legibility over the stage video. Input events (onText, onBackspace, onSubmit) now wire directly to MainActivity's homeEntry management and submitHomeEntry call, and the lauch-controls toggle now invokes setAudioControlsOpen.

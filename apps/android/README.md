@@ -2772,3 +2772,7 @@ file/content access and mixed content, installs no JavaScript bridge, and blocks
 host list in `shouldInterceptRequest` (exact or dot-suffix match) — no ad-free guarantee.
 See [docs/BROWSER_OVERLAY.md](docs/BROWSER_OVERLAY.md).
 
+
+## 2026-12-24 — Fullscreen chevron panel layout restoration (owner-reported)
+
+The right-edge chevron panel in fullscreen landscape, which previously rendered as a transparent overlay with only a title and "Song code" label, now fully replicates the landscape home utility pane layout. It now includes the search row (with functional EditText and mode toggle), the transport row (Play, Next, Reserve, Stop), the colorful InlineKeyboard number pad and KEY/TEM adjustment row, and the StageControlsPanel (party pads and sliders) at the bottom. The panel now has a solid dark navy background (0xDB101B2D). Logic was updated to route keyboard and search events to MainActivity's homeEntry and submitHomeEntry paths, and the search toggle now correctly toggles the inline audio panel via setAudioControlsOpen.

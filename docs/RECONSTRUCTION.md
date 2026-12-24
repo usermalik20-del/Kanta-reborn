@@ -3268,3 +3268,12 @@ Close/background/rotation detach then destroy the WebView; closing never resumes
 
 
 - 2026-12-21 — website lint pass. No reconstruction impact.
+
+## 2026-12-24 — Fullscreen chevron panel layout restoration
+
+Reconstructing the fullscreen landscape side panel: the right-edge chevron triggers a ScrollView (tag kanta.fullscreen.side-panel) with a solid navy #101B2D background. The layout is a vertical column:
+- Search Row: A pill-shaped search bar with EditText (synced to homeEntry), a mode toggle, and the audio panel trigger.
+- Transport Row: Play, Next, Reserve, and Stop buttons using transportButton style.
+- Keypad: An InlineKeyboard instance in numbers-mode, providing the multi-colored numeric keys and the bottom adjustment row (KEY / TEM).
+- Stage Controls: A StageControlsPanel containing the 2x4 party pad grid and audio sliders.
+All inputs route to MainActivity's homeEntry management and submitHomeEntry call.

@@ -3422,3 +3422,7 @@ those require separate scoped implementation and device/snapshot acceptance.
   `node --test test_site_page_handler.test.js` (10/10),
   `tools/tests/test_website_security_contract.py`,
   `tools/check-documentation-sync.py`.
+
+## 2026-12-24 — Fullscreen chevron panel layout restoration
+
+The lauch-pane layout is verified by the existence of the InlineKeyboard and search row components within the fullscreen() construction site in MainActivity. Logic is verified by the wiring of InlineKeyboard.Listener to homeEntry and submitHomeEntry, and the search toggle to setAudioControlsOpen. The dark background is asserted via KantaTheme.backgroundDrawable(0xDB101B2D, ...) on the sidePanel root.
