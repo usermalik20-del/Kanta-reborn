@@ -22,6 +22,7 @@ import ph.kanta.reborn.ui.KantaTheme
  * Rows: party sound grid (2 x 4), mic/monitor/scoring toggles with status dots,
  * music + monitor volume sliders, and the pitch practice / voice coach / settings row.
  */
+@android.annotation.SuppressLint("ViewConstructor") // Programmatic-only view; not inflated from XML.
 class KantaAudioPanel(
     context: Context,
     private val listener: Listener,
@@ -58,6 +59,7 @@ class KantaAudioPanel(
     private var monitorLabel: TextView? = null
     private var musicSeeking = false
     private var monitorSeeking = false
+    private var firstSliderAssigned = false
 
     init {
         setTag("kanta.stage.audio-panel")
@@ -260,8 +262,9 @@ class KantaAudioPanel(
             },
         )
         cell.addView(slider, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(40f)))
-        if (row.childCount == 0) {
+        if (!firstSliderAssigned) {
             musicSlider = slider
+            firstSliderAssigned = true
         } else {
             monitorSlider = slider
         }
