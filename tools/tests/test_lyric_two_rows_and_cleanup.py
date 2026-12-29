@@ -97,7 +97,7 @@ class TitleAndSingerPlacementContractTests(unittest.TestCase):
                        'WindowInsetsCompat.Type.systemBars()',
                        'WindowInsetsCompat.Type.displayCutout()'):
             self.assertIn(marker, badge)
-        # Fullscreen dock retains transport/time; identity is projected by the badge.
+        # The fullscreen utility dock retains transport; identity is projected by the badge.
         activity = src('MainActivity.java')
         chrome = activity.split('private void addStageChrome(', 1)[1].split(
             'private void refreshStagePlaybackTime(', 1)[0]
@@ -107,7 +107,9 @@ class TitleAndSingerPlacementContractTests(unittest.TestCase):
         fullscreen = activity.split('void fullscreen()', 1)[1].split(
             'private Button transportButton(', 1)[0]
         self.assertIn('anchorBelowFullscreenToggle(dp(12) + dp(48) + dp(6))', fullscreen)
-        self.assertIn('kanta.fullscreen.time', activity)
+        # The bottom dock (timeline, transport, etc.) is removed in favor of the
+        # docked side panel; the playback time readout is no longer in the HUD.
+        self.assertNotIn('"kanta.fullscreen.time"', activity)
         self.assertNotIn('kanta.fullscreen.title', activity)
         self.assertNotIn('kanta.fullscreen.artist', activity)
 

@@ -1,3 +1,20 @@
+## 2026-12-29 — Fullscreen both-orientation dock pins
+
+`test_android_stage_modes_and_fonts.py`: `FullscreenLandscapeOnlyTests` now
+negates the retired forced-landscape entry (`SCREEN_ORIENTATION_SENSOR_LANDSCAPE`
+and `setRequestedOrientation(` absent from `fullscreen()`), pins
+`applyFullscreenDockOrientation(isLandscape())` at entry, the sibling dock
+(`stageLayout.addView(sidePanel, ...)`), open-by-default
+(`fullscreenHud.setPanelOpen(true)`) and the rotation re-dock in
+`onConfigurationChanged` (new `test_fullscreen_dock_orientation_helper`);
+`test_fullscreen_has_no_bottom_menu_dock` negates the old
+`kanta.fullscreen.dock/time/restart/play-pause/next` tags and keeps the
+pane's `transportButton` as the surviving transport surface.
+`test_android_fullscreen_hud_autodimm.py` inverts the GONE pin: the HUD pills
+stay INVISIBLE while the docked pane may collapse to GONE.
+`test_lyric_two_rows_and_cleanup.py` negates `kanta.fullscreen.time`.
+Local host suite: 544 passed, 0 red (2026-12-29).
+
 ## 2026-12-24 — Fullscreen chevron pane mirrors the Home landscape utility pane
 
 `tools/tests/test_android_fullscreen_hud_autodimm.py`: `test_fullscreen_side_panel_and_chevron`

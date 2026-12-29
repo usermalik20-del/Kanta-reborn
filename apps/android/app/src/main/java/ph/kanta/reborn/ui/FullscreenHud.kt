@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewPropertyAnimator
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.core.view.ViewCompat
@@ -13,13 +14,17 @@ import ph.kanta.reborn.R
 import ph.kanta.reborn.SessionController
 
 /**
- * Fullscreen-landscape stage chrome: the right-edge chevron, the side panel
- * (song-code keypad + stage controls) and the auto-dim HUD timer.
+ * Fullscreen stage chrome: the dock toggle chevron, the utility dock (search row, transport
+ * and keypad - the same pane the Stage shows in landscape) and the auto-dim HUD timer.
  *
- * The session is the single playback-state source: the activity tick calls
- * [onTick] (~10 Hz) and real user events call [pulse]. Hidden HUD views go
- * INVISIBLE, never GONE, so their layout space - and the stage overlay insets
- * derived from it - never reflow while the pills stay put.
+ * The dock is a layout sibling of the stage: it docks to the right in landscape and to the
+ * bottom in portrait, and closing it collapses to GONE so the stage takes the whole screen.
+ * The overlay pills (header, timer, adjustments, chevron) go INVISIBLE, never GONE, so their
+ * layout space - and the stage overlay insets derived from it - never reflow while they sit
+ * still.
+ *
+ * The session is the single playback-state source: the activity tick calls [onTick] (~10 Hz)
+ * and real user events call [pulse].
  */
 class FullscreenHud(
     private val session: SessionController,
@@ -40,10 +45,14 @@ class FullscreenHud(
     private var hidePending = false
     private var hudHidden = false
     private var destroyed = false
+    private var landscape = true
+    private var safeRight = 0
+    private var safeTop = 0
+    private var safeBottom = 0
     private val hideRunnable =
         Runnable {
             hidePending = false
-            // The HUD may only dim while a song is actively playing and the panel is closed.
+            // The HUD may only dim while a song is actively playing and the dock is closed.
             val mayDim = session.isPlaying() && !panelOpen
             if (destroyed || !mayDim || hudHidden) return@Runnable
             dimHud()
@@ -53,26 +62,38 @@ class FullscreenHud(
         private set
 
     init {
-        // Keep the chevron and the panel clear of the display cutout and the
-        // edge-swipe gesture zone: the system insets push the touch targets in.
+        // Keep the chevron clear of the display cutout and the edge-swipe gesture zone:
+        // the system insets push the touch target in.
         ViewCompat.setOnApplyWindowInsetsListener(chevron) { view, insets ->
             val safe =
                 insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
                 )
-            applyEdgeMargin(view, dp(PANEL_EDGE_DP + 8f) + safe.right, safe.top)
+            safeRight = safe.right
+            safeTop = safe.top
+            safeBottom = safe.bottom
+            applyChevronEdge(view)
             insets
         }
+        // The dock keeps the same safe insets as padding so no key sits under a system bar.
         ViewCompat.setOnApplyWindowInsetsListener(panel) { view, insets ->
             val safe =
                 insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
                 )
-            applyEdgeMargin(view, dp(PANEL_EDGE_DP.toFloat()) + safe.right, safe.top)
+            view.setPadding(0, 0, safe.right, safe.bottom)
             insets
         }
         ViewCompat.requestApplyInsets(chevron)
         ViewCompat.requestApplyInsets(panel)
+    }
+
+    /** Landscape docks the panel beside the stage; portrait docks it below. */
+    fun setOrientation(landscape: Boolean) {
+        if (this.landscape == landscape) return
+        this.landscape = landscape
+        applyChevronEdge(chevron)
+        ViewCompat.requestApplyInsets(chevron)
     }
 
     /** ~10 Hz activity heartbeat: keeps the auto-dim schedule alive while actively playing. */
@@ -112,24 +133,27 @@ class FullscreenHud(
             revealHud()
             panel.visibility = View.VISIBLE
             panel.alpha = 0f
-            panel.translationX = dp(PEEK_DP.toFloat()).toFloat()
-            panel
-                .animate()
-                .alpha(1f)
-                .translationX(0f)
-                .setDuration(SLIDE_MS)
-                .setInterpolator(DecelerateInterpolator())
-                .start()
+            setPeek(panel)
+            val animator =
+                panel
+                    .animate()
+                    .alpha(1f)
+                    .setDuration(SLIDE_MS)
+                    .setInterpolator(DecelerateInterpolator())
+            setSlideTarget(animator, 0f)
+            animator.start()
         } else {
-            panel
-                .animate()
-                .alpha(0f)
-                .translationX(dp(PEEK_DP.toFloat()).toFloat())
-                .setDuration(SLIDE_MS)
-                .setInterpolator(AccelerateInterpolator())
+            val animator =
+                panel
+                    .animate()
+                    .alpha(0f)
+                    .setDuration(SLIDE_MS)
+                    .setInterpolator(AccelerateInterpolator())
+            setSlideTarget(animator, PEEK_DP.toFloat())
+            animator
                 .withEndAction {
-                    if (!panelOpen && panel.visibility != View.INVISIBLE) {
-                        panel.visibility = View.INVISIBLE
+                    if (!panelOpen && panel.visibility != View.GONE) {
+                        panel.visibility = View.GONE
                     }
                 }.start()
             pulse()
@@ -164,16 +188,40 @@ class FullscreenHud(
         panel.animate().cancel()
     }
 
-    private fun applyEdgeMargin(
-        view: View,
-        end: Int,
-        top: Int,
-    ) {
+    private fun applyChevronEdge(view: View) {
         val lp = view.layoutParams
         if (lp is ViewGroup.MarginLayoutParams) {
-            lp.setMargins(0, top, end, 0)
+            if (landscape) {
+                lp.setMargins(0, safeTop, dp(PANEL_EDGE_DP + 8f) + safeRight, 0)
+            } else {
+                lp.setMargins(
+                    0,
+                    0,
+                    dp(PANEL_EDGE_DP.toFloat()) + safeRight,
+                    dp(PANEL_EDGE_DP.toFloat()) + safeBottom,
+                )
+            }
             view.requestLayout()
         }
+    }
+
+    private fun setPeek(view: View) {
+        val peek = dp(PEEK_DP.toFloat()).toFloat()
+        if (landscape) {
+            view.translationX = peek
+            view.translationY = 0f
+        } else {
+            view.translationX = 0f
+            view.translationY = peek
+        }
+    }
+
+    private fun setSlideTarget(
+        animator: ViewPropertyAnimator,
+        dpValue: Float,
+    ) {
+        val value = dp(dpValue).toFloat()
+        if (landscape) animator.translationX(value) else animator.translationY(value)
     }
 
     private fun scheduleHide() {

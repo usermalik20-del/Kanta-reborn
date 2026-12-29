@@ -1,9 +1,13 @@
-"""Batch: fullscreen = landscape only, font selection reaches the live stage,
-and the interlude keeps the dim first lyric line during the countdown.
+"""Batch: fullscreen mirrors the Stage landscape layout in both orientations,
+font selection reaches the live stage, and the interlude keeps the dim first
+lyric line during the countdown.
 
-Owner request (2026-12-17):
-- Portrait Fullscreen is retired: the fullscreen button enters landscape
-  directly and the Display setting offers Auto / Landscape only.
+Owner request (2026-12-17, superseded 2026-12-29 for the landscape-only part):
+- Fullscreen follows the app's orientation (no forced landscape): landscape
+  docks the utility pane to the right beside the stage, portrait docks it to
+  the bottom under the stage. Either way the pane is a layout sibling of the
+  stage, there is no bottom menu dock, and a chevron toggles the pane on/off.
+  The Display setting still offers Auto / Landscape only.
 - Selecting a lyric font must persist in the current view: FontStore lives
   outside the session publish flow, so every live stage surface is pushed the
   new face (the draw-path typeface diff then applies it).
@@ -24,17 +28,50 @@ def src(*parts):
 
 
 class FullscreenLandscapeOnlyTests(unittest.TestCase):
-    def test_fullscreen_enters_landscape_and_restores_on_dismiss(self):
+    def test_fullscreen_does_not_force_landscape(self):
         activity = src('MainActivity.java')
         block = activity.split('void fullscreen() {', 1)[1]
-        # Landscape is requested before the dialog is shown.
-        self.assertIn('setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);',
-                      block)
-        self.assertLess(block.index('SCREEN_ORIENTATION_SENSOR_LANDSCAPE'),
-                        block.index('fullscreen.show();'))
+        # Negation: the old forced-landscape entry (2026-12-17) is retired; fullscreen
+        # now follows the app's own orientation lock.
+        self.assertNotIn('SCREEN_ORIENTATION_SENSOR_LANDSCAPE', block)
+        self.assertNotIn('setRequestedOrientation(', block)
+        # The dock is laid out from the live orientation: beside the stage in
+        # landscape, below it in portrait.
+        self.assertIn('applyFullscreenDockOrientation(isLandscape());', block)
+        self.assertIn('stageLayout.addView(sidePanel, new LinearLayout.LayoutParams(-1, -2));', block)
+        # The dock opens by default and the chevron toggles it.
+        self.assertIn('fullscreenHud.setPanelOpen(true);', block)
+        self.assertIn('fullscreenHud.togglePanel();', block)
         # The stored orientation lock comes back when the dialog closes.
         dismiss = block.split('fullscreen.setOnDismissListener(', 1)[1]
         self.assertIn('applyRequestedOrientation();', dismiss.split('fullscreenControls = null;', 1)[0])
+
+    def test_fullscreen_dock_orientation_helper(self):
+        activity = src('MainActivity.java')
+        helper = activity.split('private void applyFullscreenDockOrientation(boolean landscape)', 1)[1]
+        helper = helper.split('\n  }\n', 1)[0]
+        # Landscape: HORIZONTAL root, dock fixed width at the right. Portrait: VERTICAL root.
+        self.assertIn('LinearLayout.HORIZONTAL : LinearLayout.VERTICAL', helper)
+        self.assertIn('dp(360)', helper)
+        self.assertIn('fullscreenHud.setOrientation(landscape)', helper)
+        # A rotation while fullscreen is open re-docks the pane.
+        rotation = activity.split('public void onConfigurationChanged(', 1)[1]
+        self.assertIn('applyFullscreenDockOrientation(', rotation)
+        self.assertIn('newOrient == android.content.res.Configuration.ORIENTATION_LANDSCAPE', rotation)
+
+    def test_fullscreen_has_no_bottom_menu_dock(self):
+        activity = src('MainActivity.java')
+        block = activity.split('void fullscreen() {', 1)[1]
+        # Negation: the old bottom dock (time line + transport row + Up Next ticker)
+        # is gone; transport lives in the docked pane with the keypad.
+        self.assertNotIn('"kanta.fullscreen.dock"', activity)
+        self.assertNotIn('"kanta.fullscreen.time"', activity)
+        self.assertNotIn('"kanta.fullscreen.restart"', activity)
+        self.assertNotIn('"kanta.fullscreen.play-pause"', activity)
+        self.assertNotIn('"kanta.fullscreen.next"', activity)
+        self.assertNotIn('details.addView(timeline)', activity)
+        # The pane's transport row is the surviving control surface.
+        self.assertIn('transportButton(R.string.stage_play', block)
 
     def test_portrait_option_is_retired(self):
         activity = src('MainActivity.java')

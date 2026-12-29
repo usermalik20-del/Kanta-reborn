@@ -1,5 +1,21 @@
 Process: before substantive changes, follow [the engineering architecture contract](docs/ENGINEERING_ARCHITECTURE_CONTRACT.md) — including its mandatory session-handoff rule.
 
+## 2026-12-29 — Fullscreen dock in both orientations (owner-directed)
+
+Fullscreen is no longer landscape-only: it follows the app's orientation
+lock, and the utility pane (search row, transport, keypad) is a layout
+sibling of the stage — a 360dp right-hand column beside the stage in
+landscape, a bottom row under the stage in portrait — re-docked live by
+`onConfigurationChanged`. The chevron toggles the dock (open by default);
+closing collapses it to GONE so the stage fills the screen, sliding
+horizontally in landscape and vertically in portrait. The former bottom HUD
+dock (time line, transport row, Up Next ticker) is removed. Contract pins in
+`test_android_stage_modes_and_fonts.py` (forced-landscape negation, dock
+sibling, rotation re-dock, no-bottom-dock),
+`test_android_fullscreen_hud_autodimm.py` (pills INVISIBLE, dock may be
+GONE) and `test_lyric_two_rows_and_cleanup.py` (time tag negated). Local:
+host suite 544/544.
+
 ## 2026-12-24 — Stage inline audio panel (equalizer toggle)
 
 The Stage search-row equalizer button now toggles an inline audio panel
