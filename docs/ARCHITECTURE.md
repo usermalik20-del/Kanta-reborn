@@ -1,3 +1,19 @@
+## 2026-12-29 — SongbookPdf white three-column print layout
+
+`SongbookPdf` (platform-free PDF 1.4 writer) was re-laid out for print: a
+white canvas fill (`1.000 1.000 1.000 rg`, the page's only fill), navy ink
+`#080E1A` for titles and codes, brand blue `#1A9CFF` for the header divider
+and the footer mark, muted grey `#6B7280` for singers, and light grey
+`#E5E7EB` hairlines. The header paints the 104x48 wordmark XObject at the
+top-left with the album heading (F2 15) and "N songs - date" meta (F1 8.5)
+beside it; a 1.2pt brand-blue divider sits at y=716. Entries fill three
+173pt columns (183pt pitch, starting x=36) column-major, 37 rows of 17pt
+per column (111 songs per page); each row prints the title (F1 8, left),
+the code (F2 8 bold, right-aligned in its lane) and the singer (F1 6.6).
+One hairline per printed row, vertical gutter rules between the columns,
+and a footer rule with "KANTA Songbook" plus the right-aligned page label.
+`SongbookLogo.jpeg()` returns the white-master JPEG (512x236, base64).
+
 ## 2026-12-24 — Fullscreen chevron pane mirrors the Home landscape utility pane
 
 `MainActivity.fullscreen()` builds the right-edge pane (`kanta.fullscreen.side-panel`)
