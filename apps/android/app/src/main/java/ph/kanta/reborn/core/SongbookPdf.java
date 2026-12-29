@@ -11,9 +11,11 @@ import java.util.Locale;
 /**
  * KANTA-branded PDF 1.4 writer for generated songbooks.
  *
- * <p>Every page is a full-bleed navy canvas with the KANTA wordmark in the header, a cyan
- * rule under it, one hairline between entries (plus subtle alternating row shading) and a
- * footer carrying the KANTA mark and "Page N of M".
+ * <p>Every page is a white canvas with the KANTA wordmark in the header (album title and
+ * song count beside it), a brand-blue rule under the header, and the entries laid out as
+ * three equal columns of {@code Title | Song number | Singer}, filled column by column.
+ * A hairline closes every row, light vertical rules separate the columns, and the footer
+ * carries the KANTA mark and "Page N of M".
  *
  * <p>Text stays on the base-14 Helvetica faces (no font embedding) and the only binary in
  * the file is the DCTDecode wordmark XObject, so even tens of thousands of songs stay
@@ -22,27 +24,31 @@ import java.util.Locale;
 public final class SongbookPdf {
   private static final int PAGE_WIDTH = 612;
   private static final int PAGE_HEIGHT = 792;
-  // Page 1 trades rows for a taller logo/album-title hero.
-  private static final int ROWS_FIRST_PAGE = 25;
-  private static final int ROWS_PER_PAGE = 32;
-  private static final int ROW_HEIGHT = 19;
-  private static final int MARGIN = 48;
-  private static final int COL_CODE = 52;
-  private static final int COL_TITLE = 112;
-  private static final int COL_ARTIST = 372;
-  private static final int COL_RIGHT = 564;
+  private static final int MARGIN = 36;
+  private static final int CONTENT_RIGHT = 576;
+  // Three equal columns (173pt) separated by 10pt gutters: 36..576 across the page.
+  private static final int COLUMN_WIDTH = 173;
+  private static final int COLUMN_PITCH = 183;
+  private static final int HEADER_DIVIDER_Y = 716;
+  private static final int BODY_TOP = 702;
+  private static final int ROW_HEIGHT = 17;
+  private static final int ROWS_PER_COLUMN = 37;
+  private static final int SONGS_PER_PAGE = 3 * ROWS_PER_COLUMN;
+  private static final int FOOTER_RULE_Y = 48;
+  private static final int FOOTER_BASELINE = 34;
+  private static final int LOGO_W = 104;
+  private static final int LOGO_H = 48;
   private static final int CODE_MAX = 9;
-  private static final int TITLE_MAX = 46;
-  private static final int SINGER_MAX = 34;
+  private static final int TITLE_MAX = 40;
+  private static final int SINGER_MAX = 30;
 
-  // KANTA brand tokens (docs/DESIGN_SYSTEM.md; ui/KantaTheme.java): navy canvas, cyan accent,
-  // near-white primary text, muted periwinkle text, blue-grey hairline; dark is the brand.
-  private static final String CANVAS = "0.031 0.055 0.102"; // #080E1A
-  private static final String PANEL = "0.055 0.082 0.149"; // #0E1526 header panel / row shading
-  private static final String CYAN = "0.373 0.820 0.851"; // #5FD1D9
-  private static final String TEXT = "0.949 0.957 1.000"; // #F2F4FF
-  private static final String MUTED = "0.667 0.698 0.835"; // #AAB2D5
-  private static final String RULE = "0.137 0.165 0.271"; // #232A45 hairline
+  // Print palette on white: navy KANTA ink for titles and codes, the app's brand blue for
+  // the divider and footer mark, muted grey for singers, light grey hairlines.
+  private static final String CANVAS = "1.000 1.000 1.000"; // #FFFFFF
+  private static final String NAVY = "0.031 0.055 0.102"; // #080E1A
+  private static final String ACCENT = "0.102 0.612 1.000"; // #1A9CFF
+  private static final String MUTED = "0.420 0.447 0.502"; // #6B7280
+  private static final String RULE = "0.898 0.906 0.922"; // #E5E7EB
 
   // Helvetica AFM advance widths (1/1000 em) for ASCII 32..126, four digits each. Used only
   // to right-align the footer page label and to keep columns inside their boxes.
@@ -59,10 +65,7 @@ public final class SongbookPdf {
   /** Builds the branded songbook PDF for one library source. */
   public static byte[] build(String albumName, List<Song> tracks) throws IOException {
     if (tracks == null || tracks.isEmpty()) throw new IOException("No songs to put in the songbook");
-    int pageCount = 1;
-    for (int capacity = ROWS_FIRST_PAGE; capacity < tracks.size(); capacity += ROWS_PER_PAGE) {
-      pageCount++;
-    }
+    int pageCount = (tracks.size() + SONGS_PER_PAGE - 1) / SONGS_PER_PAGE;
     int objectCount = 5 + 2 * pageCount;
     byte[] logo = SongbookLogo.jpeg();
     ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -87,18 +90,17 @@ public final class SongbookPdf {
     out.write("endstream\nendobj\n".getBytes(StandardCharsets.US_ASCII));
     String heading = albumName == null || albumName.trim().isEmpty()
         ? "KANTA Songbook" : albumName.trim();
-    String meta = "KANTA Songbook - " + tracks.size() + (tracks.size() == 1 ? " song" : " songs");
-    String issued = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US));
+    String meta = tracks.size() + (tracks.size() == 1 ? " song" : " songs") + " - "
+        + LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US));
     for (int page = 0; page < pageCount; page++) {
-      int from = page == 0 ? 0 : ROWS_FIRST_PAGE + (page - 1) * ROWS_PER_PAGE;
-      int rows = page == 0 ? ROWS_FIRST_PAGE : ROWS_PER_PAGE;
-      int to = Math.min(tracks.size(), from + rows);
+      int from = page * SONGS_PER_PAGE;
+      int to = Math.min(tracks.size(), from + SONGS_PER_PAGE);
       int pageObj = 6 + 2 * page;
       int contentObj = 7 + 2 * page;
       offsets[pageObj] = put(out, pageObj + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "
           + PAGE_WIDTH + " " + PAGE_HEIGHT + "]\n/Contents " + contentObj + " 0 R\n/Resources <<"
           + " /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im0 5 0 R >> >> >>\nendobj\n");
-      byte[] body = pageContent(page, pageCount, heading, meta, issued, tracks, from, to - from)
+      byte[] body = pageContent(page, pageCount, heading, meta, tracks, from, to - from)
           .getBytes(StandardCharsets.ISO_8859_1);
       offsets[contentObj] = put(out, contentObj + " 0 obj\n<< /Length " + body.length
           + " >>\nstream\n");
@@ -117,83 +119,82 @@ public final class SongbookPdf {
     out.write(table.toString().getBytes(StandardCharsets.US_ASCII));
     return out.toByteArray();
   }
-  /** Emits the content stream for one page: brand chrome, entries and footer. */
+
+  /** Emits the content stream for one page: white canvas, header, three columns, footer. */
   private static String pageContent(int page, int pageCount, String heading, String meta,
-      String issued, List<Song> tracks, int from, int count) {
-    boolean hero = page == 0;
-    int panelY = hero ? 642 : 700;
-    int contentTop = hero ? 560 : 688;
+      List<Song> tracks, int from, int count) {
+    int rowsPerColumn = (count + 2) / 3;
+    int bodyBottom = BODY_TOP - ROW_HEIGHT * rowsPerColumn;
     StringBuilder sb = new StringBuilder(8192);
-    // Full-bleed navy canvas, then the header panel.
+    // White page canvas; the KANTA wordmark sits in the header top-left.
     sb.append(CANVAS).append(" rg\n0 0 ").append(PAGE_WIDTH).append(' ').append(PAGE_HEIGHT)
         .append(" re f\n");
-    sb.append(PANEL).append(" rg\n0 ").append(panelY).append(' ').append(PAGE_WIDTH).append(' ')
-        .append(PAGE_HEIGHT - panelY).append(" re f\n");
-    // Subtle alternating row shading (#0E1526 over the canvas) on every second entry.
-    for (int i = 1; i < count; i += 2) {
-      sb.append("0 ").append(contentTop - ROW_HEIGHT * (i + 1)).append(' ').append(PAGE_WIDTH)
-          .append(' ').append(ROW_HEIGHT).append(" re f\n");
-    }
-    // A hairline under every entry keeps rows readable at print size.
+    sb.append("q\n").append(LOGO_W).append(" 0 0 ").append(LOGO_H).append(' ').append(MARGIN)
+        .append(' ').append(PAGE_HEIGHT - 24 - LOGO_H).append(" cm\n/Im0 Do\nQ\n");
+    int headerX = MARGIN + LOGO_W + 14;
+    text(sb, "F2", 15, NAVY, headerX, 752, fit(heading, 15, true, CONTENT_RIGHT - headerX));
+    text(sb, "F1", 8.5, MUTED, headerX, 735, fit(meta, 8.5, false, CONTENT_RIGHT - headerX));
+    // Brand-blue rule dividing the header from the song list.
+    sb.append(ACCENT).append(" RG\n1.2 w\n").append(MARGIN).append(' ').append(HEADER_DIVIDER_Y)
+        .append(" m ").append(CONTENT_RIGHT).append(' ').append(HEADER_DIVIDER_Y).append(" l S\n");
+    // Light vertical rules between the three columns.
     sb.append(RULE).append(" RG\n0.5 w\n");
-    for (int i = 0; i < count; i++) {
-      int y = contentTop - ROW_HEIGHT * (i + 1);
-      sb.append(MARGIN).append(' ').append(y).append(" m ").append(COL_RIGHT).append(' ')
-          .append(y).append(" l S\n");
+    for (int c = 1; c < 3; c++) {
+      int x = MARGIN + c * COLUMN_PITCH - 5;
+      sb.append(x).append(' ').append(bodyBottom).append(" m ").append(x).append(' ')
+          .append(BODY_TOP).append(" l S\n");
     }
-    // Cyan rule under the header panel.
-    sb.append(CYAN).append(" RG\n0.8 w\n0 ").append(panelY).append(" m ").append(PAGE_WIDTH)
-        .append(' ').append(panelY).append(" l S\n");
-    // Footer hairline.
-    sb.append(RULE).append(" RG\n0.5 w\n").append(MARGIN).append(" 54 m ").append(COL_RIGHT)
-        .append(" 54 l S\n");
-    // KANTA wordmark: hero size on page 1, a compact mark on the running pages.
-    int logoW = hero ? 200 : 100;
-    int logoH = Math.round(logoW * SongbookLogo.HEIGHT / (float) SongbookLogo.WIDTH);
-    int logoY = PAGE_HEIGHT - (hero ? 29 : 24) - logoH;
-    sb.append("q\n").append(logoW).append(" 0 0 ").append(logoH).append(' ').append(MARGIN)
-        .append(' ').append(logoY).append(" cm\n/Im0 Do\nQ\n");
-    // Album title + document meta.
-    if (hero) {
-      text(sb, "F2", 20, CYAN, MARGIN, 600, fit(heading, 20, true, COL_RIGHT - MARGIN));
-      text(sb, "F1", 9, MUTED, MARGIN, 578, fit(meta, 9, false, COL_RIGHT - MARGIN));
-      // The issuing date balances the hero band next to the oversized wordmark.
-      text(sb, "F1", 9.5, MUTED, COL_RIGHT - advance(issued, 9.5, false), 674, issued);
-    } else {
-      int x = MARGIN + logoW + 16;
-      String running = meta + " - " + issued;
-      text(sb, "F2", 13, CYAN, x, 748, fit(heading, 13, true, COL_RIGHT - x));
-      text(sb, "F1", 8.5, MUTED, x, 730, fit(running, 8.5, false, COL_RIGHT - x));
+    // Row hairlines: one under every printed row, per column.
+    sb.append(RULE).append(" RG\n0.4 w\n");
+    for (int c = 0; c < 3; c++) {
+      int colX = MARGIN + c * COLUMN_PITCH;
+      for (int i = 0; i < rowsPerColumn; i++) {
+        if (c * rowsPerColumn + i >= count) break;
+        int y = BODY_TOP - ROW_HEIGHT * (i + 1);
+        sb.append(colX).append(' ').append(y).append(" m ").append(colX + COLUMN_WIDTH).append(' ')
+            .append(y).append(" l S\n");
+      }
     }
-    // Entry rows: code in bold cyan, title in primary text, singer in muted text.
-    rowcolumn(sb, tracks, from, count, contentTop, COL_CODE, "F2", 9.5, CYAN, true, CODE_MAX,
-        COL_TITLE - COL_CODE - 8, 0);
-    rowcolumn(sb, tracks, from, count, contentTop, COL_TITLE, "F1", 10, TEXT, false, TITLE_MAX,
-        COL_ARTIST - COL_TITLE - 10, 1);
-    rowcolumn(sb, tracks, from, count, contentTop, COL_ARTIST, "F1", 9, MUTED, false, SINGER_MAX,
-        COL_RIGHT - COL_ARTIST, 2);
-    // Footer: KANTA mark on the left, "Page N of M" right-aligned.
-    text(sb, "F2", 8.5, CYAN, MARGIN, 38, "KANTA");
+    // Entry text per column: title left, song number bold and right-aligned, singer muted.
+    for (int c = 0; c < 3; c++) {
+      int colX = MARGIN + c * COLUMN_PITCH;
+      int start = from + c * rowsPerColumn;
+      int rows = Math.min(rowsPerColumn, Math.max(0, from + count - start));
+      if (rows <= 0) continue;
+      column(sb, tracks, start, rows, colX + 4, -1, "F1", 8, NAVY, false, TITLE_MAX, 76, 1);
+      column(sb, tracks, start, rows, 0, colX + 118, "F2", 8, NAVY, true, CODE_MAX, 34, 0);
+      column(sb, tracks, start, rows, colX + 122, -1, "F1", 6.6, MUTED, false, SINGER_MAX, 48, 2);
+    }
+    // Footer: KANTA mark left, "Page N of M" right-aligned.
+    sb.append(RULE).append(" RG\n0.5 w\n").append(MARGIN).append(' ').append(FOOTER_RULE_Y)
+        .append(" m ").append(CONTENT_RIGHT).append(' ').append(FOOTER_RULE_Y).append(" l S\n");
+    text(sb, "F2", 8, ACCENT, MARGIN, FOOTER_BASELINE, "KANTA Songbook");
     String pageLabel = "Page " + (page + 1) + " of " + pageCount;
-    text(sb, "F1", 8, MUTED, COL_RIGHT - advance(pageLabel, 8, false), 38, pageLabel);
+    text(sb, "F1", 8, MUTED, CONTENT_RIGHT - advance(pageLabel, 8, false), FOOTER_BASELINE,
+        pageLabel);
     return sb.toString();
   }
 
   /**
-   * Draws one text column of the entry table. {@code column} selects which {@link Song} field
-   * is printed: 0 is {@code song.code}, 1 is {@code song.title}, 2 is {@code song.artist}.
+   * Draws one text column of the entry table for {@code count} rows starting at {@code from}.
+   * {@code field} selects the {@link Song} value: 0 is {@code song.code}, 1 is
+   * {@code song.title}, 2 is {@code song.artist}. When {@code rightEdge} is non-negative the
+   * value is right-aligned so it ends at that x coordinate.
    */
-  private static void rowcolumn(StringBuilder sb, List<Song> tracks, int from, int count,
-      int contentTop, int x, String font, double size, String color, boolean bold, int charMax,
-      int maxWidth, int column) {
+  private static void column(StringBuilder sb, List<Song> tracks, int from, int count, int x,
+      int rightEdge, String font, double size, String color, boolean bold, int charMax,
+      int maxWidth, int field) {
     if (count <= 0) return;
-    sb.append(color).append(" rg\nBT\n/").append(font).append(' ').append(num(size)).append(" Tf\n");
+    sb.append(color).append(" rg\nBT\n/").append(font).append(' ').append(num(size))
+        .append(" Tf\n");
     for (int i = 0; i < count; i++) {
       Song song = tracks.get(from + i);
-      String value = column == 0 ? song.code : column == 1 ? song.title : song.artist;
-      int y = contentTop - ROW_HEIGHT * (i + 1) + 6;
-      sb.append("1 0 0 1 ").append(x).append(' ').append(y).append(" Tm (")
-          .append(esc(fit(truncate(value, charMax), size, bold, maxWidth))).append(") Tj\n");
+      String value = field == 0 ? song.code : field == 1 ? song.title : song.artist;
+      String shown = fit(truncate(value, charMax), size, bold, maxWidth);
+      int at = rightEdge >= 0 ? rightEdge - advance(shown, size, bold) : x;
+      int y = BODY_TOP - ROW_HEIGHT * (i + 1) + 5;
+      sb.append("1 0 0 1 ").append(at).append(' ').append(y).append(" Tm (").append(esc(shown))
+          .append(") Tj\n");
     }
     sb.append("ET\n");
   }
@@ -204,6 +205,7 @@ public final class SongbookPdf {
         .append(" Tf\n1 0 0 1 ").append(x).append(' ').append(y).append(" Tm (")
         .append(esc(value)).append(") Tj\nET\n");
   }
+
   private static long put(ByteArrayOutputStream out, String piece) {
     long offset = out.size();
     byte[] bytes = piece.getBytes(StandardCharsets.US_ASCII);
