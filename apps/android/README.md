@@ -1,3 +1,22 @@
+## 2026-12-29 — Fullscreen works in both orientations with a docked utility pane (owner-directed)
+
+Fullscreen no longer forces landscape (the 2026-12-17
+`SCREEN_ORIENTATION_SENSOR_LANDSCAPE` entry is retired); it follows the
+app's own orientation lock, so entering from portrait stays portrait. The
+utility pane — search row, transport, keypad: the same pane the Stage tab
+shows in landscape — is now a layout sibling of the stage inside the
+fullscreen root. `applyFullscreenDockOrientation(landscape)` docks it to the
+right beside the stage in landscape (360dp column) and to the bottom under
+the stage in portrait, and `onConfigurationChanged` re-docks it on rotation
+while fullscreen is open. The chevron toggles the dock (open by default);
+closing it collapses the pane to GONE so the stage owns the whole screen,
+sliding horizontally in landscape and vertically in portrait. The old bottom
+HUD dock (time line, transport row, Up Next ticker) is removed — the
+stage-top badge is the identity surface and the docked pane owns transport.
+The emulator runtime walk now asserts the dock contract (open by default,
+four-button transport, retired tags negated) instead of the old bottom bar,
+and the orphaned `stage_restart` string is gone.
+
 ## 2026-12-29 — Songbook PDF: white three-column print layout (owner-directed)
 
 The generated songbook is now a white print document instead of the navy

@@ -1,3 +1,22 @@
+## 2026-12-29 — Fullscreen dock is a layout sibling of the stage (both orientations)
+
+`MainActivity.fullscreen()` no longer overlays the pane on the stage and no
+longer requests landscape. It sets `fullscreenRoot = stageLayout`, adds
+`stageFrame` (weight 1) and the pane as direct children of the root, then
+calls `applyFullscreenDockOrientation(isLandscape())`: the root switches
+HORIZONTAL/VERTICAL, the dock is 360dp wide × match-parent tall in landscape
+or match-parent wide × wrap tall in portrait, the pane's `InlineKeyboard`
+keeps weight 1 in landscape and wrap height in portrait, and the chevron
+gravity is `END|CENTER_VERTICAL` (landscape) or `END|BOTTOM` (portrait).
+`FullscreenHud` gained `setOrientation(landscape)` — the chevron safe-inset
+margins move from (top/right) to (right/bottom) — and its open/close
+animation now slides on the matching axis (`translationX` landscape,
+`translationY` portrait); the closed pane goes GONE (it is layout material)
+while the overlay pills keep the INVISIBLE-never-GONE contract.
+`onConfigurationChanged` re-runs the helper while the dialog is showing, and
+the dismiss listener nulls `fullscreenRoot/Dock/Chevron/Keyboard` and
+restores the app's stored orientation via `applyRequestedOrientation()`.
+
 ## 2026-12-29 — SongbookPdf white three-column print layout
 
 `SongbookPdf` (platform-free PDF 1.4 writer) was re-laid out for print: a

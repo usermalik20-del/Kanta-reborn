@@ -118,9 +118,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   // closeBrowser restores the app to exactly that state. Null while no browser is open. Kept
   // stable across rotation re-mounts so the original app state (not the hidden state) is restored.
   private int[] browserHiddenVisibilities;
-  private TextView fullscreenTime;
   private TextView stagePlaybackTime, stageAdjustments, fullscreenAdjustments;
-  private Button fullscreenPlayButton, fullscreenNextButton, fullscreenRestartButton;
+  private LinearLayout fullscreenRoot;
+  private View fullscreenDock, fullscreenChevron, fullscreenKeyboard;
   private CameraStage camera;
   private boolean cameraPermissionPending, microphonePermissionPending;
   private android.media.AudioDeviceInfo pendingMonitorOutput;
@@ -578,6 +578,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // Handset/tablet changes re-lay out the presented accessory so it stays a
     // bottom sheet on a handset and an anchored panel on a large screen.
     if (workspace != null) workspace.requestLayout();
+    // A rotation while fullscreen is open re-docks the utility pane (right in
+    // landscape, bottom in portrait) instead of leaving a stale landscape column.
+    if (fullscreen != null && fullscreen.isShowing()) {
+      applyFullscreenDockOrientation(
+          newOrient == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+    }
     if (browserWasActive && browserToRestore != null) {
       handler.post(() -> mountBrowser(browserToRestore));
     }
@@ -6532,20 +6538,35 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private void refreshFullscreenControls() {
     if (fullscreen == null || !fullscreen.isShowing()) return;
-    if (fullscreenTime != null) fullscreenTime.setText(playbackTimeLabel());
     refreshStageAdjustments(fullscreenAdjustments);
-    if (fullscreenPlayButton != null) {
-      boolean enabled = session.ready && session.foreground && !session.loading;
-      String label = getString(session.playing ? R.string.stage_pause : R.string.stage_play);
-      if (!TextUtils.equals(label, fullscreenPlayButton.getText())) fullscreenPlayButton.setText(label);
-      String description = getString(session.playing ? R.string.stage_pause_playback
-          : session.player != null ? R.string.stage_resume_playback : R.string.stage_play);
-      if (!TextUtils.equals(description, fullscreenPlayButton.getContentDescription()))
-        fullscreenPlayButton.setContentDescription(description);
-      fullscreenPlayButton.setEnabled(enabled);
-      fullscreenNextButton.setEnabled(enabled);
-      fullscreenRestartButton.setEnabled(enabled && session.player != null);
+  }
+
+  /**
+   * Lays the fullscreen stage and its utility dock out like the Stage's home landscape view:
+   * a right-hand dock column beside the stage in landscape, and a bottom dock under the stage
+   * in portrait. The dock is a layout sibling (opening or closing it reflows the stage), so
+   * the stage is never covered by controls.
+   */
+  private void applyFullscreenDockOrientation(boolean landscape) {
+    if (fullscreenRoot == null || fullscreenDock == null) return;
+    fullscreenRoot.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+    View stageFrame = fullscreenRoot.getChildAt(0);
+    stageFrame.setLayoutParams(
+        new LinearLayout.LayoutParams(landscape ? 0 : -1, landscape ? -1 : 0, 1f));
+    fullscreenDock.setLayoutParams(
+        new LinearLayout.LayoutParams(landscape ? dp(360) : -1, landscape ? -1 : -2));
+    if (fullscreenKeyboard != null) {
+      fullscreenKeyboard.setLayoutParams(
+          new LinearLayout.LayoutParams(-1, landscape ? 0 : -2, landscape ? 1f : 0f));
     }
+    if (fullscreenChevron != null
+        && fullscreenChevron.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+      FrameLayout.LayoutParams lp =
+          (FrameLayout.LayoutParams) fullscreenChevron.getLayoutParams();
+      lp.gravity = landscape ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.END | Gravity.BOTTOM;
+      fullscreenChevron.setLayoutParams(lp);
+    }
+    if (fullscreenHud != null) fullscreenHud.setOrientation(landscape);
   }
 
   void fullscreen() {
@@ -6612,46 +6633,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       }
     });
 
-    LinearLayout details = column();
-    details.setTag("kanta.fullscreen.dock");
-    details.setPadding(dp(8), 0, dp(8), 0);
-
-    // The stage-top title header is the only song-identity surface, so the dock
-    // carries the transport and the time only.
-    LinearLayout timeline = row();
-    timeline.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-    fullscreenTime = text("0:00 / --:--", 12, KantaTheme.TEXT_SECONDARY);
-    fullscreenTime.setTag("kanta.fullscreen.time");
-    fullscreenTime.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
-    timeline.addView(fullscreenTime);
-
-    LinearLayout transport = row();
-    // The Up Next ticker below already shows the queue, so the dock carries no
-    // redundant "Queue (N)" line.
-    // Every visible transport tap also restarts the HUD auto-dim timer.
-    fullscreenRestartButton = transportButton(R.string.stage_restart, () -> {
-      session.restartCurrent();
-      if (fullscreenHud != null) fullscreenHud.pulse();
-    });
-    fullscreenRestartButton.setTag("kanta.fullscreen.restart");
-    fullscreenPlayButton = transportButton(R.string.stage_play, () -> {
-      session.toggle();
-      if (fullscreenHud != null) fullscreenHud.pulse();
-    });
-    fullscreenPlayButton.setTag("kanta.fullscreen.play-pause");
-    fullscreenNextButton = transportButton(R.string.stage_next, () -> {
-      session.next();
-      if (fullscreenHud != null) fullscreenHud.pulse();
-    });
-    fullscreenNextButton.setTag("kanta.fullscreen.next");
-    fullscreenNextButton.setContentDescription(getString(R.string.stage_next_song));
-    addWeighted(transport, fullscreenRestartButton);
-    addWeighted(transport, fullscreenPlayButton);
-    addWeighted(transport, fullscreenNextButton);
-
-    details.addView(timeline);
-    details.addView(transport);
-    details.addView(fullscreenUpNext, new LinearLayout.LayoutParams(-1, -2));
     StageSurface dialogStage = fullscreenStage;
     FrameLayout overlayFrame = new FrameLayout(this);
     overlayFrame.setBackgroundColor(Color.TRANSPARENT);
@@ -6667,12 +6648,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     fullscreenAdjustmentParams.leftMargin = dp(16);
     fullscreenAdjustmentParams.topMargin = dp(12 + 48 + 4);
     overlayFrame.addView(fullscreenAdjustments, fullscreenAdjustmentParams);
-    overlayFrame.addView(details, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+    // The stage-top song badge is the only identity surface; the dock below carries
+    // search and transport. There is no separate time line or redundant bottom dock.
     View.OnLayoutChangeListener updateStageInsets = (v, l, t, r, b, ol, ot, or, ob) ->
         dialogStage.setOverlayInsets(header.getBottom() + overlayFrame.getTop(),
-            stageFrame.getHeight() - details.getTop() - overlayFrame.getTop());
+            stageFrame.getHeight());
     header.addOnLayoutChangeListener(updateStageInsets);
-    details.addOnLayoutChangeListener(updateStageInsets);
 
     // Transparent background layer: reveals the dimmed HUD, or closes the open side panel.
     View tapLayer = new View(this);
@@ -6817,10 +6798,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     panelBody.addView(inlineKeyboard, new LinearLayout.LayoutParams(-1, 0, 1f));
 
     sidePanel.addView(panelBody, new FrameLayout.LayoutParams(-1, -1));
-    overlayFrame.addView(sidePanel, new FrameLayout.LayoutParams(dp(360), -1, Gravity.END));
+    // The dock is a layout sibling of the stage (never an overlay): it docks to the right
+    // in landscape like the Stage's home pane, or to the bottom in portrait.
+    fullscreenRoot = stageLayout;
+    fullscreenDock = sidePanel;
+    fullscreenKeyboard = inlineKeyboard;
+    stageLayout.addView(stageFrame, new LinearLayout.LayoutParams(-1, 0, 1));
+    stageLayout.addView(sidePanel, new LinearLayout.LayoutParams(-1, -2));
 
     // Bare glyph, no button chrome: the panel handle reads as a chevron only.
     ImageView chevron = new ImageView(this);
+    fullscreenChevron = chevron;
     chevron.setImageResource(R.drawable.ic_chevron_right);
     chevron.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
     chevron.setContentDescription(getString(R.string.stage_controls_expand));
@@ -6831,14 +6819,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     overlayFrame.addView(chevron, chevronParams);
 
     fullscreenHud = new FullscreenHud(session, this,
-        Arrays.asList(header, fullscreenTimerPill, fullscreenAdjustments, timeline, transport, chevron),
+        Arrays.asList(header, fullscreenTimerPill, fullscreenAdjustments, chevron),
         chevron, sidePanel);
     chevron.setOnClickListener(v -> {
       if (fullscreenHud != null) fullscreenHud.togglePanel();
     });
+    fullscreenHud.setPanelOpen(true);
     stageFrame.addView(overlayFrame, new FrameLayout.LayoutParams(-1, -1));
     fullscreenStage.refresh();
-    stageLayout.addView(stageFrame, new LinearLayout.LayoutParams(-1, 0, 1));
+    applyFullscreenDockOrientation(isLandscape());
     fullscreen.setContentView(stageLayout);
     fullscreen.setOnDismissListener(
         d -> {
@@ -6852,10 +6841,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           }
           fullscreen = null;
           fullscreenStage = null;
+          fullscreenRoot = null;
+          fullscreenDock = null;
+          fullscreenChevron = null;
+          fullscreenKeyboard = null;
           if (homeScreen != null) homeScreen.setFullscreenLandscape(false);
           fullscreenAdjustments = null;
-          fullscreenTime = null;
-          fullscreenPlayButton = fullscreenNextButton = fullscreenRestartButton = null;
           session.cancelCountdown();
           if (!isFinishing() && !isDestroyed()) {
             updatePrimaryStageVisibility();
@@ -6863,9 +6854,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           }
         });
     if (stagePresenter != null) stagePresenter.setVisualActive(false);
-    // Fullscreen Stage is landscape-only: enter it rotated, restore the app's
-    // orientation lock when it closes.
-    setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    // Fullscreen follows the app's own orientation (auto-safe or landscape-locked): no
+    // forced rotation, so entering fullscreen in portrait keeps portrait.
     fullscreen.show();
     if (fullscreen.getWindow() != null) {
       fullscreen.getWindow().setLayout(-1, -1);

@@ -1,3 +1,20 @@
+## 2026-12-29 — Reconstructing the fullscreen dock
+
+Build the fullscreen root as a `LinearLayout` (`stageLayout`) with two
+direct children: the stage frame first and the utility pane second. The
+pane is the existing `kanta.fullscreen.side-panel` column (search row,
+transport row, `InlineKeyboard`). `applyFullscreenDockOrientation(boolean
+landscape)` sets: root orientation HORIZONTAL/VERTICAL; stage frame
+`LinearLayout.LayoutParams(landscape ? 0 : -1, landscape ? -1 : 0, 1f)`;
+dock `(landscape ? dp(360) : -1, landscape ? -1 : -2)`; keypad
+`(-1, landscape ? 0 : -2, landscape ? 1f : 0f)`; chevron (bare
+`ic_chevron_right`, no chrome) gravity `END|CENTER_VERTICAL` / `END|BOTTOM`.
+Call it after `fullscreenHud.setPanelOpen(true)` and from
+`onConfigurationChanged` whenever the dialog is showing. The chevron click
+toggles `fullscreenHud.togglePanel()`. On dismiss null the four dock fields
+and restore orientation with `applyRequestedOrientation()` — never call
+`setRequestedOrientation` for landscape inside `fullscreen()`.
+
 ## 2026-12-29 — Reconstructing the white songbook page
 
 White canvas rectangle (612x792) as the page's only fill. Header: 104x48

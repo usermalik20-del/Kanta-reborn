@@ -9,7 +9,9 @@ def test_fullscreen_hud_controller():
     # Hidden controls go INVISIBLE, never GONE: layout space - and the stage
     # overlay insets derived from it - must not reflow while the pills stay put.
     assert "View.INVISIBLE" in hud
-    assert "View.GONE" not in hud
+    # The docked utility pane is collapsed with GONE so the stage expands; the
+    # HUD pills themselves stay INVISIBLE, never GONE.
+    assert "View.GONE" in hud
     assert "fun onTick()" in hud
     assert "fun pulse()" in hud
     assert "fun interceptBack()" in hud
