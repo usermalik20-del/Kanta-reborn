@@ -21,6 +21,20 @@ holds exactly four buttons (Play/Next/Reserve/Stop), and the retired
 `stage_restart` string (only consumer: the retired bottom dock) is removed.
 Local host suite: 544 passed, 0 red (2026-12-29).
 
+## 2026-12-29 — White songbook regression re-pin
+
+`SongbookPdfRegressionTests` re-pins the white design: `checkWhitePalette`
+asserts the white canvas fill, navy ink, brand-blue divider, muted grey and
+light-grey rules, and negates every retired navy token (navy canvas fill,
+navy header panel, near-white text, cyan accent) so the old design cannot
+resurface. Page math is 111/112/222/223 (111 songs per page); the
+multi-page check is 115 songs over 2 pages (rows {111, 4}) with
+`count(" l S") == rows + 4` (row hairlines + divider + two column rules +
+footer) and exactly one fill per page. Column-major order is pinned
+(Track 1 at x=40, Track 38 at x=223, Track 75 at x=406, first row at
+y=690; the code right-aligned ending at x=154; the singer at x=158).
+Local run: 145 checks OK (2026-12-29).
+
 ## 2026-12-24 — Fullscreen chevron pane mirrors the Home landscape utility pane
 
 `tools/tests/test_android_fullscreen_hud_autodimm.py`: `test_fullscreen_side_panel_and_chevron`

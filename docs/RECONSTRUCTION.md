@@ -15,6 +15,21 @@ toggles `fullscreenHud.togglePanel()`. On dismiss null the four dock fields
 and restore orientation with `applyRequestedOrientation()` — never call
 `setRequestedOrientation` for landscape inside `fullscreen()`.
 
+## 2026-12-29 — Reconstructing the white songbook page
+
+White canvas rectangle (612x792) as the page's only fill. Header: 104x48
+wordmark XObject at (36, 720); album title F2 15 navy at x=154, y=752; meta
+"N songs - <Month d, yyyy>" F1 8.5 grey at y=735; brand-blue 1.2pt rule at
+y=716 from x=36 to 576. Body: three columns 173pt wide, 183pt apart
+(starting x=36); 17pt rows from y=702 down, 37 per column; column c holds
+songs starting at `from + c*rowsPerColumn` with
+`rowsPerColumn = (count + 2) / 3`. Per row: title F1 8 navy at colX+4
+(fit 76pt), code F2 8 bold navy right-aligned to colX+118, singer F1 6.6
+grey at colX+122 (fit 48pt); a hairline under the row spans colX..colX+173.
+Vertical gutter rules at x=214 and x=397 span the body. Footer: rule at
+y=48, "KANTA Songbook" F2 8 brand blue at (36, 34), "Page N of M" F1 8 grey
+right-aligned to 576.
+
 ## 2026-12-24 — Fullscreen chevron pane mirrors the Home landscape utility pane
 
 Reconstructing the fullscreen right-edge pane (`kanta.fullscreen.side-panel`): a

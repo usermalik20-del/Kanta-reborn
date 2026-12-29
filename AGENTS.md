@@ -18,6 +18,18 @@ GONE) and `test_lyric_two_rows_and_cleanup.py` (time tag negated).
 default, four-button transport, retired tags negated), and the orphaned
 `stage_restart` string is removed. Local: host suite 544/544.
 
+## 2026-12-29 — Songbook PDF white three-column print layout (owner-directed)
+
+The generated songbook moved from the navy single-column design to a white
+print layout (reference: the Kara-Okay three-column songlist): KANTA
+wordmark (flat navy on white; design master re-issued 512x236) with the
+album title and song count in the header, a brand-blue divider, three equal
+columns of Title | song number | singer (111 songs per page, filled
+column-major), row hairlines, column gutter rules and a "KANTA Songbook /
+Page N of M" footer. `SongbookPdf.java` holds the layout; `SongbookLogo.java`
+embeds the white-master JPEG. `SongbookPdfRegressionTests` re-pinned with
+palette negation of the retired navy tokens (local: 145 checks OK).
+
 ## 2026-12-24 — Stage inline audio panel (equalizer toggle)
 
 The Stage search-row equalizer button now toggles an inline audio panel

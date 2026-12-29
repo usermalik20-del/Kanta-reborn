@@ -12,7 +12,9 @@ import ph.kanta.reborn.core.SongbookPdf;
  * Domain regression checks for the branded songbook PDF writer.
  *
  * <p>No framework dependency: the checks run on a server JVM before cloud CI spends emulator
- * minutes. Songs are synthetic, so no catalogue ever enters the repository.
+ * minutes. Songs are synthetic, so no catalogue ever enters the repository. The writer is the
+ * white, three-column print layout (Title | Song number | Singer per row, KANTA wordmark and a
+ * brand-blue rule in the header); the old full-bleed navy design is negated, not just absent.
  */
 public final class SongbookPdfRegressionTests {
   private static int checks;
@@ -25,8 +27,8 @@ public final class SongbookPdfRegressionTests {
   private static List<Song> songs(int count) {
     List<Song> tracks = new ArrayList<>();
     for (int i = 1; i <= count; i++) {
-      tracks.add(new Song("id" + i, "Song title number " + i + " (Live at the barangay hall)",
-          "Artist " + i + " and the band", "K-100" + i, "track" + i + ".mp3", false));
+      tracks.add(new Song("id" + i, "Track number " + i, "Artist " + i, "K-" + (1000 + i),
+          "track" + i + ".mp3", false));
     }
     return tracks;
   }
@@ -145,6 +147,21 @@ public final class SongbookPdfRegressionTests {
     check(pdfText.contains("/Im0 Do"), "the logo must be painted with a cm + Do pair");
   }
 
+  /** The white 3-column print tokens: white canvas, navy ink, brand blue, muted grey, hairline. */
+  private static void checkWhitePalette(String content) {
+    check(content.contains("1.000 1.000 1.000 rg\n0 0 612 792 re f\n"),
+        "the page must be an explicit white canvas fill");
+    check(content.contains("0.031 0.055 0.102 rg\nBT"), "titles must use navy KANTA ink");
+    check(content.contains("0.102 0.612 1.000"), "the brand-blue divider must be used");
+    check(content.contains("0.420 0.447 0.502"), "singers must use the muted grey");
+    check(content.contains("0.898 0.906 0.922"), "hairlines must use the light grey rule");
+    // Negation: none of the retired navy-canvas design may resurface.
+    check(!content.contains("0.031 0.055 0.102 rg\n0 0"), "the canvas must not be navy again");
+    check(!content.contains("0.055 0.082 0.149"), "the navy header panel must stay removed");
+    check(!content.contains("0.949 0.957 1.000"), "no near-white text on the white page");
+    check(!content.contains("0.373 0.820 0.851"), "the old cyan accent must stay removed");
+  }
+
   public static int run() {
     checks = 0;
     // One song: a single page, still fully branded.
@@ -156,46 +173,59 @@ public final class SongbookPdfRegressionTests {
     checkLogo(one);
     checkXref(one);
     String single = contentStreams(one).get(0);
-    check(single.contains("KANTA"), "the footer must carry the KANTA wordmark");
+    checkWhitePalette(single);
+    check(single.contains("KANTA Songbook"), "the footer must carry the KANTA mark");
     check(single.contains("Page 1 of 1"), "the footer must print Page 1 of 1");
     check(single.contains("K-1001"), "the entry code must be printed");
-    check(single.contains("Artist 1 and the band"), "the singer must be printed");
-    check(single.contains("0.031 0.055 0.102 rg"), "the navy canvas must be filled");
-    check(single.contains(" re f\n"), "the canvas must be a filled rectangle");
-    check(single.contains(" l S\n"), "entries must be separated by stroked hairlines");
-    check(single.contains("0.5 w"), "entry separators must be 0.5pt");
-    check(single.contains("0.373 0.820 0.851"), "the cyan brand accent must be used");
-    check(single.contains("0.949 0.957 1.000"), "titles must use the primary text color");
-    check(single.contains("0.667 0.698 0.835"), "singers must use the muted text color");
-    check(single.contains("0.137 0.165 0.271"), "hairlines must use the blue-grey rule color");
+    check(single.contains("Artist 1"), "the singer must be printed");
+    check(single.contains("Solo Recordings"), "the header must print the album title");
+    check(count(single, " re f\n") == 1, "the only fill is the white canvas");
+    check(count(single, " l S\n") == 5, "one row hairline plus divider, two column rules, footer");
+    check(single.contains("cm\n/Im0 Do"), "the page must paint the logo");
 
-    // Page math: 25 rows on page 1, 32 on every following page.
-    check(pages(build("A", songs(25))) == 1, "25 songs must fit page 1 exactly");
-    check(pages(build("A", songs(26))) == 2, "26 songs must spill onto page 2");
-    check(pages(build("A", songs(57))) == 2, "57 songs must fit two pages");
-    check(pages(build("A", songs(58))) == 3, "58 songs must spill onto page 3");
-    check(pages(build("A", songs(61))) == 3, "61 songs must fit three pages");
+    // Page math: 111 songs (3 columns x 37 rows) per page.
+    check(pages(build("A", songs(111))) == 1, "111 songs must fit page 1 exactly");
+    check(pages(build("A", songs(112))) == 2, "112 songs must spill onto page 2");
+    check(pages(build("A", songs(222))) == 2, "222 songs must fit two pages");
+    check(pages(build("A", songs(223))) == 3, "223 songs must spill onto page 3");
 
-    // A multi-page songbook: every page branded, every row separated, footer numbered.
-    byte[] full = build("Maligayang Pasko: Kapamilya Favorites Collection", songs(61));
+    // A multi-page songbook: every page branded, rows in three columns, footer numbered.
+    byte[] full = build("Maligayang Pasko: Kapamilya Favorites Collection", songs(115));
     checkLogo(full);
     checkXref(full);
     List<String> streamList = contentStreams(full);
-    check(streamList.size() == 3, "three pages must yield three content streams");
-    int[] rows = {25, 32, 4};
+    check(streamList.size() == 2, "two pages must yield two content streams");
+    int[] rows = {111, 4};
     for (int page = 0; page < streamList.size(); page++) {
       String content = streamList.get(page);
-      check(content.contains("KANTA"), "page " + (page + 1) + " must carry the KANTA footer");
-      check(content.contains("Page " + (page + 1) + " of 3"),
+      checkWhitePalette(content);
+      check(content.contains("KANTA Songbook"), "page " + (page + 1) + " must carry the KANTA footer");
+      check(content.contains("Page " + (page + 1) + " of 2"),
           "page " + (page + 1) + " must print its own page number");
       check(content.contains("cm\n/Im0 Do"), "page " + (page + 1) + " must paint the logo");
-      check(count(content, " l S\n") == rows[page] + 2,
-          "page " + (page + 1) + " must draw one hairline per entry plus the header/footer rules");
-      check(count(content, " re f\n") == 2 + (rows[page] / 2),
-          "page " + (page + 1) + " must fill the canvas, the header panel and every other row");
+      check(content.contains("Maligayang Pasko"),
+          "page " + (page + 1) + " must print the album title");
+      check(count(content, " l S\n") == rows[page] + 4,
+          "page " + (page + 1) + " must draw one hairline per entry plus the divider, "
+              + "two column rules and the footer rule");
+      check(count(content, " re f\n") == 1,
+          "page " + (page + 1) + " must fill only the white canvas");
     }
-    check(streamList.get(0).contains("Maligayang Pasko"), "page 1 must print the album title");
-    check(streamList.get(2).contains("K-10061"), "the last page must print the last entry");
+    // Column-major order: song 1 top-left, song 38 tops the middle column, song 75 the third.
+    check(streamList.get(0).contains("1 0 0 1 40 690 Tm (Track number 1) Tj\n"),
+        "song 1 must open the first column");
+    check(streamList.get(0).contains("1 0 0 1 223 690 Tm (Track number 38) Tj\n"),
+        "song 38 must open the second column");
+    check(streamList.get(0).contains("1 0 0 1 406 690 Tm (Track number 75) Tj\n"),
+        "song 75 must open the third column");
+    check(!streamList.get(0).contains("1 0 0 1 406 690 Tm (Track number 1)"),
+        "song 1 must not appear in the third column");
+    // Row anatomy in column 1: title at x=40, code right-aligned ending at x=154, singer at x=158.
+    check(streamList.get(0).contains("1 0 0 1 127 690 Tm (K-1001) Tj\n"),
+        "the song number must be bold and right-aligned in its lane");
+    check(streamList.get(0).contains("1 0 0 1 158 690 Tm (Artist 1) Tj\n"),
+        "the singer must sit in its own lane");
+    check(streamList.get(1).contains("K-1115"), "the last page must print the last entry");
 
     // Escaping and empty input keep their documented behavior.
     List<Song> tricky = new ArrayList<>();
@@ -224,11 +254,10 @@ public final class SongbookPdfRegressionTests {
   public static void main(String[] args) throws Exception {
     run();
     if (args.length > 0) {
-      byte[] pdf = SongbookPdf.build("Maligayang Pasko: Kapamilya Favorites Collection", songs(61));
+      byte[] pdf = SongbookPdf.build("Maligayang Pasko: Kapamilya Favorites Collection", songs(130));
       Files.write(Paths.get(args[0]), pdf);
       System.out.println("wrote " + args[0] + " (" + pdf.length + " bytes)");
     }
     System.out.println("SongbookPdfRegressionTests: " + checks + " checks OK");
   }
 }
-

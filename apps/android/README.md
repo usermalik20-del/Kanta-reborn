@@ -17,6 +17,19 @@ The emulator runtime walk now asserts the dock contract (open by default,
 four-button transport, retired tags negated) instead of the old bottom bar,
 and the orphaned `stage_restart` string is gone.
 
+## 2026-12-29 — Songbook PDF: white three-column print layout (owner-directed)
+
+The generated songbook is now a white print document instead of the navy
+single-column design (reference: the Kara-Okay three-column songlist): a
+KANTA wordmark (flat navy on white — the design master
+`apps/android/design/kanta_songbook_logo.jpg` re-issued at 512x236) in the
+header with the album title and "N songs - date" beside it, a brand-blue
+divider under the header, and the entries in three equal columns of
+Title | song number | singer, filled column by column (111 songs per
+letter-size page). A hairline closes every row, light vertical rules
+separate the columns, and the footer carries "KANTA Songbook" plus
+"Page N of M". `SongbookLogo.java` now embeds the white-master JPEG.
+
 ## 2026-12-24 — Fullscreen chevron pane: full utility pane (owner-directed)
 
 The chevron side pane no longer hosts the party-pad Stage Controls section or the
