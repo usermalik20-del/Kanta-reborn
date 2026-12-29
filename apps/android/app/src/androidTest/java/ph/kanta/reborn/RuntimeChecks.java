@@ -644,29 +644,40 @@ public final class RuntimeChecks extends Instrumentation {
           "Fullscreen StageSurface did not open");
       capture("fullscreen_stage.png");
       runOnMainSync(() -> {
-        // The shipped fullscreen Stage carries no Stage Controls panel (fullscreenControls is
-        // never built): the fullscreen bar holds transport actions, and key/tempo stay on the
-        // docked Stage's Stage Controls. Assert the panel is absent rather than missing it.
+        // The docked pane is the Home landscape utility pane, not a Stage Controls
+        // panel: assert the panel tag is absent so the pane is never re-hosted in
+        // a fullscreen controls container.
         check(fullscreenDialog.getWindow().getDecorView().findViewWithTag("kanta.fullscreen.controls") == null,
             "Fullscreen Stage must not expose a Stage Controls panel");
       });
       runOnMainSync(() -> {
         View decor = fullscreenDialog.getWindow().getDecorView();
-        checkStageTextButton(decor.findViewWithTag("kanta.fullscreen.restart"), R.string.stage_restart);
-        checkStageTextButton(decor.findViewWithTag("kanta.fullscreen.play-pause"), R.string.stage_play);
-        checkStageTextButton(decor.findViewWithTag("kanta.fullscreen.next"), R.string.stage_next);
+        // The utility dock is a layout sibling of the stage and opens by default:
+        // search row, transport row (Play/Next/Reserve/Stop) and the keypad.
+        ViewGroup dock = (ViewGroup) decor.findViewWithTag("kanta.fullscreen.side-panel");
+        check(dock != null && dock.getVisibility() == View.VISIBLE,
+            "Fullscreen utility dock must be open by default");
+        check(decor.findViewWithTag("kanta.fullscreen.chevron") != null,
+            "Fullscreen dock toggle chevron missing");
+        check(decor.findViewWithTag("kanta.fullscreen.search.toggle") != null
+                && decor.findViewWithTag("kanta.fullscreen.search.fullscreen") != null,
+            "Fullscreen dock search row incomplete");
         checkStageTextButton(decor.findViewWithTag("kanta.fullscreen.close"), R.string.stage_controls_close);
-        ViewGroup transport = (ViewGroup) decor.findViewWithTag("kanta.fullscreen.play-pause").getParent();
+        ViewGroup panelBody = (ViewGroup) dock.getChildAt(0);
+        ViewGroup transport = (ViewGroup) panelBody.getChildAt(1);
         int transportActions = 0;
         for (int i = 0; i < transport.getChildCount(); i++) {
           if (transport.getChildAt(i) instanceof Button) {
             transportActions++;
           }
         }
-        check(transportActions == 3, "Fullscreen has redundant transport actions");
-        check(decor.findViewWithTag("kanta.fullscreen.time") instanceof TextView
-                && decor.findViewWithTag("kanta.fullscreen.progress") == null,
-            "Fullscreen should show elapsed time without a progress bar");
+        check(transportActions == 4, "Fullscreen dock transport must carry Play, Next, Reserve and Stop");
+        // The retired bottom HUD dock (time line, restart/play/next row, Up Next)
+        // must not resurface: the docked pane owns transport.
+        check(decor.findViewWithTag("kanta.fullscreen.time") == null
+                && decor.findViewWithTag("kanta.fullscreen.restart") == null
+                && decor.findViewWithTag("kanta.fullscreen.dock") == null,
+            "Fullscreen must not keep the retired bottom dock");
         View fullscreenTimer = decor.findViewWithTag("kanta.fullscreen.timer");
         check(fullscreenTimer != null
                 && fullscreenTimer.findViewWithTag("kanta.fullscreen.timer.start") != null,

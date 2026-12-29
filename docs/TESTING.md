@@ -13,6 +13,12 @@ pane's `transportButton` as the surviving transport surface.
 `test_android_fullscreen_hud_autodimm.py` inverts the GONE pin: the HUD pills
 stay INVISIBLE while the docked pane may collapse to GONE.
 `test_lyric_two_rows_and_cleanup.py` negates `kanta.fullscreen.time`.
+The emulator runtime walk (`RuntimeChecks` fullscreen section) is re-pinned
+to the dock: `kanta.fullscreen.side-panel` must be open (VISIBLE) by
+default, the chevron and search-row toggles exist, the dock transport row
+holds exactly four buttons (Play/Next/Reserve/Stop), and the retired
+`kanta.fullscreen.time/restart/dock` tags are negated. The orphaned
+`stage_restart` string (only consumer: the retired bottom dock) is removed.
 Local host suite: 544 passed, 0 red (2026-12-29).
 
 ## 2026-12-24 — Fullscreen chevron pane mirrors the Home landscape utility pane

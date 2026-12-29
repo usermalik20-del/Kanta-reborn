@@ -13,6 +13,9 @@ closing it collapses the pane to GONE so the stage owns the whole screen,
 sliding horizontally in landscape and vertically in portrait. The old bottom
 HUD dock (time line, transport row, Up Next ticker) is removed — the
 stage-top badge is the identity surface and the docked pane owns transport.
+The emulator runtime walk now asserts the dock contract (open by default,
+four-button transport, retired tags negated) instead of the old bottom bar,
+and the orphaned `stage_restart` string is gone.
 
 ## 2026-12-24 — Fullscreen chevron pane: full utility pane (owner-directed)
 

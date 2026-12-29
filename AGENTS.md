@@ -13,8 +13,10 @@ dock (time line, transport row, Up Next ticker) is removed. Contract pins in
 `test_android_stage_modes_and_fonts.py` (forced-landscape negation, dock
 sibling, rotation re-dock, no-bottom-dock),
 `test_android_fullscreen_hud_autodimm.py` (pills INVISIBLE, dock may be
-GONE) and `test_lyric_two_rows_and_cleanup.py` (time tag negated). Local:
-host suite 544/544.
+GONE) and `test_lyric_two_rows_and_cleanup.py` (time tag negated).
+`RuntimeChecks`'s fullscreen walk is re-pinned to the dock (open by
+default, four-button transport, retired tags negated), and the orphaned
+`stage_restart` string is removed. Local: host suite 544/544.
 
 ## 2026-12-24 — Stage inline audio panel (equalizer toggle)
 
