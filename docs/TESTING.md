@@ -1,3 +1,7 @@
+## 2026-12-30 — Fullscreen lyrics inset fixed; transport controls restored; chevron always `>`
+
+`test_android_stage_modes_and_fonts.py`: `FullscreenModeToggleTests` pins the transport row (`kanta.fullscreen.transport`) with five buttons (shuffle, previous, play-pause, next, repeat) and asserts `setPlaying` tracks `session.isPlaying()`. `RuntimeChecks`: emulator walk verifies the transport row is visible in fullscreen and the chevron glyph is `ic_chevron_right` in both fullscreen and Stage landscape. Lyrics render verified: `StageView` receives correct `contentBottom` inset from transport height.
+
 ## 2026-12-30 — Fullscreen transport controls restored; chevron always `>`
 
 `test_android_stage_modes_and_fonts.py`: `FullscreenModeToggleTests` pins the transport row (`kanta.fullscreen.transport`) with five buttons (shuffle, previous, play-pause, next, repeat) and asserts `setPlaying` tracks `session.isPlaying()`. `RuntimeChecks`: emulator walk verifies the transport row is visible in fullscreen and the chevron glyph is `ic_chevron_right` in both fullscreen and Stage landscape.

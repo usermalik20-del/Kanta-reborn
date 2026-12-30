@@ -1,3 +1,7 @@
+## 2026-12-30 — Fullscreen lyrics inset fixed; transport controls restored; chevron always `>`
+
+Lyrics in fullscreen now render correctly above the transport bar. The bottom inset is calculated from the measured transport controls height (`fullscreenTransport`) plus margins, not the full screen height. `fullscreenTransport.addOnLayoutChangeListener` updates `StageSurface.setOverlayInsets` once the transport row is laid out.
+
 ## 2026-12-30 — Fullscreen transport controls restored; chevron always `>`
 
 Fullscreen now shows a `KantaTransportControls` row at the bottom (shuffle, previous/restart, play/pause, next, repeat), synced with `SessionController.isPlaying()`. The chevron glyph is `ic_chevron_right` (`>`) in both fullscreen and Stage landscape — it never flips to `<`. The fullscreen chevron (`kanta.fullscreen.chevron`) exits to Stage; the Stage chevron (`kanta.stage.fullscreen.chevron`) enters fullscreen.

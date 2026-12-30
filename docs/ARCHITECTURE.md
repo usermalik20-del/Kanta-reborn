@@ -1,3 +1,7 @@
+## 2026-12-30 — Fullscreen lyrics inset fixed; transport controls restored; chevron always `>`
+
+Lyrics bottom inset now computed from `fullscreenTransport.getMeasuredHeight() + dp(24)` via `OnLayoutChangeListener`, fed to `StageSurface.setOverlayInsets`. Previously `stageFrame.getHeight()` (full screen) was used, pushing lyrics out of view. Transport row: `KantaTransportControls` at `Gravity.BOTTOM` with shuffle, previous/restart, play/pause, next, repeat; `refreshFullscreenControls()` syncs `setPlaying(session.isPlaying())`. Chevron remains `ic_chevron_right` (`>`) both sides — `kanta.fullscreen.chevron` exits, `kanta.stage.fullscreen.chevron` enters.
+
 ## 2026-12-30 — Fullscreen transport controls restored; chevron always `>`
 
 Fullscreen overlay now includes a `KantaTransportControls` row at the bottom (shuffle, previous/restart, play/pause, next, repeat), driven by `SessionController.isPlaying()`. The chevron is `ic_chevron_right` (`>`) in both fullscreen (`kanta.fullscreen.chevron`, exits) and Stage landscape (`kanta.stage.fullscreen.chevron`, enters) — never flips to `<`.
