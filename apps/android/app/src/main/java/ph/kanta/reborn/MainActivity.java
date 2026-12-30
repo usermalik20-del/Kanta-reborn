@@ -6680,6 +6680,18 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         chevron);
     chevron.setOnClickListener(v -> closeFullscreen());
     stageFrame.addView(overlayFrame, new FrameLayout.LayoutParams(-1, -1));
+
+    // Bottom inset for lyrics: height of transport controls + margins.
+    // Use a layout listener on the transport row so the inset updates once measured.
+    fullscreenTransport.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+      if (fullscreenStage != null && fullscreenTransport.getMeasuredHeight() > 0) {
+        int bottomInset = fullscreenTransport.getMeasuredHeight() + dp(24);
+        fullscreenStage.setOverlayInsets(header.getBottom() + overlayFrame.getTop(), bottomInset);
+      }
+    });
+    // Initial top inset (bottom will be updated once transport is measured)
+    fullscreenStage.setOverlayInsets(header.getBottom() + overlayFrame.getTop(), 0);
+
     fullscreenStage.refresh();
     fullscreen.setContentView(stageLayout);
     fullscreen.setOnDismissListener(
