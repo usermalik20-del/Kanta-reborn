@@ -1,3 +1,11 @@
+## 2026-12-30 — Fullscreen pivot: clean stage + global chevron toggle (owner-directed)
+
+Fullscreen is no longer a "docked" experience. It is a clean, full-bleed stage surface in both orientations. The chevron is a global toggle:
+- **In Fullscreen**: Tapping the `>` chevron exits immediately to the **Stage landscape view**.
+- **In Stage Landscape**: Tapping the matching `>` chevron at the left edge of the utility pane enters **Fullscreen mode**.
+
+The internal dock (search row, transport, keypad) is removed from fullscreen; those controls now live exclusively on the Stage tab. The old bottom HUD dock and the forced-landscape entry are also retired.
+
 ## 2026-12-29 — Fullscreen works in both orientations with a docked utility pane (owner-directed)
 
 Fullscreen no longer forces landscape (the 2026-12-17

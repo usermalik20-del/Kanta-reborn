@@ -1,5 +1,13 @@
 Process: before substantive changes, follow [the engineering architecture contract](docs/ENGINEERING_ARCHITECTURE_CONTRACT.md) — including its mandatory session-handoff rule.
 
+## 2026-12-30 — Fullscreen pivot: clean stage + global chevron toggle (owner-directed)
+
+Fullscreen is no longer a "docked" experience: it is a clean stage surface
+in both orientations. The chevron is a global toggle — tapping the `>` chevron
+in fullscreen exits to the Stage, and tapping the matching `>` chevron in the
+Stage landscape utility pane enters fullscreen. The internal dock is removed
+from fullscreen; the HUD pills follow the INVISIBLE-never-GONE contract.
+
 ## 2026-12-29 — Fullscreen dock in both orientations (owner-directed)
 
 Fullscreen is no longer landscape-only: it follows the app's orientation
