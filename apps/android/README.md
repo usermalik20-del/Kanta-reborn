@@ -1,3 +1,7 @@
+## 2026-12-30 — Fullscreen transport controls restored; chevron always `>`
+
+Fullscreen now shows a `KantaTransportControls` row at the bottom (shuffle, previous/restart, play/pause, next, repeat), synced with `SessionController.isPlaying()`. The chevron glyph is `ic_chevron_right` (`>`) in both fullscreen and Stage landscape — it never flips to `<`. The fullscreen chevron (`kanta.fullscreen.chevron`) exits to Stage; the Stage chevron (`kanta.stage.fullscreen.chevron`) enters fullscreen.
+
 ## 2026-12-30 — Fullscreen pivot: clean stage + global chevron toggle (owner-directed)
 
 Fullscreen is no longer a "docked" experience. It is a clean, full-bleed stage surface in both orientations. The chevron is a global toggle:

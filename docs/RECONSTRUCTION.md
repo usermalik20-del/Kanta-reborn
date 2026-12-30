@@ -1,3 +1,7 @@
+## 2026-12-30 — Fullscreen transport controls restored; chevron always `>`
+
+Added `fullscreenTransport` (`KantaTransportControls`) to the fullscreen overlay at `Gravity.BOTTOM` with shuffle, previous/restart, play/pause, next, repeat. Listeners forward to `SessionController` (`restartCurrent`, `toggle`, `next`) and pulse the HUD. `refreshFullscreenControls()` syncs `setPlaying(session.isPlaying())`. The chevron remains `ic_chevron_right` (`>`) on both sides — `kanta.fullscreen.chevron` exits, `kanta.stage.fullscreen.chevron` enters.
+
 ## 2026-12-30 — Reconstructing the fullscreen toggle
 
 The fullscreen is a clean stage surface. In `fullscreen()`, the `sidePanel`

@@ -1,8 +1,10 @@
 Process: before substantive changes, follow [the engineering architecture contract](docs/ENGINEERING_ARCHITECTURE_CONTRACT.md) — including its mandatory session-handoff rule.
 
-## 2026-12-30 — Fullscreen pivot: clean stage + global chevron toggle (owner-directed)
+## 2026-12-30 — Fullscreen transport controls restored; chevron always `>`
 
-Fullscreen is no longer a "docked" experience: it is a clean stage surface
+Fullscreen overlay now includes a `KantaTransportControls` row at the bottom (shuffle, previous/restart, play/pause, next, repeat), driven by `SessionController.isPlaying()`. The chevron is `ic_chevron_right` (`>`) in both fullscreen (`kanta.fullscreen.chevron`, exits) and Stage landscape (`kanta.stage.fullscreen.chevron`, enters) — never flips to `<`.
+
+## 2026-12-30 — Fullscreen pivot: clean stage + global chevron toggle (owner-directed)
 in both orientations. The chevron is a global toggle — tapping the `>` chevron
 in fullscreen exits to the Stage, and tapping the matching `>` chevron in the
 Stage landscape utility pane enters fullscreen. The internal dock is removed
