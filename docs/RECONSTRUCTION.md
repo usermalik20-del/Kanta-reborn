@@ -1,3 +1,13 @@
+## 2026-12-30 — Reconstructing the fullscreen toggle
+
+The fullscreen is a clean stage surface. In `fullscreen()`, the `sidePanel`
+construction block and `applyFullscreenDockOrientation` are removed. The
+chevron is a bare `ImageView` with tag `kanta.fullscreen.chevron` that calls
+`closeFullscreen()` on click. In the Stage landscape layout, a matching
+`stageFullscreenChevron` (tag `kanta.stage.fullscreen.chevron`) is added to
+the `stageLayers` at `Gravity.END | Gravity.CENTER_VERTICAL` and calls
+`fullscreen()` on click.
+
 ## 2026-12-29 — Reconstructing the fullscreen dock
 
 Build the fullscreen root as a `LinearLayout` (`stageLayout`) with two

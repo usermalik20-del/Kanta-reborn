@@ -5,20 +5,18 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewPropertyAnimator
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import ph.kanta.reborn.R
 import ph.kanta.reborn.SessionController
 
 /**
- * Fullscreen stage chrome: the dock toggle chevron, the utility dock (search row, transport
- * and keypad - the same pane the Stage shows in landscape) and the auto-dim HUD timer.
+ * Fullscreen stage chrome: the auto-dim HUD and the bare right-edge chevron, which is the
+ * fullscreen toggle itself (tapping it exits fullscreen back to the Stage, dual purpose
+ * with the search-row fullscreen icon). The Stage's landscape view shows the same glyph
+ * on its right edge to re-enter.
  *
- * The dock is a layout sibling of the stage: it docks to the right in landscape and to the
- * bottom in portrait, and closing it collapses to GONE so the stage takes the whole screen.
  * The overlay pills (header, timer, adjustments, chevron) go INVISIBLE, never GONE, so their
  * layout space - and the stage overlay insets derived from it - never reflow while they sit
  * still.
@@ -31,14 +29,11 @@ class FullscreenHud(
     private val context: Context,
     private val hideables: List<View>,
     private val chevron: View,
-    private val panel: View,
 ) {
     private companion object {
         const val HIDE_DELAY_MS = 3500L
         const val FADE_MS = 220L
-        const val SLIDE_MS = 240L
-        const val PANEL_EDGE_DP = 12
-        const val PEEK_DP = 24
+        const val CHEVRON_EDGE_DP = 12
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -47,19 +42,14 @@ class FullscreenHud(
     private var destroyed = false
     private var landscape = true
     private var safeRight = 0
-    private var safeTop = 0
     private var safeBottom = 0
     private val hideRunnable =
         Runnable {
             hidePending = false
-            // The HUD may only dim while a song is actively playing and the dock is closed.
-            val mayDim = session.isPlaying() && !panelOpen
-            if (destroyed || !mayDim || hudHidden) return@Runnable
+            // The HUD dims only while a song is actively playing.
+            if (destroyed || !session.isPlaying() || hudHidden) return@Runnable
             dimHud()
         }
-
-    var panelOpen: Boolean = false
-        private set
 
     init {
         // Keep the chevron clear of the display cutout and the edge-swipe gesture zone:
@@ -70,25 +60,14 @@ class FullscreenHud(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
                 )
             safeRight = safe.right
-            safeTop = safe.top
             safeBottom = safe.bottom
             applyChevronEdge(view)
             insets
         }
-        // The dock keeps the same safe insets as padding so no key sits under a system bar.
-        ViewCompat.setOnApplyWindowInsetsListener(panel) { view, insets ->
-            val safe =
-                insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-                )
-            view.setPadding(0, 0, safe.right, safe.bottom)
-            insets
-        }
         ViewCompat.requestApplyInsets(chevron)
-        ViewCompat.requestApplyInsets(panel)
     }
 
-    /** Landscape docks the panel beside the stage; portrait docks it below. */
+    /** Portrait also keeps the chevron clear of the bottom system bar. */
     fun setOrientation(landscape: Boolean) {
         if (this.landscape == landscape) return
         this.landscape = landscape
@@ -99,7 +78,7 @@ class FullscreenHud(
     /** ~10 Hz activity heartbeat: keeps the auto-dim schedule alive while actively playing. */
     fun onTick() {
         if (destroyed) return
-        if (!session.isPlaying() || panelOpen || hudHidden) {
+        if (!session.isPlaying() || hudHidden) {
             cancelPending()
             return
         }
@@ -113,64 +92,13 @@ class FullscreenHud(
     fun pulse() {
         if (destroyed) return
         revealHud()
-        if (!panelOpen) scheduleHide()
+        scheduleHide()
     }
 
-    fun togglePanel() {
-        setPanelOpen(!panelOpen)
-    }
-
-    fun setPanelOpen(open: Boolean) {
-        if (destroyed || panelOpen == open) return
-        panelOpen = open
-        chevron.rotation = if (open) 180f else 0f
-        chevron.contentDescription =
-            context.getString(
-                if (open) R.string.stage_controls_collapse else R.string.stage_controls_expand,
-            )
-        if (open) {
-            cancelPending()
-            revealHud()
-            panel.visibility = View.VISIBLE
-            panel.alpha = 0f
-            setPeek(panel)
-            val animator =
-                panel
-                    .animate()
-                    .alpha(1f)
-                    .setDuration(SLIDE_MS)
-                    .setInterpolator(DecelerateInterpolator())
-            setSlideTarget(animator, 0f)
-            animator.start()
-        } else {
-            val animator =
-                panel
-                    .animate()
-                    .alpha(0f)
-                    .setDuration(SLIDE_MS)
-                    .setInterpolator(AccelerateInterpolator())
-            setSlideTarget(animator, PEEK_DP.toFloat())
-            animator
-                .withEndAction {
-                    if (!panelOpen && panel.visibility != View.GONE) {
-                        panel.visibility = View.GONE
-                    }
-                }.start()
-            pulse()
-        }
-    }
-
-    /** Back first closes the open panel; the activity falls through to fullscreen exit. */
-    fun interceptBack(): Boolean {
-        if (!panelOpen) return false
-        setPanelOpen(false)
-        return true
-    }
-
-    /** Transparent background layer: closes the open panel, or reveals the dimmed HUD. */
+    /** Transparent background layer: reveals the dimmed HUD. */
     fun onBackgroundTap() {
         if (destroyed) return
-        if (panelOpen) setPanelOpen(false) else pulse()
+        pulse()
     }
 
     /** Window focus loss (app backgrounded): drop the pending hide, keep visibility. */
@@ -185,47 +113,23 @@ class FullscreenHud(
         destroyed = true
         handler.removeCallbacksAndMessages(null)
         for (view in hideables) view.animate().cancel()
-        panel.animate().cancel()
     }
 
     private fun applyChevronEdge(view: View) {
         val lp = view.layoutParams
         if (lp is ViewGroup.MarginLayoutParams) {
-            if (landscape) {
-                lp.setMargins(0, safeTop, dp(PANEL_EDGE_DP + 8f) + safeRight, 0)
-            } else {
-                lp.setMargins(
-                    0,
-                    0,
-                    dp(PANEL_EDGE_DP.toFloat()) + safeRight,
-                    dp(PANEL_EDGE_DP.toFloat()) + safeBottom,
-                )
-            }
+            lp.setMargins(
+                0,
+                0,
+                dp(CHEVRON_EDGE_DP.toFloat()) + safeRight,
+                if (landscape) 0 else dp(CHEVRON_EDGE_DP.toFloat()) + safeBottom,
+            )
             view.requestLayout()
         }
     }
 
-    private fun setPeek(view: View) {
-        val peek = dp(PEEK_DP.toFloat()).toFloat()
-        if (landscape) {
-            view.translationX = peek
-            view.translationY = 0f
-        } else {
-            view.translationX = 0f
-            view.translationY = peek
-        }
-    }
-
-    private fun setSlideTarget(
-        animator: ViewPropertyAnimator,
-        dpValue: Float,
-    ) {
-        val value = dp(dpValue).toFloat()
-        if (landscape) animator.translationX(value) else animator.translationY(value)
-    }
-
     private fun scheduleHide() {
-        if (panelOpen || hudHidden) return
+        if (hudHidden) return
         cancelPending()
         hidePending = true
         handler.postDelayed(hideRunnable, HIDE_DELAY_MS)

@@ -27,51 +27,39 @@ def src(*parts):
     return (JAVA / Path(*parts)).read_text(encoding='utf-8')
 
 
-class FullscreenLandscapeOnlyTests(unittest.TestCase):
-    def test_fullscreen_does_not_force_landscape(self):
+class FullscreenModeToggleTests(unittest.TestCase):
+    def test_fullscreen_is_a_clean_stage_surface(self):
         activity = src('MainActivity.java')
-        block = activity.split('void fullscreen() {', 1)[1]
-        # Negation: the old forced-landscape entry (2026-12-17) is retired; fullscreen
-        # now follows the app's own orientation lock.
-        self.assertNotIn('SCREEN_ORIENTATION_SENSOR_LANDSCAPE', block)
-        self.assertNotIn('setRequestedOrientation(', block)
-        # The dock is laid out from the live orientation: beside the stage in
-        # landscape, below it in portrait.
-        self.assertIn('applyFullscreenDockOrientation(isLandscape());', block)
-        self.assertIn('stageLayout.addView(sidePanel, new LinearLayout.LayoutParams(-1, -2));', block)
-        # The dock opens by default and the chevron toggles it.
-        self.assertIn('fullscreenHud.setPanelOpen(true);', block)
-        self.assertIn('fullscreenHud.togglePanel();', block)
+        block = activity.split('void fullscreen() {', 1)[1].split('private Button transportButton', 1)[0]
+        # Negation: the 2026-12-29 docked pane design is retired.
+        self.assertNotIn('"kanta.fullscreen.side-panel"', block)
+        self.assertNotIn('InlineKeyboard', block)
+        self.assertNotIn('applyFullscreenDockOrientation', block)
+        # The chevron is the global toggle: clicking it exits fullscreen.
+        self.assertIn('chevron.setOnClickListener(v -> closeFullscreen());', block)
+        self.assertIn('"kanta.fullscreen.chevron"', block)
         # The stored orientation lock comes back when the dialog closes.
         dismiss = block.split('fullscreen.setOnDismissListener(', 1)[1]
-        self.assertIn('applyRequestedOrientation();', dismiss.split('fullscreenControls = null;', 1)[0])
+        self.assertIn('applyRequestedOrientation();', dismiss.split('fullscreenChevron = null;', 1)[0])
 
-    def test_fullscreen_dock_orientation_helper(self):
+    def test_stage_landscape_chevron_enters_fullscreen(self):
         activity = src('MainActivity.java')
-        helper = activity.split('private void applyFullscreenDockOrientation(boolean landscape)', 1)[1]
-        helper = helper.split('\n  }\n', 1)[0]
-        # Landscape: HORIZONTAL root, dock fixed width at the right. Portrait: VERTICAL root.
-        self.assertIn('LinearLayout.HORIZONTAL : LinearLayout.VERTICAL', helper)
-        self.assertIn('dp(360)', helper)
-        self.assertIn('fullscreenHud.setOrientation(landscape)', helper)
-        # A rotation while fullscreen is open re-docks the pane.
-        rotation = activity.split('public void onConfigurationChanged(', 1)[1]
-        self.assertIn('applyFullscreenDockOrientation(', rotation)
-        self.assertIn('newOrient == android.content.res.Configuration.ORIENTATION_LANDSCAPE', rotation)
+        # In Stage landscape, a matching chevron toggle exists at the right edge.
+        self.assertIn('"kanta.stage.fullscreen.chevron"', activity)
+        self.assertIn('stageFullscreenChevron.setOnClickListener(v -> fullscreen());', activity)
 
     def test_fullscreen_has_no_bottom_menu_dock(self):
         activity = src('MainActivity.java')
         block = activity.split('void fullscreen() {', 1)[1]
         # Negation: the old bottom dock (time line + transport row + Up Next ticker)
-        # is gone; transport lives in the docked pane with the keypad.
+        # is gone; the chevron is the only surviving control surface.
         self.assertNotIn('"kanta.fullscreen.dock"', activity)
         self.assertNotIn('"kanta.fullscreen.time"', activity)
         self.assertNotIn('"kanta.fullscreen.restart"', activity)
         self.assertNotIn('"kanta.fullscreen.play-pause"', activity)
         self.assertNotIn('"kanta.fullscreen.next"', activity)
         self.assertNotIn('details.addView(timeline)', activity)
-        # The pane's transport row is the surviving control surface.
-        self.assertIn('transportButton(R.string.stage_play', block)
+        self.assertIn('"kanta.fullscreen.chevron"', block)
 
     def test_portrait_option_is_retired(self):
         activity = src('MainActivity.java')

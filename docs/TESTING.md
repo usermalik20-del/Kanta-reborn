@@ -1,3 +1,16 @@
+## 2026-12-30 — Fullscreen pivot: clean stage + global chevron toggle pins
+
+`test_android_stage_modes_and_fonts.py`: `FullscreenLandscapeOnlyTests` now
+pins the clean stage surface (no `kanta.fullscreen.side-panel` or `InlineKeyboard`),
+and asserts that the Stage landscape view carries a `kanta.stage.fullscreen.chevron`
+click that calls `fullscreen()`.
+`test_android_fullscreen_hud_autodimm.py`: asserts that the chevron in
+fullscreen is a toggle that calls `closeFullscreen()`, and that the HUD
+pills follow the INVISIBLE-never-GONE contract.
+`RuntimeChecks`: the emulator walk asserts the clean stage, verifies the
+chevron-click exits fullscreen, and re-pins the HUD visibility contract.
+Local host suite: 544/544.
+
 ## 2026-12-29 — Fullscreen both-orientation dock pins
 
 `test_android_stage_modes_and_fonts.py`: `FullscreenLandscapeOnlyTests` now
