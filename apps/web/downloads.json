@@ -2,41 +2,41 @@
   "repository": "usermalik20-del/Kanta-reborn",
   "verifiedAt": "2026-12-30",
   "retentionDays": 30,
-  "source": "3d93f2e7c3e7094803a16b968f0defa08786989e",
-  "packagingRun": 52669337272,
-  "packagingRunUrl": "https://github.com/usermalik20-del/Kanta-reborn/actions/runs/52669337272",
+  "source": "9c24a038f2c91907fba05d76a2c43ae1d82bb4c7",
+  "packagingRun": 52677243711,
+  "packagingRunUrl": "https://github.com/usermalik20-del/Kanta-reborn/actions/runs/52677243711",
   "walkthroughRun": 41280807337,
   "android": {
-    "source": "3d93f2e7c3e7094803a16b968f0defa08786989e",
-    "run": 52668575092,
-    "artifact": 18207590286,
-    "packagingRun": 52669337272,
-    "packagingArtifact": 18206673922,
-    "downloadUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/v1.0.0.1214-preview-3d93f2e7/app-arm64-v8a-release.apk",
+    "source": "9c24a038f2c91907fba05d76a2c43ae1d82bb4c7",
+    "run": 52676373292,
+    "artifact": 18209569742,
+    "packagingRun": 52677243711,
+    "packagingArtifact": 18210910313,
+    "downloadUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/v1.0.0.1215-preview-9c24a038/app-arm64-v8a-release.apk",
     "retentionDays": 30,
     "signInRequired": false,
     "artifactName": "KANTA-Android-preview-download",
     "signed": "release",
-    "sha256": "025a9867202b92a2d875209e5cc91bd9b89c1f0ea1fab1ca8f922b3d26c4307a",
-    "apkSha256": "8320b2c6c15a1b19603810fdf05b2b36a951ff8a6314e80f1137ba891529c487",
-    "apkBytes": 235764026,
+    "sha256": "875ce399b2dc27f9fe9ddaec49406c4e6107b127722897b03b307eff967befc3",
+    "apkSha256": "4b456ce6813125cba7d1ec63a39da6894beb5e61c28ec13f591d540a2f75f2be",
+    "apkBytes": 235764258,
     "abis": [
       {
         "abi": "arm64-v8a",
-        "source": "3d93f2e7c3e7094803a16b968f0defa08786989e",
+        "source": "9c24a038f2c91907fba05d76a2c43ae1d82bb4c7",
         "file": "app-arm64-v8a-release.apk",
-        "sha256": "8320b2c6c15a1b19603810fdf05b2b36a951ff8a6314e80f1137ba891529c487",
-        "bytes": 235764026
+        "sha256": "4b456ce6813125cba7d1ec63a39da6894beb5e61c28ec13f591d540a2f75f2be",
+        "bytes": 235764258
       },
       {
         "abi": "armeabi-v7a",
-        "source": "3d93f2e7c3e7094803a16b968f0defa08786989e",
+        "source": "9c24a038f2c91907fba05d76a2c43ae1d82bb4c7",
         "file": "app-armeabi-v7a-release.apk",
-        "sha256": "41f6862c2e8934884afbd5b3aafbcc73717a07d0e2a78dc4342543b366cb6f9c",
-        "bytes": 232865508
+        "sha256": "c47f1ff77477bff3dc7b30356142d22426b5653a58626f562b3736125a6d49cf",
+        "bytes": 232865740
       }
     ],
-    "releaseUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/tag/v1.0.0.1214-preview-3d93f2e7"
+    "releaseUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/tag/v1.0.0.1215-preview-9c24a038"
   },
   "ios": {
     "source": "49d92657d67e88c38a9327acaa7c5d9e6aea1472",
@@ -58,36 +58,36 @@
   },
   "platforms": {
     "android": {
-      "source": "3d93f2e7c3e7094803a16b968f0defa08786989e",
-      "run": 52668575092,
-      "artifact": 18207590286,
-      "packagingRun": 52669337272,
-      "packagingArtifact": 18206673922,
-      "downloadUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/v1.0.0.1214-preview-3d93f2e7/app-arm64-v8a-release.apk",
+      "source": "9c24a038f2c91907fba05d76a2c43ae1d82bb4c7",
+      "run": 52676373292,
+      "artifact": 18209569742,
+      "packagingRun": 52677243711,
+      "packagingArtifact": 18210910313,
+      "downloadUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/download/v1.0.0.1215-preview-9c24a038/app-arm64-v8a-release.apk",
       "retentionDays": 30,
       "signInRequired": false,
       "artifactName": "KANTA-Android-preview-download",
       "signed": "release",
-      "sha256": "025a9867202b92a2d875209e5cc91bd9b89c1f0ea1fab1ca8f922b3d26c4307a",
-      "apkSha256": "8320b2c6c15a1b19603810fdf05b2b36a951ff8a6314e80f1137ba891529c487",
-      "apkBytes": 235764026,
+      "sha256": "875ce399b2dc27f9fe9ddaec49406c4e6107b127722897b03b307eff967befc3",
+      "apkSha256": "4b456ce6813125cba7d1ec63a39da6894beb5e61c28ec13f591d540a2f75f2be",
+      "apkBytes": 235764258,
       "abis": [
         {
           "abi": "arm64-v8a",
-          "source": "3d93f2e7c3e7094803a16b968f0defa08786989e",
+          "source": "9c24a038f2c91907fba05d76a2c43ae1d82bb4c7",
           "file": "app-arm64-v8a-release.apk",
-          "sha256": "8320b2c6c15a1b19603810fdf05b2b36a951ff8a6314e80f1137ba891529c487",
-          "bytes": 235764026
+          "sha256": "4b456ce6813125cba7d1ec63a39da6894beb5e61c28ec13f591d540a2f75f2be",
+          "bytes": 235764258
         },
         {
           "abi": "armeabi-v7a",
-          "source": "3d93f2e7c3e7094803a16b968f0defa08786989e",
+          "source": "9c24a038f2c91907fba05d76a2c43ae1d82bb4c7",
           "file": "app-armeabi-v7a-release.apk",
-          "sha256": "41f6862c2e8934884afbd5b3aafbcc73717a07d0e2a78dc4342543b366cb6f9c",
-          "bytes": 232865508
+          "sha256": "c47f1ff77477bff3dc7b30356142d22426b5653a58626f562b3736125a6d49cf",
+          "bytes": 232865740
         }
       ],
-      "releaseUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/tag/v1.0.0.1214-preview-3d93f2e7"
+      "releaseUrl": "https://github.com/usermalik20-del/Kanta-release-packages/releases/tag/v1.0.0.1215-preview-9c24a038"
     },
     "ios": {
       "source": "49d92657d67e88c38a9327acaa7c5d9e6aea1472",
