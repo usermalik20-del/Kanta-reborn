@@ -119,8 +119,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   // stable across rotation re-mounts so the original app state (not the hidden state) is restored.
   private int[] browserHiddenVisibilities;
   private TextView stagePlaybackTime, stageAdjustments, fullscreenAdjustments;
-  private LinearLayout fullscreenRoot;
-  private View fullscreenDock, fullscreenChevron, fullscreenKeyboard;
+  private View fullscreenChevron;
   private CameraStage camera;
   private boolean cameraPermissionPending, microphonePermissionPending;
   private android.media.AudioDeviceInfo pendingMonitorOutput;
@@ -164,7 +163,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private List<Song> lastHomeCatalog;
   private ph.kanta.reborn.ui.HomeScreen lastHomeScreen;
   private View stageBrand, menuBrand;
-  private StageControlsPanel embeddedControls, fullscreenControls;
+  private StageControlsPanel embeddedControls;
   private FullscreenHud fullscreenHud;
   private LinearLayout stagePracticeHost;
   private FrameLayout stageLayers;
@@ -578,10 +577,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // Handset/tablet changes re-lay out the presented accessory so it stays a
     // bottom sheet on a handset and an anchored panel on a large screen.
     if (workspace != null) workspace.requestLayout();
-    // A rotation while fullscreen is open re-docks the utility pane (right in
-    // landscape, bottom in portrait) instead of leaving a stale landscape column.
-    if (fullscreen != null && fullscreen.isShowing()) {
-      applyFullscreenDockOrientation(
+    // A rotation while fullscreen is open keeps the chevron's safe-inset margins
+    // correct (right edge in landscape, right + bottom in portrait).
+    if (fullscreen != null && fullscreen.isShowing() && fullscreenHud != null) {
+      fullscreenHud.setOrientation(
           newOrient == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
     }
     if (browserWasActive && browserToRestore != null) {
@@ -1102,6 +1101,19 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       utilityContent.addView(editorHost, new FrameLayout.LayoutParams(-1, -1));
       utilityPane.addView(utilityContent, new LinearLayout.LayoutParams(-1, 0, 1));
       main.addView(utilityPane, contentParams);
+      // Bare chevron at the Stage's right edge: the fullscreen toggle (dual purpose
+      // with the search-row fullscreen icon). In fullscreen the same glyph on the
+      // screen's right edge exits back to this Stage view.
+      ImageView stageFullscreenChevron = new ImageView(this);
+      stageFullscreenChevron.setImageResource(R.drawable.ic_chevron_right);
+      stageFullscreenChevron.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+      stageFullscreenChevron.setContentDescription(getString(R.string.stage_fullscreen));
+      stageFullscreenChevron.setTag("kanta.stage.fullscreen.chevron");
+      stageFullscreenChevron.setOnClickListener(v -> fullscreen());
+      FrameLayout.LayoutParams stageChevronParams = new FrameLayout.LayoutParams(
+          dp(56), dp(56), Gravity.END | Gravity.CENTER_VERTICAL);
+      stageChevronParams.setMargins(0, 0, dp(14), 0);
+      stageLayers.addView(stageFullscreenChevron, stageChevronParams);
     } else {
       FrameLayout utilityContent = new FrameLayout(this);
       this.utilityContent = utilityContent;
@@ -1327,7 +1339,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       refreshCameraIndicator();
     }
     refreshStageControls(embeddedControls);
-    refreshStageControls(fullscreenControls);
     if (homeScreen != null && homeScreen.isAudioControlsOpen()) refreshAudioPanelState();
   }
 
@@ -1602,7 +1613,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   private void closeInlineStageControls() {
     setStageControlsExpanded(embeddedControls, false);
-    setStageControlsExpanded(fullscreenControls, false);
   }
 
   private void refreshStageControls(StageControlsPanel panel) {
@@ -6541,34 +6551,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     refreshStageAdjustments(fullscreenAdjustments);
   }
 
-  /**
-   * Lays the fullscreen stage and its utility dock out like the Stage's home landscape view:
-   * a right-hand dock column beside the stage in landscape, and a bottom dock under the stage
-   * in portrait. The dock is a layout sibling (opening or closing it reflows the stage), so
-   * the stage is never covered by controls.
-   */
-  private void applyFullscreenDockOrientation(boolean landscape) {
-    if (fullscreenRoot == null || fullscreenDock == null) return;
-    fullscreenRoot.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-    View stageFrame = fullscreenRoot.getChildAt(0);
-    stageFrame.setLayoutParams(
-        new LinearLayout.LayoutParams(landscape ? 0 : -1, landscape ? -1 : 0, 1f));
-    fullscreenDock.setLayoutParams(
-        new LinearLayout.LayoutParams(landscape ? dp(360) : -1, landscape ? -1 : -2));
-    if (fullscreenKeyboard != null) {
-      fullscreenKeyboard.setLayoutParams(
-          new LinearLayout.LayoutParams(-1, landscape ? 0 : -2, landscape ? 1f : 0f));
-    }
-    if (fullscreenChevron != null
-        && fullscreenChevron.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-      FrameLayout.LayoutParams lp =
-          (FrameLayout.LayoutParams) fullscreenChevron.getLayoutParams();
-      lp.gravity = landscape ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.END | Gravity.BOTTOM;
-      fullscreenChevron.setLayoutParams(lp);
-    }
-    if (fullscreenHud != null) fullscreenHud.setOrientation(landscape);
-  }
-
   void fullscreen() {
     if (isBrowserActive()) {
       Toast.makeText(this, "Fullscreen is unavailable in the stage browser.", Toast.LENGTH_SHORT).show();
@@ -6623,16 +6605,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       }
     });
     header.setGravity(Gravity.CENTER_VERTICAL);
-    // Stage Controls move into the right-edge side panel, opened by the chevron.
-    // Back closes the open panel first, then the dialog.
-    fullscreenControls = makeStageControls(true);
-    stageDialog.getOnBackPressedDispatcher().addCallback(new OnBackPressedCallback(true) {
-      @Override public void handleOnBackPressed() {
-        if (fullscreenHud != null && fullscreenHud.interceptBack()) return;
-        closeFullscreen();
-      }
-    });
-
     StageSurface dialogStage = fullscreenStage;
     FrameLayout overlayFrame = new FrameLayout(this);
     overlayFrame.setBackgroundColor(Color.TRANSPARENT);
@@ -6648,14 +6620,14 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     fullscreenAdjustmentParams.leftMargin = dp(16);
     fullscreenAdjustmentParams.topMargin = dp(12 + 48 + 4);
     overlayFrame.addView(fullscreenAdjustments, fullscreenAdjustmentParams);
-    // The stage-top song badge is the only identity surface; the dock below carries
-    // search and transport. There is no separate time line or redundant bottom dock.
+    // The stage-top song badge is the only identity surface: there is no bottom dock -
+    // search, transport and the keypad live on the Stage tab, where the chevron returns.
     View.OnLayoutChangeListener updateStageInsets = (v, l, t, r, b, ol, ot, or, ob) ->
         dialogStage.setOverlayInsets(header.getBottom() + overlayFrame.getTop(),
             stageFrame.getHeight());
     header.addOnLayoutChangeListener(updateStageInsets);
 
-    // Transparent background layer: reveals the dimmed HUD, or closes the open side panel.
+    // Transparent background layer: reveals the dimmed HUD.
     View tapLayer = new View(this);
     tapLayer.setTag("kanta.fullscreen.tap-layer");
     tapLayer.setBackgroundColor(Color.TRANSPARENT);
@@ -6665,153 +6637,19 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     });
     overlayFrame.addView(tapLayer, 0, new FrameLayout.LayoutParams(-1, -1));
 
-    float density = getResources().getDisplayMetrics().density;
-    // Right-edge utility pane: mirrors the Home landscape pane (search, transport, keypad)
-    // that auto-rotation already lays out, so the chevron reveals the same controls.
-    // A flat, full-height column that fills the estate the bottom nav yields.
-    FrameLayout sidePanel = new FrameLayout(this);
-    sidePanel.setTag("kanta.fullscreen.side-panel");
-    sidePanel.setVisibility(View.INVISIBLE);
-    sidePanel.setAlpha(0f);
-    sidePanel.setTranslationX(dp(24));
-    sidePanel.setBackgroundColor(KantaTheme.BG_MAIN);
+    // The fullscreen is a clean stage surface: no utility pane. The chevron on the
+    // screen's right edge is the fullscreen toggle itself - tapping it exits back to
+    // the Stage, whose landscape view carries search, transport and the keypad.
+    stageLayout.addView(stageFrame, new LinearLayout.LayoutParams(-1, -1));
 
-    LinearLayout panelBody = column();
-    panelBody.setPadding(dp(12), dp(10), dp(12), dp(12));
-
-    // Search row: icon-only toggles + search pill (identical to the Home landscape pane).
-    LinearLayout searchRow = row();
-    searchRow.setGravity(Gravity.CENTER_VERTICAL);
-    searchRow.addView(fullscreenRowIconButton(R.string.stage_controls_expand,
-        R.drawable.kanta_stage_action_controls, "kanta.fullscreen.search.toggle", v -> {
-          if (homeScreen != null) setAudioControlsOpen(!homeScreen.isAudioControlsOpen());
-        }), new LinearLayout.LayoutParams(-2, dp(40)));
-
-    EditText searchInput = new EditText(this);
-    searchInput.setSingleLine(true);
-    searchInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-        | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-    searchInput.setShowSoftInputOnFocus(false);
-    searchInput.setTextColor(android.graphics.Color.WHITE);
-    searchInput.setHint(R.string.stage_search_hint);
-    searchInput.setTextSize(14);
-    searchInput.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-    searchInput.setPaddingRelative(dp(12), 0, dp(12), 0);
-    searchInput.setBackground(KantaTheme.backgroundDrawable(0x8C0F172A, 22, 0x2EFFFFFF, 1, density));
-    searchInput.setText(homeEntry);
-    searchInput.addTextChangedListener(new android.text.TextWatcher() {
-      @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-      @Override public void onTextChanged(CharSequence s, int start, int before, int after) {
-        homeEntry = s.toString();
-        refreshStageEntry();
-        if (fullscreenHud != null) fullscreenHud.pulse();
-      }
-      @Override public void afterTextChanged(android.text.Editable s) {}
-    });
-    searchInput.setOnClickListener(v -> {
-      searchInput.requestFocus();
-      if (fullscreenHud != null) fullscreenHud.pulse();
-    });
-
-    LinearLayout searchPill = new LinearLayout(this);
-    searchPill.setGravity(Gravity.CENTER_VERTICAL);
-    searchPill.setBackground(searchInput.getBackground());
-    searchInput.setBackgroundColor(Color.TRANSPARENT);
-    searchPill.addView(searchInput, new LinearLayout.LayoutParams(0, dp(40), 1f));
-    TextView modeToggle = new TextView(this);
-    modeToggle.setText(R.string.keyboard_keypad_digits_label);
-    modeToggle.setTextSize(13);
-    modeToggle.setTypeface(null, android.graphics.Typeface.BOLD);
-    modeToggle.setTextColor(KantaTheme.TEXT_PRIMARY);
-    modeToggle.setGravity(Gravity.CENTER);
-    modeToggle.setSingleLine(true);
-    modeToggle.setIncludeFontPadding(false);
-    searchPill.addView(modeToggle, new LinearLayout.LayoutParams(dp(44), -1));
-    searchRow.addView(searchPill, new LinearLayout.LayoutParams(0, dp(40), 1f));
-    searchRow.addView(fullscreenRowIconButton(R.string.stage_fullscreen,
-        R.drawable.kanta_stage_action_fullscreen, "kanta.fullscreen.search.fullscreen", v -> {}),
-        new LinearLayout.LayoutParams(-2, dp(40)));
-    panelBody.addView(searchRow, new LinearLayout.LayoutParams(-1, -2));
-
-    // Transport row
-    LinearLayout transportRow = row();
-    transportRow.setGravity(Gravity.CENTER);
-    Button playBtn = transportButton(R.string.stage_play, () -> {
-      session.toggle();
-      if (fullscreenHud != null) fullscreenHud.pulse();
-    });
-    Button nextBtn = transportButton(R.string.stage_next, () -> {
-      session.next();
-      if (fullscreenHud != null) fullscreenHud.pulse();
-    });
-    Button reserveBtn = transportButton(R.string.stage_reserve, () -> {
-      submitHomeEntry(homeEntry);
-      if (fullscreenHud != null) fullscreenHud.pulse();
-    });
-    Button stopBtn = transportButton(R.string.stage_stop, () -> {
-      session.stop();
-      if (fullscreenHud != null) fullscreenHud.pulse();
-    });
-    transportRow.addView(playBtn, new LinearLayout.LayoutParams(0, -2, 1f));
-    transportRow.addView(nextBtn, new LinearLayout.LayoutParams(0, -2, 1f));
-    transportRow.addView(reserveBtn, new LinearLayout.LayoutParams(0, -2, 1f));
-    transportRow.addView(stopBtn, new LinearLayout.LayoutParams(0, -2, 1f));
-    panelBody.addView(transportRow, new LinearLayout.LayoutParams(-1, -2));
-
-    // Colorful keypad: weight 1 so it fills the estate the bottom nav yields.
-    ph.kanta.reborn.ui.components.InlineKeyboard inlineKeyboard =
-        new ph.kanta.reborn.ui.components.InlineKeyboard(this,
-            new ph.kanta.reborn.ui.components.InlineKeyboard.Listener() {
-              @Override public void onText(String value) {
-                session.playKeypadSound(value);
-                homeEntry = homeEntry + value;
-                refreshStageEntry();
-                searchInput.setText(homeEntry);
-                searchInput.setSelection(homeEntry.length());
-                if (fullscreenHud != null) fullscreenHud.pulse();
-              }
-              @Override public void onBackspace() {
-                session.playKeypadSound("delete");
-                if (homeEntry.length() > 0) {
-                  homeEntry = homeEntry.substring(0, homeEntry.length() - 1);
-                  refreshStageEntry();
-                }
-                searchInput.setText(homeEntry);
-                if (fullscreenHud != null) fullscreenHud.pulse();
-              }
-              @Override public void onSubmit() {
-                session.playKeypadSound("reserve");
-                submitHomeEntry(homeEntry);
-                if (fullscreenHud != null) fullscreenHud.pulse();
-              }
-              @Override public void onKeyStep(int amount) {
-                session.controls(session.volume, session.effectiveTempo(),
-                    session.effectivePitch() + amount);
-              }
-              @Override public void onTempoStep(int amount) {
-                float tempo = session.effectiveTempo() + amount * 0.05f;
-                session.controls(session.volume, Math.max(.5f, Math.min(2f, tempo)),
-                    session.effectivePitch());
-              }
-            });
-    inlineKeyboard.setKeyMode(true); // numbers
-    panelBody.addView(inlineKeyboard, new LinearLayout.LayoutParams(-1, 0, 1f));
-
-    sidePanel.addView(panelBody, new FrameLayout.LayoutParams(-1, -1));
-    // The dock is a layout sibling of the stage (never an overlay): it docks to the right
-    // in landscape like the Stage's home pane, or to the bottom in portrait.
-    fullscreenRoot = stageLayout;
-    fullscreenDock = sidePanel;
-    fullscreenKeyboard = inlineKeyboard;
-    stageLayout.addView(stageFrame, new LinearLayout.LayoutParams(-1, 0, 1));
-    stageLayout.addView(sidePanel, new LinearLayout.LayoutParams(-1, -2));
-
-    // Bare glyph, no button chrome: the panel handle reads as a chevron only.
+    // Bare glyph, no button chrome: the chevron is the fullscreen toggle itself -
+    // dual purpose with the search-row fullscreen icon. Tapping it exits fullscreen
+    // back to the Stage, whose right-edge chevron re-enters.
     ImageView chevron = new ImageView(this);
     fullscreenChevron = chevron;
     chevron.setImageResource(R.drawable.ic_chevron_right);
     chevron.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-    chevron.setContentDescription(getString(R.string.stage_controls_expand));
+    chevron.setContentDescription(getString(R.string.stage_exit_fullscreen));
     chevron.setTag("kanta.fullscreen.chevron");
     FrameLayout.LayoutParams chevronParams = new FrameLayout.LayoutParams(
         dp(56), dp(56), Gravity.END | Gravity.CENTER_VERTICAL);
@@ -6820,31 +6658,23 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
     fullscreenHud = new FullscreenHud(session, this,
         Arrays.asList(header, fullscreenTimerPill, fullscreenAdjustments, chevron),
-        chevron, sidePanel);
-    chevron.setOnClickListener(v -> {
-      if (fullscreenHud != null) fullscreenHud.togglePanel();
-    });
-    fullscreenHud.setPanelOpen(true);
+        chevron);
+    chevron.setOnClickListener(v -> closeFullscreen());
     stageFrame.addView(overlayFrame, new FrameLayout.LayoutParams(-1, -1));
     fullscreenStage.refresh();
-    applyFullscreenDockOrientation(isLandscape());
     fullscreen.setContentView(stageLayout);
     fullscreen.setOnDismissListener(
         d -> {
           if (fullscreen != d) return;
           applyRequestedOrientation();
           if (navigationTabs != null) navigationTabs.setVisibility(View.VISIBLE);
-          fullscreenControls = null;
           if (fullscreenHud != null) {
             fullscreenHud.destroy();
             fullscreenHud = null;
           }
           fullscreen = null;
           fullscreenStage = null;
-          fullscreenRoot = null;
-          fullscreenDock = null;
           fullscreenChevron = null;
-          fullscreenKeyboard = null;
           if (homeScreen != null) homeScreen.setFullscreenLandscape(false);
           fullscreenAdjustments = null;
           session.cancelCountdown();
@@ -6865,31 +6695,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
     camera.moveTo(fullscreenStage);
     refreshFullscreenControls();
-  }
-
-  private Button fullscreenRowIconButton(int description, int icon, String tag,
-      View.OnClickListener action) {
-    // Icon-only: the word cost width the search pill needs for the mode toggle.
-    Button button = new Button(this);
-    button.setText("");
-    button.setAllCaps(false);
-    button.setTextSize(14);
-    button.setTextColor(KantaTheme.TEXT_PRIMARY);
-    button.setPadding(0, 0, 0, 0);
-    button.setMinWidth(dp(40));
-    button.setMinimumWidth(dp(40));
-    button.setMinHeight(0);
-    button.setMinimumHeight(0);
-    android.graphics.drawable.Drawable iconDrawable = getDrawable(icon).mutate();
-    int size = dp(22);
-    iconDrawable.setBounds(0, 0, size, size);
-    button.setCompoundDrawablesRelative(iconDrawable, null, null, null);
-    button.setCompoundDrawablePadding(0);
-    button.setPaddingRelative(dp(9), 0, dp(9), 0);
-    button.setContentDescription(getString(description));
-    button.setTag(tag);
-    button.setOnClickListener(v -> { if (v.isEnabled()) action.onClick(v); });
-    return button;
   }
 
   private Button transportButton(int label, Runnable action) {

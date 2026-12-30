@@ -1,21 +1,12 @@
-## 2026-12-29 — Fullscreen dock is a layout sibling of the stage (both orientations)
+## 2026-12-30 — Fullscreen as a clean surface (chevron is a global toggle)
 
-`MainActivity.fullscreen()` no longer overlays the pane on the stage and no
-longer requests landscape. It sets `fullscreenRoot = stageLayout`, adds
-`stageFrame` (weight 1) and the pane as direct children of the root, then
-calls `applyFullscreenDockOrientation(isLandscape())`: the root switches
-HORIZONTAL/VERTICAL, the dock is 360dp wide × match-parent tall in landscape
-or match-parent wide × wrap tall in portrait, the pane's `InlineKeyboard`
-keeps weight 1 in landscape and wrap height in portrait, and the chevron
-gravity is `END|CENTER_VERTICAL` (landscape) or `END|BOTTOM` (portrait).
-`FullscreenHud` gained `setOrientation(landscape)` — the chevron safe-inset
-margins move from (top/right) to (right/bottom) — and its open/close
-animation now slides on the matching axis (`translationX` landscape,
-`translationY` portrait); the closed pane goes GONE (it is layout material)
-while the overlay pills keep the INVISIBLE-never-GONE contract.
-`onConfigurationChanged` re-runs the helper while the dialog is showing, and
-the dismiss listener nulls `fullscreenRoot/Dock/Chevron/Keyboard` and
-restores the app's stored orientation via `applyRequestedOrientation()`.
+Fullscreen is no longer a "docked" experience: it is a clean stage surface
+(no utility pane) in both orientations. The chevron is a global toggle —
+tapping the `>` chevron in fullscreen exits to the Stage landscape view,
+and tapping the matching `>` chevron in the Stage landscape utility pane
+enters fullscreen. The HUD pills follow the INVISIBLE-never-GONE
+contract. The retired "internal dock" and the old bottom HUD dock are
+removed.
 
 ## 2026-12-29 — SongbookPdf white three-column print layout
 
