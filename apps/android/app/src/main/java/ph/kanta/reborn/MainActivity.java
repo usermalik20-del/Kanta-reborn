@@ -46,6 +46,7 @@ import ph.kanta.reborn.ui.MiniStagePreview;
 import ph.kanta.reborn.ui.FullscreenHud;
 import ph.kanta.reborn.ui.components.KantaImageButton;
 import ph.kanta.reborn.ui.components.KantaProgressBar;
+import ph.kanta.reborn.ui.components.KantaTransportControls;
 import ph.kanta.reborn.stage.Keypad;
 
 public final class MainActivity extends androidx.activity.ComponentActivity {
@@ -120,6 +121,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private int[] browserHiddenVisibilities;
   private TextView stagePlaybackTime, stageAdjustments, fullscreenAdjustments;
   private View fullscreenChevron;
+  private KantaTransportControls fullscreenTransport;
   private CameraStage camera;
   private boolean cameraPermissionPending, microphonePermissionPending;
   private android.media.AudioDeviceInfo pendingMonitorOutput;
@@ -6549,6 +6551,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private void refreshFullscreenControls() {
     if (fullscreen == null || !fullscreen.isShowing()) return;
     refreshStageAdjustments(fullscreenAdjustments);
+    if (fullscreenTransport != null) {
+      fullscreenTransport.setPlaying(session.isPlaying());
+    }
   }
 
   void fullscreen() {
@@ -6656,8 +6661,22 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     chevronParams.setMargins(0, 0, dp(20), 0);
     overlayFrame.addView(chevron, chevronParams);
 
+    // Transport controls at the bottom: shuffle, previous/restart, play/pause, next, repeat.
+    fullscreenTransport = new KantaTransportControls(this, new KantaTransportControls.Listener() {
+      @Override public void onShuffle() { /* no shuffle in karaoke */ }
+      @Override public void onPrevious() { session.restartCurrent(); if (fullscreenHud != null) fullscreenHud.pulse(); }
+      @Override public void onPlayPause() { session.toggle(); if (fullscreenHud != null) fullscreenHud.pulse(); }
+      @Override public void onNext() { session.next(); if (fullscreenHud != null) fullscreenHud.pulse(); }
+      @Override public void onRepeat() { /* no repeat in karaoke */ }
+    });
+    fullscreenTransport.setPlaying(session.isPlaying());
+    FrameLayout.LayoutParams transportParams = new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+    transportParams.setMargins(dp(16), 0, dp(16), dp(24));
+    overlayFrame.addView(fullscreenTransport, transportParams);
+
     fullscreenHud = new FullscreenHud(session, this,
-        Arrays.asList(header, fullscreenTimerPill, fullscreenAdjustments, chevron),
+        Arrays.asList(header, fullscreenTimerPill, fullscreenAdjustments, chevron, fullscreenTransport),
         chevron);
     chevron.setOnClickListener(v -> closeFullscreen());
     stageFrame.addView(overlayFrame, new FrameLayout.LayoutParams(-1, -1));
@@ -6675,6 +6694,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           fullscreen = null;
           fullscreenStage = null;
           fullscreenChevron = null;
+          fullscreenTransport = null;
           if (homeScreen != null) homeScreen.setFullscreenLandscape(false);
           fullscreenAdjustments = null;
           session.cancelCountdown();
