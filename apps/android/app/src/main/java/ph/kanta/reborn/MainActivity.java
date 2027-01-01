@@ -6673,7 +6673,25 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     FrameLayout.LayoutParams transportParams = new FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
     transportParams.setMargins(dp(16), 0, dp(16), dp(24));
+
+    // Bottom inset for lyrics: height of transport controls + margins.
+    // Add layout listener BEFORE adding to parent so it fires on first layout.
+    final View.OnLayoutChangeListener transportLayoutListener = (v, l, t, r, b, ol, ot, or, ob) -> {
+      if (fullscreenStage != null && fullscreenTransport.getMeasuredHeight() > 0) {
+        int bottomInset = fullscreenTransport.getMeasuredHeight() + dp(24);
+        fullscreenStage.setOverlayInsets(header.getBottom() + overlayFrame.getTop(), bottomInset);
+      }
+    };
+    fullscreenTransport.addOnLayoutChangeListener(transportLayoutListener);
     overlayFrame.addView(fullscreenTransport, transportParams);
+
+    // Also trigger immediately in case layout already happened (e.g. pre-measured).
+    fullscreenTransport.post(() -> {
+      if (fullscreenStage != null && fullscreenTransport.getMeasuredHeight() > 0) {
+        int bottomInset = fullscreenTransport.getMeasuredHeight() + dp(24);
+        fullscreenStage.setOverlayInsets(header.getBottom() + overlayFrame.getTop(), bottomInset);
+      }
+    });
 
     fullscreenHud = new FullscreenHud(session, this,
         Arrays.asList(header, fullscreenTimerPill, fullscreenAdjustments, chevron, fullscreenTransport),
@@ -6681,15 +6699,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     chevron.setOnClickListener(v -> closeFullscreen());
     stageFrame.addView(overlayFrame, new FrameLayout.LayoutParams(-1, -1));
 
-    // Bottom inset for lyrics: height of transport controls + margins.
-    // Use a layout listener on the transport row so the inset updates once measured.
-    fullscreenTransport.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-      if (fullscreenStage != null && fullscreenTransport.getMeasuredHeight() > 0) {
-        int bottomInset = fullscreenTransport.getMeasuredHeight() + dp(24);
-        fullscreenStage.setOverlayInsets(header.getBottom() + overlayFrame.getTop(), bottomInset);
-      }
-    });
-    // Initial top inset (bottom will be updated once transport is measured)
+    // Initial top inset (bottom set above once transport measured)
     fullscreenStage.setOverlayInsets(header.getBottom() + overlayFrame.getTop(), 0);
 
     fullscreenStage.refresh();
