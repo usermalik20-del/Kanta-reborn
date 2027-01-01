@@ -1,3 +1,7 @@
+## 2027-01-02 — Fullscreen lyrics inset fires on first layout (no rotation needed)
+
+`OnLayoutChangeListener` registered **before** `addView(transport)` so initial measure triggers it. Fallback `transport.post(...)` handles case where view is pre-measured. Both invoke `StageSurface.setOverlayInsets(headerBottom, transportHeight + dp(24))`. Fixes lyrics missing until screen rotation.
+
 ## 2026-12-30 — Fullscreen lyrics inset fixed; transport controls restored; chevron always `>`
 
 Lyrics bottom inset now computed from `fullscreenTransport.getMeasuredHeight() + dp(24)` via `OnLayoutChangeListener`, fed to `StageSurface.setOverlayInsets`. Previously `stageFrame.getHeight()` (full screen) was used, pushing lyrics out of view. Transport row: `KantaTransportControls` at `Gravity.BOTTOM` with shuffle, previous/restart, play/pause, next, repeat; `refreshFullscreenControls()` syncs `setPlaying(session.isPlaying())`. Chevron remains `ic_chevron_right` (`>`) both sides — `kanta.fullscreen.chevron` exits, `kanta.stage.fullscreen.chevron` enters.

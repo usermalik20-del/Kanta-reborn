@@ -1,3 +1,7 @@
+## 2027-01-02 — Fullscreen lyrics inset fires on first layout (no rotation needed)
+
+`OnLayoutChangeListener` added **before** `overlayFrame.addView(transport)` so it fires on initial measure. Added `transport.post(() -> ...)` fallback to catch case where layout already completed. Both paths call `StageSurface.setOverlayInsets(top, bottom)` with correct bottom inset = `transport.getMeasuredHeight() + dp(24)`. Previously lyrics only appeared after rotation because inset was 0 until layout change.
+
 ## 2026-12-30 — Fullscreen lyrics inset fixed; transport controls restored; chevron always `>`
 
 Lyrics in fullscreen now render correctly above the transport bar. The bottom inset is calculated from the measured transport controls height (`fullscreenTransport`) plus margins, not the full screen height. `fullscreenTransport.addOnLayoutChangeListener` updates `StageSurface.setOverlayInsets` once the transport row is laid out.
